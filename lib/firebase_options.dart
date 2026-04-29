@@ -47,29 +47,29 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyDs7dFWNqMlna8iVO7cYmxpD7m64e39mh4',
-    appId: '1:604320426872:web:d029f992d9f113ca96768d',
-    messagingSenderId: '604320426872',
-    projectId: 'christian-e7bcb',
-    authDomain: 'christian-e7bcb.firebaseapp.com',
-    storageBucket: 'christian-e7bcb.firebasestorage.app',
-    measurementId: 'G-XPV5CC31RJ',
+    apiKey: 'AIzaSyBR-WzETjvHIX0Gvj1AbIwJ13iVVBMAeU8',
+    appId: '1:766080838846:web:ed9481a6e36abeac3742ef',
+    messagingSenderId: '766080838846',
+    projectId: 'fanta-youpong',
+    authDomain: 'fanta-youpong.firebaseapp.com',
+    storageBucket: 'fanta-youpong.firebasestorage.app',
+    measurementId: 'G-RK5G86HXR7',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyApeySNA5YA3xu6FvgvFHvlJrwovibh2S4',
-    appId: '1:604320426872:android:f0e3bb9c0607aaf896768d',
-    messagingSenderId: '604320426872',
-    projectId: 'christian-e7bcb',
-    storageBucket: 'christian-e7bcb.firebasestorage.app',
+    apiKey: 'AIzaSyD-qp2_-G_nqU4-gc04Z1aU7RyPdvi0zKM',
+    appId: '1:766080838846:android:6c8e2da31df406133742ef',
+    messagingSenderId: '766080838846',
+    projectId: 'fanta-youpong',
+    storageBucket: 'fanta-youpong.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyA16Fe7XVihm9hbuYnGp-kGgBy_96cQo08',
-    appId: '1:604320426872:ios:6d64b296e90e203196768d',
-    messagingSenderId: '604320426872',
-    projectId: 'christian-e7bcb',
-    storageBucket: 'christian-e7bcb.firebasestorage.app',
+    apiKey: 'AIzaSyDzdkRQws77TcB8mSGgAXtP-uMAxCV0gG4',
+    appId: '1:766080838846:ios:a6274ccf2d69ec403742ef',
+    messagingSenderId: '766080838846',
+    projectId: 'fanta-youpong',
+    storageBucket: 'fanta-youpong.firebasestorage.app',
     iosBundleId: 'com.mav.fyp',
   );
 }

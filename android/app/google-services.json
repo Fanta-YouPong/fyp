@@ -1,65 +1,64 @@
 {
   "project_info": {
-    "project_number": "604320426872",
-    "project_id": "christian-e7bcb",
-    "storage_bucket": "christian-e7bcb.firebasestorage.app"
+    "project_number": "766080838846",
+    "project_id": "fanta-youpong",
+    "storage_bucket": "fanta-youpong.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:604320426872:android:9bf59eede6197ace96768d",
+        "mobilesdk_app_id": "1:766080838846:android:6c8e2da31df406133742ef",
         "android_client_info": {
-          "package_name": "com.example.christianfb"
+          "package_name": "com.mav.fyp"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "604320426872-thul6du7ejpts3d8c1kp5sma1bdp07dj.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyApeySNA5YA3xu6FvgvFHvlJrwovibh2S4"
+          "current_key": "AIzaSyD-qp2_-G_nqU4-gc04Z1aU7RyPdvi0zKM"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "604320426872-thul6du7ejpts3d8c1kp5sma1bdp07dj.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
         }
       }
     },
     {
       "client_info": {
-        "mobilesdk_app_id": "1:604320426872:android:f0e3bb9c0607aaf896768d",
+        "mobilesdk_app_id": "1:766080838846:android:6f3c5dc48847344a3742ef",
         "android_client_info": {
-          "package_name": "com.mav.fyp"
+          "package_name": "com.mav.gestfyp"
         }
       },
-      "oauth_client": [
-        {
-          "client_id": "604320426872-thul6du7ejpts3d8c1kp5sma1bdp07dj.apps.googleusercontent.com",
-          "client_type": 3
-        }
-      ],
+      "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyApeySNA5YA3xu6FvgvFHvlJrwovibh2S4"
+          "current_key": "AIzaSyD-qp2_-G_nqU4-gc04Z1aU7RyPdvi0zKM"
         }
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": [
-            {
-              "client_id": "604320426872-thul6du7ejpts3d8c1kp5sma1bdp07dj.apps.googleusercontent.com",
-              "client_type": 3
-            }
-          ]
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:766080838846:android:326e1bdc64ad26b33742ef",
+        "android_client_info": {
+          "package_name": "com.youpong.fantayoupong"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD-qp2_-G_nqU4-gc04Z1aU7RyPdvi0zKM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
         }
       }
     }

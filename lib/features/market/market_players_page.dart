@@ -1,0 +1,393 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../core/models/player_model.dart';
+import '../../core/theme/app_colors.dart';
+import 'bloc/market_bloc.dart';
+import 'bloc/market_event.dart';
+import 'bloc/market_state.dart';
+import 'models/market_draft.dart';
+
+enum PlayerSort { prezzoDesc, prezzoAsc, nomeAsc, nomeDesc }
+
+class MarketPlayersPage extends StatefulWidget {
+  const MarketPlayersPage({super.key});
+
+  @override
+  State<MarketPlayersPage> createState() => _MarketPlayersPageState();
+}
+
+class _MarketPlayersPageState extends State<MarketPlayersPage> {
+  String _searchQuery = '';
+  String _selectedSesso = 'Tutti'; 
+  RangeValues? _selectedPriceRange; 
+  bool _showFilters = false;
+  PlayerSort _selectedSort = PlayerSort.prezzoDesc;
+  final ScrollController _scrollController = ScrollController();
+
+  // FIX 2: Rimosso _playersStream e FirebaseFirestore. Non servono più.
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<MarketBloc, MarketState>(
+      builder: (context, state) {
+        final draft = state.draft;
+        final currentTargetCategory = state.currentCategoryIndex + 1;
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8FAFC),
+          appBar: AppBar(
+            backgroundColor: Colors.white,
+            elevation: 0,
+            iconTheme: const IconThemeData(color: Colors.black87),
+            title: const Text('Acquista', style: TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+            actions: [
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                  child: Text(
+                    '${draft.remainingBudget} CR',
+                    style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w900, fontSize: 18),
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('Fine', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                style: TextButton.styleFrom(foregroundColor: AppColors.electricBlue),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ),
+          body: Column(
+            children: [
+              _buildCountersHeader(draft, currentTargetCategory),
+              Container(
+                color: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        decoration: InputDecoration(
+                          hintText: 'Cerca per nome...',
+                          prefixIcon: const Icon(Icons.search_rounded, color: AppColors.electricBlue),
+                          filled: true,
+                          fillColor: Colors.grey.shade100,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                        onChanged: (value) => setState(() => _searchQuery = value.toLowerCase()),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: _showFilters ? AppColors.electricBlue.withValues(alpha: 0.1) : Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: IconButton(
+                        icon: Icon(
+                          _showFilters ? Icons.filter_list_off_rounded : Icons.filter_list_rounded,
+                          color: _showFilters ? AppColors.electricBlue : Colors.black87,
+                        ),
+                        onPressed: () => setState(() => _showFilters = !_showFilters),
+                        tooltip: 'Mostra/Nascondi Filtri',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              
+              Expanded(
+                child: Builder(
+                  builder: (context) {
+                    // FIX 2: Otteniamo i giocatori in memoria dal BLoC invece che da Firestore
+                    var allPlayersInCategory = state.allPlayers
+                        .where((p) => p.categoria == currentTargetCategory)
+                        .toList();
+
+                    if (allPlayersInCategory.isEmpty) {
+                      return const Center(child: Text('Nessun giocatore disponibile in questa categoria.'));
+                    }
+
+                    double dataMin = allPlayersInCategory.map((p) => p.prezzo.toDouble()).reduce(min);
+                    double dataMax = allPlayersInCategory.map((p) => p.prezzo.toDouble()).reduce(max);
+
+                    if (dataMin == dataMax) {
+                      dataMin = (dataMin - 5).clamp(1.0, 999.0);
+                      dataMax = (dataMax + 5).clamp(dataMin + 1.0, 999.0);
+                    }
+
+                    RangeValues currentRange = _selectedPriceRange ?? RangeValues(dataMin, dataMax);
+                    double safeStart = currentRange.start.clamp(dataMin, dataMax);
+                    double safeEnd = currentRange.end.clamp(safeStart, dataMax);
+                    currentRange = RangeValues(safeStart, safeEnd);
+
+                    var filteredPlayers = allPlayersInCategory.where((p) {
+                      final matchName = p.nome.toLowerCase().contains(_searchQuery);
+                      final matchSesso = _selectedSesso == 'Tutti' || p.sesso == _selectedSesso;
+                      final matchPrezzo = p.prezzo >= currentRange.start && p.prezzo <= currentRange.end;
+                      return matchName && matchSesso && matchPrezzo;
+                    }).toList();
+
+                    filteredPlayers.sort((a, b) {
+                      switch (_selectedSort) {
+                        case PlayerSort.prezzoDesc: return b.prezzo.compareTo(a.prezzo);
+                        case PlayerSort.prezzoAsc:  return a.prezzo.compareTo(b.prezzo);
+                        case PlayerSort.nomeAsc:    return a.nome.compareTo(b.nome);
+                        case PlayerSort.nomeDesc:   return b.nome.compareTo(a.nome);
+                      }
+                    });
+
+                    return Column(
+                      children: [
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeInOut,
+                          child: _showFilters ? _buildFiltersPanel(dataMin, dataMax, currentRange) : const SizedBox.shrink(),
+                        ),
+                        Expanded(
+                          child: ListView.builder(
+                            controller: _scrollController,
+                            itemCount: filteredPlayers.length,
+                            itemBuilder: (context, index) {
+                              final player = filteredPlayers[index];
+                              final isAlreadySelected = draft.players.any((p) => p.id == player.id);
+                              final isBudgetInsufficient = draft.remainingBudget < player.prezzo;
+                              final isCategoryFull = draft.isCategoryComplete(currentTargetCategory); 
+                              final isSelectable = !isAlreadySelected && !isBudgetInsufficient && !isCategoryFull;
+
+                              final isCardActive = isSelectable || isAlreadySelected;
+
+                              return Opacity(
+                                opacity: isCardActive ? 1.0 : 0.4, 
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: isAlreadySelected ? Colors.green.withValues(alpha: 0.05) : Colors.white, 
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: isAlreadySelected ? Colors.green.withValues(alpha: 0.4) : Colors.grey.shade200)
+                                  ),
+                                  child: ListTile(
+                                    leading: CircleAvatar(backgroundImage: NetworkImage(player.avatarUrl)),
+                                    title: Text(player.nome, style: TextStyle(
+                                      color: isSelectable ? Colors.black87 : Colors.grey.shade800, 
+                                      fontWeight: FontWeight.bold,
+                                    )),
+                                    subtitle: Text('${player.prezzo} CR • ${player.sesso}', style: TextStyle(color: isSelectable ? Colors.grey.shade600 : Colors.grey.shade800)),
+                                    trailing: AbsorbPointer(
+                                      absorbing: !isCardActive,
+                                      child: _buildTrailingAction(context, player, isAlreadySelected, isCategoryFull, isBudgetInsufficient)
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+  
+  void _scrollToTop() {
+    if (_scrollController.hasClients) {
+      _scrollController.animateTo(
+        0.0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  Widget _buildFiltersPanel(double dataMin, double dataMax, RangeValues currentRange) {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Divider(height: 1),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Text('Sesso:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)),
+              const SizedBox(width: 12),
+              _buildGenderButton('Tutti', Colors.grey.shade600),
+              const SizedBox(width: 8),
+              _buildGenderButton('M', Colors.blue),
+              const SizedBox(width: 8),
+              _buildGenderButton('F', Colors.pink),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const Text('Fascia di Prezzo:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)),
+          Row(
+            children: [
+              Text('${currentRange.start.round()} CR', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.electricBlue)),
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: AppColors.electricBlue,
+                    inactiveTrackColor: AppColors.electricBlue.withValues(alpha: 0.1),
+                    thumbColor: AppColors.electricBlue,
+                    overlayColor: AppColors.electricBlue.withValues(alpha: 0.2),
+                    trackHeight: 4.0,
+                  ),
+                  child: RangeSlider(
+                    values: currentRange,
+                    min: dataMin,
+                    max: dataMax,
+                    divisions: max(1, (dataMax - dataMin).toInt()),
+                    onChanged: (val) => setState(() => _selectedPriceRange = val),
+                    onChangeEnd: (val) => _scrollToTop(),
+                  ),
+                ),
+              ),
+              Text('${currentRange.end.round()} CR', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.electricBlue)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text('Ordina per:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8.0,
+            runSpacing: 8.0,
+            children: [
+              _buildSortChip('Prezzo ↓', PlayerSort.prezzoDesc),
+              _buildSortChip('Prezzo ↑', PlayerSort.prezzoAsc),
+              _buildSortChip('A - Z', PlayerSort.nomeAsc),
+              _buildSortChip('Z - A', PlayerSort.nomeDesc),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSortChip(String label, PlayerSort sortType) {
+    final isSelected = _selectedSort == sortType;
+    return ChoiceChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (bool selected) {
+        if (selected) setState(() => _selectedSort = sortType);
+        _scrollToTop();
+      },
+      selectedColor: AppColors.electricBlue.withValues(alpha: 0.15),
+      backgroundColor: Colors.grey.shade100,
+      side: BorderSide(color: isSelected ? AppColors.electricBlue : Colors.transparent),
+      labelStyle: TextStyle(
+        color: isSelected ? AppColors.electricBlue : Colors.black87,
+        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+      ),
+    );
+  }
+
+  Widget _buildTrailingAction(BuildContext context, PlayerModel player, bool isAlreadySelected, bool isCategoryFull, bool isBudgetInsufficient) {
+    final draft = context.read<MarketBloc>().state.draft;
+
+    if (isAlreadySelected) {
+      return IconButton(
+        icon: const Icon(Icons.remove_circle_outline, color: AppColors.rubberRed, size: 28),
+        onPressed: () {
+          final exactDraftInstance = draft.players.firstWhere((p) => p.id == player.id);
+          context.read<MarketBloc>().add(RemovePlayer(exactDraftInstance));
+        },
+        tooltip: 'Rimuovi dal roster',
+      );
+    }
+    
+    if (isCategoryFull) return const Icon(Icons.block_rounded, color: AppColors.rubberRed, size: 28);
+    if (isBudgetInsufficient) return const Icon(Icons.money_off_rounded, color: AppColors.rubberRed, size: 28);
+    
+    return IconButton(
+      icon: const Icon(Icons.add_circle_rounded, color: AppColors.electricBlue, size: 28),
+      onPressed: () {
+        context.read<MarketBloc>().add(AddPlayer(player));
+      },
+    );
+  }
+
+  Widget _buildGenderButton(String value, Color baseColor) {
+    final isSelected = _selectedSesso == value;
+    return GestureDetector(
+      onTap: () {
+        setState(() => _selectedSesso = value);
+        _scrollToTop(); 
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? baseColor : baseColor.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isSelected ? baseColor : Colors.transparent),
+        ),
+        child: Text(
+          value,
+          style: TextStyle(
+            color: isSelected ? Colors.white : baseColor,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCountersHeader(var draft, int category) {
+    final catCount = draft.getPlayersByCategory(category).length;
+    final catMax = MarketDraft.categoryLimits[category] ?? 0; 
+    final totalCount = draft.players.length;
+    final totalMax = MarketDraft.totalRosterSize;
+
+    return Container(
+      color: AppColors.electricBlue,
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          _buildCounterItem('Cat. $category', '$catCount / $catMax', catCount == catMax),
+          Container(width: 1, height: 30, color: Colors.white.withValues(alpha: 0.3)),
+          _buildCounterItem('Roster Totale', '$totalCount / $totalMax', totalCount == totalMax),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCounterItem(String label, String value, bool isComplete) {
+    return Column(
+      children: [
+        Text(
+          label, 
+          style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 12, fontWeight: FontWeight.w600)
+        ),
+        const SizedBox(height: 4),
+        Text(
+          value, 
+          style: TextStyle(
+            color: isComplete ? AppColors.metallicGold : Colors.white, 
+            fontSize: 18, 
+            fontWeight: FontWeight.bold
+          )
+        ),
+      ],
+    );
+  }
+}

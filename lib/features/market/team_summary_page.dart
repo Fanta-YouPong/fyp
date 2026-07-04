@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart'; // NUOVO IMPORT
+import '../../core/theme/app_colors.dart';
+import 'models/market_draft.dart';
+import '../../core/models/player_model.dart';
+import '../../core/services/market_service.dart'; // NUOVO IMPORT
+import 'bloc/market_bloc.dart'; // NUOVO IMPORT
+import 'bloc/market_event.dart'; // NUOVO IMPORT
+
+class TeamSummaryPage extends StatelessWidget {
+  final MarketDraft draft;
+
+  const TeamSummaryPage({super.key, required this.draft});
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 5,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          title: const Text('Riepilogo Roster', style: TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+          bottom: TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            indicatorColor: AppColors.electricBlue,
+            labelColor: AppColors.electricBlue,
+            unselectedLabelColor: Colors.grey.shade500,
+            indicatorWeight: 3,
+            dividerColor: Colors.grey.shade200,
+            tabs: const [
+              Tab(text: 'Tutte'),
+              Tab(text: '1ª Cat'),
+              Tab(text: '2ª Cat'),
+              Tab(text: '3ª Cat'),
+              Tab(text: '4ª Cat'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _buildAllCategoriesTab(),
+            _buildSingleCategoryTab(1),
+            _buildSingleCategoryTab(2),
+            _buildSingleCategoryTab(3),
+            _buildSingleCategoryTab(4),
+          ],
+        ),
+        // FIX F2: Pulsante floating per la modifica, visibile solo se mercato aperto
+        floatingActionButton: StreamBuilder<bool>(
+          stream: MarketService().isMercatoApertoStream,
+          builder: (context, snapshot) {
+            final isMercatoAperto = snapshot.data ?? false;
+            
+            if (!isMercatoAperto) {
+              return const SizedBox.shrink(); // Nasconde il tasto a campionato iniziato
+            }
+
+            return FloatingActionButton.extended(
+              backgroundColor: AppColors.electricBlue,
+              icon: const Icon(Icons.edit_rounded, color: Colors.white),
+              label: const Text('Modifica', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              onPressed: () {
+                context.read<MarketBloc>().add(EditMarket());
+              },
+            );
+          }
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAllCategoriesTab() {
+    return ListView.builder(
+      padding: const EdgeInsets.only(top: 16, bottom: 100),
+      itemCount: 4,
+      itemBuilder: (context, index) {
+        final category = index + 1;
+        final players = draft.getPlayersByCategory(category);
+        final maxPlayers = MarketDraft.categoryLimits[category] ?? 0;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Categoria $category', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: AppColors.electricBlue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                    child: Text('${players.length} / $maxPlayers', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.electricBlue, fontSize: 12)),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 160,
+              child: ListView.builder(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                scrollDirection: Axis.horizontal,
+                itemCount: players.length,
+                itemBuilder: (context, idx) {
+                  return _buildCompactCard(players[idx]);
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildSingleCategoryTab(int category) {
+    final players = draft.getPlayersByCategory(category);
+    
+    if (players.isEmpty) {
+      return Center(child: Text('Nessun giocatore in questa categoria.', style: TextStyle(color: Colors.grey.shade500)));
+    }
+
+    return GridView.builder(
+      // FIX: Aggiunto bottom: 100 per scavalcare FAB e NavBar inferiore
+      padding: const EdgeInsets.only(top: 16, left: 16, right: 16, bottom: 100),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        childAspectRatio: 0.85,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: players.length,
+      itemBuilder: (context, index) {
+        return _buildRichCard(players[index]);
+      },
+    );
+  }
+
+  Widget _buildCompactCard(PlayerModel player) {
+    return Container(
+      width: 120,
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 2))],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircleAvatar(radius: 26, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
+          const SizedBox(height: 8),
+          // FIX: Spazio fisso per 2 righe, centrato e ridimensionabile
+          SizedBox(
+            height: 34,
+            child: Center(
+              child: Text(
+                player.nome, 
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87, height: 1.1), 
+                maxLines: 2, 
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+          const Spacer(),
+          Text('${player.prezzo} CR • ${player.sesso}', style: TextStyle(color: Colors.grey.shade600, fontSize: 11, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRichCard(PlayerModel player) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircleAvatar(radius: 36, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
+          const SizedBox(height: 12),
+          // FIX: Spazio fisso per 2 righe, centrato
+          SizedBox(
+            height: 38,
+            child: Center(
+              child: Text(
+                player.nome, 
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.black87, height: 1.1), 
+                maxLines: 2, 
+                overflow: TextOverflow.ellipsis, 
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(color: AppColors.metallicGold.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+            child: Text('${player.prezzo} CR', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 13)),
+          ),
+          const Spacer(),
+          Text('Sesso: ${player.sesso}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,379 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/models/user_model.dart';
+
+class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
+
+  @override
+  State<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<ProfilePage> {
+  late final AuthService _authService;
+  late final Stream<UserModel?> _userProfileStream;
+  bool _didInitDeps = false;
+  final ImagePicker _picker = ImagePicker();
+  bool _isUploadingImage = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Lo stream va creato una sola volta (non in build): altrimenti StreamBuilder
+    // si ri-iscriverebbe a ogni rebuild generando il loop infinito.
+    if (!_didInitDeps) {
+      _authService = AuthServiceScope.of(context);
+      _userProfileStream = _authService.getUserProfile();
+      _didInitDeps = true;
+    }
+  }
+
+  Future<void> _showDeleteAccountDialog(BuildContext context) async {
+    final TextEditingController passwordController = TextEditingController();
+    bool isLoading = false;
+    String? localError;
+
+    await showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded, color: Colors.red, size: 28),
+                  SizedBox(width: 8),
+                  Text('Elimina Account', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                ],
+              ),
+              content: SingleChildScrollView( // FIX: Previene l'overflow all'apertura della tastiera
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Attenzione: questa operazione è irreversibile.\n\n'
+                      'Tutti i tuoi dati, la tua rosa e i tuoi punteggi verranno eliminati definitivamente. '
+                      'Scomparirai immediatamente dalle classifiche di Fanta YouPong.', // Applicato naming corretto
+                      style: TextStyle(fontSize: 14),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text('Inserisci la password per confermare:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: passwordController,
+                      obscureText: true,
+                      decoration: InputDecoration(
+                        hintText: 'La tua password',
+                        errorText: localError,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                if (isLoading)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 16.0),
+                    child: CircularProgressIndicator(),
+                  )
+                else ...[
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Annulla', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                  ),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                    onPressed: () async {
+                      if (passwordController.text.isEmpty) {
+                        setState(() => localError = 'Inserisci la password');
+                        return;
+                      }
+
+                      setState(() { isLoading = true; localError = null; });
+
+                      try {
+                        // 1. Re-autenticazione silenziosa
+                        await _authService.reauthenticate(passwordController.text);
+                        
+                        // 2. Chiusura preventiva del Dialog prima del cambio di root
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                        }
+                        
+                        // 3. Esecuzione fatale
+                        await _authService.deleteAccount();
+                        
+                      } catch (e) {
+                        setState(() { isLoading = false; localError = e.toString(); });
+                      }
+                    },
+                    child: const Text('Elimina', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                  ),
+                ]
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _updateImage(ImageSource source) async {
+    Navigator.pop(context); // Chiude il BottomSheet
+    try {
+      final pickedFile = await _picker.pickImage(source: source);
+
+      if (pickedFile != null) {
+        // Controllo asincrono
+        if (!mounted) return;
+
+        // Fase di ritaglio
+        final CroppedFile? croppedFile = await ImageCropper().cropImage(
+          sourcePath: pickedFile.path,
+          aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+          uiSettings: [
+            AndroidUiSettings(
+              toolbarTitle: 'Ritaglia Profilo',
+              toolbarColor: AppColors.electricBlue,
+              toolbarWidgetColor: Colors.white,
+              initAspectRatio: CropAspectRatioPreset.square,
+              lockAspectRatio: true,
+            ),
+            IOSUiSettings(
+              title: 'Ritaglia Profilo',
+              aspectRatioLockEnabled: true,
+            ),
+            WebUiSettings(
+              context: context,
+              presentStyle: WebPresentStyle.page,
+            ),
+          ],
+        );
+
+        // Se l'utente non ha annullato il ritaglio
+        if (croppedFile != null) {
+          if (!mounted) return;
+          setState(() => _isUploadingImage = true);
+          final bytes = await croppedFile.readAsBytes();
+
+          // Chiama il servizio Auth usando i byte ritagliati
+          await _authService.updateProfileImage(bytes);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Errore: ${e.toString()}')));
+      }
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
+  }
+
+  // NUOVO: Gestione della rimozione
+  Future<void> _removeImage() async {
+    Navigator.pop(context); // Chiude il BottomSheet
+    setState(() => _isUploadingImage = true);
+    try {
+      await _authService.deleteProfileImage();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Errore: ${e.toString()}')));
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
+  }
+
+  // NUOVO: BottomSheet per le scelte
+  void _showImageOptions(bool hasExistingImage) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.camera_alt_rounded),
+              title: const Text('Scatta Foto'),
+              onTap: () => _updateImage(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_rounded),
+              title: const Text('Scegli da Galleria'),
+              onTap: () => _updateImage(ImageSource.gallery),
+            ),
+            if (hasExistingImage)
+              ListTile(
+                leading: const Icon(Icons.delete_rounded, color: Colors.red),
+                title: const Text('Rimuovi Foto', style: TextStyle(color: Colors.red)),
+                onTap: _removeImage,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        title: const Text('Profilo', style: TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+        backgroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: StreamBuilder<UserModel?>(
+        stream: _userProfileStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
+          }
+          if (snapshot.hasError) {
+            return Center(child: Text('Errore: ${snapshot.error}'));
+          }
+          
+          final user = snapshot.data;
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (user != null) ...[
+                // MODIFICA: Avatar Dinamico e Interattivo
+                Center(
+                  child: GestureDetector(
+                    onTap: _isUploadingImage ? null : () => _showImageOptions(user.profileImageUrl != null),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        ClipOval(
+                          child: Container(
+                            width: 100,
+                            height: 100,
+                            color: AppColors.electricBlue.withValues(alpha: 0.1),
+                            child: (user.profileImageUrl != null && user.profileImageUrl!.isNotEmpty)
+                                ? Image.network(
+                                    user.profileImageUrl!,
+                                    fit: BoxFit.cover,
+                                    loadingBuilder: (context, child, loadingProgress) {
+                                      if (loadingProgress == null) return child;
+                                      return const Center(
+                                        child: SizedBox(
+                                          width: 24, height: 24, 
+                                          child: CircularProgressIndicator(color: AppColors.electricBlue, strokeWidth: 2)
+                                        )
+                                      );
+                                    },
+                                    errorBuilder: (context, error, stackTrace) {
+                                      // Se l'immagine fallisce (es. blocco CORS su Web), mostriamo l'icona
+                                      return const Icon(Icons.person, size: 50, color: AppColors.electricBlue);
+                                    },
+                                  )
+                                : const Icon(Icons.person, size: 50, color: AppColors.electricBlue),
+                          ),
+                        ),
+                        if (_isUploadingImage)
+                          const CircularProgressIndicator(color: AppColors.metallicGold),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: const Icon(Icons.edit_rounded, size: 16, color: AppColors.electricBlue),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  user.username,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  user.teamName,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 16, color: Colors.grey),
+                ),
+                const SizedBox(height: 32),
+              ],
+              
+              const Text('Sicurezza', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.electricBlue)),
+              const SizedBox(height: 8),
+              
+              // Tasto Reimposta Password
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), shape: BoxShape.circle),
+                  child: const Icon(Icons.lock_reset_rounded, color: Colors.orange),
+                ),
+                title: const Text('Reimposta Password', style: TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: const Text('Invia una mail di ripristino'),
+                onTap: () async {
+                  try {
+                    final currentUser = _authService.currentUser;
+                    if (currentUser?.email != null) {
+                      await _authService.sendPasswordResetEmail(currentUser!.email!);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Email di ripristino inviata con successo.')),
+                        );
+                      }
+                    }
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Errore durante l\'invio. Riprova.')),
+                      );
+                    }
+                  }
+                },
+              ),
+              
+              const Divider(height: 32),
+              const Text('Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.electricBlue)),
+              const SizedBox(height: 8),
+
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.1), shape: BoxShape.circle),
+                  child: const Icon(Icons.logout_rounded, color: Colors.grey),
+                ),
+                title: const Text('Logout', style: TextStyle(fontWeight: FontWeight.bold)),
+                onTap: () => _authService.signOut(),
+              ),
+              
+              ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), shape: BoxShape.circle),
+                  child: const Icon(Icons.delete_forever_rounded, color: Colors.red),
+                ),
+                title: const Text('Elimina Account', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                onTap: () => _showDeleteAccountDialog(context),
+              ),
+              
+              const SizedBox(height: 100), // Spazio per scavalcare la bottom navbar
+            ],
+          );
+        },
+      ),
+    );
+  }
+}

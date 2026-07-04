@@ -1,16 +1,45 @@
-# fyp
+# FantaYouPong (FYP)
 
-Fyp
+App Flutter per gli **utenti finali** del FantaYouPong, il fantasy del
+tennistavolo italiano: registrazione, costruzione della rosa, formazione,
+classifiche.
 
-## Getting Started
+- **Backend e amministrazione** vivono nel repo **GestFYP** (Cloud Functions,
+  security rules, indici, schema dati, strumenti admin): questo repo consuma
+  quel contratto e **non contiene logica amministrativa**.
+- Progetto Firebase condiviso: `fanta-youpong` (regione functions: `us-east1`).
 
-This project is a starting point for a Flutter application.
+## Sviluppo
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+flutter pub get
+flutter analyze
+flutter test
+flutter run            # contro la PRODUZIONE (attenzione)
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+### Verifiche in locale (senza toccare la produzione)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Gli emulatori si avviano **dal repo GestFYP** (possiede `firebase.json`,
+rules e functions):
+
+```bash
+# nel repo GestFYP
+npx -y firebase-tools@13 emulators:start
+```
+
+Poi l'app si collega agli emulatori con:
+
+```bash
+flutter run --dart-define=USE_FIREBASE_EMULATORS=true
+# su emulatore Android il localhost del PC è 10.0.2.2:
+flutter run --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2
+```
+
+## Firma release Android
+
+`android/key.properties` (gitignorato) punta al keystore in
+`C:\Users\gabri\FYPUSer\keystore\fyp-release.jks`.
+⚠️ **Fai il backup di keystore e password**: se si perdono non sarà più
+possibile aggiornare l'app sul Play Store. Senza `key.properties` i build
+release usano la firma debug (solo sviluppo).

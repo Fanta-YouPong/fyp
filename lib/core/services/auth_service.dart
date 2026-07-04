@@ -1,0 +1,215 @@
+import 'dart:typed_data';
+import 'package:flutter/widgets.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import '../models/user_model.dart';
+
+class AuthService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  
+  final FirebaseStorage _storage = FirebaseStorage.instance; 
+
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
+  User? get currentUser => _auth.currentUser;
+
+  Future<String> _uploadProfileImage(String uid, Uint8List imageBytes) async {
+    try {
+      final ref = _storage.ref().child('profile_images').child('$uid.jpg');
+      // Timeout difensivo: senza, un fallimento di rete/CORS lascia l'SDK a
+      // ritentare l'upload per minuti, bloccando la UI sullo spinner.
+      await ref
+          .putData(imageBytes, SettableMetadata(contentType: 'image/jpeg'))
+          .timeout(const Duration(seconds: 30));
+      return await ref.getDownloadURL().timeout(const Duration(seconds: 15));
+    } catch (e) {
+      throw Exception('Errore caricamento immagine: $e');
+    }
+  }
+
+  Future<UserCredential> registerWithEmailAndPassword({
+    required String email,
+    required String password,
+    required String username,
+    required String teamName,
+    Uint8List? profileImage,
+  }) async {
+    try {
+      UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      final uid = userCredential.user!.uid;
+      String? imageUrl;
+
+      if (profileImage != null) {
+        imageUrl = await _uploadProfileImage(uid, profileImage);
+      }
+
+      // Salvataggio su Firestore (funzionerà perfettamente senza imageUrl)
+      await _firestore.collection('users').doc(uid).set({
+        'username': username,
+        'email': email,
+        'teamName': teamName,
+        'hasSeenOnboarding': false, // garantisce che il campo esista sempre
+        'createdAt': FieldValue.serverTimestamp(),
+        'role': 'user',
+        if (imageUrl != null) 'profileImageUrl': imageUrl,
+      });
+
+      // Invio email di verifica (non bloccante: un errore qui non deve far
+      // fallire la registrazione già completata).
+      try {
+        await userCredential.user?.sendEmailVerification();
+      } catch (_) {}
+
+      return userCredential;
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  Future<UserCredential> signInWithEmailAndPassword(String email, String password) async {
+    try {
+      return await _auth.signInWithEmailAndPassword(email: email, password: password);
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  Future<void> signOut() async {
+    await _auth.signOut();
+  }
+
+  Future<void> sendPasswordResetEmail(String email) async {
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  // 2. Solo eliminazione fisica (da chiamare a popup chiuso)
+  Future<void> deleteAccount() async {
+    try {
+      final user = _auth.currentUser;
+      if (user != null) {
+        await user.delete();
+      }
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  // 1. Solo verifica della password
+  Future<void> reauthenticate(String password) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null || user.email == null) throw Exception("Utente non valido.");
+      
+      AuthCredential credential = EmailAuthProvider.credential(
+        email: user.email!,
+        password: password,
+      );
+      await user.reauthenticateWithCredential(credential);
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  Future<void> updateProfileImage(Uint8List imageBytes) async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) throw Exception("Utente non autenticato.");
+
+      // 1. Upload e sovrascrittura su Firebase Storage
+      final imageUrl = await _uploadProfileImage(user.uid, imageBytes);
+
+      // 2. Aggiornamento reattivo su Firestore
+      await _firestore.collection('users').doc(user.uid).update({
+        'profileImageUrl': imageUrl,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  Future<void> deleteProfileImage() async {
+    try {
+      final user = _auth.currentUser;
+      if (user == null) throw Exception("Utente non autenticato.");
+
+      // 1. Elimina fisicamente dallo Storage (se esiste)
+      try {
+        final ref = _storage.ref().child('profile_images').child('${user.uid}.jpg');
+        await ref.delete();
+      } catch (_) {
+        // Ignoriamo l'errore se il file non esiste già (es. object-not-found)
+      }
+
+      // 2. Elimina il campo dal documento Firestore
+      await _firestore.collection('users').doc(user.uid).update({
+        'profileImageUrl': FieldValue.delete(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  Stream<UserModel?> getUserProfile() {
+    final user = _auth.currentUser;
+    if (user == null) return Stream.value(null);
+
+    // Trasformazione pura: nessun side-effect (es. signOut) dentro .map().
+    // Il caso "doc mancante" è gestito a livello di UI (mostra stato vuoto + Esci);
+    // se l'utente Auth viene eliminato, authStateChanges porta automaticamente al Login.
+    return _firestore.collection('users').doc(user.uid).snapshots().map(
+          (snapshot) => snapshot.exists ? UserModel.fromFirestore(snapshot) : null,
+        );
+  }
+
+  String _handleAuthException(dynamic e) {
+    if (e is FirebaseAuthException) {
+      switch (e.code) {
+        case 'invalid-credential':
+        case 'user-not-found':
+        case 'wrong-password':
+          return 'Credenziali non valide o utente inesistente.';
+        case 'email-already-in-use':
+          return 'Email già registrata.';
+        case 'invalid-email':
+          return 'Formato email non valido.';
+        case 'network-request-failed':
+          return 'Assenza di connessione internet.';
+        case 'weak-password':
+          return 'La password deve essere di almeno 6 caratteri.';
+        case 'requires-recent-login':
+          return 'Per motivi di sicurezza, questa operazione richiede un login recente. Esci, rientra e riprova.';
+        default:
+          return 'Errore Firebase (${e.code}): ${e.message}';
+      }
+    }
+    return 'Errore imprevisto. Riprova.';
+  }
+}
+
+/// Espone una singola istanza condivisa di [AuthService] all'albero dei widget,
+/// nello stesso stile di [AuthScope] (nessun singleton globale mutabile).
+class AuthServiceScope extends InheritedWidget {
+  const AuthServiceScope({super.key, required this.service, required super.child});
+
+  final AuthService service;
+
+  static AuthService of(BuildContext context) {
+    final scope = context.dependOnInheritedWidgetOfExactType<AuthServiceScope>();
+    assert(scope != null, 'AuthServiceScope non trovato nel widget tree');
+    return scope!.service;
+  }
+
+  @override
+  bool updateShouldNotify(AuthServiceScope oldWidget) => service != oldWidget.service;
+}

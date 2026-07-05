@@ -53,5 +53,54 @@ void main() {
       final cat4 = PlayerAvatar.urlFor(nome: 'X', sesso: 'M', categoria: 4);
       expect(unknown, cat4);
     });
+
+    test('occhi: sempre aperti, mai chiusi/che strizzano/da sole', () {
+      final url = PlayerAvatar.urlFor(nome: 'X', sesso: 'M', categoria: 1);
+      expect(url, isNot(contains('sunglasses')));
+      expect(url, isNot(contains('sleep')));
+      expect(url, isNot(contains('wink')));
+      expect(url, isNot(contains('happy')));
+    });
+
+    test('occhi: il pool contiene sia "open" sia "glasses" (occhiali normali raggiungibili)', () {
+      expect(PlayerAvatar.eyes, contains('open'));
+      expect(PlayerAvatar.eyes, contains('glasses'));
+      final url = PlayerAvatar.urlFor(nome: 'X', sesso: 'M', categoria: 1);
+      expect(url, contains('eyes=${PlayerAvatar.eyes.join(',')}'));
+    });
+
+    test('bocca: solo espressioni serene, niente ciuccio/imbronciato/sorpreso', () {
+      final url = PlayerAvatar.urlFor(nome: 'X', sesso: 'M', categoria: 1);
+      expect(url, isNot(contains('pacifier')));
+      expect(url, isNot(contains('frown')));
+      expect(url, isNot(contains('surprise')));
+      expect(url, contains('mouth=${PlayerAvatar.mouth.join(',')}'));
+    });
+
+    test('naso: niente rughe', () {
+      final url = PlayerAvatar.urlFor(nome: 'X', sesso: 'M', categoria: 1);
+      expect(url, isNot(contains('wrinkles')));
+      expect(url, contains('nose=${PlayerAvatar.nose.join(',')}'));
+    });
+
+    test('barba: solo stili normali, niente piramide/tricheco', () {
+      final url = PlayerAvatar.urlFor(nome: 'X', sesso: 'M', categoria: 1);
+      expect(url, isNot(contains('pyramid')));
+      expect(url, isNot(contains('walrus')));
+      expect(url, contains('facialHair=${PlayerAvatar.facialHair.join(',')}'));
+    });
+
+    test('capelli: niente stili stravaganti o copricapi (nessun sesso)', () {
+      const vietati = [
+        'mohawk', 'sideShave', 'curlyHighTop', 'bunUndercut',
+        'shortComboverChops', 'cap', 'beanie', 'pigtails',
+      ];
+      final f = PlayerAvatar.urlFor(nome: 'X', sesso: 'F', categoria: 1);
+      final m = PlayerAvatar.urlFor(nome: 'X', sesso: 'M', categoria: 1);
+      for (final v in vietati) {
+        expect(f, isNot(contains(v)), reason: '$v non deve comparire per le donne');
+        expect(m, isNot(contains(v)), reason: '$v non deve comparire per gli uomini');
+      }
+    });
   });
 }

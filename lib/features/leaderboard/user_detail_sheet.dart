@@ -14,6 +14,9 @@ import 'bloc/user_detail_state.dart';
 Future<void> showUserDetailSheet(BuildContext context, UserModel user) {
   return showModalBottomSheet<void>(
     context: context,
+    // Root navigator: la sheet deve coprire anche la bottom nav bar della
+    // shell, come faceva la vecchia pagina (rootNavigator: true).
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,

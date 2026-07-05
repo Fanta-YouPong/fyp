@@ -126,11 +126,12 @@ class TeamSummaryPage extends StatelessWidget {
     return GridView.builder(
       // FIX: Aggiunto bottom: 100 per scavalcare FAB e NavBar inferiore
       padding: const EdgeInsets.only(top: 16, left: 16, right: 16, bottom: 100),
+      // Griglia densa a 3 colonne: card "normali", non chilometriche.
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        childAspectRatio: 0.85,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
+        crossAxisCount: 3,
+        childAspectRatio: 0.72,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
       ),
       itemCount: players.length,
       itemBuilder: (context, index) {
@@ -177,7 +178,7 @@ class TeamSummaryPage extends StatelessWidget {
 
   Widget _buildRichCard(PlayerModel player) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -187,29 +188,29 @@ class TeamSummaryPage extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircleAvatar(radius: 36, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
-          const SizedBox(height: 12),
-          // FIX: Spazio fisso per 2 righe, centrato
+          CircleAvatar(radius: 24, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
+          const SizedBox(height: 8),
+          // Spazio fisso per 2 righe, centrato
           SizedBox(
-            height: 38,
+            height: 32,
             child: Center(
               child: Text(
-                player.nome, 
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.black87, height: 1.1), 
-                maxLines: 2, 
-                overflow: TextOverflow.ellipsis, 
+                player.nome,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.black87, height: 1.1),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(color: AppColors.metallicGold.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-            child: Text('${player.prezzo} CR', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 13)),
+            child: Text('${player.prezzo} CR', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12)),
           ),
           const Spacer(),
-          Text('Sesso: ${player.sesso}', style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.w600)),
+          Text('Sesso: ${player.sesso}', style: TextStyle(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
     );

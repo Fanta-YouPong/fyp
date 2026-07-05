@@ -53,21 +53,20 @@ class UserModel extends Equatable {
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     );
   }
-
-  factory UserModel.fromFirestore(DocumentSnapshot doc) {
+  /// Factory per istanziare un utente pubblico (es. per la classifica o avversari).
+  /// Oscura deliberatamente l'email e disabilita flag non necessari alla UI pubblica.
+  factory UserModel.fromFirestorePublic(DocumentSnapshot doc) {
     final map = doc.data() as Map<String, dynamic>? ?? {};
     return UserModel(
       id: doc.id,
-      email: map['email'] ?? '',
+      email: '', // SECURITY: Campo oscurato intenzionalmente
       username: map['username'] ?? '',
       teamName: map['teamName'] ?? '',
-      // MODIFICA: Conversione sicura a double da Firebase
       punteggioTotale: (map['punteggioTotale'] ?? 0).toDouble(),
       role: map['role'] ?? 'user',
       roster: List<String>.from(map['roster'] ?? []),
       rosterCompletato: map['rosterCompletato'] ?? false,
-      // Recupero sicuro del flag, retrocompatibile con i vecchi documenti
-      hasSeenOnboarding: map['hasSeenOnboarding'] ?? false, 
+      hasSeenOnboarding: false, // SECURITY: Ininfluente per gli avversari
       profileImageUrl: map['profileImageUrl']?.toString(),
     );
   }

@@ -25,7 +25,7 @@ rules e functions):
 
 ```bash
 # nel repo GestFYP
-npx -y firebase-tools@latest emulators:start
+start-emulators.cmd
 ```
 
 Poi l'app si collega agli emulatori con:

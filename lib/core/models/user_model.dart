@@ -53,6 +53,22 @@ class UserModel extends Equatable {
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     );
   }
+  factory UserModel.fromFirestore(DocumentSnapshot doc) {
+    final map = doc.data() as Map<String, dynamic>? ?? {};
+    return UserModel(
+      id: doc.id,
+      email: map['email'] ?? '',
+      username: map['username'] ?? '',
+      teamName: map['teamName'] ?? '',
+      punteggioTotale: (map['punteggioTotale'] ?? 0).toDouble(),
+      role: map['role'] ?? 'user',
+      roster: List<String>.from(map['roster'] ?? []),
+      rosterCompletato: map['rosterCompletato'] ?? false,
+      hasSeenOnboarding: map['hasSeenOnboarding'] ?? false, 
+      profileImageUrl: map['profileImageUrl']?.toString(),
+    );
+  }
+
   /// Factory per istanziare un utente pubblico (es. per la classifica o avversari).
   /// Oscura deliberatamente l'email e disabilita flag non necessari alla UI pubblica.
   factory UserModel.fromFirestorePublic(DocumentSnapshot doc) {
@@ -66,7 +82,7 @@ class UserModel extends Equatable {
       role: map['role'] ?? 'user',
       roster: List<String>.from(map['roster'] ?? []),
       rosterCompletato: map['rosterCompletato'] ?? false,
-      hasSeenOnboarding: false, // SECURITY: Ininfluente per gli avversari
+      hasSeenOnboarding: false, 
       profileImageUrl: map['profileImageUrl']?.toString(),
     );
   }

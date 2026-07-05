@@ -142,10 +142,15 @@ class _UserLeaderboardCard extends StatelessWidget {
     Color positionColor = Colors.grey.shade400;
     
     // Gestione colori medaglie (le medaglie ci sono solo nella Top 50)
+    // Gestione colori medaglie (le medaglie ci sono solo nella Top 50)
     if (!isSticky) {
-      if (position == 1) positionColor = AppColors.metallicGold;
-      else if (position == 2) positionColor = const Color(0xFF9A9A9A);
-      else if (position == 3) positionColor = const Color(0xFFCD7F32);
+      if (position == 1) {
+        positionColor = AppColors.metallicGold;
+      } else if (position == 2) {
+        positionColor = const Color(0xFF9A9A9A);
+      } else if (position == 3) {
+        positionColor = const Color(0xFFCD7F32);
+      }
     } else {
       positionColor = AppColors.electricBlue; // Colore per evidenziare l'utente loggato fuori Top 50
     }

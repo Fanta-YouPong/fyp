@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/user_model.dart';
 import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
-import '../../team/services/lineup_service.dart';
+import '../team/services/lineup_service.dart';
 import 'bloc/user_detail_bloc.dart';
 import 'bloc/user_detail_event.dart';
 import 'bloc/user_detail_state.dart';

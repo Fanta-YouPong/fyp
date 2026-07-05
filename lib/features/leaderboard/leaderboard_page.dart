@@ -8,7 +8,7 @@ import 'bloc/leaderboard_bloc.dart';
 import 'bloc/leaderboard_event.dart';
 import 'bloc/leaderboard_state.dart';
 import 'services/leaderboard_service.dart';
-import 'user_detail_page.dart';
+import 'user_detail_sheet.dart';
 
 import '../../core/services/mock_data_service.dart';
 
@@ -173,7 +173,7 @@ class _UserLeaderboardCard extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: isSticky ? 0 : 12.0),
       child: GestureDetector(
-        onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => UserDetailPage(user: user))),
+        onTap: () => showUserDetailSheet(context, user),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

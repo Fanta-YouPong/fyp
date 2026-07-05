@@ -18,9 +18,11 @@ PlayerModel _p(String id, int cat) => PlayerModel(
     );
 
 /// Fake che non tocca Firestore (implementa solo l'API pubblica di LineupService).
+/// Con [saveError] non nullo, saveLineup lancia: simula la callable che fallisce.
 class FakeLineupService implements LineupService {
   final List<PlayerModel> roster;
-  FakeLineupService(this.roster);
+  final Object? saveError;
+  FakeLineupService(this.roster, {this.saveError});
 
   @override
   Future<List<PlayerModel>> getRosterPlayers(String uid) async => roster;
@@ -30,7 +32,9 @@ class FakeLineupService implements LineupService {
       null;
 
   @override
-  Future<void> saveLineup(String uid, List<String> titolariIds, List<String> panchinaIds) async {}
+  Future<void> saveLineup(String uid, List<String> titolariIds, List<String> panchinaIds) async {
+    if (saveError != null) throw saveError!;
+  }
 }
 
 void main() {
@@ -67,7 +71,7 @@ void main() {
     await bloc.close();
   });
 
-  test('save di formazione valida => LineupSuccess', () async {
+  test('save valido: saving -> success con draft preservato, mai LineupLoading', () async {
     final bloc = LineupBloc(FakeLineupService(roster));
     bloc.add(const LoadLineup('u'));
     await bloc.stream.firstWhere((s) => s is LineupActive);
@@ -77,9 +81,62 @@ void main() {
     for (final pl in panchina) {
       bloc.add(MovePlayerToPanchina(pl));
     }
+
+    // Collettore e attesa sottoscritti PRIMA dell'add: il fake completa in
+    // microtask e le emissioni andrebbero perse.
+    final states = <LineupState>[];
+    final sub = bloc.stream.listen(states.add);
+    final done = bloc.stream.firstWhere(
+        (s) => s is LineupActive && s.saveStatus == LineupSaveStatus.success);
     bloc.add(const SaveLineup('u'));
-    final s = await bloc.stream.firstWhere((s) => s is LineupSuccess || s is LineupError);
-    expect(s, isA<LineupSuccess>());
+    final finale = await done as LineupActive;
+    await sub.cancel();
+
+    // Regressione del bug: niente spinner full-body, niente schermata errore.
+    expect(states.whereType<LineupLoading>(), isEmpty);
+    expect(states.whereType<LineupError>(), isEmpty);
+    // Fase intermedia "saving" visibile con i dati intatti.
+    expect(
+        states.any((s) =>
+            s is LineupActive &&
+            s.saveStatus == LineupSaveStatus.saving &&
+            s.draft.titolari.length == 11 &&
+            s.draft.panchina.length == 5),
+        isTrue);
+    // Stato finale: success con draft intatto (ordine panchina incluso).
+    expect(finale.draft.titolari, titolari);
+    expect(finale.draft.panchina, panchina);
+    expect(finale.errorMessage, isNull);
+    await bloc.close();
+  });
+
+  test('save fallito: errorMessage su LineupActive e draft preservato', () async {
+    final bloc =
+        LineupBloc(FakeLineupService(roster, saveError: Exception('boom')));
+    bloc.add(const LoadLineup('u'));
+    await bloc.stream.firstWhere((s) => s is LineupActive);
+    for (final pl in titolari) {
+      bloc.add(MovePlayerToTitolari(pl));
+    }
+    for (final pl in panchina) {
+      bloc.add(MovePlayerToPanchina(pl));
+    }
+
+    final states = <LineupState>[];
+    final sub = bloc.stream.listen(states.add);
+    final done = bloc.stream
+        .firstWhere((s) => s is LineupActive && s.errorMessage != null);
+    bloc.add(const SaveLineup('u'));
+    final s = await done as LineupActive;
+    await sub.cancel();
+
+    // Il draft non salvato NON va perso in una schermata errore full-screen.
+    expect(states.whereType<LineupError>(), isEmpty);
+    expect(states.whereType<LineupLoading>(), isEmpty);
+    expect(s.errorMessage, contains('boom'));
+    expect(s.saveStatus, LineupSaveStatus.idle); // bottone riattivo per il retry
+    expect(s.draft.titolari, titolari);
+    expect(s.draft.panchina, panchina);
     await bloc.close();
   });
 

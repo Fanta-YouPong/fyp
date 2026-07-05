@@ -80,7 +80,8 @@ class _TeamPageViewState extends State<_TeamPageView>
               ..showSnackBar(SnackBar(
                   content: Text(state.errorMessage!),
                   backgroundColor: AppColors.rubberRed));
-          } else if (state is LineupSuccess) {
+          } else if (state is LineupActive &&
+              state.saveStatus == LineupSaveStatus.success) {
             ScaffoldMessenger.of(context)
               ..hideCurrentSnackBar()
               ..showSnackBar(const SnackBar(
@@ -89,7 +90,9 @@ class _TeamPageViewState extends State<_TeamPageView>
           }
         },
         builder: (context, state) {
-          if (state is LineupLoading || state is LineupSuccess) {
+          // Spinner full-body SOLO per il caricamento iniziale: durante il
+          // salvataggio la squadra resta visibile (spinner inline nel bottone).
+          if (state is LineupLoading) {
             return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
           }
           if (state is LineupError) {
@@ -142,7 +145,7 @@ class _TeamPageViewState extends State<_TeamPageView>
                     ],
                   ),
                 ),
-                _buildSaveButton(context, draft),
+                _buildSaveButton(context, state),
               ],
             );
           }
@@ -256,21 +259,35 @@ class _TeamPageViewState extends State<_TeamPageView>
     );
   }
 
-  Widget _buildSaveButton(BuildContext context, LineupDraft draft) {
+  Widget _buildSaveButton(BuildContext context, LineupActive state) {
+    final draft = state.draft;
+    final isSaving = state.saveStatus == LineupSaveStatus.saving;
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: ElevatedButton(
-        onPressed: draft.isLineupValid
+        onPressed: (draft.isLineupValid && !isSaving)
             ? () => context.read<LineupBloc>().add(SaveLineup(widget.uid))
             : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.electricBlue,
-          disabledBackgroundColor: Colors.grey.shade300,
+          // Durante il salvataggio resta blu: rende visibile lo spinner
+          // bianco e distingue "sta salvando" da "formazione non valida".
+          disabledBackgroundColor:
+              isSaving ? AppColors.electricBlue : Colors.grey.shade300,
           minimumSize: const Size(double.infinity, 56),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
-        child: const Text('SALVA FORMAZIONE',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+        child: isSaving
+            ? const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(
+                    color: Colors.white, strokeWidth: 2))
+            : const Text('SALVA FORMAZIONE',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16)),
       ),
     );
   }

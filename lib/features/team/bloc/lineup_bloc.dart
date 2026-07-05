@@ -109,17 +109,35 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
       return;
     }
 
-    emit(const LineupLoading());
+    // Il body resta interattivo: niente LineupLoading (era la causa dello
+    // spinner permanente), il bottone Salva mostra lo spinner inline.
+    emit(LineupActive(draft: draft, saveStatus: LineupSaveStatus.saving));
     try {
       await _lineupService.saveLineup(
         event.uid,
         draft.titolari.map((p) => p.id).toList(),
         draft.panchina.map((p) => p.id).toList(),
       );
-      emit(const LineupSuccess());
+      // Dopo l'await si riemette il draft CORRENTE: gli handler di
+      // spostamento girano su pipeline separate e possono averlo già
+      // modificato durante la chiamata.
+      emit(LineupActive(
+          draft: _draftCorrenteO(draft), saveStatus: LineupSaveStatus.success));
     } catch (e) {
-      emit(LineupError(e.toString()));
+      // Errore di salvataggio: NON LineupError (butterebbe via il draft),
+      // stessa snackbar rossa degli errori di composizione. Il service
+      // rilancia Exception con messaggi già user-friendly.
+      emit(LineupActive(
+        draft: _draftCorrenteO(draft),
+        errorMessage: e.toString().replaceFirst('Exception: ', ''),
+      ));
     }
+  }
+
+  /// Draft dallo stato corrente se ancora attivo, altrimenti quello catturato.
+  LineupDraft _draftCorrenteO(LineupDraft fallback) {
+    final s = state;
+    return s is LineupActive ? s.draft : fallback;
   }
 
   /// Sposta [player] nel bucket [target], rimuovendolo dagli altri.

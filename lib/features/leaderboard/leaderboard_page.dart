@@ -10,8 +10,6 @@ import 'bloc/leaderboard_state.dart';
 import 'services/leaderboard_service.dart';
 import 'user_detail_sheet.dart';
 
-import '../../core/services/mock_data_service.dart';
-
 class LeaderboardPage extends StatelessWidget {
   const LeaderboardPage({super.key});
 
@@ -127,12 +125,6 @@ class _LeaderboardView extends StatelessWidget {
           }
           return const SizedBox.shrink();
         },
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () async {
-          await MockDataService.generateMockUsersAndLineups();
-        },
-        child: const Icon(Icons.add),
       ),
     );
   }

@@ -5,8 +5,17 @@ abstract class LeaderboardState {}
 class LeaderboardLoading extends LeaderboardState {}
 
 class LeaderboardLoaded extends LeaderboardState {
-  final List<UserModel> users;
-  LeaderboardLoaded(this.users);
+  final List<UserModel> topUsers;
+  final bool isCurrentUserInTop;
+  final UserModel? currentUserOutsideTop;
+  final int? currentUserRank;
+
+  LeaderboardLoaded({
+    required this.topUsers,
+    required this.isCurrentUserInTop,
+    this.currentUserOutsideTop,
+    this.currentUserRank,
+  });
 }
 
 class LeaderboardError extends LeaderboardState {

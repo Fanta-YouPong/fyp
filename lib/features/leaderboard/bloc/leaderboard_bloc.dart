@@ -13,13 +13,15 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
   Future<void> _onLoadLeaderboard(LoadLeaderboard event, Emitter<LeaderboardState> emit) async {
     emit(LeaderboardLoading());
     try {
-      // Sfruttiamo emit.forEach per mantenere una connessione real-time:
-      // Se il punteggio di un utente cambia nel db, la classifica si aggiorna da sola.
-      await emit.forEach(
-        _leaderboardService.getLeaderboard(),
-        onData: (users) => LeaderboardLoaded(users),
-        onError: (error, stackTrace) => LeaderboardError(error.toString()),
-      );
+      // Abbandoniamo lo stream (emit.forEach) a favore di un singolo fetch mirato
+      final result = await _leaderboardService.getLeaderboard(event.currentUserId);
+      
+      emit(LeaderboardLoaded(
+        topUsers: result.topUsers,
+        isCurrentUserInTop: result.isCurrentUserInTop,
+        currentUserOutsideTop: result.currentUserOutsideTop,
+        currentUserRank: result.currentUserRank,
+      ));
     } catch (e) {
       emit(LeaderboardError(e.toString()));
     }

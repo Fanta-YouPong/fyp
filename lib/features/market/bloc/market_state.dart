@@ -13,7 +13,7 @@ class MarketState extends Equatable {
   final bool isDirty;
   final bool isEditMode;
 
-  const MarketState({
+  MarketState({
     this.draft = const MarketDraft(),
     this.allPlayers = const [], // Inizializzazione
     this.currentCategoryIndex = 0,
@@ -23,28 +23,33 @@ class MarketState extends Equatable {
     this.isEditMode = false,
   });
 
-  // LOGICA F2: Calcola il budget matematicamente minimo per finire il mercato
-  int get minRequiredBudget {
-    int totalMin = 0;
-    
-    for (int cat = 1; cat <= 4; cat++) {
+  /// Budget matematicamente minimo per completare la rosa (LOGICA F2).
+  ///
+  /// `late final`: calcolato UNA sola volta per emissione di stato, al primo
+  /// accesso. Il vecchio getter rifaceva a ogni build uno scan annidato su
+  /// tutto il catalogo (con 1400 giocatori = jank visibile).
+  late final int minRequiredBudget = _computeMinRequiredBudget();
+
+  int _computeMinRequiredBudget() {
+    final draftedIds = draft.players.map((p) => p.id).toSet();
+
+    // Un solo passaggio sul catalogo: prezzi disponibili per categoria.
+    final pricesByCat = <int, List<int>>{1: [], 2: [], 3: [], 4: []};
+    for (final p in allPlayers) {
+      if (!draftedIds.contains(p.id)) {
+        pricesByCat[p.categoria]?.add(p.prezzo);
+      }
+    }
+
+    var totalMin = 0;
+    for (var cat = 1; cat <= 4; cat++) {
       final requiredCount = MarketDraft.categoryLimits[cat] ?? 0;
-      final currentCount = draft.getPlayersByCategory(cat).length;
-      final missing = requiredCount - currentCount;
-      
-      if (missing > 0) {
-        // Prende i giocatori di questa categoria non ancora acquistati
-        final availableInCat = allPlayers.where((p) => 
-          p.categoria == cat && !draft.players.any((dp) => dp.id == p.id)
-        ).toList();
-        
-        // Ordina dal più economico al più costoso
-        availableInCat.sort((a, b) => a.prezzo.compareTo(b.prezzo));
-        
-        // Somma il prezzo dei giocatori meno costosi necessari
-        for (int i = 0; i < missing && i < availableInCat.length; i++) {
-          totalMin += availableInCat[i].prezzo;
-        }
+      final missing = requiredCount - draft.getPlayersByCategory(cat).length;
+      if (missing <= 0) continue;
+
+      final prices = pricesByCat[cat]!..sort();
+      for (var i = 0; i < missing && i < prices.length; i++) {
+        totalMin += prices[i];
       }
     }
     return totalMin;

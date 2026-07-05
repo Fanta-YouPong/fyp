@@ -11,7 +11,7 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
   final AuthService authService;
 
   MarketBloc({required this.marketService, required this.authService}) 
-      : super(const MarketState(draft: MarketDraft(), currentCategoryIndex: 0)) {
+      : super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
     on<LoadMarketDraft>(_onLoadMarketDraft);
     on<AddPlayer>(_onAddPlayer);
     on<RemovePlayer>(_onRemovePlayer);

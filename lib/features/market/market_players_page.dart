@@ -19,13 +19,34 @@ class MarketPlayersPage extends StatefulWidget {
 
 class _MarketPlayersPageState extends State<MarketPlayersPage> {
   String _searchQuery = '';
-  String _selectedSesso = 'Tutti'; 
-  RangeValues? _selectedPriceRange; 
+  String _selectedSesso = 'Tutti';
+  RangeValues? _selectedPriceRange;
   bool _showFilters = false;
   PlayerSort _selectedSort = PlayerSort.prezzoDesc;
   final ScrollController _scrollController = ScrollController();
 
-  // FIX 2: Rimosso _playersStream e FirebaseFirestore. Non servono più.
+  // Cache del sottoinsieme di categoria (e min/max prezzo): il catalogo è
+  // grande (~1400) e ogni tasto di ricerca fa un rebuild — il .where per
+  // categoria va rifatto solo se cambiano catalogo o categoria.
+  List<PlayerModel>? _categoryPlayers;
+  List<PlayerModel>? _categorySource;
+  int? _categoryCached;
+  double _categoryMin = 0;
+  double _categoryMax = 0;
+
+  List<PlayerModel> _playersInCategory(List<PlayerModel> all, int categoria) {
+    if (!identical(all, _categorySource) || categoria != _categoryCached) {
+      _categorySource = all;
+      _categoryCached = categoria;
+      final list = all.where((p) => p.categoria == categoria).toList();
+      _categoryPlayers = list;
+      if (list.isNotEmpty) {
+        _categoryMin = list.map((p) => p.prezzo.toDouble()).reduce(min);
+        _categoryMax = list.map((p) => p.prezzo.toDouble()).reduce(max);
+      }
+    }
+    return _categoryPlayers!;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -104,16 +125,15 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                 child: Builder(
                   builder: (context) {
                     // FIX 2: Otteniamo i giocatori in memoria dal BLoC invece che da Firestore
-                    var allPlayersInCategory = state.allPlayers
-                        .where((p) => p.categoria == currentTargetCategory)
-                        .toList();
+                    final allPlayersInCategory =
+                        _playersInCategory(state.allPlayers, currentTargetCategory);
 
                     if (allPlayersInCategory.isEmpty) {
                       return const Center(child: Text('Nessun giocatore disponibile in questa categoria.'));
                     }
 
-                    double dataMin = allPlayersInCategory.map((p) => p.prezzo.toDouble()).reduce(min);
-                    double dataMax = allPlayersInCategory.map((p) => p.prezzo.toDouble()).reduce(max);
+                    double dataMin = _categoryMin;
+                    double dataMax = _categoryMax;
 
                     if (dataMin == dataMax) {
                       dataMin = (dataMin - 5).clamp(1.0, 999.0);

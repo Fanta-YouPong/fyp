@@ -8,6 +8,10 @@ import 'players_query.dart';
 class MarketService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
+  /// Timeout esplicito sulle callable: senza, un backend irraggiungibile
+  /// lascia la UI in attesa fino a ~70s (percepito come blocco infinito).
+  static const _callableTimeout = Duration(seconds: 20);
+
   // Salvataggio SERVER-AUTHORITATIVE: la callable valida budget/limiti e
   // scrive lei roster/budgetResiduo/rosterCompletato (le rules vietano la
   // scrittura diretta dal client). [uid] resta in firma per compatibilità:
@@ -16,12 +20,18 @@ class MarketService {
     final playerIds = draft.players.map((p) => p.id).toList();
     try {
       await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
-          .httpsCallable('saveRoster')
+          .httpsCallable(
+            'saveRoster',
+            options: HttpsCallableOptions(timeout: _callableTimeout),
+          )
           .call<Map<String, dynamic>>({
         'playerIds': playerIds,
         'confirm': isComplete,
       });
     } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'deadline-exceeded' || e.code == 'unavailable') {
+        throw Exception('Server non raggiungibile. Controlla la connessione e riprova.');
+      }
       // failed-precondition porta il motivo leggibile dal validatore server.
       throw Exception(e.message ?? 'Salvataggio della rosa non riuscito. Riprova.');
     }
@@ -37,11 +47,26 @@ class MarketService {
     return fetchPlayersByIds(_firestore, rosterIds);
   }
 
+  // Cache di sessione del catalogo: il mercato lo richiede a ogni apertura ma
+  // il listino cambia di rado (import admin). Evita full-scan ripetuti
+  // (con ~1400 giocatori = tempo e letture Firestore sprecate).
+  static List<PlayerModel>? _catalogCache;
+  static DateTime? _catalogCacheAt;
+  static const _catalogTtl = Duration(minutes: 5);
+
   // Recupera tutti i giocatori attivi (catalogo completo necessario al mercato)
   Future<List<PlayerModel>> getAllActivePlayers() async {
+    final cachedAt = _catalogCacheAt;
+    if (_catalogCache != null && cachedAt != null &&
+        DateTime.now().difference(cachedAt) < _catalogTtl) {
+      return _catalogCache!;
+    }
     final playersSnap =
         await _firestore.collection('players').where('isActive', isEqualTo: true).get();
-    return playersSnap.docs.map((d) => PlayerModel.fromFirestore(d)).toList();
+    final players = playersSnap.docs.map((d) => PlayerModel.fromFirestore(d)).toList();
+    _catalogCache = players;
+    _catalogCacheAt = DateTime.now();
+    return players;
   }
 
   // STREAM PER STATO MERCATO

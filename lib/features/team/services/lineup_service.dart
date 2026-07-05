@@ -40,12 +40,20 @@ class LineupService {
   Future<void> saveLineup(String uid, List<String> titolariIds, List<String> panchinaIds) async {
     try {
       await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
-          .httpsCallable('saveLineup')
+          .httpsCallable(
+            'saveLineup',
+            // Timeout esplicito: un backend irraggiungibile deve fallire in
+            // fretta con un messaggio chiaro, non bloccare la UI ~70s.
+            options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
+          )
           .call<Map<String, dynamic>>({
         'titolariIds': titolariIds,
         'panchinaIds': panchinaIds,
       });
     } on FirebaseFunctionsException catch (e) {
+      if (e.code == 'deadline-exceeded' || e.code == 'unavailable') {
+        throw Exception('Server non raggiungibile. Controlla la connessione e riprova.');
+      }
       throw Exception(e.message ?? 'Salvataggio della formazione non riuscito. Riprova.');
     }
   }

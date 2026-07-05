@@ -53,7 +53,7 @@ class PlayerModel {
     final encodedName = Uri.encodeComponent(nome);
     
     String extraParams = sesso == 'F' ? '&facialHairProbability=0' : '&facialHairProbability=30';
-    final avatar = 'https://api.dicebear.com/9.x/avataaars/png?seed=$encodedName$extraParams&backgroundColor=1D4ED8';
+    final avatar = 'https://api.dicebear.com/9.x/avataaars/png?seed=$encodedName$extraParams&backgroundColor=1D4ED8&size=128';
 
     return PlayerModel(
       id: '', 

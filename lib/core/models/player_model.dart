@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../services/player_avatar.dart';
 
 class PlayerModel {
   final String id;
@@ -46,26 +47,22 @@ class PlayerModel {
     );
   }
 
-  // Costruttore CSV invariato...
   factory PlayerModel.fromCsvRow(Map<String, dynamic> csvData) {
     final nome = csvData['Nome'].toString();
     final sesso = csvData['Sesso'].toString().trim().toUpperCase();
-    final encodedName = Uri.encodeComponent(nome);
-    
-    String extraParams = sesso == 'F' ? '&facialHairProbability=0' : '&facialHairProbability=30';
-    final avatar = 'https://api.dicebear.com/9.x/avataaars/png?seed=$encodedName$extraParams&backgroundColor=1D4ED8&size=128';
+    final categoria = int.tryParse(csvData['Categoria'].toString()) ?? 1;
 
     return PlayerModel(
-      id: '', 
+      id: '',
       nome: nome,
-      categoria: int.tryParse(csvData['Categoria'].toString()) ?? 1,
+      categoria: categoria,
       rank: int.tryParse(csvData['Rank'].toString()) ?? 999,
       prezzo: int.tryParse(csvData['Prezzo'].toString()) ?? 1,
       punteggioMedio: double.tryParse(csvData['Punteggio medio'].toString()) ?? 0.0,
       sesso: sesso,
-      dataNascita: _parseCsvDate(csvData['Data di nascita'].toString().trim()), 
+      dataNascita: _parseCsvDate(csvData['Data di nascita'].toString().trim()),
       isActive: true,
-      avatarUrl: avatar,
+      avatarUrl: PlayerAvatar.urlFor(nome: nome, sesso: sesso, categoria: categoria),
     );
   }
 

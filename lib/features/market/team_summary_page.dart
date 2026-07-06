@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart'; // NUOVO IMPORT
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/score_colors.dart';
 import 'models/market_draft.dart';
 import '../../core/models/player_model.dart';
 import '../../core/services/market_service.dart'; // NUOVO IMPORT
@@ -126,10 +127,12 @@ class TeamSummaryPage extends StatelessWidget {
     return GridView.builder(
       // FIX: Aggiunto bottom: 100 per scavalcare FAB e NavBar inferiore
       padding: const EdgeInsets.only(top: 16, left: 16, right: 16, bottom: 100),
-      // Griglia densa a 3 colonne: card "normali", non chilometriche.
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 0.72,
+      // Griglia densa ad ALTEZZA FISSA: mainAxisExtent evita card
+      // "chilometriche" su schermi larghi (l'aspect ratio scala con la
+      // larghezza, l'extent no).
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 150,
+        mainAxisExtent: 152,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),
@@ -177,8 +180,9 @@ class TeamSummaryPage extends StatelessWidget {
   }
 
   Widget _buildRichCard(PlayerModel player) {
+    final pmColor = scoreColor(player.punteggioMedio);
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -188,15 +192,15 @@ class TeamSummaryPage extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircleAvatar(radius: 24, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
-          const SizedBox(height: 8),
+          CircleAvatar(radius: 22, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
+          const SizedBox(height: 6),
           // Spazio fisso per 2 righe, centrato
           SizedBox(
-            height: 32,
+            height: 30,
             child: Center(
               child: Text(
                 player.nome,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5, color: Colors.black87, height: 1.1),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87, height: 1.1),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
@@ -204,15 +208,30 @@ class TeamSummaryPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: AppColors.metallicGold.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-            child: Text('${player.prezzo} CR', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _badge('${player.prezzo} CR', Colors.orange),
+              const SizedBox(width: 6),
+              // Punteggio medio con la scala colori FYP.
+              _badge(player.punteggioMedio.toStringAsFixed(1), pmColor),
+            ],
           ),
-          const Spacer(),
+          const SizedBox(height: 6),
           Text('Sesso: ${player.sesso}', style: TextStyle(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w600)),
         ],
       ),
+    );
+  }
+
+  Widget _badge(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(8)),
+      child: Text(text,
+          style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
     );
   }
 }

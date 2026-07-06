@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "fyp-web-emulators",
+      "runtimeExecutable": "flutter",
+      "runtimeArgs": [
+        "run",
+        "-d",
+        "web-server",
+        "--web-port=4444",
+        "--dart-define=USE_FIREBASE_EMULATORS=true"
+      ],
+      "port": 4444
+    }
+  ]
+}

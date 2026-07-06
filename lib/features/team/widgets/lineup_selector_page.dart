@@ -134,13 +134,30 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     );
   }
 
+  /// Candidati del reparto corrente: TUTTA la rosa meno l'altro reparto,
+  /// in ordine FISSO (categoria → rank → nome). L'ordinamento non dipende
+  /// dallo stato di selezione: il toggle non causa alcun reflow visivo.
+  List<PlayerModel> _candidati(LineupDraft draft) {
+    final esclusi = (_isTitolari ? draft.panchina : draft.titolari)
+        .map((p) => p.id)
+        .toSet();
+    return draft.roster.where((p) => !esclusi.contains(p.id)).toList()
+      ..sort((a, b) {
+        final cat = a.categoria.compareTo(b.categoria);
+        if (cat != 0) return cat;
+        final rank = a.rank.compareTo(b.rank);
+        if (rank != 0) return rank;
+        return a.nome.compareTo(b.nome);
+      });
+  }
+
   Widget _buildRiserveList(BuildContext context, LineupDraft draft) {
-    final riserve = draft.riserve;
-    if (riserve.isEmpty) {
+    final candidati = _candidati(draft);
+    if (candidati.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Tutti i giocatori della rosa sono schierati.',
+          child: Text('Nessun giocatore disponibile.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.grey.shade500, fontSize: 15)),
         ),
@@ -150,14 +167,14 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       padding: const EdgeInsets.all(16),
       children: [
         for (var cat = 1; cat <= 4; cat++)
-          ..._buildCategorySection(context, draft, cat, riserve),
+          ..._buildCategorySection(context, draft, cat, candidati),
       ],
     );
   }
 
   List<Widget> _buildCategorySection(BuildContext context, LineupDraft draft,
-      int cat, List<PlayerModel> riserve) {
-    final players = riserve.where((p) => p.categoria == cat).toList();
+      int cat, List<PlayerModel> candidati) {
+    final players = candidati.where((p) => p.categoria == cat).toList();
     if (players.isEmpty) return const [];
     return [
       Padding(
@@ -168,37 +185,53 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
                 fontWeight: FontWeight.w900,
                 fontSize: 13)),
       ),
-      for (final player in players) _buildSelectableRow(context, draft, player),
+      for (final player in players) _buildToggleRow(context, draft, player),
     ];
   }
 
-  Widget _buildSelectableRow(
+  /// Riga a toggle, tollerante ai misclick: il giocatore selezionato resta
+  /// al suo posto evidenziato in verde; un secondo tap lo deseleziona.
+  /// A slot pieni si disabilitano SOLO i non selezionati.
+  Widget _buildToggleRow(
       BuildContext context, LineupDraft draft, PlayerModel player) {
-    final bool addable = _isTitolari
+    final bucket = _isTitolari ? draft.titolari : draft.panchina;
+    final selezionato = bucket.any((p) => p.id == player.id);
+    final bool aggiungibile = _isTitolari
         ? (player.categoria <= 2
             ? draft.slotLiberiCat12 > 0
             : draft.slotLiberiCat34 > 0)
         : !draft.isPanchinaCompleta;
+    final abilitato = selezionato || aggiungibile;
+
+    void toggle() {
+      final bloc = context.read<LineupBloc>();
+      if (selezionato) {
+        bloc.add(MovePlayerToRiserve(player));
+      } else {
+        bloc.add(_isTitolari
+            ? MovePlayerToTitolari(player)
+            : MovePlayerToPanchina(player));
+      }
+    }
+
     return Opacity(
-      opacity: addable ? 1.0 : 0.4,
+      opacity: abilitato ? 1.0 : 0.4,
       child: PlayerRow(
         player: player,
+        selected: selezionato,
+        onTap: abilitato ? toggle : null,
         actions: [
-          addable
-              ? IconButton(
-                  icon: const Icon(Icons.add_circle_rounded,
-                      color: AppColors.electricBlue, size: 28),
-                  tooltip: _isTitolari
-                      ? 'Aggiungi ai titolari'
-                      : 'Aggiungi alla panchina',
-                  onPressed: () => context.read<LineupBloc>().add(_isTitolari
-                      ? MovePlayerToTitolari(player)
-                      : MovePlayerToPanchina(player)),
-                )
-              : const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Icon(Icons.block_rounded,
-                      color: AppColors.rubberRed, size: 24)),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: selezionato
+                ? const Icon(Icons.check_circle_rounded,
+                    color: Colors.green, size: 26)
+                : (aggiungibile
+                    ? const Icon(Icons.add_circle_outline_rounded,
+                        color: AppColors.electricBlue, size: 26)
+                    : const Icon(Icons.block_rounded,
+                        color: AppColors.rubberRed, size: 24)),
+          ),
         ],
       ),
     );

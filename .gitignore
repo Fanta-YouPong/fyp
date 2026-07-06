@@ -49,4 +49,4 @@ key.properties
 *.jks
 *.keystore
 
-errori.txt
+errori.txtandroid/build/**

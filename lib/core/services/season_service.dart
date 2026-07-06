@@ -7,7 +7,8 @@ class SeasonService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   /// Stream del calendario ordinato per data d'inizio. I documenti senza
-  /// dataInizio non partecipano (orderBy li esclude).
+  /// dataInizio non partecipano (orderBy li esclude; la logica pura di
+  /// schieramento_window li ignorerebbe comunque).
   Stream<List<FantagiornataModel>> get giornateStream => _firestore
       .collection('fantagiornate')
       .orderBy('dataInizio')

@@ -33,6 +33,26 @@ class LineupService {
     );
   }
 
+  /// Stream della formazione salvata (null se non esiste ancora): alimenta
+  /// il banner in home e si aggiorna da solo dopo il salvataggio via callable.
+  Stream<({List<String> titolari, List<String> panchina})?> savedLineupStream(
+      String uid) {
+    return _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('lineups')
+        .doc('current')
+        .snapshots()
+        .map((doc) {
+      if (!doc.exists) return null;
+      final data = doc.data()!;
+      return (
+        titolari: List<String>.from(data['titolari'] ?? const []),
+        panchina: List<String>.from(data['panchina'] ?? const []),
+      );
+    });
+  }
+
   // Salvataggio SERVER-AUTHORITATIVE: la callable valida la composizione
   // (11=5+6, panchina 5, tutti in rosa) e scrive lei lineups/current (le
   // rules vietano la scrittura diretta dal client). [uid] resta in firma per

@@ -1,0 +1,51 @@
+{
+  "planPath": "docs/superpowers/plans/2026-07-06-home-real-data-calendario.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Task 0: Documento calendario JSON (template)",
+      "status": "completed",
+      "description": "Array JSON docs/data/fantagiornate.json con 2 giornate esempio + README di formato. Verify: python json.load.\n\n```json:metadata\n{\"files\": [\"docs/data/fantagiornate.json\", \"docs/data/fantagiornate.README.md\"], \"verifyCommand\": \"python -c \\\"import json; json.load(open('docs/data/fantagiornate.json'))\\\"\", \"acceptanceCriteria\": [\"Array JSON valido >=2 entry\", \"Campi numero/tipo/stato/dataInizio/dataFine/deadline\", \"ISO 8601 con offset\", \"README formato\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 1: SeasonService + funzione pura prossimaGiornata",
+      "status": "completed",
+      "description": "SeasonService.giornateStream (legge fantagiornate ordinata dataInizio) + funzione pura prossimaGiornata(list, now) con test TDD. Verify: flutter test test/core/season_logic_test.dart.\n\n```json:metadata\n{\"files\": [\"lib/core/services/season_service.dart\", \"test/core/season_logic_test.dart\"], \"verifyCommand\": \"flutter test test/core/season_logic_test.dart\", \"acceptanceCriteria\": [\"giornateStream ordinata dataInizio\", \"aperta prioritaria, poi programmata futura più vicina, else null\", \"fallback deadline->dataInizio\", \"test verdi\"]}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 2: Utility formato countdown e scadenza italiana",
+      "status": "completed",
+      "description": "date_format_it.dart: formatCountdown (Xg Yh Zm, negativo->zero) e formatScadenzaIt (<Giorno>, ore HH:mm) con test TDD. Verify: flutter test test/core/date_format_it_test.dart.\n\n```json:metadata\n{\"files\": [\"lib/core/utils/date_format_it.dart\", \"test/core/date_format_it_test.dart\"], \"verifyCommand\": \"flutter test test/core/date_format_it_test.dart\", \"acceptanceCriteria\": [\"formatCountdown Xg Yh Zm negativo->zero\", \"formatScadenzaIt giorno italiano HH:mm\", \"test verdi\"]}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 3: LeaderboardService.getUserRank",
+      "status": "completed",
+      "description": "Metodo getUserRank(double) = count(role==user, punteggioTotale > punteggio)+1, riusa pattern count(). Verify: flutter analyze del file.\n\n```json:metadata\n{\"files\": [\"lib/features/leaderboard/services/leaderboard_service.dart\"], \"verifyCommand\": \"flutter analyze lib/features/leaderboard/services/leaderboard_service.dart\", \"acceptanceCriteria\": [\"getUserRank(double)=count+1\", \"riusa count()\", \"analyze pulito\"]}\n```"
+    },
+    {
+      "id": 5,
+      "subject": "Task 4: Card giornata con timer reale (NextMatchdayCard)",
+      "status": "completed",
+      "blockedBy": [2, 3],
+      "description": "NextMatchdayCard (Timer.periodic al minuto, StreamBuilder giornateStream, countdown verso deadline, empty state Calendario in arrivo, SCHIERA abilitato se isSchierabile); home usa NextMatchdayCard e rimuove _buildActionCard. Verify: flutter analyze lib/features/home/.\n\n```json:metadata\n{\"files\": [\"lib/features/home/widgets/next_matchday_card.dart\", \"lib/features/home/home_dashboard.dart\"], \"verifyCommand\": \"flutter analyze lib/features/home/\", \"acceptanceCriteria\": [\"consuma giornateStream+prossimaGiornata\", \"titolo Nª Giornata + countdown live\", \"empty state Calendario in arrivo\", \"SCHIERA solo se isSchierabile\", \"nessun mock\"]}\n```"
+    },
+    {
+      "id": 6,
+      "subject": "Task 5: Rimozione mock residui (rank, ultima giornata, top player)",
+      "status": "completed",
+      "blockedBy": [4, 5],
+      "description": "RankInfoCard (getUserRank), LastMatchdayCard (users/{uid}/scores, shrink se vuoto), TopPlayersSlider (rosa reale, badge SV grigio); home li usa e rimuove i metodi mock. Verify: flutter analyze + grep anti-mock vuoto.\n\n```json:metadata\n{\"files\": [\"lib/features/home/widgets/rank_info_card.dart\", \"lib/features/home/widgets/last_matchday_card.dart\", \"lib/features/home/widgets/top_players_slider.dart\", \"lib/features/home/home_dashboard.dart\"], \"verifyCommand\": \"flutter analyze lib/features/home/\", \"acceptanceCriteria\": [\"rank reale via getUserRank\", \"Ultima Giornata reale, nascosta se assente\", \"Top Player rosa reale badge SV\", \"grep anti-mock vuoto\"]}\n```"
+    },
+    {
+      "id": 7,
+      "subject": "Task 6: Verifica finale end-to-end",
+      "status": "completed",
+      "blockedBy": [5, 6],
+      "description": "flutter analyze + flutter test verdi; grep anti-mock su lib/features/home/; prova manuale emulatore con Gabriele.\n\n```json:metadata\n{\"files\": [], \"verifyCommand\": \"flutter analyze && flutter test\", \"acceptanceCriteria\": [\"analyze pulito\", \"test verde\", \"grep anti-mock vuoto\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-07-06T00:00:00Z"
+}

@@ -1,0 +1,25 @@
+{
+  "planPath": "docs/superpowers/plans/2026-07-05-leaderboard-detail-modal.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Task 1: Colori semantici dei voti in AppColors (con test)",
+      "status": "completed",
+      "description": "**Goal:** Aggiungere ad AppColors le costanti colore per le fasce di voto e la funzione pura voteColorFor(double?), con unit test sui casi limite.\n\n**Files:**\n- Modify: lib/core/theme/app_colors.dart\n- Test: test/vote_color_test.dart (Create)\n\n**Acceptance Criteria:**\n- Costanti voteRed/voteOrange/voteYellow/voteGreen/voteDarkGreen/voteGrey in AppColors\n- voteColorFor: null->grigio, <=4->rosso, (4,6)->arancione, [6,8)->giallo, [8,10)->verde, >=10->verde scuro\n- Test dei confini 4.0/6.0/8.0/10.0 e SV passano\n\n**Verify:** flutter test test/vote_color_test.dart\n\n```json:metadata\n{\"files\": [\"lib/core/theme/app_colors.dart\", \"test/vote_color_test.dart\"], \"verifyCommand\": \"flutter test test/vote_color_test.dart\", \"acceptanceCriteria\": [\"Costanti vote* presenti in AppColors\", \"voteColorFor mappa tutte le fasce e SV\", \"Test dei confini passano\"]}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 2: Bottom sheet dettaglio squadra al posto della pagina",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** Creare user_detail_sheet.dart (bottom sheet draggabile, badge voto dominante, prezzo de-enfatizzato), collegarla al tap sulla card della classifica ed eliminare user_detail_page.dart.\n\n**Files:**\n- Create: lib/features/leaderboard/user_detail_sheet.dart\n- Modify: lib/features/leaderboard/leaderboard_page.dart (import riga 11, onTap riga 176)\n- Delete: lib/features/leaderboard/user_detail_page.dart\n\n**Acceptance Criteria:**\n- Tap su card classifica apre bottom sheet draggabile (75%->95%) con drag handle e angoli 24\n- Header: teamName, Mister, punteggio (nessuna query extra)\n- Badge voto pill dominante (sfondo alpha 0.12, bordo tinto, bold 18) via AppColors.voteColorFor; SV quando punteggioMedio==0\n- Prezzo de-enfatizzato nella riga metadati grigia fontSize 12\n- Stati Loading/Error/vuoto gestiti; bloc e service invariati\n\n**Verify:** flutter analyze && flutter test\n\n```json:metadata\n{\"files\": [\"lib/features/leaderboard/user_detail_sheet.dart\", \"lib/features/leaderboard/leaderboard_page.dart\", \"lib/features/leaderboard/user_detail_page.dart\"], \"verifyCommand\": \"flutter analyze && flutter test\", \"acceptanceCriteria\": [\"Bottom sheet sostituisce la pagina\", \"Badge voto dominante con fasce colore e SV\", \"Prezzo de-enfatizzato\", \"user_detail_page.dart eliminato\"]}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 3: Rimozione della funzionalità di generazione mock",
+      "status": "completed",
+      "description": "**Goal:** Eliminare ogni traccia della feature che genera i 55 utenti mock (FAB, import, servizio), lasciando intatti i dati mock su Firestore e i mock inline di visualizzazione.\n\n**Files:**\n- Modify: lib/features/leaderboard/leaderboard_page.dart (import riga 13, FAB righe 131-136)\n- Delete: lib/core/services/mock_data_service.dart\n\n**Acceptance Criteria:**\n- FAB rimosso dalla Classifica\n- mock_data_service.dart eliminato\n- Zero riferimenti residui (grep MockDataService|generateMockUsers|mock_data_service in lib/ e test/)\n- Mock inline di home_dashboard e last_matchday_page intatti\n\n**Verify:** flutter analyze + grep senza risultati\n\n```json:metadata\n{\"files\": [\"lib/features/leaderboard/leaderboard_page.dart\", \"lib/core/services/mock_data_service.dart\"], \"verifyCommand\": \"flutter analyze\", \"acceptanceCriteria\": [\"FAB rimosso\", \"mock_data_service.dart eliminato\", \"Zero riferimenti residui\", \"Mock inline intatti\"]}\n```"
+    }
+  ],
+  "lastUpdated": "2026-07-05T12:00:00Z"
+}

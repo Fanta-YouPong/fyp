@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/models/user_model.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/constants/fyp_rules.dart';
 import '../../core/models/player_model.dart';
@@ -215,20 +217,10 @@ class _TeamPageViewState extends State<_TeamPageView>
     if (state is LineupActive) {
       final draft = state.draft;
       if (draft.roster.isEmpty) {
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.warning_amber_rounded,
-                  size: 60, color: Colors.orangeAccent),
-              const SizedBox(height: 16),
-              Text('Roster vuoto.\nVai al Mercato per acquistare i giocatori.',
-                  textAlign: TextAlign.center,
-                  style:
-                      TextStyle(color: Colors.grey.shade600, fontSize: 16)),
-            ],
-          ),
-        );
+        // La pagina vive nella shell a tab e il bloc carica una volta sola:
+        // se il mercato viene completato DOPO il primo caricamento, questo
+        // stato sarebbe stantio per sempre. La vista si auto-ripara.
+        return _RosterVuotoView(uid: widget.uid);
       }
       return switch (mode) {
         _TeamViewMode.riepilogo => LineupSummaryView(
@@ -608,5 +600,81 @@ class _TeamPageViewState extends State<_TeamPageView>
 
   Widget _actionButton(IconData icon, Color color, String tooltip, VoidCallback onTap) {
     return IconButton(icon: Icon(icon, color: color), tooltip: tooltip, onPressed: onTap);
+  }
+}
+
+/// Vista "roster vuoto" AUTO-RIPARANTE: ascolta il profilo utente e, appena
+/// la rosa compare (mercato completato mentre questa pagina era già montata
+/// nella shell), fa ripartire LoadLineup da sola. Con rosa davvero vuota
+/// offre la scorciatoia per il Mercato.
+class _RosterVuotoView extends StatefulWidget {
+  final String uid;
+  const _RosterVuotoView({required this.uid});
+
+  @override
+  State<_RosterVuotoView> createState() => _RosterVuotoViewState();
+}
+
+class _RosterVuotoViewState extends State<_RosterVuotoView> {
+  late final Stream<UserModel?> _userStream;
+  bool _didInitDeps = false;
+  bool _reloadInviato = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Stream creato una sola volta (pattern anti-risottoscrizione della home).
+    if (!_didInitDeps) {
+      _userStream = AuthServiceScope.of(context).getUserProfile();
+      _didInitDeps = true;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<UserModel?>(
+      stream: _userStream,
+      builder: (context, snap) {
+        final roster = snap.data?.roster ?? const <String>[];
+        if (roster.isNotEmpty && !_reloadInviato) {
+          _reloadInviato = true;
+          // Fuori dal build: il dispatch fa transitare il bloc su Loading.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              context.read<LineupBloc>().add(LoadLineup(widget.uid));
+            }
+          });
+        }
+        if (roster.isNotEmpty) {
+          return const Center(
+              child:
+                  CircularProgressIndicator(color: AppColors.electricBlue));
+        }
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.warning_amber_rounded,
+                  size: 60, color: Colors.orangeAccent),
+              const SizedBox(height: 16),
+              Text('Roster vuoto.\nVai al Mercato per acquistare i giocatori.',
+                  textAlign: TextAlign.center,
+                  style:
+                      TextStyle(color: Colors.grey.shade600, fontSize: 16)),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => context.go('/market'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.electricBlue,
+                  foregroundColor: Colors.white,
+                ),
+                child: const Text('VAI AL MERCATO',
+                    style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

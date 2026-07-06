@@ -3,8 +3,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/models/user_model.dart';
-import 'last_matchday_page.dart';
 import 'widgets/next_matchday_card.dart';
+import 'widgets/rank_info_card.dart';
+import 'widgets/last_matchday_card.dart';
+import 'widgets/top_players_slider.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
@@ -98,7 +100,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
                   Row(
                     children: [
-                      Expanded(child: _buildInfoCard('Posizione', '12°', Icons.leaderboard_rounded, AppColors.electricBlue, onTap: () => context.go('/leaderboard'))),
+                      Expanded(child: RankInfoCard(punteggio: user.punteggioTotale)),
                       const SizedBox(width: 16),
                       Expanded(child: _buildInfoCard('Punteggio', '${user.punteggioTotale} PT', Icons.star_rounded, AppColors.metallicGold)),
                     ],
@@ -108,12 +110,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   const NextMatchdayCard(),
                   const SizedBox(height: 24),
 
-                  _buildLastMatchdayCard(context),
-                  const SizedBox(height: 24),
+                  LastMatchdayCard(uid: user.id),
 
                   const Text('I tuoi Top Player', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
                   const SizedBox(height: 12),
-                  _buildTopPlayersSlider(),
+                  TopPlayersSlider(uid: user.id),
                   const SizedBox(height: 24),
                 ],
               ),
@@ -213,91 +214,4 @@ class _HomeDashboardState extends State<HomeDashboard> {
     );
   }
 
-  Widget _buildLastMatchdayCard(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        // Push sul root navigator: pagina a schermo intero sopra la bottom nav.
-        Navigator.of(context, rootNavigator: true)
-            .push(MaterialPageRoute(builder: (_) => const LastMatchdayPage()));
-      },
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: Colors.green.shade50, shape: BoxShape.circle),
-              child: Icon(Icons.trending_up_rounded, color: Colors.green.shade600, size: 28),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Ultima Giornata', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black87)),
-                  Text('Nessun malus registrato', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-                ],
-              ),
-            ),
-            Text('+ 75.5', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: Colors.green.shade600)),
-            const SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTopPlayersSlider() {
-    final mockPlayers = [
-      {'name': 'Mutti L.', 'cat': '1ª Cat', 'score': '8.5'},
-      {'name': 'Bobocica', 'cat': '1ª Cat', 'score': '7.0'},
-      {'name': 'Puppo A.', 'cat': '2ª Cat', 'score': '6.5'},
-    ];
-
-    return SizedBox(
-      height: 140,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        itemCount: mockPlayers.length,
-        itemBuilder: (context, index) {
-          final p = mockPlayers[index];
-          return Container(
-            width: 110,
-            margin: const EdgeInsets.only(right: 12),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                CircleAvatar(
-                  radius: 24,
-                  backgroundColor: AppColors.electricBlue.withValues(alpha:0.1),
-                  child: const Icon(Icons.person, color: AppColors.electricBlue),
-                ),
-                const SizedBox(height: 8),
-                Text(p['name']!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black87), overflow: TextOverflow.ellipsis),
-                Text(p['cat']!, style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(color: AppColors.metallicGold.withValues(alpha:0.2), borderRadius: BorderRadius.circular(8)),
-                  child: Text('${p['score']} pt', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 12)),
-                )
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
 }

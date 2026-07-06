@@ -9,9 +9,19 @@ void main() {
     const giallo = Color(0xFFF9A825);
     const verde = Color(0xFF43A047);
     const verdeScuro = Color(0xFF1B5E20);
+    const grigio = Color(0xFF757575);
+
+    test('0 = mai giocato: grigio, distinto dal punteggio basso', () {
+      expect(scoreColor(0), grigio);
+    });
+
+    test('negativo: sempre rosso (non grigio)', () {
+      expect(scoreColor(-0.5), rosso);
+      expect(scoreColor(-10), rosso);
+    });
 
     test('<= 4 rosso', () {
-      expect(scoreColor(0), rosso);
+      expect(scoreColor(0.1), rosso);
       expect(scoreColor(3.9), rosso);
       expect(scoreColor(4), rosso);
     });

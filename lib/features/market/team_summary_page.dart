@@ -132,7 +132,7 @@ class TeamSummaryPage extends StatelessWidget {
       // larghezza, l'extent no).
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 150,
-        mainAxisExtent: 152,
+        mainAxisExtent: 160,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),

@@ -105,7 +105,7 @@ class _LeaderboardView extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         boxShadow: [
-                          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -4))
+                          BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, -4))
                         ],
                       ),
                       padding: const EdgeInsets.only(top: 16.0, left: 16.0, right: 16.0, bottom: 24.0),
@@ -169,14 +169,14 @@ class _UserLeaderboardCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: shouldHighlight ? AppColors.electricBlue.withOpacity(0.05) : Colors.white,
+            color: shouldHighlight ? AppColors.electricBlue.withValues(alpha: 0.05) : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: position <= 3 || shouldHighlight ? positionColor.withOpacity(0.5) : Colors.grey.shade200, 
+              color: position <= 3 || shouldHighlight ? positionColor.withValues(alpha: 0.5) : Colors.grey.shade200, 
               width: position <= 3 || shouldHighlight ? 2 : 1
             ),
             boxShadow: [
-              if (!isSticky) BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 6, offset: const Offset(0, 3))
+              if (!isSticky) BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 6, offset: const Offset(0, 3))
             ],
           ),
           child: Row(
@@ -186,7 +186,7 @@ class _UserLeaderboardCard extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle, 
-                  color: positionColor.withOpacity(0.1), 
+                  color: positionColor.withValues(alpha: 0.1), 
                   border: Border.all(color: positionColor, width: 2)
                 ),
                 child: Text('$positionº', style: TextStyle(

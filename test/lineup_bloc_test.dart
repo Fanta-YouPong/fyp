@@ -32,6 +32,10 @@ class FakeLineupService implements LineupService {
       null;
 
   @override
+  Stream<({List<String> titolari, List<String> panchina})?> savedLineupStream(String uid) =>
+      const Stream.empty();
+
+  @override
   Future<void> saveLineup(String uid, List<String> titolariIds, List<String> panchinaIds) async {
     if (saveError != null) throw saveError!;
   }

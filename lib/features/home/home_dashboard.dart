@@ -4,6 +4,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/models/user_model.dart';
 import 'last_matchday_page.dart';
+import 'widgets/next_matchday_card.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
@@ -104,7 +105,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   ),
                   const SizedBox(height: 24),
 
-                  _buildActionCard(context),
+                  const NextMatchdayCard(),
                   const SizedBox(height: 24),
 
                   _buildLastMatchdayCard(context),
@@ -208,59 +209,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
             Text(title, style: TextStyle(fontSize: 14, color: Colors.grey.shade600)),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildActionCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.electricBlue, AppColors.electricBlue.withValues(alpha:0.8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: AppColors.electricBlue.withValues(alpha:0.3), blurRadius: 12, offset: const Offset(0, 6))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('1ª Giornata', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                child: const Row(
-                  children: [
-                    Icon(Icons.timer_rounded, color: Colors.white, size: 16),
-                    SizedBox(width: 4),
-                    Text('2g 14h 30m', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text('Scadenza: Sabato, ore 15:00', style: TextStyle(color: Colors.white70, fontSize: 14)),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => context.go('/team'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.electricBlue,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('SCHIERA FORMAZIONE', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            ),
-          ),
-        ],
       ),
     );
   }

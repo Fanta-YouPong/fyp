@@ -41,6 +41,21 @@ class LineupDraft extends Equatable {
   int get titolariCat34 =>
       titolari.where((p) => p.categoria == 3 || p.categoria == 4).length;
 
+  // --- Getter di completamento (selettore/CTA/dialog del flusso guidato) ---
+
+  /// Slot titolari ancora liberi per la 1ª/2ª categoria (mai negativo:
+  /// la guardia del bloc limita solo il totale, non la categoria).
+  int get slotLiberiCat12 =>
+      (FypRules.titolariCat12 - titolariCat12).clamp(0, FypRules.titolariCat12);
+
+  /// Slot titolari ancora liberi per la 3ª/4ª categoria (mai negativo).
+  int get slotLiberiCat34 =>
+      (FypRules.titolariCat34 - titolariCat34).clamp(0, FypRules.titolariCat34);
+
+  bool get isTitolariCompleti => titolari.length == FypRules.totalTitolari;
+
+  bool get isPanchinaCompleta => panchina.length == FypRules.maxPanchina;
+
   /// Validazione conforme al regolamento:
   /// 11 titolari (5 di 1ª/2ª + 6 di 3ª/4ª) e panchina completa.
   bool get isLineupValid {

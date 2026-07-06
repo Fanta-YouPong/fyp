@@ -63,6 +63,35 @@ void main() {
       expect(d.isLineupValid, isFalse);
     });
 
+    test('getter di completamento: slot liberi e flag', () {
+      final vuoto = LineupDraft(roster: roster);
+      expect(vuoto.slotLiberiCat12, 5);
+      expect(vuoto.slotLiberiCat34, 6);
+      expect(vuoto.isTitolariCompleti, isFalse);
+      expect(vuoto.isPanchinaCompleta, isFalse);
+
+      final completo = LineupDraft(
+          roster: roster, titolari: titolariValidi, panchina: panchinaValida);
+      expect(completo.slotLiberiCat12, 0);
+      expect(completo.slotLiberiCat34, 0);
+      expect(completo.isTitolariCompleti, isTrue);
+      expect(completo.isPanchinaCompleta, isTrue);
+    });
+
+    test('slot liberi parziali coerenti coi conteggi', () {
+      final tit = [...cat1, ...cat3.take(2)]; // 3 di 1ª/2ª + 2 di 3ª/4ª
+      final d = LineupDraft(roster: roster, titolari: tit);
+      expect(d.slotLiberiCat12, 2);
+      expect(d.slotLiberiCat34, 4);
+    });
+
+    test('slot liberi mai negativi oltre il limite di categoria', () {
+      // 6 di 1ª/2ª è possibile: la guardia del bloc limita solo il totale.
+      final tit = [...cat1, ...cat2.take(3)];
+      final d = LineupDraft(roster: roster, titolari: tit);
+      expect(d.slotLiberiCat12, 0);
+    });
+
     test('riserve = rosa - titolari - panchina', () {
       final d = LineupDraft(roster: roster, titolari: titolariValidi, panchina: panchinaValida);
       expect(d.riserve.length, 25 - 11 - 5);

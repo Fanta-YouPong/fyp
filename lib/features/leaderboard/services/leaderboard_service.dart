@@ -80,4 +80,16 @@ class LeaderboardService {
       currentUserRank: rank,
     );
   }
+
+  /// Posizione assoluta dato un punteggio: quanti utenti 'user' hanno un
+  /// punteggio strettamente maggiore, +1. Query di aggregazione economica.
+  Future<int> getUserRank(double punteggio) async {
+    final countQuery = await _firestore
+        .collection('users')
+        .where('role', isEqualTo: 'user')
+        .where('punteggioTotale', isGreaterThan: punteggio)
+        .count()
+        .get();
+    return (countQuery.count ?? 0) + 1;
+  }
 }

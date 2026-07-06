@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/user_model.dart';
 import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/score_colors.dart';
 import '../team/services/lineup_service.dart';
 import 'bloc/user_detail_bloc.dart';
 import 'bloc/user_detail_event.dart';
@@ -245,7 +246,7 @@ class _VoteBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     // Copia locale per abilitare la type promotion del campo nullable.
     final voto = this.voto;
-    final color = AppColors.voteColorFor(voto);
+    final color = scoreColor(voto);
     final label = voto == null ? 'SV' : voto.toStringAsFixed(1);
 
     return Container(

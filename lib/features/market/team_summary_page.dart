@@ -180,7 +180,11 @@ class TeamSummaryPage extends StatelessWidget {
   }
 
   Widget _buildRichCard(PlayerModel player) {
-    final pmColor = scoreColor(player.punteggioMedio);
+    // 0 = mai sceso in campo ⇒ SV grigio (la convenzione della scala è
+    // null per il "senza voto"; lo 0 vero resta rosso per chi la chiama
+    // con voti reali).
+    final pmColor = scoreColor(
+        player.punteggioMedio == 0 ? null : player.punteggioMedio);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(

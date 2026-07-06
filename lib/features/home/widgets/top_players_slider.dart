@@ -53,7 +53,7 @@ class _TopPlayersSliderState extends State<TopPlayersSlider> {
   }
 
   Widget _playerCard(PlayerModel p) {
-    final grey = AppColors.voteColorFor(null); // SV = senza voto
+    const grey = AppColors.voteGrey; // SV = senza voto
     return Container(
       width: 110,
       margin: const EdgeInsets.only(right: 12),

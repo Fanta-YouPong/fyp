@@ -1,49 +1,46 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/theme/app_colors.dart';
 import 'package:fyp/core/theme/score_colors.dart';
 
 void main() {
-  group('scoreColor — fasce del punteggio medio', () {
-    const rosso = Color(0xFFD32F2F);
-    const arancione = Color(0xFFEF6C00);
-    const giallo = Color(0xFFF9A825);
-    const verde = Color(0xFF43A047);
-    const verdeScuro = Color(0xFF1B5E20);
-    const grigio = Color(0xFF757575);
-
-    test('0 = mai giocato: grigio, distinto dal punteggio basso', () {
-      expect(scoreColor(0), grigio);
+  group('scoreColor — scala unica dei punteggi', () {
+    test('null = SV/mai giocato → grigio', () {
+      expect(scoreColor(null), AppColors.voteGrey);
     });
 
-    test('negativo: sempre rosso (non grigio)', () {
-      expect(scoreColor(-0.5), rosso);
-      expect(scoreColor(-10), rosso);
+    test('0 vero → rosso (il mai-giocato è null, mappato dal chiamante)', () {
+      expect(scoreColor(0), AppColors.voteRed);
     });
 
-    test('<= 4 rosso', () {
-      expect(scoreColor(0.1), rosso);
-      expect(scoreColor(3.9), rosso);
-      expect(scoreColor(4), rosso);
+    test('negativo → rosso (mai grigio)', () {
+      expect(scoreColor(-0.5), AppColors.voteRed);
+      expect(scoreColor(-10), AppColors.voteRed);
     });
 
-    test('> 4 e < 6 arancione', () {
-      expect(scoreColor(4.1), arancione);
-      expect(scoreColor(5.9), arancione);
+    test('<= 4 → rosso (confine 4.0 incluso)', () {
+      expect(scoreColor(0.1), AppColors.voteRed);
+      expect(scoreColor(2.5), AppColors.voteRed);
+      expect(scoreColor(4.0), AppColors.voteRed);
     });
 
-    test('>= 6 e < 8 giallo', () {
-      expect(scoreColor(6), giallo);
-      expect(scoreColor(7.9), giallo);
+    test('4 < punteggio < 6 → arancione', () {
+      expect(scoreColor(4.1), AppColors.voteOrange);
+      expect(scoreColor(5.9), AppColors.voteOrange);
     });
 
-    test('>= 8 e < 10 verde', () {
-      expect(scoreColor(8), verde);
-      expect(scoreColor(9.9), verde);
+    test('6 <= punteggio < 8 → giallo', () {
+      expect(scoreColor(6.0), AppColors.voteYellow);
+      expect(scoreColor(7.9), AppColors.voteYellow);
     });
 
-    test('>= 10 verde scuro', () {
-      expect(scoreColor(10), verdeScuro);
-      expect(scoreColor(12), verdeScuro);
+    test('8 <= punteggio < 10 → verde', () {
+      expect(scoreColor(8.0), AppColors.voteGreen);
+      expect(scoreColor(9.9), AppColors.voteGreen);
+    });
+
+    test('>= 10 → verde scuro (i bonus possono superare il 10)', () {
+      expect(scoreColor(10.0), AppColors.voteDarkGreen);
+      expect(scoreColor(12.5), AppColors.voteDarkGreen);
     });
   });
 }

@@ -216,11 +216,13 @@ class _TeamPageViewState extends State<_TeamPageView>
     }
     if (state is LineupActive) {
       final draft = state.draft;
-      if (draft.roster.isEmpty) {
-        // La pagina vive nella shell a tab e il bloc carica una volta sola:
-        // se il mercato viene completato DOPO il primo caricamento, questo
-        // stato sarebbe stantio per sempre. La vista si auto-ripara.
-        return _RosterVuotoView(uid: widget.uid);
+      if (draft.roster.length < FypRules.totalRosterSize) {
+        // La formazione si compone SOLO a rosa completa: il mercato salva la
+        // bozza una categoria alla volta, quindi a metà mercato la rosa
+        // conterrebbe solo le prime categorie confermate. Inoltre la pagina
+        // vive nella shell a tab e il bloc carica una volta sola: la vista
+        // si auto-ripara quando il mercato viene completato.
+        return _RosterIncompletoView(uid: widget.uid);
       }
       return switch (mode) {
         _TeamViewMode.riepilogo => LineupSummaryView(
@@ -603,19 +605,20 @@ class _TeamPageViewState extends State<_TeamPageView>
   }
 }
 
-/// Vista "roster vuoto" AUTO-RIPARANTE: ascolta il profilo utente e, appena
-/// la rosa compare (mercato completato mentre questa pagina era già montata
-/// nella shell), fa ripartire LoadLineup da sola. Con rosa davvero vuota
-/// offre la scorciatoia per il Mercato.
-class _RosterVuotoView extends StatefulWidget {
+/// Vista "rosa non pronta" AUTO-RIPARANTE: ascolta il profilo utente e fa
+/// ripartire LoadLineup da sola quando il mercato risulta COMPLETATO
+/// (rosterCompletato: il mercato salva la bozza una categoria alla volta,
+/// una rosa parziale non basta). Mostra il progresso live degli acquisti e
+/// la scorciatoia per il Mercato.
+class _RosterIncompletoView extends StatefulWidget {
   final String uid;
-  const _RosterVuotoView({required this.uid});
+  const _RosterIncompletoView({required this.uid});
 
   @override
-  State<_RosterVuotoView> createState() => _RosterVuotoViewState();
+  State<_RosterIncompletoView> createState() => _RosterIncompletoViewState();
 }
 
-class _RosterVuotoViewState extends State<_RosterVuotoView> {
+class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
   late final Stream<UserModel?> _userStream;
   bool _didInitDeps = false;
   bool _reloadInviato = false;
@@ -635,8 +638,11 @@ class _RosterVuotoViewState extends State<_RosterVuotoView> {
     return StreamBuilder<UserModel?>(
       stream: _userStream,
       builder: (context, snap) {
-        final roster = snap.data?.roster ?? const <String>[];
-        if (roster.isNotEmpty && !_reloadInviato) {
+        final user = snap.data;
+        final rosaPronta = user != null &&
+            user.rosterCompletato &&
+            user.roster.length >= FypRules.totalRosterSize;
+        if (rosaPronta && !_reloadInviato) {
           _reloadInviato = true;
           // Fuori dal build: il dispatch fa transitare il bloc su Loading.
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -645,33 +651,45 @@ class _RosterVuotoViewState extends State<_RosterVuotoView> {
             }
           });
         }
-        if (roster.isNotEmpty) {
+        if (rosaPronta) {
           return const Center(
               child:
                   CircularProgressIndicator(color: AppColors.electricBlue));
         }
+        final acquistati = user?.roster.length ?? 0;
         return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.warning_amber_rounded,
-                  size: 60, color: Colors.orangeAccent),
-              const SizedBox(height: 16),
-              Text('Roster vuoto.\nVai al Mercato per acquistare i giocatori.',
-                  textAlign: TextAlign.center,
-                  style:
-                      TextStyle(color: Colors.grey.shade600, fontSize: 16)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => context.go('/market'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.electricBlue,
-                  foregroundColor: Colors.white,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                    acquistati == 0
+                        ? Icons.warning_amber_rounded
+                        : Icons.storefront_rounded,
+                    size: 60,
+                    color: Colors.orangeAccent),
+                const SizedBox(height: 16),
+                Text(
+                    acquistati == 0
+                        ? 'Roster vuoto.\nVai al Mercato per acquistare i giocatori.'
+                        : 'Mercato in corso: $acquistati/${FypRules.totalRosterSize} giocatori.\n'
+                            'Completa la rosa per schierare la formazione.',
+                    textAlign: TextAlign.center,
+                    style:
+                        TextStyle(color: Colors.grey.shade600, fontSize: 16)),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () => context.go('/market'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.electricBlue,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('VAI AL MERCATO',
+                      style: TextStyle(fontWeight: FontWeight.w900)),
                 ),
-                child: const Text('VAI AL MERCATO',
-                    style: TextStyle(fontWeight: FontWeight.w900)),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

@@ -1,0 +1,18 @@
+[
+  {
+    "numero": 1,
+    "tipo": "campionato",
+    "stato": "programmata",
+    "dataInizio": "2026-09-13T15:00:00+02:00",
+    "dataFine": "2026-09-13T18:00:00+02:00",
+    "deadline": "2026-09-13T14:00:00+02:00"
+  },
+  {
+    "numero": 2,
+    "tipo": "campionato",
+    "stato": "programmata",
+    "dataInizio": "2026-09-20T15:00:00+02:00",
+    "dataFine": "2026-09-20T18:00:00+02:00",
+    "deadline": "2026-09-20T14:00:00+02:00"
+  }
+]

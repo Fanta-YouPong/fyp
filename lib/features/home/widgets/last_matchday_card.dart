@@ -5,14 +5,35 @@ import '../last_matchday_page.dart';
 
 /// Card "Ultima Giornata": mostra il punteggio reale dell'ultimo score
 /// calcolato. Se non esiste alcuno score, la card non viene renderizzata.
-class LastMatchdayCard extends StatelessWidget {
+class LastMatchdayCard extends StatefulWidget {
   final String uid;
   const LastMatchdayCard({super.key, required this.uid});
+
+  @override
+  State<LastMatchdayCard> createState() => _LastMatchdayCardState();
+}
+
+class _LastMatchdayCardState extends State<LastMatchdayCard> {
+  late Future<GiornataScoreModel?> _scoreFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _scoreFuture = _lastScore();
+  }
+
+  @override
+  void didUpdateWidget(LastMatchdayCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.uid != widget.uid) {
+      _scoreFuture = _lastScore();
+    }
+  }
 
   Future<GiornataScoreModel?> _lastScore() async {
     final snap = await FirebaseFirestore.instance
         .collection('users')
-        .doc(uid)
+        .doc(widget.uid)
         .collection('scores')
         .orderBy('calcolatoAt', descending: true)
         .limit(1)
@@ -24,7 +45,7 @@ class LastMatchdayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<GiornataScoreModel?>(
-      future: _lastScore(),
+      future: _scoreFuture,
       builder: (context, snapshot) {
         final score = snapshot.data;
         if (score == null) return const SizedBox.shrink(); // nascosta se assente

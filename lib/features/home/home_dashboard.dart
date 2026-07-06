@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/models/user_model.dart';
+import 'widgets/incomplete_lineup_card.dart';
 import 'widgets/next_matchday_card.dart';
 import 'widgets/rank_info_card.dart';
 import 'widgets/last_matchday_card.dart';
@@ -97,6 +98,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     _buildIncompleteMarketCard(context),
                     const SizedBox(height: 24),
                   ],
+
+                  // CTA FORMAZIONE (solo a rosa completa: mutuamente
+                  // esclusiva con la card mercato; visibilità interna
+                  // pilotata da lineup salvata + finestra di schieramento).
+                  if (user.rosterCompletato)
+                    IncompleteLineupCard(uid: user.id),
 
                   Row(
                     children: [

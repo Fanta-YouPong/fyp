@@ -1,58 +1,42 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/models/fantagiornata_model.dart';
-import '../../../core/services/season_service.dart';
+import '../../../core/models/schieramento_window.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_format_it.dart';
+import '../../../core/widgets/finestra_builder.dart';
 
-/// Card della prossima giornata con countdown live verso la deadline.
-class NextMatchdayCard extends StatefulWidget {
+/// Card della prossima giornata: countdown e stato del bottone derivano
+/// dalla FINESTRA DI SCHIERAMENTO (blocco a dataInizio−15min, regola
+/// ufficiale) — la stessa fonte di verità di pagina Squadra e banner
+/// home, così le UI non si contraddicono mai. FinestraBuilder porta già
+/// stream del calendario e tick al minuto per il countdown.
+class NextMatchdayCard extends StatelessWidget {
   const NextMatchdayCard({super.key});
 
   @override
-  State<NextMatchdayCard> createState() => _NextMatchdayCardState();
-}
-
-class _NextMatchdayCardState extends State<NextMatchdayCard> {
-  final SeasonService _seasonService = SeasonService();
-  Timer? _ticker;
-
-  @override
-  void initState() {
-    super.initState();
-    // Aggiornamento al minuto: sufficiente per un countdown Xg Yh Zm.
-    _ticker = Timer.periodic(const Duration(minutes: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _ticker?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<FantagiornataModel>>(
-      stream: _seasonService.giornateStream,
-      builder: (context, snapshot) {
-        final giornate = snapshot.data ?? const <FantagiornataModel>[];
-        final giornata = prossimaGiornata(giornate, DateTime.now());
-        if (giornata == null) {
-          return _emptyState(snapshot.connectionState == ConnectionState.waiting);
-        }
-        return _matchdayCard(context, giornata);
+    return FinestraBuilder(
+      builder: (context, finestra) {
+        if (finestra.giornataTarget == null) return _emptyState();
+        return _matchdayCard(context, finestra);
       },
     );
   }
 
-  Widget _matchdayCard(BuildContext context, FantagiornataModel giornata) {
-    final scadenza = giornata.deadline ?? giornata.dataInizio;
-    final countdown =
-        scadenza == null ? '—' : formatCountdown(scadenza.difference(DateTime.now()));
-    final schierabile = giornata.isSchierabile;
+  Widget _matchdayCard(BuildContext context, FinestraSchieramento finestra) {
+    final giornata = finestra.giornataTarget!;
+    final aperta = finestra.aperta;
+    final termine = finestra.termine;
+    final countdown = aperta && termine != null
+        ? formatCountdown(termine.difference(DateTime.now()))
+        : 'In corso';
+    final sottotitolo = aperta
+        ? (termine == null
+            ? 'Scadenza da definire'
+            : 'Scadenza: ${formatScadenzaIt(termine)}')
+        : (finestra.prossimaApertura == null
+            ? 'Giornata in corso'
+            : 'Riapre: ${formatScadenzaIt(finestra.prossimaApertura!)}');
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -76,7 +60,8 @@ class _NextMatchdayCardState extends State<NextMatchdayCard> {
                 decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
                 child: Row(
                   children: [
-                    const Icon(Icons.timer_rounded, color: Colors.white, size: 16),
+                    Icon(aperta ? Icons.timer_rounded : Icons.lock_rounded,
+                        color: Colors.white, size: 16),
                     const SizedBox(width: 4),
                     Text(countdown, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                   ],
@@ -86,14 +71,14 @@ class _NextMatchdayCardState extends State<NextMatchdayCard> {
           ),
           const SizedBox(height: 8),
           Text(
-            scadenza == null ? 'Scadenza da definire' : 'Scadenza: ${formatScadenzaIt(scadenza)}',
+            sottotitolo,
             style: const TextStyle(color: Colors.white70, fontSize: 14),
           ),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: ElevatedButton(
-              onPressed: schierabile ? () => context.go('/team') : null,
+              onPressed: aperta ? () => context.go('/team') : null,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: AppColors.electricBlue,
@@ -101,7 +86,7 @@ class _NextMatchdayCardState extends State<NextMatchdayCard> {
                 padding: const EdgeInsets.symmetric(vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
-              child: Text(schierabile ? 'SCHIERA FORMAZIONE' : 'FORMAZIONE NON ANCORA APERTA',
+              child: Text(aperta ? 'SCHIERA FORMAZIONE' : 'FORMAZIONE BLOCCATA',
                   style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
             ),
           ),
@@ -110,7 +95,7 @@ class _NextMatchdayCardState extends State<NextMatchdayCard> {
     );
   }
 
-  Widget _emptyState(bool loading) {
+  Widget _emptyState() {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -124,7 +109,7 @@ class _NextMatchdayCardState extends State<NextMatchdayCard> {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              loading ? 'Caricamento calendario…' : 'Calendario in arrivo. Nessuna giornata in programma.',
+              'Calendario in arrivo. Nessuna giornata in programma.',
               style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ),

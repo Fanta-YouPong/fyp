@@ -16,24 +16,7 @@ class SeasonService {
       .map((snap) => snap.docs.map(FantagiornataModel.fromFirestore).toList());
 }
 
-/// Seleziona la giornata da mostrare in home. Funzione pura → testabile senza
-/// Firestore. Priorità: giornata `aperta`; poi la `programmata` con scadenza
-/// (deadline, o dataInizio se null) futura più vicina; altrimenti `null`.
-FantagiornataModel? prossimaGiornata(
-    List<FantagiornataModel> giornate, DateTime now) {
-  for (final g in giornate) {
-    if (g.stato == StatoGiornata.aperta) return g;
-  }
-  FantagiornataModel? best;
-  DateTime? bestWhen;
-  for (final g in giornate) {
-    if (g.stato != StatoGiornata.programmata) continue;
-    final when = g.deadline ?? g.dataInizio;
-    if (when == null || !when.isAfter(now)) continue;
-    if (bestWhen == null || when.isBefore(bestWhen)) {
-      best = g;
-      bestWhen = when;
-    }
-  }
-  return best;
-}
+// NB: la selezione della "prossima giornata" e lo stato di schierabilità
+// sono UNIFICATI nella finestra di schieramento date-based:
+// vedi finestraSchieramento() in core/models/schieramento_window.dart
+// (la vecchia prossimaGiornata stato-based è stata rimossa).

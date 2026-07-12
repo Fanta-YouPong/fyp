@@ -28,6 +28,9 @@ void main() async {
         : DefaultFirebaseOptions.currentPlatform,
   );
   if (_useEmulators) {
+    // Host visibile nel log: su device fisico DEVE essere 0.0.0.0 (via
+    // adb reverse), non "localhost" che i plugin rimappano in 10.0.2.2.
+    debugPrint('FYP: emulatori Firebase attivi, host=$_emulatorHost');
     await FirebaseAuth.instance.useAuthEmulator(_emulatorHost, 9099);
     FirebaseFirestore.instance.useFirestoreEmulator(_emulatorHost, 8080);
     FirebaseFunctions.instanceFor(region: kFunctionsRegion)

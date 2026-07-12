@@ -4,4 +4,8 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- SOLO DEBUG: gli emulatori Firebase parlano HTTP in chiaro e da
+         Android 9 il cleartext è vietato di default. La release non è
+         toccata (questo manifest vale solo per i build debug). -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

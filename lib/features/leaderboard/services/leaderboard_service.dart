@@ -1,5 +1,25 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../core/models/classifica_entry.dart';
+import '../../../core/models/fantagiornata_model.dart';
 import '../../../core/models/user_model.dart';
+
+/// Risultato di una classifica denormalizzata (generale o di giornata).
+class ClassificaResult {
+  final List<ClassificaEntry> entries;
+
+  /// Riga dell'utente autenticato quando è fuori dalla Top 50.
+  final ClassificaEntry? mia;
+
+  /// true se la pagina è piena: la lista mostra SOLO la Top 50 e non
+  /// rappresenta tutti gli utenti.
+  final bool top50Pieno;
+
+  const ClassificaResult({
+    required this.entries,
+    this.mia,
+    required this.top50Pieno,
+  });
+}
 
 /// DTO per contenere il risultato della query combinata della classifica
 class LeaderboardResult {
@@ -78,6 +98,49 @@ class LeaderboardService {
       isCurrentUserInTop: false,
       currentUserOutsideTop: currentUser,
       currentUserRank: rank,
+    );
+  }
+
+  /// Giornate CALCOLATE (pubblicate): alimentano le chip della pagina.
+  /// Le giornate non pubblicate restano nascoste.
+  Future<List<FantagiornataModel>> getGiornateCalcolate() async {
+    final snap = await _firestore
+        .collection('fantagiornate')
+        .where('stato', isEqualTo: 'calcolata')
+        .orderBy('dataInizio')
+        .get();
+    return snap.docs.map(FantagiornataModel.fromFirestore).toList();
+  }
+
+  /// Classifica denormalizzata `classifiche/{classificaId}/entries`
+  /// (dense ranking precalcolato dalla publish): Top 50 + riga
+  /// dell'utente autenticato recuperata a parte se fuori dalla Top 50.
+  /// Restituisce null se la classifica non esiste ancora (nessuna
+  /// pubblicazione): per la generale si usa il fallback legacy.
+  /// NB: NESSUNA lettura di formazioni o dettaglio score.
+  Future<ClassificaResult?> getClassifica(
+      String classificaId, String currentUserId) async {
+    final col = _firestore
+        .collection('classifiche')
+        .doc(classificaId)
+        .collection('entries');
+
+    final top = await col.orderBy('rank').limit(50).get();
+    if (top.docs.isEmpty) return null;
+
+    final entries =
+        top.docs.map(ClassificaEntry.fromFirestore).toList();
+
+    ClassificaEntry? mia;
+    if (!entries.any((e) => e.uid == currentUserId)) {
+      final mio = await col.doc(currentUserId).get();
+      if (mio.exists) mia = ClassificaEntry.fromFirestore(mio);
+    }
+
+    return ClassificaResult(
+      entries: entries,
+      mia: mia,
+      top50Pieno: entries.length >= 50,
     );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -356,86 +358,222 @@ class _MarketPageState extends State<MarketPage> {
 /// e countdown finché il mercato è aperto; a scadenza superata (o flag
 /// chiuso) segnala che la rosa non è più modificabile. Il confine
 /// autoritativo resta la callable saveRoster (flag + timestamp).
-class _MarketDeadlineBanner extends StatelessWidget {
+/// Card con lo stato del mercato: countdown VIVO (ribuild locale ogni
+/// secondo) fino alla scadenza unica, poi stato chiuso. Lo stream è
+/// creato una sola volta (ri-crearlo a ogni tick = una nuova
+/// sottoscrizione Firestore al secondo).
+class _MarketDeadlineBanner extends StatefulWidget {
   const _MarketDeadlineBanner();
+
+  @override
+  State<_MarketDeadlineBanner> createState() =>
+      _MarketDeadlineBannerState();
+}
+
+class _MarketDeadlineBannerState extends State<_MarketDeadlineBanner> {
+  late final Stream<({bool aperto, DateTime? chiusuraAt})> _stream =
+      MarketService().marketInfoStream;
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(
+        const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<({bool aperto, DateTime? chiusuraAt})>(
-      stream: MarketService().marketInfoStream,
+      stream: _stream,
       builder: (context, snap) {
         final info = snap.data;
         if (info == null) return const SizedBox.shrink();
 
-        if (!info.aperto) {
-          return Container(
-            width: double.infinity,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            color: Colors.red.shade50,
-            child: Row(
+        final chiusura = info.chiusuraAt;
+        final now = DateTime.now();
+        // Ricalcolato a ogni secondo: allo scadere il banner passa da
+        // solo a CHIUSO anche senza un nuovo snapshot dal server.
+        final aperto = info.aperto &&
+            (chiusura == null || now.isBefore(chiusura));
+
+        if (!aperto) return _cardChiuso();
+        if (chiusura == null) return const SizedBox.shrink();
+        return _cardAperto(chiusura.toLocal(),
+            chiusura.difference(now));
+      },
+    );
+  }
+
+  Widget _cardChiuso() {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF334155),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          _iconaTonda(Icons.lock_rounded),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lock, color: Colors.red.shade700, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Mercato CHIUSO: la rosa non è più modificabile. '
-                    'Puoi ancora cambiare la formazione fino alle deadline '
-                    'delle giornate.',
+                Text('MERCATO CHIUSO',
                     style: TextStyle(
-                        color: Colors.red.shade900,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold),
-                  ),
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2)),
+                SizedBox(height: 2),
+                Text(
+                  'Rosa bloccata. Le formazioni restano modificabili '
+                  'fino alle deadline delle giornate.',
+                  style: TextStyle(color: Colors.white, fontSize: 12),
                 ),
               ],
             ),
-          );
-        }
+          ),
+        ],
+      ),
+    );
+  }
 
-        final chiusura = info.chiusuraAt;
-        if (chiusura == null) return const SizedBox.shrink();
+  Widget _cardAperto(DateTime chiusura, Duration resto) {
+    final urgente = resto.inHours < 6;
+    final colori = urgente
+        ? const [Color(0xFFEA580C), Color(0xFFC2410C)]
+        : const [Color(0xFF1D4ED8), Color(0xFF1E3A8A)];
+    String due(int n) => n.toString().padLeft(2, '0');
 
-        final resto = chiusura.difference(DateTime.now());
-        final giorni = resto.inDays;
-        final ore = resto.inHours % 24;
-        final minuti = resto.inMinutes % 60;
-        final countdown = giorni > 0
-            ? '$giorni g $ore h'
-            : (resto.inHours > 0 ? '$ore h $minuti min' : '$minuti min');
-        String due(int n) => n.toString().padLeft(2, '0');
-        final l = chiusura.toLocal();
-        final urgente = resto.inHours < 6;
-
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          color: urgente ? Colors.orange.shade50 : Colors.blue.shade50,
-          child: Row(
-            children: [
-              Icon(Icons.schedule,
-                  color:
-                      urgente ? Colors.orange.shade800 : Colors.blue.shade800,
-                  size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Il mercato chiude ${due(l.day)}/${due(l.month)} alle '
-                  '${due(l.hour)}:${due(l.minute)} (tra $countdown). '
-                  'Dopo la chiusura la rosa resta bloccata per tutta la '
-                  'settimana.',
-                  style: TextStyle(
-                      color: urgente
-                          ? Colors.orange.shade900
-                          : Colors.blue.shade900,
-                      fontSize: 12,
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+            colors: colori,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+              color: colori.first.withValues(alpha: 0.35),
+              blurRadius: 10,
+              offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Row(
+        children: [
+          _iconaTonda(urgente
+              ? Icons.local_fire_department_rounded
+              : Icons.storefront_rounded),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    urgente
+                        ? 'IL MERCATO STA PER CHIUDERE'
+                        : 'MERCATO APERTO',
+                    style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2)),
+                const SizedBox(height: 2),
+                Text(
+                  'Chiude ${due(chiusura.day)}/${due(chiusura.month)} '
+                  'alle ${due(chiusura.hour)}:${due(chiusura.minute)}',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
                       fontWeight: FontWeight.bold),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _countdown(resto),
+        ],
+      ),
+    );
+  }
+
+  Widget _countdown(Duration resto) {
+    if (resto.isNegative) return const SizedBox.shrink();
+    final giorni = resto.inDays;
+    final cifre = <(String, String)>[
+      if (giorni > 0) ('$giorni', giorni == 1 ? 'GIORNO' : 'GIORNI'),
+      ('${resto.inHours % 24}'.padLeft(2, '0'), 'ORE'),
+      ('${resto.inMinutes % 60}'.padLeft(2, '0'), 'MIN'),
+      if (giorni == 0)
+        ('${resto.inSeconds % 60}'.padLeft(2, '0'), 'SEC'),
+    ];
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < cifre.length; i++) ...[
+          if (i > 0)
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 3),
+              child: Text(':',
+                  style: TextStyle(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16)),
+            ),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  cifre[i].$1,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: [FontFeature.tabularFigures()]),
+                ),
               ),
+              const SizedBox(height: 2),
+              Text(cifre[i].$2,
+                  style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 8,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.5)),
             ],
           ),
-        );
-      },
+        ],
+      ],
+    );
+  }
+
+  Widget _iconaTonda(IconData icona) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.18),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icona, color: Colors.white, size: 22),
     );
   }
 }

@@ -119,6 +119,54 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
                   LastMatchdayCard(uid: user.id),
 
+                  // Accesso alla pagina "Migliori giocatori" (piano v3).
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: GestureDetector(
+                      onTap: () => context.push('/top-players'),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.grey.shade200),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                  color: AppColors.electricBlue
+                                      .withValues(alpha: 0.08),
+                                  shape: BoxShape.circle),
+                              child: const Icon(Icons.stars_rounded,
+                                  color: AppColors.electricBlue, size: 28),
+                            ),
+                            const SizedBox(width: 16),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Migliori giocatori',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color: Colors.black87)),
+                                  Text('Voti di giornata, media, più '
+                                      'acquistati e schierati',
+                                      style: TextStyle(
+                                          color: Colors.grey, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_right_rounded,
+                                color: Colors.grey.shade400),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
                   const Text('I tuoi Top Player', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
                   const SizedBox(height: 12),
                   TopPlayersSlider(uid: user.id),

@@ -19,6 +19,7 @@ import '../../features/profile/profile_page.dart';
 import '../../features/market/market_page.dart';
 import '../../features/market/bloc/market_bloc.dart';
 import '../../features/market/bloc/market_event.dart';
+import '../../features/top_players/top_players_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
@@ -85,6 +86,13 @@ GoRouter createRouter(AuthNotifier auth) {
       GoRoute(path: '/register', builder: (context, state) => const RegisterPage()),
       GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordPage()),
       GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingPage()),
+
+      // Migliori giocatori: schermo intero (root-level, fuori dalla shell),
+      // raggiungibile da Home e Classifica.
+      GoRoute(
+        path: '/top-players',
+        builder: (context, state) => const TopPlayersPage(),
+      ),
 
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>

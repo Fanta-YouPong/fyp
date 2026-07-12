@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/models/classifica_entry.dart';
 import '../../core/models/fantagiornata_model.dart';
@@ -44,6 +45,14 @@ class _LeaderboardView extends StatelessWidget {
         title: const Text('Classifica',
             style: TextStyle(
                 color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+        actions: [
+          IconButton(
+            tooltip: 'Migliori giocatori',
+            icon: const Icon(Icons.stars_rounded,
+                color: AppColors.electricBlue),
+            onPressed: () => context.push('/top-players'),
+          ),
+        ],
       ),
       body: BlocBuilder<LeaderboardBloc, LeaderboardState>(
         builder: (context, state) {

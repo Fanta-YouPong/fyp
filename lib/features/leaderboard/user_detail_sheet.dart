@@ -2,36 +2,38 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/models/user_model.dart';
-import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/score_colors.dart';
-import '../team/services/lineup_service.dart';
+import '../scores/pagelle_logic.dart';
+import '../scores/widgets/pagella_widgets.dart';
 import 'bloc/user_detail_bloc.dart';
 import 'bloc/user_detail_event.dart';
 import 'bloc/user_detail_state.dart';
+import 'services/user_giornata_repository.dart';
 
-/// Apre il dettaglio squadra in una bottom sheet modale draggabile
-/// (Material 3), al posto della vecchia navigazione a pagina intera.
+/// Dettaglio squadra di un altro utente in una bottom sheet modale.
+/// Mostra i VOTI REALI della giornata selezionata (dati pubblici), il
+/// totale coerente con la classifica e — quando disponibile la proiezione
+/// sanificata — subentri/politico per slot. Il caso d'ufficio mostra la
+/// card 44 senza giocatori.
 Future<void> showUserDetailSheet(BuildContext context, UserModel user) {
   return showModalBottomSheet<void>(
     context: context,
-    // Root navigator: la sheet deve coprire anche la bottom nav bar della
-    // shell, come faceva la vecchia pagina (rootNavigator: true).
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => BlocProvider(
-      create: (_) => UserDetailBloc(LineupService())..add(LoadUserDetail(user.id)),
+      create: (_) => UserDetailBloc(UserGiornataRepository(), user.id)
+        ..add(LoadUserDetail(user.id)),
       child: UserDetailSheet(user: user),
     ),
   );
 }
 
 class UserDetailSheet extends StatelessWidget {
-  final UserModel user;
-
   const UserDetailSheet({super.key, required this.user});
+
+  final UserModel user;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +50,6 @@ class UserDetailSheet extends StatelessWidget {
           ),
           child: Column(
             children: [
-              // Drag handle (Material 3)
               Container(
                 margin: const EdgeInsets.only(top: 12),
                 width: 40,
@@ -63,43 +64,22 @@ class UserDetailSheet extends StatelessWidget {
                 child: BlocBuilder<UserDetailBloc, UserDetailState>(
                   builder: (context, state) {
                     if (state is UserDetailLoading) {
-                      return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
+                      return const Center(
+                          child: CircularProgressIndicator(
+                              color: AppColors.electricBlue));
                     }
-
+                    if (state is UserDetailNessunaGiornata) {
+                      return _messaggio(
+                          'Nessuna giornata calcolata: i voti compariranno '
+                          'dopo la prima pubblicazione.');
+                    }
                     if (state is UserDetailError) {
-                      return Center(
-                        child: Text('Errore: ${state.message}', style: const TextStyle(color: AppColors.rubberRed)),
-                      );
+                      return _messaggio('Errore: ${state.message}');
                     }
-
                     if (state is UserDetailLoaded) {
-                      final draft = state.draft;
-
-                      if (draft.roster.isEmpty) {
-                        return Center(
-                          child: Text(
-                            'Questa squadra non ha ancora completato il mercato.',
-                            style: TextStyle(color: Colors.grey.shade500),
-                          ),
-                        );
-                      }
-
-                      // Se ha completato il mercato ma non ha inserito la formazione,
-                      // tutti i giocatori figureranno in automatico come "riserve".
-                      return ListView(
-                        controller: scrollController,
-                        padding: const EdgeInsets.only(bottom: 24.0),
-                        children: [
-                          _buildPlayerSection('Titolari (11)', draft.titolari),
-                          _buildPlayerSection('Panchina (in ordine di subentro)', draft.panchina, showOrder: true),
-                          _buildPlayerSection(
-                            draft.titolari.isEmpty ? 'Rosa Completa' : 'Riserve (Non convocati)',
-                            draft.riserve,
-                          ),
-                        ],
-                      );
+                      return _Contenuto(
+                          state: state, scrollController: scrollController);
                     }
-
                     return const SizedBox.shrink();
                   },
                 ),
@@ -111,31 +91,160 @@ class UserDetailSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildPlayerSection(String title, List<PlayerModel> players, {bool showOrder = false}) {
-    if (players.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-          child: Text(title, style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w600)),
+  Widget _messaggio(String testo) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(testo,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600)),
         ),
-        ...players.asMap().entries.map((entry) {
-          final index = entry.key;
-          final player = entry.value;
-          return _PlayerCard(player: player, order: showOrder ? index + 1 : null);
-        }),
+      );
+}
+
+class _Contenuto extends StatelessWidget {
+  const _Contenuto({required this.state, required this.scrollController});
+
+  final UserDetailLoaded state;
+  final ScrollController scrollController;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = state.detail;
+    return Column(
+      children: [
+        _selettore(context),
+        Expanded(
+          child: state.loadingGiornata
+              ? const Center(
+                  child: CircularProgressIndicator(
+                      color: AppColors.electricBlue))
+              : _corpo(detail),
+        ),
       ],
     );
   }
+
+  Widget _selettore(BuildContext context) {
+    final giornate = state.giornate.reversed.toList();
+    return SizedBox(
+      height: 50,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        children: [
+          for (var i = 0; i < giornate.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(etichettaGiornata(giornate[i].id) +
+                    (i == 0 ? ' · ultima' : '')),
+                selected: giornate[i].id == state.selectedGid,
+                onSelected: (_) => context
+                    .read<UserDetailBloc>()
+                    .add(ChangeUserGiornata(giornate[i].id)),
+                selectedColor: AppColors.electricBlue.withValues(alpha: 0.15),
+                labelStyle: TextStyle(
+                    color: giornate[i].id == state.selectedGid
+                        ? AppColors.electricBlue
+                        : Colors.black87,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _corpo(UserGiornataDetail detail) {
+    if (detail.assente) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Questo utente non ha partecipato a questa giornata.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade600)),
+        ),
+      );
+    }
+    if (detail.ufficio) {
+      return UfficioView(punteggio: detail.totale);
+    }
+
+    final usaSlot = detail.slots.isNotEmpty;
+    return ListView(
+      controller: scrollController,
+      padding: const EdgeInsets.all(16),
+      children: [
+        _totaleGiornata(detail.totale),
+        const SizedBox(height: 12),
+        _titolo('Titolari'),
+        if (usaSlot)
+          for (final slot in detail.slots)
+            PagellaSlotCard(slot: slot, players: detail.players)
+        else
+          for (final r in detail.titolari)
+            PagellaRosterRow(
+                player: r.player,
+                ruolo: RuoloPagella.titolare,
+                voto: r.voto),
+        if (detail.panchina.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _titolo('Panchina'),
+          for (var i = 0; i < detail.panchina.length; i++)
+            PagellaRosterRow(
+                player: detail.panchina[i].player,
+                ruolo: RuoloPagella.panchina,
+                voto: detail.panchina[i].voto,
+                order: i + 1),
+        ],
+      ],
+    );
+  }
+
+  Widget _totaleGiornata(double totale) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.electricBlue,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(etichettaGiornata(state.selectedGid),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900)),
+          ),
+          Text(totale.toStringAsFixed(totale % 1 == 0 ? 0 : 1),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900)),
+        ],
+      ),
+    );
+  }
+
+  Widget _titolo(String t) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Text(t,
+            style: TextStyle(
+                color: Colors.grey.shade700,
+                fontWeight: FontWeight.w900,
+                fontSize: 14)),
+      );
 }
 
-// Header con i dati già disponibili dalla classifica (nessuna query extra).
+/// Header con i dati già disponibili dalla classifica (nessuna query
+/// extra): squadra, mister e totale STAGIONE (la giornata ha il suo
+/// totale nel corpo).
 class _SheetHeader extends StatelessWidget {
-  final UserModel user;
-
   const _SheetHeader({required this.user});
+
+  final UserModel user;
 
   @override
   Widget build(BuildContext context) {
@@ -143,125 +252,42 @@ class _SheetHeader extends StatelessWidget {
       padding: const EdgeInsets.all(16.0),
       child: Row(
         children: [
-          const Icon(Icons.account_circle_rounded, size: 48, color: AppColors.electricBlue),
+          const Icon(Icons.account_circle_rounded,
+              size: 48, color: AppColors.electricBlue),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  user.teamName,
-                  style: const TextStyle(color: Colors.black87, fontSize: 18, fontWeight: FontWeight.w900),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(user.teamName,
+                    style: const TextStyle(
+                        color: Colors.black87,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 2),
-                Text('Mister: ${user.username}', style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                Text('Mister: ${user.username}',
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(
-                user.punteggioTotale.toStringAsFixed(1),
-                style: const TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900, fontSize: 20),
-              ),
-              Text('PT', style: TextStyle(color: Colors.grey.shade500, fontSize: 12, fontWeight: FontWeight.bold)),
+              Text(user.punteggioTotale.toStringAsFixed(1),
+                  style: const TextStyle(
+                      color: AppColors.electricBlue,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 20)),
+              Text('PT stagione',
+                  style: TextStyle(
+                      color: Colors.grey.shade500,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold)),
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-// Card giocatore: gerarchia visiva con il voto dominante e prezzo de-enfatizzato.
-class _PlayerCard extends StatelessWidget {
-  final PlayerModel player;
-  final int? order;
-
-  const _PlayerCard({required this.player, this.order});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8.0, left: 16.0, right: 16.0),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          if (order != null) ...[
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade200,
-                shape: BoxShape.circle,
-              ),
-              child: Text('$order', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-            ),
-            const SizedBox(width: 12),
-          ],
-          CircleAvatar(
-            backgroundImage: NetworkImage(player.avatarUrl),
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(player.nome, style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 2),
-                // Prezzo de-enfatizzato: accorpato ai metadati, piccolo e grigio.
-                Text(
-                  'Cat: ${player.categoria}ª ${player.sesso} · ${player.prezzo} CR',
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          _VoteBadge(voto: player.punteggioMedio > 0 ? player.punteggioMedio : null),
-        ],
-      ),
-    );
-  }
-}
-
-/// Badge "pill" del voto: l'elemento visivamente dominante della card.
-/// [voto] null ⇒ SV (senza voto).
-class _VoteBadge extends StatelessWidget {
-  final double? voto;
-
-  const _VoteBadge({required this.voto});
-
-  @override
-  Widget build(BuildContext context) {
-    // Copia locale per abilitare la type promotion del campo nullable.
-    final voto = this.voto;
-    final color = scoreColor(voto);
-    final label = voto == null ? 'SV' : voto.toStringAsFixed(1);
-
-    return Container(
-      constraints: const BoxConstraints(minWidth: 56),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
-      ),
-      child: Text(
-        label,
-        semanticsLabel: voto == null ? 'Senza voto' : 'Voto $label',
-        style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 18),
       ),
     );
   }

@@ -31,20 +31,77 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
 
   bool get _isTitolari => _mode == SelectorMode.titolari;
 
+  // Scroll automatico verso il blocco ancora incompleto (mobile + web).
+  // Guidato dalle TRANSIZIONI di stato del bloc (edge-triggered), non dai
+  // rebuild: una sola animazione per completamento, mai al caricamento.
+  final ScrollController _scroll = ScrollController();
+  final Map<int, GlobalKey> _catKeys = {
+    1: GlobalKey(),
+    2: GlobalKey(),
+    3: GlobalKey(),
+    4: GlobalKey(),
+  };
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Porta in vista l'inizio della categoria [cat] dopo il frame corrente
+  /// (layout assestato), verificando che widget e target siano montati.
+  void _scrollToCat(int cat) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final ctx = _catKeys[cat]?.currentContext;
+      if (ctx == null) return;
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.0,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<LineupBloc, LineupState>(
-      // Dialog di avanzamento sulla TRANSIZIONE a reparto completo
-      // (una sola volta, non a ogni rebuild).
+      // Reagisce alle TRANSIZIONI di completamento (edge-triggered), sia per
+      // i dialog sia per lo scroll automatico: mai a ogni rebuild.
       listenWhen: (prev, curr) {
         if (prev is! LineupActive || curr is! LineupActive) return false;
-        return _isTitolari
-            ? !prev.draft.isTitolariCompleti && curr.draft.isTitolariCompleti
-            : !prev.draft.isPanchinaCompleta && curr.draft.isPanchinaCompleta;
+        final p = prev.draft;
+        final c = curr.draft;
+        if (_isTitolari) {
+          final titolariEdge =
+              !p.isTitolariCompleti && c.isTitolariCompleti;
+          final cat12Edge =
+              p.slotLiberiCat12 > 0 && c.slotLiberiCat12 == 0;
+          final cat34Edge =
+              p.slotLiberiCat34 > 0 && c.slotLiberiCat34 == 0;
+          return titolariEdge || cat12Edge || cat34Edge;
+        }
+        return !p.isPanchinaCompleta && c.isPanchinaCompleta;
       },
-      listener: (context, state) => _isTitolari
-          ? _showTitolariCompletiDialog(context)
-          : _showFormazioneCompletaDialog(context),
+      listener: (context, state) {
+        if (state is! LineupActive) return;
+        final d = state.draft;
+        if (!_isTitolari) {
+          _showFormazioneCompletaDialog(context);
+          return;
+        }
+        // Priorità: 1) titolari completi → dialog panchina (la lista panchina
+        // riparte da cima al cambio modalità); 2) 1ª/2ª complete → 3ª;
+        // 3) 3ª/4ª complete → 1ª.
+        if (d.isTitolariCompleti) {
+          _showTitolariCompletiDialog(context);
+        } else if (d.slotLiberiCat12 == 0 && d.slotLiberiCat34 > 0) {
+          _scrollToCat(3);
+        } else if (d.slotLiberiCat34 == 0 && d.slotLiberiCat12 > 0) {
+          _scrollToCat(1);
+        }
+      },
       builder: (context, state) {
         if (state is! LineupActive) return const SizedBox.shrink();
         final draft = state.draft;
@@ -164,6 +221,7 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       );
     }
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.all(16),
       children: [
         for (var cat = 1; cat <= 4; cat++)
@@ -178,6 +236,9 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     if (players.isEmpty) return const [];
     return [
       Padding(
+        // Key stabile: bersaglio dello scroll automatico verso questa
+        // categoria (inizio sezione in cima al viewport).
+        key: _catKeys[cat],
         padding: const EdgeInsets.only(bottom: 8, top: 4),
         child: Text('$catª categoria',
             style: TextStyle(

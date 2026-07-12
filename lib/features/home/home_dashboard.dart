@@ -7,7 +7,7 @@ import 'widgets/incomplete_lineup_card.dart';
 import 'widgets/next_matchday_card.dart';
 import 'widgets/rank_info_card.dart';
 import 'widgets/last_matchday_card.dart';
-import 'widgets/top_players_slider.dart';
+import 'widgets/pagelle_home_section.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
@@ -167,10 +167,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     ),
                   ),
 
-                  const Text('I tuoi Top Player', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
-                  const SizedBox(height: 12),
-                  TopPlayersSlider(uid: user.id),
-                  const SizedBox(height: 24),
+                  // "Le tue pagelle": sezione autonoma che si nasconde da sé
+                  // (header incluso) senza formazione/voti o nel caso d'ufficio.
+                  PagelleHomeSection(uid: user.id),
                 ],
               ),
             );

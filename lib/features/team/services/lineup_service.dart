@@ -33,6 +33,25 @@ class LineupService {
     );
   }
 
+  /// Snapshot IMMUTABILE della formazione di una giornata
+  /// (`lineups/{gid}`, congelato alla deadline). Serve al riepilogo Pagelle
+  /// per i ruoli reali di quella giornata; null se non esiste.
+  Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
+      String uid, String gid) async {
+    final doc = await _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('lineups')
+        .doc(gid)
+        .get();
+    if (!doc.exists) return null;
+    final data = doc.data()!;
+    return (
+      titolari: List<String>.from(data['titolari'] ?? const []),
+      panchina: List<String>.from(data['panchina'] ?? const []),
+    );
+  }
+
   /// Stream della formazione salvata (null se non esiste ancora): alimenta
   /// il banner in home e si aggiorna da solo dopo il salvataggio via callable.
   Stream<({List<String> titolari, List<String> panchina})?> savedLineupStream(

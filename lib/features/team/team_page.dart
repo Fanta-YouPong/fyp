@@ -4,12 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/user_model.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/scores_repository.dart';
 import '../../core/constants/fyp_rules.dart';
 import '../../core/models/player_model.dart';
 import '../../core/models/schieramento_window.dart';
 import '../../core/widgets/finestra_builder.dart';
+import 'pagelle_squadra_view.dart';
 import 'bloc/lineup_bloc.dart';
 import 'bloc/lineup_event.dart';
 import 'bloc/lineup_state.dart';
@@ -28,24 +31,167 @@ import 'widgets/swap_sheet.dart';
 ///   e unica vista possibile a finestra di schieramento chiusa.
 enum _TeamViewMode { composizione, modifica, riepilogo }
 
-class TeamPage extends StatelessWidget {
+/// Pagina Squadra a due sezioni: **Pagelle | Rosa**. Finché non esiste
+/// alcuna giornata `calcolata` è visibile SOLO la Rosa (nessun toggle,
+/// nessun placeholder). Dalla prima giornata calcolata compaiono le
+/// Pagelle, aperte di default (l'utente può passare manualmente alla Rosa).
+class TeamPage extends StatefulWidget {
   const TeamPage({super.key});
+
+  @override
+  State<TeamPage> createState() => _TeamPageState();
+}
+
+class _TeamPageState extends State<TeamPage> {
+  final ScoresRepository _scoresRepo = ScoresRepository();
+  late final Future<List<FantagiornataModel>> _giornateFuture =
+      _scoresRepo.giornateCalcolate();
+  bool _pagelle = true; // default quando le Pagelle sono disponibili
 
   @override
   Widget build(BuildContext context) {
     final uid = AuthServiceScope.of(context).currentUser?.uid;
-    if (uid == null) return const Center(child: Text('Errore di autenticazione'));
+    if (uid == null) {
+      return const Center(child: Text('Errore di autenticazione'));
+    }
 
-    return BlocProvider(
-      create: (context) => LineupBloc(LineupService())..add(LoadLineup(uid)),
-      child: _TeamPageView(uid: uid),
+    return FutureBuilder<List<FantagiornataModel>>(
+      future: _giornateFuture,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return Scaffold(
+            backgroundColor: const Color(0xFFF8FAFC),
+            appBar: _appBarTitolo(),
+            body: const Center(
+                child: CircularProgressIndicator(
+                    color: AppColors.electricBlue)),
+          );
+        }
+        final giornate = snap.data ?? const <FantagiornataModel>[];
+        final pagelleDisponibili = giornate.isNotEmpty;
+
+        // Rosa = flusso esistente, con il proprio LineupBloc.
+        Widget rosa() => BlocProvider(
+              create: (context) =>
+                  LineupBloc(LineupService())..add(LoadLineup(uid)),
+              child: _TeamPageView(
+                uid: uid,
+                onPagelle: pagelleDisponibili
+                    ? () => setState(() => _pagelle = true)
+                    : null,
+              ),
+            );
+
+        if (!pagelleDisponibili) return rosa();
+        if (_pagelle) {
+          return _PagelleScreen(
+            uid: uid,
+            giornate: giornate,
+            onRosa: () => setState(() => _pagelle = false),
+          );
+        }
+        return rosa();
+      },
+    );
+  }
+
+  AppBar _appBarTitolo() => AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text('La Mia Squadra',
+            style: TextStyle(
+                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+      );
+}
+
+/// Sezione Pagelle a schermo intero (con toggle verso la Rosa).
+class _PagelleScreen extends StatelessWidget {
+  const _PagelleScreen({
+    required this.uid,
+    required this.giornate,
+    required this.onRosa,
+  });
+
+  final String uid;
+  final List<FantagiornataModel> giornate;
+  final VoidCallback onRosa;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text('La Mia Squadra',
+            style: TextStyle(
+                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+      ),
+      body: Column(
+        children: [
+          _SezioneToggle(
+              pagelleSelezionata: true, onPagelle: () {}, onRosa: onRosa),
+          Expanded(child: PagelleSquadraView(uid: uid, giornate: giornate)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Switch segmentato "Pagelle | Rosa".
+class _SezioneToggle extends StatelessWidget {
+  const _SezioneToggle({
+    required this.pagelleSelezionata,
+    required this.onPagelle,
+    required this.onRosa,
+  });
+
+  final bool pagelleSelezionata;
+  final VoidCallback onPagelle;
+  final VoidCallback onRosa;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(String label, bool sel, VoidCallback onTap) => Expanded(
+          child: GestureDetector(
+            onTap: sel ? null : onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: sel ? AppColors.electricBlue : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(label,
+                  style: TextStyle(
+                      color: sel ? Colors.white : AppColors.electricBlue,
+                      fontWeight: FontWeight.w900)),
+            ),
+          ),
+        );
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.electricBlue.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          seg('Pagelle', pagelleSelezionata, onPagelle),
+          seg('Rosa', !pagelleSelezionata, onRosa),
+        ],
+      ),
     );
   }
 }
 
 class _TeamPageView extends StatefulWidget {
   final String uid;
-  const _TeamPageView({required this.uid});
+
+  /// Se non null, mostra il toggle "Pagelle | Rosa" (Pagelle disponibili).
+  final VoidCallback? onPagelle;
+  const _TeamPageView({required this.uid, this.onPagelle});
 
   @override
   State<_TeamPageView> createState() => _TeamPageViewState();
@@ -146,7 +292,21 @@ class _TeamPageViewState extends State<_TeamPageView>
                       )
                     : null,
               ),
-              body: _buildBody(context, state, finestra, mode),
+              body: Column(
+                children: [
+                  // Toggle verso le Pagelle: nascosto in modifica (l'utente sta
+                  // editando: chiude/salva prima di cambiare sezione).
+                  if (widget.onPagelle != null &&
+                      mode != _TeamViewMode.modifica)
+                    _SezioneToggle(
+                      pagelleSelezionata: false,
+                      onPagelle: widget.onPagelle!,
+                      onRosa: () {},
+                    ),
+                  Expanded(
+                      child: _buildBody(context, state, finestra, mode)),
+                ],
+              ),
             );
           },
         );

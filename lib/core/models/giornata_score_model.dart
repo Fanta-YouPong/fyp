@@ -57,6 +57,8 @@ class GiornataScoreModel extends Equatable {
   final String giornataId;
 
   /// Punteggio FINALE (= calcolato + eventuale correzione admin).
+  /// Il campo Firestore autoritativo è `punteggioFinale`; `punti` resta come
+  /// alias retro-compatibile (lo score scritto dal motore valorizza entrambi).
   final double punti;
   final List<ScoreDetail> dettaglio;
   final DateTime? calcolatoAt;
@@ -64,6 +66,10 @@ class GiornataScoreModel extends Equatable {
   /// Voto d'ufficio 44: l'utente non aveva mai salvato una formazione
   /// (regolamento §8.7). In tal caso [dettaglio] è vuoto.
   final bool ufficio;
+
+  /// Totale della giornata come nome reale dello score (== [punti]): usato
+  /// dalle Pagelle per non riferirsi a denominazioni inesistenti.
+  double get punteggioFinale => punti;
 
   const GiornataScoreModel({
     required this.giornataId,

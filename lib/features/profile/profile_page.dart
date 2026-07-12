@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import '../../core/constants/backend.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/models/user_model.dart';
@@ -348,6 +350,27 @@ class _ProfilePageState extends State<ProfilePage> {
               const Divider(height: 32),
               const Text('Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.electricBlue)),
               const SizedBox(height: 8),
+
+              // Versione app + ambiente (B2): indispensabile in beta per capire
+              // dai report dei tester quale build e quale backend erano in uso.
+              FutureBuilder<PackageInfo>(
+                future: PackageInfo.fromPlatform(),
+                builder: (context, snap) {
+                  final info = snap.data;
+                  final versione = info == null
+                      ? '…'
+                      : 'v${info.version} (build ${info.buildNumber})';
+                  return ListTile(
+                    leading: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.1), shape: BoxShape.circle),
+                      child: const Icon(Icons.info_outline_rounded, color: Colors.grey),
+                    ),
+                    title: const Text('Versione', style: TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('$versione · ambiente $kFypEnv'),
+                  );
+                },
+              ),
 
               ListTile(
                 leading: Container(

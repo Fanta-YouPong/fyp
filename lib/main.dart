@@ -6,6 +6,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:go_router/go_router.dart';
 import 'firebase_options.dart';
+import 'firebase_options_beta.dart' as beta;
 import 'core/constants/backend.dart';
 import 'core/router/auth_notifier.dart';
 import 'core/router/app_router.dart';
@@ -22,7 +23,9 @@ const String _emulatorHost =
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+    options: kFypEnv == 'beta'
+        ? beta.DefaultFirebaseOptions.currentPlatform
+        : DefaultFirebaseOptions.currentPlatform,
   );
   if (_useEmulators) {
     await FirebaseAuth.instance.useAuthEmulator(_emulatorHost, 9099);

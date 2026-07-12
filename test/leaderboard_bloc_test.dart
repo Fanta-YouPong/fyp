@@ -1,0 +1,160 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/models/classifica_entry.dart';
+import 'package:fyp/core/models/fantagiornata_model.dart';
+import 'package:fyp/features/leaderboard/bloc/leaderboard_bloc.dart';
+import 'package:fyp/features/leaderboard/bloc/leaderboard_event.dart';
+import 'package:fyp/features/leaderboard/bloc/leaderboard_state.dart';
+import 'package:fyp/features/leaderboard/services/leaderboard_service.dart';
+
+FantagiornataModel _g(String id, int numero) => FantagiornataModel(
+      id: id,
+      numero: numero,
+      stato: StatoGiornata.calcolata,
+      dataInizio: DateTime(2026, 7, numero),
+    );
+
+const _e1 = ClassificaEntry(uid: 'u1', rank: 1, punti: 80, username: 'Alice');
+const _e2 = ClassificaEntry(uid: 'u2', rank: 2, punti: 70, username: 'Bob');
+
+/// Fake che non tocca Firestore: classifiche predefinite per id e
+/// contatori delle chiamate per verificare la cache del bloc.
+class FakeLeaderboardService implements LeaderboardService {
+  FakeLeaderboardService({
+    this.giornate = const [],
+    this.classifiche = const {},
+    this.legacy,
+  });
+
+  final List<FantagiornataModel> giornate;
+
+  /// id → risultato; id ASSENTE dalla mappa ⇒ classifica inesistente
+  /// (getClassifica restituisce null, come le entries vuote).
+  final Map<String, ClassificaResult> classifiche;
+  final LeaderboardResult? legacy;
+
+  final chiamate = <String, int>{};
+  int legacyCalls = 0;
+
+  @override
+  Future<List<FantagiornataModel>> getGiornateCalcolate() async => giornate;
+
+  @override
+  Future<ClassificaResult?> getClassifica(
+      String classificaId, String currentUserId) async {
+    chiamate[classificaId] = (chiamate[classificaId] ?? 0) + 1;
+    return classifiche[classificaId];
+  }
+
+  @override
+  Future<LeaderboardResult> getLeaderboard(String currentUserId) async {
+    legacyCalls++;
+    return legacy!;
+  }
+
+  @override
+  Future<int> getUserRank(double punteggio) async => 1;
+}
+
+Future<void> _settle() async {
+  for (var i = 0; i < 5; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+/// Attende lo stato Ready in cui [tabId] è caricata (in cache o in errore)
+/// e non più in caricamento.
+Future<LeaderboardReady> _readyCon(LeaderboardBloc bloc, String tabId) async {
+  final s = await bloc.stream.firstWhere((s) =>
+      s is LeaderboardReady &&
+      !s.loadingTabs.contains(tabId) &&
+      (s.cache.containsKey(tabId) || s.errori.containsKey(tabId)));
+  return s as LeaderboardReady;
+}
+
+void main() {
+  final giornate = [_g('g1', 1), _g('g2', 2)];
+  const generale =
+      ClassificaResult(entries: [_e1, _e2], top50Pieno: false);
+  const giornaliera =
+      ClassificaResult(entries: [_e2, _e1], top50Pieno: false);
+
+  test('Load: chip dalle giornate calcolate, generale dalle entries', () async {
+    final service = FakeLeaderboardService(
+        giornate: giornate, classifiche: const {'generale': generale});
+    final bloc = LeaderboardBloc(service);
+    bloc.add(LoadLeaderboard('u1'));
+
+    final s = await _readyCon(bloc, 'generale');
+    expect(s.giornate.map((g) => g.id), ['g1', 'g2']);
+    expect(s.selectedTab, 'generale');
+    final tab = s.cache['generale']!;
+    expect(tab.isFallback, isFalse);
+    expect(tab.classifica!.entries.map((e) => e.uid), ['u1', 'u2']);
+    expect(service.legacyCalls, 0);
+    await bloc.close();
+  });
+
+  test('generale senza pubblicazioni: fallback legacy sugli utenti', () async {
+    final service = FakeLeaderboardService(
+      giornate: const [],
+      legacy: LeaderboardResult(topUsers: const [], isCurrentUserInTop: false),
+    );
+    final bloc = LeaderboardBloc(service);
+    bloc.add(LoadLeaderboard('u1'));
+
+    final s = await _readyCon(bloc, 'generale');
+    expect(s.cache['generale']!.isFallback, isTrue);
+    expect(service.legacyCalls, 1);
+    await bloc.close();
+  });
+
+  test('cache per chip: tornare su una chip NON richiama il servizio', () async {
+    final service = FakeLeaderboardService(giornate: giornate,
+        classifiche: const {'generale': generale, 'g1': giornaliera});
+    final bloc = LeaderboardBloc(service);
+    bloc.add(LoadLeaderboard('u1'));
+    await _readyCon(bloc, 'generale');
+
+    bloc.add(SelectClassifica('g1'));
+    final s = await _readyCon(bloc, 'g1');
+    expect(s.selectedTab, 'g1');
+    expect(s.cache['g1']!.classifica!.entries.first.uid, 'u2');
+
+    bloc.add(SelectClassifica('generale'));
+    await _settle();
+    expect((bloc.state as LeaderboardReady).selectedTab, 'generale');
+    expect(service.chiamate['generale'], 1,
+        reason: 'cache hit: nessuna seconda chiamata');
+    await bloc.close();
+  });
+
+  test('giornata non ancora disponibile: errore SOLO su quella chip', () async {
+    final service = FakeLeaderboardService(
+        giornate: giornate, classifiche: const {'generale': generale});
+    final bloc = LeaderboardBloc(service);
+    bloc.add(LoadLeaderboard('u1'));
+    await _readyCon(bloc, 'generale');
+
+    bloc.add(SelectClassifica('g1'));
+    final s = await _readyCon(bloc, 'g1');
+    expect(s.errori['g1'], contains('non ancora disponibile'));
+    expect(s.cache.containsKey('generale'), isTrue,
+        reason: 'la generale già caricata resta intatta');
+    await bloc.close();
+  });
+
+  test('Refresh: svuota la cache della chip corrente e ricarica', () async {
+    final service = FakeLeaderboardService(
+        giornate: giornate, classifiche: const {'generale': generale});
+    final bloc = LeaderboardBloc(service);
+    bloc.add(LoadLeaderboard('u1'));
+    await _readyCon(bloc, 'generale');
+    expect(service.chiamate['generale'], 1);
+
+    bloc.add(RefreshClassifica());
+    await _settle();
+    expect(service.chiamate['generale'], 2);
+    expect((bloc.state as LeaderboardReady).cache['generale'], isNotNull);
+    await bloc.close();
+  });
+}

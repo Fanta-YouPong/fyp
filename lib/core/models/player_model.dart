@@ -13,6 +13,11 @@ class PlayerModel {
   final bool isActive;
   final String avatarUrl;
 
+  /// Fascia ufficiale (es. "2.3") e suo ordine nella tabella del sesso
+  /// (M 1-11, F 1-9). Assenti sui documenti non ancora migrati.
+  final String? fascia;
+  final int? ordineFascia;
+
   PlayerModel({
     required this.id,
     required this.nome,
@@ -24,6 +29,8 @@ class PlayerModel {
     required this.dataNascita,
     this.isActive = true,
     required this.avatarUrl,
+    this.fascia,
+    this.ordineFascia,
   });
 
   factory PlayerModel.fromFirestore(DocumentSnapshot doc) {
@@ -44,6 +51,8 @@ class PlayerModel {
           : DateTime.now(),
       isActive: data['isActive'] ?? true,
       avatarUrl: data['avatarUrl']?.toString() ?? '',
+      fascia: data['fascia']?.toString(),
+      ordineFascia: int.tryParse(data['ordineFascia']?.toString() ?? ''),
     );
   }
 

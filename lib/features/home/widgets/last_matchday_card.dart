@@ -55,8 +55,8 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
           padding: const EdgeInsets.only(bottom: 24),
           child: GestureDetector(
             onTap: () {
-              Navigator.of(context, rootNavigator: true)
-                  .push(MaterialPageRoute(builder: (_) => const LastMatchdayPage()));
+              Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+                  builder: (_) => LastMatchdayPage(uid: widget.uid)));
             },
             child: Container(
               padding: const EdgeInsets.all(16),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/services/market_service.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
 import 'bloc/market_state.dart';
@@ -157,6 +158,7 @@ class _MarketPageState extends State<MarketPage> {
                 ),
                 body: Column(
                   children: [
+                    const _MarketDeadlineBanner(),
                     _buildProgressBar(state.currentCategoryIndex),
                     _buildBudgetHeader(state.draft.remainingBudget),
                     
@@ -338,7 +340,7 @@ class _MarketPageState extends State<MarketPage> {
                         subtitle: Text('${player.prezzo} CR • ${player.sesso}', style: TextStyle(color: Colors.grey.shade600)),
                         trailing: IconButton(
                           icon: const Icon(Icons.remove_circle_outline, color: Colors.red),
-                          onPressed: () => context.read<MarketBloc>().add(RemovePlayer(player)), 
+                          onPressed: () => context.read<MarketBloc>().add(RemovePlayer(player)),
                         ),
                       ),
                     );
@@ -346,6 +348,94 @@ class _MarketPageState extends State<MarketPage> {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Banner con la SCADENZA UNICA del mercato (piano v3 B25): mostra data
+/// e countdown finché il mercato è aperto; a scadenza superata (o flag
+/// chiuso) segnala che la rosa non è più modificabile. Il confine
+/// autoritativo resta la callable saveRoster (flag + timestamp).
+class _MarketDeadlineBanner extends StatelessWidget {
+  const _MarketDeadlineBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<({bool aperto, DateTime? chiusuraAt})>(
+      stream: MarketService().marketInfoStream,
+      builder: (context, snap) {
+        final info = snap.data;
+        if (info == null) return const SizedBox.shrink();
+
+        if (!info.aperto) {
+          return Container(
+            width: double.infinity,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            color: Colors.red.shade50,
+            child: Row(
+              children: [
+                Icon(Icons.lock, color: Colors.red.shade700, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Mercato CHIUSO: la rosa non è più modificabile. '
+                    'Puoi ancora cambiare la formazione fino alle deadline '
+                    'delle giornate.',
+                    style: TextStyle(
+                        color: Colors.red.shade900,
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        final chiusura = info.chiusuraAt;
+        if (chiusura == null) return const SizedBox.shrink();
+
+        final resto = chiusura.difference(DateTime.now());
+        final giorni = resto.inDays;
+        final ore = resto.inHours % 24;
+        final minuti = resto.inMinutes % 60;
+        final countdown = giorni > 0
+            ? '$giorni g $ore h'
+            : (resto.inHours > 0 ? '$ore h $minuti min' : '$minuti min');
+        String due(int n) => n.toString().padLeft(2, '0');
+        final l = chiusura.toLocal();
+        final urgente = resto.inHours < 6;
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          color: urgente ? Colors.orange.shade50 : Colors.blue.shade50,
+          child: Row(
+            children: [
+              Icon(Icons.schedule,
+                  color:
+                      urgente ? Colors.orange.shade800 : Colors.blue.shade800,
+                  size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Il mercato chiude ${due(l.day)}/${due(l.month)} alle '
+                  '${due(l.hour)}:${due(l.minute)} (tra $countdown). '
+                  'Dopo la chiusura la rosa resta bloccata per tutta la '
+                  'settimana.',
+                  style: TextStyle(
+                      color: urgente
+                          ? Colors.orange.shade900
+                          : Colors.blue.shade900,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

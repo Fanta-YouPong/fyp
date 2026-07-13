@@ -1,8 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/services/season_service.dart';
 import '../../core/theme/app_colors.dart';
+import 'formazione_giornata_view.dart';
 
 /// Calendario completo delle giornate (sola lettura). Raggiungibile
 /// toccando la card "prossima giornata" in Home. Mostra stato, data
@@ -76,7 +78,17 @@ class _GiornataCard extends StatelessWidget {
     // formazioni e l'inizio della giornata (niente più "Schieri entro"
     // separato). Fallback a dataInizio se la deadline non è impostata.
     final momento = g.deadline ?? g.dataInizio;
-    return Container(
+    return InkWell(
+      // Tap ⇒ formazione della giornata in sola lettura (E1).
+      borderRadius: BorderRadius.circular(16),
+      onTap: () {
+        final uid = FirebaseAuth.instance.currentUser?.uid;
+        if (uid == null) return;
+        Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => FormazioneGiornataView(uid: uid, giornata: g),
+        ));
+      },
+      child: Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -144,6 +156,7 @@ class _GiornataCard extends StatelessWidget {
                     fontSize: 11)),
           ),
         ],
+      ),
       ),
     );
   }

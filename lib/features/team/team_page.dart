@@ -212,10 +212,20 @@ class _TeamPageViewState extends State<_TeamPageView>
   bool _evidenziaMancanze = false;
   Timer? _evidenziaTimer;
 
+  /// Profilo utente: serve il flag `rosterCompletato` per bloccare la
+  /// formazione finché la rosa non è confermata (E4).
+  Stream<UserModel?>? _profileStream;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _profileStream ??= AuthServiceScope.of(context).getUserProfile();
   }
 
   @override
@@ -376,27 +386,37 @@ class _TeamPageViewState extends State<_TeamPageView>
     }
     if (state is LineupActive) {
       final draft = state.draft;
-      if (draft.roster.length < FypRules.totalRosterSize) {
-        // La formazione si compone SOLO a rosa completa: il mercato salva la
-        // bozza una categoria alla volta, quindi a metà mercato la rosa
-        // conterrebbe solo le prime categorie confermate. Inoltre la pagina
-        // vive nella shell a tab e il bloc carica una volta sola: la vista
-        // si auto-ripara quando il mercato viene completato.
-        return _RosterIncompletoView(uid: widget.uid);
-      }
-      return switch (mode) {
-        _TeamViewMode.riepilogo => LineupSummaryView(
-            draft: draft,
-            finestra: finestra,
-            onModifica: finestra.aperta
-                ? () => setState(() => _mode = _TeamViewMode.modifica)
-                : null,
-          ),
-        _TeamViewMode.composizione => _buildGuidedFlow(context, state),
-        _TeamViewMode.modifica => _buildTabsFlow(context, state),
-      };
+      // La formazione è inseribile SOLO a rosa CONFERMATA (rosterCompletato):
+      // una bozza da 25 giocatori non ancora confermata non basta (il backend
+      // rifiuta comunque saveLineup). La vista si auto-ripara al completamento.
+      return StreamBuilder<UserModel?>(
+        stream: _profileStream,
+        builder: (context, snap) {
+          final completata = snap.data?.rosterCompletato == true;
+          if (!completata ||
+              draft.roster.length < FypRules.totalRosterSize) {
+            return _RosterIncompletoView(uid: widget.uid);
+          }
+          return _buildModalita(context, state, finestra, mode, draft);
+        },
+      );
     }
     return const SizedBox.shrink();
+  }
+
+  Widget _buildModalita(BuildContext context, LineupActive state,
+      FinestraSchieramento finestra, _TeamViewMode mode, LineupDraft draft) {
+    return switch (mode) {
+      _TeamViewMode.riepilogo => LineupSummaryView(
+          draft: draft,
+          finestra: finestra,
+          onModifica: finestra.aperta
+              ? () => setState(() => _mode = _TeamViewMode.modifica)
+              : null,
+        ),
+      _TeamViewMode.composizione => _buildGuidedFlow(context, state),
+      _TeamViewMode.modifica => _buildTabsFlow(context, state),
+    };
   }
 
   // ---------------------------------------------------------------------

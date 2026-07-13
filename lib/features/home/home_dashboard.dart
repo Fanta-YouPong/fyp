@@ -21,6 +21,21 @@ class _HomeDashboardState extends State<HomeDashboard> {
   late final Stream<UserModel?> _userProfileStream;
   bool _didInitDeps = false;
 
+  /// Pull-to-refresh: cambiando questo tick i widget a FutureBuilder
+  /// (posizione, pagelle, ultima giornata) rifanno la loro query.
+  int _refreshTick = 0;
+  bool _refreshing = false;
+
+  Future<void> _onRefresh() async {
+    if (_refreshing) return; // niente refresh concorrenti
+    _refreshing = true;
+    setState(() => _refreshTick++);
+    // Il profilo/mercato/calendario sono a stream (già live): si attende un
+    // istante che i FutureBuilder ri-creati completino, senza ricreare l'app.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    _refreshing = false;
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -77,7 +92,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
             // Calcolo visibilità Banner e Card
             final needsMarket = user.hasSeenOnboarding && !user.rosterCompletato;
 
-            return SingleChildScrollView(
+            return RefreshIndicator(
+              color: AppColors.electricBlue,
+              onRefresh: _onRefresh,
+              child: SingleChildScrollView(
+              // Sempre scrollabile: il pull funziona anche con poco contenuto.
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -107,7 +127,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
                   Row(
                     children: [
-                      Expanded(child: RankInfoCard(uid: user.id)),
+                      Expanded(
+                          child: RankInfoCard(
+                              key: ValueKey('rank-$_refreshTick'),
+                              uid: user.id)),
                       const SizedBox(width: 16),
                       Expanded(child: _buildInfoCard('Punteggio', '${user.punteggioTotale} PT', Icons.star_rounded, AppColors.metallicGold)),
                     ],
@@ -117,7 +140,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   const NextMatchdayCard(),
                   const SizedBox(height: 24),
 
-                  LastMatchdayCard(uid: user.id),
+                  LastMatchdayCard(
+                      key: ValueKey('last-$_refreshTick'), uid: user.id),
 
                   // Accesso alla pagina "Migliori giocatori" (piano v3).
                   Padding(
@@ -167,10 +191,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     ),
                   ),
 
-                  // "Le tue pagelle": sezione autonoma che si nasconde da sé
-                  // (header incluso) senza formazione/voti o nel caso d'ufficio.
-                  PagelleHomeSection(uid: user.id),
+                  // "I tuoi Top Players": sezione autonoma che si nasconde da
+                  // sé (header incluso) senza formazione/voti o nel caso 44.
+                  PagelleHomeSection(
+                      key: ValueKey('pagelle-$_refreshTick'), uid: user.id),
                 ],
+              ),
               ),
             );
           },

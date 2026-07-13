@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/models/player_model.dart';
+import '../../core/theme/app_colors.dart';
 import '../../core/services/market_service.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
@@ -22,18 +24,23 @@ class MarketPage extends StatefulWidget {
 class _MarketPageState extends State<MarketPage> {
   late PageController _pageController;
 
-  /// Stato di apertura del mercato per disabilitare la conferma a mercato
-  /// chiuso (stream creato una volta: no risottoscrizione a ogni rebuild).
-  final Stream<bool> _apertoStream = MarketService().isMercatoApertoStream;
+  /// Stato di apertura del mercato: guida la matrice (aperto × rosa
+  /// completata). Sottoscritto una volta, aggiornato via setState.
+  bool _aperto = true;
+  StreamSubscription<bool>? _apertoSub;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _apertoSub = MarketService().isMercatoApertoStream.listen((v) {
+      if (mounted && v != _aperto) setState(() => _aperto = v);
+    });
   }
 
   @override
   void dispose() {
+    _apertoSub?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -66,10 +73,45 @@ class _MarketPageState extends State<MarketPage> {
     );
   }
 
+  /// Conferma DEFINITIVA della prima rosa a mercato chiuso: intenzionale
+  /// (`barrierDismissible:false`), spiega che dopo non sarà più modificabile
+  /// fino alla riparazione. Ritorna true se l'utente conferma.
+  Future<bool?> _confermaDefinitiva(BuildContext context) {
+    return showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Conferma definitiva della squadra',
+            style: TextStyle(fontWeight: FontWeight.w900)),
+        content: const Text(
+          'Il mercato è chiuso. Dopo aver confermato questa squadra non '
+          'potrai più modificare la rosa fino alla sessione di riparazione '
+          'di gennaio. Controlla attentamente tutti i giocatori prima di '
+          'procedere.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Torna alla squadra'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.electricBlue,
+                foregroundColor: Colors.white),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Conferma definitivamente'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<MarketBloc, MarketState>(
-      listenWhen: (prev, current) => 
+      listenWhen: (prev, current) =>
           prev.currentCategoryIndex != current.currentCategoryIndex || 
           prev.status != current.status,
       listener: (context, state) {
@@ -124,9 +166,17 @@ class _MarketPageState extends State<MarketPage> {
         }
       },
       builder: (context, state) {
-        if (state.status == MarketStatus.completed || state.status == MarketStatus.alreadyCompleted) {
-          return TeamSummaryPage(draft: state.draft);
+        final completata = state.status == MarketStatus.completed ||
+            state.status == MarketStatus.alreadyCompleted;
+        if (completata) {
+          // Rosa completata: mercato aperto ⇒ riepilogo (modificabile);
+          // mercato CHIUSO ⇒ sola consultazione del listino (E2).
+          return _aperto
+              ? TeamSummaryPage(draft: state.draft)
+              : _ConsultazioneListino(players: state.allPlayers);
         }
+        // Da qui: rosa NON completata ⇒ procedura di creazione, consentita
+        // anche a mercato chiuso (prima rosa) con conferma definitiva.
 
         final currentCatReal = state.currentCategoryIndex + 1;
         final isLastCategory = state.currentCategoryIndex == 3;
@@ -164,7 +214,13 @@ class _MarketPageState extends State<MarketPage> {
                 ),
                 body: Column(
                   children: [
-                    const _MarketDeadlineBanner(),
+                    // Aperto ⇒ banner scadenza; chiuso (prima rosa) ⇒ avviso
+                    // "ultima possibilità" (il banner grande di chiusura NON
+                    // deve bloccare il completamento della prima rosa).
+                    if (_aperto)
+                      const _MarketDeadlineBanner()
+                    else
+                      const _UltimaPossibilitaBanner(),
                     _buildProgressBar(state.currentCategoryIndex),
                     _buildBudgetHeader(state.draft.remainingBudget),
                     
@@ -217,50 +273,37 @@ class _MarketPageState extends State<MarketPage> {
                         ],
                         
                         Expanded(
-                          // A mercato CHIUSO la conferma è disabilitata (il
-                          // backend rifiuta comunque saveRoster): l'utente
-                          // capisce subito perché non può salvare.
-                          child: StreamBuilder<bool>(
-                            stream: _apertoStream,
-                            initialData: true,
-                            builder: (context, snap) {
-                              final aperto = snap.data ?? true;
-                              final loading =
-                                  state.status == MarketStatus.loading;
-                              final abilitato =
-                                  aperto && isCurrentCatComplete && !loading;
-                              return ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(vertical: 16),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  backgroundColor: !aperto
-                                      ? Colors.grey.shade500
-                                      : (isCurrentCatComplete
-                                          ? Theme.of(context).colorScheme.primary
-                                          : Colors.grey.shade400),
-                                  disabledBackgroundColor: !aperto
-                                      ? Colors.grey.shade500
-                                      : Colors.grey.shade400,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              backgroundColor: isCurrentCatComplete
+                                ? Theme.of(context).colorScheme.primary
+                                : Colors.grey.shade400,
+                            ),
+                            onPressed: (state.status == MarketStatus.loading || !isCurrentCatComplete)
+                                ? null
+                                : () async {
+                                    if (!isLastCategory) {
+                                      context.read<MarketBloc>().add(ConfirmCategory());
+                                      return;
+                                    }
+                                    // Prima rosa a mercato CHIUSO: conferma
+                                    // definitiva obbligatoria (rosa poi bloccata).
+                                    if (!_aperto) {
+                                      final ok = await _confermaDefinitiva(context);
+                                      if (ok != true) return;
+                                    }
+                                    if (context.mounted) {
+                                      context.read<MarketBloc>().add(ConfirmMarket());
+                                    }
+                                  },
+                            child: state.status == MarketStatus.loading
+                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : Text(
+                                  isLastCategory ? 'CONFERMA ROSTER' : 'CONFERMA CATEGORIA $currentCatReal',
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
                                 ),
-                                onPressed: abilitato
-                                    ? () {
-                                        if (isLastCategory) {
-                                          context.read<MarketBloc>().add(ConfirmMarket());
-                                        } else {
-                                          context.read<MarketBloc>().add(ConfirmCategory());
-                                        }
-                                      }
-                                    : null,
-                                child: loading
-                                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                                    : Text(
-                                        !aperto
-                                            ? 'MERCATO CHIUSO'
-                                            : (isLastCategory ? 'CONFERMA ROSTER' : 'CONFERMA CATEGORIA $currentCatReal'),
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
-                                      ),
-                              );
-                            },
                           ),
                         ),
                       ],
@@ -617,6 +660,310 @@ class _MarketDeadlineBannerState extends State<_MarketDeadlineBanner> {
         shape: BoxShape.circle,
       ),
       child: Icon(icona, color: Colors.white, size: 22),
+    );
+  }
+}
+
+/// Avviso "ultima possibilità" mostrato quando il mercato è chiuso ma la
+/// prima rosa non è ancora stata completata: NON blocca la creazione.
+class _UltimaPossibilitaBanner extends StatelessWidget {
+  const _UltimaPossibilitaBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.amber.shade300),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Ultima possibilità',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: Colors.amber.shade900)),
+                const SizedBox(height: 2),
+                Text(
+                  'Il mercato è chiuso ma non hai ancora completato la '
+                  'squadra. Puoi crearla ora: dopo la conferma la rosa sarà '
+                  'bloccata fino alla riparazione di gennaio.',
+                  style: TextStyle(
+                      fontSize: 12, color: Colors.amber.shade900),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Modalità "Consultazione listino" a mercato chiuso con rosa completata:
+/// modal informativo una-tantum (per sessione) + reminder + catalogo in
+/// SOLA LETTURA (chip categoria, ricerca, filtri, ordinamento; nessuna
+/// azione di acquisto/rimozione/conferma né contatori).
+bool _modalChiusuraVisto = false;
+
+class _ConsultazioneListino extends StatefulWidget {
+  const _ConsultazioneListino({required this.players});
+
+  final List<PlayerModel> players;
+
+  @override
+  State<_ConsultazioneListino> createState() => _ConsultazioneListinoState();
+}
+
+class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
+  int _categoria = 0; // 0 = Tutti
+  String _sesso = 'Tutti';
+  String _query = '';
+  PlayerSort _sort = PlayerSort.prezzoDesc;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_modalChiusuraVisto) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _mostraModal());
+    }
+  }
+
+  Future<void> _mostraModal() async {
+    if (!mounted) return;
+    var nonMostrare = false;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              Icon(Icons.lock_rounded, color: Colors.grey.shade700),
+              const SizedBox(width: 8),
+              const Text('Mercato chiuso',
+                  style: TextStyle(fontWeight: FontWeight.w900)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Il mercato riaprirà durante la sessione di riparazione di '
+                'gennaio. Da qui puoi consultare il listino, ma non '
+                'modificare la rosa.',
+              ),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: nonMostrare,
+                onChanged: (v) => setLocal(() => nonMostrare = v ?? false),
+                title: const Text('Non mostrarlo più'),
+              ),
+            ],
+          ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.electricBlue,
+                  foregroundColor: Colors.white),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Conferma'),
+            ),
+          ],
+        ),
+      ),
+    );
+    // Chiuso ⇒ non riappare in questa sessione (a maggior ragione se la box
+    // "non mostrarlo più" è spuntata).
+    _modalChiusuraVisto = true;
+    if (nonMostrare && mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var lista = widget.players.where((p) {
+      final okCat = _categoria == 0 || p.categoria == _categoria;
+      final okSesso = _sesso == 'Tutti' || p.sesso == _sesso;
+      final okNome = _query.isEmpty || p.nome.toLowerCase().contains(_query);
+      return okCat && okSesso && okNome;
+    }).toList();
+    lista.sort((a, b) => switch (_sort) {
+          PlayerSort.prezzoDesc => b.prezzo.compareTo(a.prezzo),
+          PlayerSort.prezzoAsc => a.prezzo.compareTo(b.prezzo),
+          PlayerSort.nomeAsc => a.nome.compareTo(b.nome),
+          PlayerSort.nomeDesc => b.nome.compareTo(a.nome),
+        });
+
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        title: const Text('Consultazione listino',
+            style: TextStyle(
+                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+      ),
+      body: Column(
+        children: [
+          // Reminder sempre visibile.
+          Container(
+            width: double.infinity,
+            color: Colors.grey.shade200,
+            padding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                Icon(Icons.lock_rounded,
+                    size: 16, color: Colors.grey.shade700),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Mercato chiuso · riapre a gennaio. Solo consultazione.',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade800,
+                        fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'Cerca per nome...',
+                prefixIcon: const Icon(Icons.search_rounded,
+                    color: AppColors.electricBlue),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey.shade200)),
+              ),
+              onChanged: (v) => setState(() => _query = v.toLowerCase()),
+            ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (final c in const [0, 1, 2, 3, 4])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(c == 0 ? 'Tutti' : '$cª cat'),
+                      selected: _categoria == c,
+                      onSelected: (_) => setState(() => _categoria = c),
+                      selectedColor:
+                          AppColors.electricBlue.withValues(alpha: 0.15),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Row(
+            children: [
+              const SizedBox(width: 12),
+              for (final s in const ['Tutti', 'M', 'F'])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    label: Text(s),
+                    selected: _sesso == s,
+                    onSelected: (_) => setState(() => _sesso = s),
+                    selectedColor:
+                        AppColors.electricBlue.withValues(alpha: 0.12),
+                  ),
+                ),
+              const Spacer(),
+              PopupMenuButton<PlayerSort>(
+                initialValue: _sort,
+                onSelected: (v) => setState(() => _sort = v),
+                itemBuilder: (context) => const [
+                  PopupMenuItem(
+                      value: PlayerSort.prezzoDesc, child: Text('Prezzo ↓')),
+                  PopupMenuItem(
+                      value: PlayerSort.prezzoAsc, child: Text('Prezzo ↑')),
+                  PopupMenuItem(
+                      value: PlayerSort.nomeAsc, child: Text('Nome A-Z')),
+                  PopupMenuItem(
+                      value: PlayerSort.nomeDesc, child: Text('Nome Z-A')),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(children: [
+                    Icon(Icons.sort_rounded, color: Colors.grey.shade700),
+                    const SizedBox(width: 4),
+                    const Text('Ordina'),
+                  ]),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Expanded(
+            child: lista.isEmpty
+                ? Center(
+                    child: Text('Nessun giocatore.',
+                        style: TextStyle(color: Colors.grey.shade500)))
+                : ListView.builder(
+                    itemCount: lista.length,
+                    itemBuilder: (context, i) {
+                      final p = lista[i];
+                      return Container(
+                        margin: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.grey.shade200),
+                        ),
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor:
+                                AppColors.electricBlue.withValues(alpha: 0.1),
+                            backgroundImage: p.avatarUrl.isNotEmpty
+                                ? NetworkImage(p.avatarUrl)
+                                : null,
+                            child: p.avatarUrl.isEmpty
+                                ? const Icon(Icons.person,
+                                    color: AppColors.electricBlue)
+                                : null,
+                          ),
+                          title: Text(p.nome,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold)),
+                          subtitle: Text(
+                              '${p.categoria}ª cat · ${p.sesso}'
+                              '${p.fascia != null ? ' · fascia ${p.fascia}' : ''}',
+                              style: TextStyle(color: Colors.grey.shade600)),
+                          trailing: Text('${p.prezzo} CR',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.green)),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -17,7 +17,7 @@ class NextMatchdayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return FinestraBuilder(
       builder: (context, finestra) {
-        if (finestra.giornataTarget == null) return _emptyState();
+        if (finestra.giornataTarget == null) return _emptyState(context);
         return _matchdayCard(context, finestra);
       },
     );
@@ -37,7 +37,11 @@ class NextMatchdayCard extends StatelessWidget {
         : (finestra.prossimaApertura == null
             ? 'Giornata in corso'
             : 'Riapre: ${formatScadenzaIt(finestra.prossimaApertura!)}');
-    return Container(
+    // Tutta la card apre il calendario completo; il bottone interno mantiene
+    // il suo tap (Schiera formazione → /team).
+    return GestureDetector(
+      onTap: () => context.push('/calendar'),
+      child: Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -54,7 +58,14 @@ class NextMatchdayCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('${giornata.numero}ª Giornata', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+              Row(
+                children: [
+                  Text('${giornata.numero}ª Giornata', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(width: 6),
+                  const Icon(Icons.calendar_month_rounded,
+                      color: Colors.white70, size: 18),
+                ],
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
@@ -92,28 +103,33 @@ class NextMatchdayCard extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 
-  Widget _emptyState() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Calendario in arrivo. Nessuna giornata in programma.',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w600),
+  Widget _emptyState(BuildContext context) {
+    return GestureDetector(
+      onTap: () => context.push('/calendar'),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 28),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Calendario in arrivo. Tocca per vedere le giornate.',
+                style: TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.w600),
+              ),
             ),
-          ),
-        ],
+            Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400),
+          ],
+        ),
       ),
     );
   }

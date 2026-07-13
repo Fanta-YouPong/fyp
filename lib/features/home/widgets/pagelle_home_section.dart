@@ -9,11 +9,12 @@ import '../../../core/services/scores_repository.dart';
 import '../../scores/pagelle_logic.dart';
 import '../../scores/widgets/pagella_widgets.dart';
 
-/// Sezione Home "Le tue pagelle": i giocatori della propria formazione che
-/// hanno preso un voto reale nell'ultima giornata calcolata, ordinati dal
-/// più alto. Si NASCONDE completamente (header incluso) quando non c'è una
-/// giornata calcolata, l'utente ha preso il 44 d'ufficio (`ufficio`), o
-/// nessuno slot ha un voto reale. Nessun placeholder, nessun voto fittizio.
+/// Sezione Home "I tuoi Top Players": i migliori giocatori della propria
+/// formazione nell'ultima giornata calcolata (voto > 6; se sono 3 o meno,
+/// si mostrano comunque i primi 3 per voto). Si NASCONDE completamente
+/// (header incluso) quando non c'è una giornata calcolata, l'utente ha
+/// preso il 44 d'ufficio (`ufficio`), o nessuno slot ha un voto reale.
+/// Nessun placeholder, nessun voto fittizio.
 class PagelleHomeSection extends StatefulWidget {
   const PagelleHomeSection({super.key, required this.uid});
 
@@ -40,7 +41,7 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
     final score = await _repo.scoreFor(widget.uid, ultima.id);
     // Caso d'ufficio o assenza di score ⇒ sezione nascosta (mai 11 voti da 4).
     if (score == null || score.ufficio) return null;
-    final slots = pagelleOrdinate(score);
+    final slots = topPlayers(score); // voto > 6, altrimenti i primi 3
     if (slots.isEmpty) return null; // nessun voto reale
     final players = await fetchPlayersByIds(
         FirebaseFirestore.instance, slots.map((s) => s.playerId).toList());
@@ -69,7 +70,7 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Le tue pagelle',
+                  const Text('I tuoi Top Players',
                       style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -83,7 +84,7 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
               ),
               const SizedBox(height: 12),
               SizedBox(
-                height: 140,
+                height: 152,
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
                   itemCount: dati.slots.length,

@@ -58,6 +58,54 @@ void main() {
     });
   });
 
+  group('topPlayers (voto > 6, altrimenti primi 3)', () {
+    test('più di 3 sopra il 6 ⇒ tutti quelli sopra il 6', () {
+      final r = topPlayers(_score([
+        _slot('a', 9),
+        _slot('b', 8),
+        _slot('c', 7),
+        _slot('d', 6.5),
+        _slot('e', 5),
+      ]));
+      expect(r.map((s) => s.playerId), ['a', 'b', 'c', 'd']);
+    });
+
+    test('3 o meno sopra il 6 ⇒ si amplia ai primi 3 per voto', () {
+      final r = topPlayers(_score([
+        _slot('a', 9),
+        _slot('b', 6.5),
+        _slot('c', 6),
+        _slot('d', 5),
+      ]));
+      // Sopra il 6 sono 2 (a,b) ≤3 ⇒ primi 3: a, b, c.
+      expect(r.map((s) => s.playerId), ['a', 'b', 'c']);
+    });
+
+    test('tutti sotto il 6 ⇒ comunque i primi 3', () {
+      final r = topPlayers(_score([
+        _slot('a', 5.5),
+        _slot('b', 4),
+        _slot('c', 3),
+        _slot('d', 2),
+      ]));
+      expect(r.map((s) => s.playerId), ['a', 'b', 'c']);
+    });
+
+    test('meno di 3 votati ⇒ mostra quelli disponibili', () {
+      final r = topPlayers(_score([_slot('a', 8), _slot('b', 7)]));
+      expect(r.map((s) => s.playerId), ['a', 'b']);
+    });
+
+    test('nessun voto reale ⇒ vuoto (sezione nascosta)', () {
+      final r = topPlayers(_score([_slot('a', 4, politico: true)]));
+      expect(r, isEmpty);
+    });
+
+    test('caso d\'ufficio ⇒ vuoto', () {
+      expect(topPlayers(_score(const [], ufficio: true)), isEmpty);
+    });
+  });
+
   group('slotHaVotoReale', () {
     test('politico = non reale, gli altri reali', () {
       expect(slotHaVotoReale(_slot('a', 8)), isTrue);

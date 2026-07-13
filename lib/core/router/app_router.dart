@@ -20,6 +20,7 @@ import '../../features/market/market_page.dart';
 import '../../features/market/bloc/market_bloc.dart';
 import '../../features/market/bloc/market_event.dart';
 import '../../features/top_players/top_players_page.dart';
+import '../../features/calendar/calendar_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
@@ -92,6 +93,13 @@ GoRouter createRouter(AuthNotifier auth) {
       GoRoute(
         path: '/top-players',
         builder: (context, state) => const TopPlayersPage(),
+      ),
+
+      // Calendario completo: schermo intero, raggiungibile dalla card
+      // "prossima giornata" in Home.
+      GoRoute(
+        path: '/calendar',
+        builder: (context, state) => const CalendarPage(),
       ),
 
       StatefulShellRoute.indexedStack(

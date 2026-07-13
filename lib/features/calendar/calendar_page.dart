@@ -1,0 +1,155 @@
+import 'package:flutter/material.dart';
+
+import '../../core/models/fantagiornata_model.dart';
+import '../../core/services/season_service.dart';
+import '../../core/theme/app_colors.dart';
+
+/// Calendario completo delle giornate (sola lettura). Raggiungibile
+/// toccando la card "prossima giornata" in Home. Mostra stato, data
+/// d'inizio e deadline di schieramento di ogni giornata.
+class CalendarPage extends StatelessWidget {
+  const CalendarPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8FAFC),
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        elevation: 0,
+        iconTheme: const IconThemeData(color: Colors.black87),
+        title: const Text('Calendario',
+            style: TextStyle(
+                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+      ),
+      body: StreamBuilder<List<FantagiornataModel>>(
+        stream: SeasonService().giornateStream,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(
+                child: CircularProgressIndicator(
+                    color: AppColors.electricBlue));
+          }
+          if (snap.hasError) {
+            return _messaggio(Icons.wifi_off,
+                'Impossibile caricare il calendario.\nRiprova più tardi.');
+          }
+          final giornate = snap.data ?? const [];
+          if (giornate.isEmpty) {
+            return _messaggio(Icons.event_busy_rounded,
+                'Nessuna giornata in programma.');
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: giornate.length,
+            itemBuilder: (context, i) => _GiornataCard(g: giornate[i]),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _messaggio(IconData icona, String testo) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icona, size: 48, color: Colors.grey.shade400),
+              const SizedBox(height: 12),
+              Text(testo, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+      );
+}
+
+class _GiornataCard extends StatelessWidget {
+  const _GiornataCard({required this.g});
+
+  final FantagiornataModel g;
+
+  @override
+  Widget build(BuildContext context) {
+    final (etichetta, colore) = _stato(g.stato);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.electricBlue.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text('${g.numero}',
+                style: const TextStyle(
+                    color: AppColors.electricBlue,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('${g.numero}ª Giornata',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color: Colors.black87)),
+                const SizedBox(height: 4),
+                Text(
+                    g.dataInizio == null
+                        ? 'Data da definire'
+                        : 'Inizio: ${_data(g.dataInizio!)}',
+                    style:
+                        TextStyle(color: Colors.grey.shade600, fontSize: 12)),
+                if (g.deadline != null)
+                  Text('Schieri entro: ${_data(g.deadline!)}',
+                      style: TextStyle(
+                          color: Colors.grey.shade500, fontSize: 12)),
+              ],
+            ),
+          ),
+          Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: colore.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Text(etichetta,
+                style: TextStyle(
+                    color: colore,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  (String, Color) _stato(StatoGiornata s) => switch (s) {
+        StatoGiornata.programmata => ('In programma', Colors.grey.shade600),
+        StatoGiornata.aperta => ('Schierabile', Colors.green.shade600),
+        StatoGiornata.chiusa => ('In attesa voti', Colors.orange.shade700),
+        StatoGiornata.calcolata => ('Conclusa', AppColors.electricBlue),
+      };
+
+  String _data(DateTime d) {
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    final hh = d.hour.toString().padLeft(2, '0');
+    final min = d.minute.toString().padLeft(2, '0');
+    return '$dd/$mm ore $hh:$min';
+  }
+}

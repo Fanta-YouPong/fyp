@@ -88,8 +88,17 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                         color: AppColors.electricBlue));
               }
               if (snap.hasError) {
-                return _stato(Icons.wifi_off,
-                    'Impossibile caricare le pagelle.\n${snap.error}');
+                return _stato(
+                  Icons.wifi_off,
+                  'Impossibile caricare le pagelle.\n'
+                  'Controlla la connessione e riprova.',
+                  azione: TextButton.icon(
+                    onPressed: () =>
+                        setState(() => _future = _carica(_gid)),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Riprova'),
+                  ),
+                );
               }
               final r = snap.data!;
               if (r.vuoto) {
@@ -224,7 +233,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                 fontSize: 14)),
       );
 
-  Widget _stato(IconData icona, String testo) => Center(
+  Widget _stato(IconData icona, String testo, {Widget? azione}) => Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -233,6 +242,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               Icon(icona, size: 48, color: Colors.grey.shade400),
               const SizedBox(height: 12),
               Text(testo, textAlign: TextAlign.center),
+              if (azione != null) ...[const SizedBox(height: 8), azione],
             ],
           ),
         ),

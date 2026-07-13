@@ -60,40 +60,46 @@ class PagellaCompactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final nome = player?.nome ?? slot.playerId;
     final avatar = player?.avatarUrl ?? '';
+    // spaceBetween + mainAxisSize.min sui blocchi: si adatta all'altezza del
+    // ListView senza overflow (i "bottom overflowed by Npx" nascevano dalle
+    // altezze fisse che superavano lo spazio disponibile).
     return Container(
       width: 110,
       margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           CircleAvatar(
-            radius: 24,
+            radius: 22,
             backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
             backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
             child: avatar.isEmpty
                 ? const Icon(Icons.person, color: AppColors.electricBlue)
                 : null,
           ),
-          const SizedBox(height: 8),
-          Text(nome,
-              style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: Colors.black87),
-              overflow: TextOverflow.ellipsis,
-              maxLines: 1),
-          Text(
-              player != null
-                  ? '${player!.categoria}ª Cat'
-                  : (slot.sostituito ? 'Subentrato' : ''),
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-          const Spacer(),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(nome,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                      color: Colors.black87),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1),
+              Text(
+                  player != null
+                      ? '${player!.categoria}ª Cat'
+                      : (slot.sostituito ? 'Subentrato' : ''),
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+            ],
+          ),
           VotoBadge(voto: slot.votoFinale, compatto: true),
         ],
       ),

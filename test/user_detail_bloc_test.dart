@@ -38,12 +38,6 @@ class FakeUserGiornataRepository implements UserGiornataRepository {
   }
 }
 
-Future<void> _settle() async {
-  for (var i = 0; i < 5; i++) {
-    await Future<void>.delayed(Duration.zero);
-  }
-}
-
 void main() {
   test('nessuna giornata calcolata ⇒ stato dedicato, nessun load', () async {
     final repo = FakeUserGiornataRepository();

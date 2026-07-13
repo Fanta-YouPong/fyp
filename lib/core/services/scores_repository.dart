@@ -46,8 +46,10 @@ class ScoresRepository {
   }
 
   /// Voto pubblico (vista `results`) per un elenco di giocatori in una
-  /// giornata: `null` = S.V./assente. Letture puntuali (id limitati alla
-  /// rosa), usate per panchina/riserve nel riepilogo Squadra.
+  /// giornata: `null` = S.V./assente. Letture RAGGRUPPATE con `whereIn`
+  /// (chunk di 30) invece di N letture puntuali: molte meno connessioni
+  /// concorrenti → più robusto su device via adb reverse (evita i
+  /// `unavailable` da saturazione del canale USB).
   Future<Map<String, double?>> votiResults(
       String gid, List<String> ids) async {
     if (ids.isEmpty) return {};
@@ -55,13 +57,19 @@ class ScoresRepository {
         .collection('fantagiornate')
         .doc(gid)
         .collection('results');
-    final snaps = await Future.wait(ids.map((id) => col.doc(id).get()));
-    final out = <String, double?>{};
-    for (final s in snaps) {
-      final data = s.data();
-      final presente = data != null && data['presente'] == true;
-      final v = data == null ? null : data['votoFinale'];
-      out[s.id] = presente && v is num ? v.toDouble() : null;
+    final out = {for (final id in ids) id: null as double?};
+    const chunk = 30; // limite whereIn di Firestore
+    for (var i = 0; i < ids.length; i += chunk) {
+      final end = (i + chunk < ids.length) ? i + chunk : ids.length;
+      final snap = await col
+          .where(FieldPath.documentId, whereIn: ids.sublist(i, end))
+          .get();
+      for (final d in snap.docs) {
+        final data = d.data();
+        final presente = data['presente'] == true;
+        final v = data['votoFinale'];
+        out[d.id] = presente && v is num ? v.toDouble() : null;
+      }
     }
     return out;
   }

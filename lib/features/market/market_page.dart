@@ -22,6 +22,10 @@ class MarketPage extends StatefulWidget {
 class _MarketPageState extends State<MarketPage> {
   late PageController _pageController;
 
+  /// Stato di apertura del mercato per disabilitare la conferma a mercato
+  /// chiuso (stream creato una volta: no risottoscrizione a ogni rebuild).
+  final Stream<bool> _apertoStream = MarketService().isMercatoApertoStream;
+
   @override
   void initState() {
     super.initState();
@@ -213,31 +217,50 @@ class _MarketPageState extends State<MarketPage> {
                         ],
                         
                         Expanded(
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              backgroundColor: isCurrentCatComplete 
-                                ? Theme.of(context).colorScheme.primary 
-                                : Colors.grey.shade400,
-                            ),
-                            onPressed: state.status == MarketStatus.loading ? null : (
-                                isCurrentCatComplete
-                                  ? () {
-                                      if (isLastCategory) {
-                                        context.read<MarketBloc>().add(ConfirmMarket());
-                                      } else {
-                                        context.read<MarketBloc>().add(ConfirmCategory());
-                                      }
-                                    }
-                                  : null
-                            ),
-                            child: state.status == MarketStatus.loading 
-                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                              : Text(
-                                  isLastCategory ? 'CONFERMA ROSTER' : 'CONFERMA CATEGORIA $currentCatReal',
-                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                          // A mercato CHIUSO la conferma è disabilitata (il
+                          // backend rifiuta comunque saveRoster): l'utente
+                          // capisce subito perché non può salvare.
+                          child: StreamBuilder<bool>(
+                            stream: _apertoStream,
+                            initialData: true,
+                            builder: (context, snap) {
+                              final aperto = snap.data ?? true;
+                              final loading =
+                                  state.status == MarketStatus.loading;
+                              final abilitato =
+                                  aperto && isCurrentCatComplete && !loading;
+                              return ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  backgroundColor: !aperto
+                                      ? Colors.grey.shade500
+                                      : (isCurrentCatComplete
+                                          ? Theme.of(context).colorScheme.primary
+                                          : Colors.grey.shade400),
+                                  disabledBackgroundColor: !aperto
+                                      ? Colors.grey.shade500
+                                      : Colors.grey.shade400,
                                 ),
+                                onPressed: abilitato
+                                    ? () {
+                                        if (isLastCategory) {
+                                          context.read<MarketBloc>().add(ConfirmMarket());
+                                        } else {
+                                          context.read<MarketBloc>().add(ConfirmCategory());
+                                        }
+                                      }
+                                    : null,
+                                child: loading
+                                    ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                                    : Text(
+                                        !aperto
+                                            ? 'MERCATO CHIUSO'
+                                            : (isLastCategory ? 'CONFERMA ROSTER' : 'CONFERMA CATEGORIA $currentCatReal'),
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.white),
+                                      ),
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -371,8 +394,9 @@ class _MarketDeadlineBanner extends StatefulWidget {
 }
 
 class _MarketDeadlineBannerState extends State<_MarketDeadlineBanner> {
-  late final Stream<({bool aperto, DateTime? chiusuraAt})> _stream =
-      MarketService().marketInfoStream;
+  late final Stream<
+          ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})>
+      _stream = MarketService().marketInfoStream;
   Timer? _ticker;
 
   @override
@@ -390,7 +414,8 @@ class _MarketDeadlineBannerState extends State<_MarketDeadlineBanner> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<({bool aperto, DateTime? chiusuraAt})>(
+    return StreamBuilder<
+        ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})>(
       stream: _stream,
       builder: (context, snap) {
         final info = snap.data;
@@ -403,7 +428,7 @@ class _MarketDeadlineBannerState extends State<_MarketDeadlineBanner> {
         final aperto = info.aperto &&
             (chiusura == null || now.isBefore(chiusura));
 
-        if (!aperto) return _cardChiuso();
+        if (!aperto) return _cardChiuso(info.riaperturaTesto);
         if (chiusura == null) return const SizedBox.shrink();
         return _cardAperto(chiusura.toLocal(),
             chiusura.difference(now));
@@ -411,38 +436,56 @@ class _MarketDeadlineBannerState extends State<_MarketDeadlineBanner> {
     );
   }
 
-  Widget _cardChiuso() {
+  /// Banner CHIUSO grande e centrale: uno degli elementi principali della
+  /// pagina, riconoscibile a colpo d'occhio (icona + testo + colore di
+  /// chiusura). Il testo di riapertura è configurabile (fallback gennaio).
+  Widget _cardChiuso(String? riaperturaTesto) {
+    final riapertura =
+        (riaperturaTesto != null && riaperturaTesto.trim().isNotEmpty)
+            ? riaperturaTesto
+            : 'durante la sessione di riparazione di gennaio';
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       decoration: BoxDecoration(
-        color: const Color(0xFF334155),
-        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF334155), Color(0xFF1E293B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withValues(alpha: 0.18),
+              blurRadius: 14,
+              offset: const Offset(0, 6)),
+        ],
       ),
-      child: Row(
+      child: Column(
         children: [
-          _iconaTonda(Icons.lock_rounded),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('MERCATO CHIUSO',
-                    style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2)),
-                SizedBox(height: 2),
-                Text(
-                  'Rosa bloccata. Le formazioni restano modificabili '
-                  'fino alle deadline delle giornate.',
-                  style: TextStyle(color: Colors.white, fontSize: 12),
-                ),
-              ],
-            ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.20),
+                shape: BoxShape.circle),
+            child: const Icon(Icons.lock_rounded, color: Colors.white, size: 36),
           ),
+          const SizedBox(height: 14),
+          const Text('Mercato chiuso',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          Text('Il mercato riaprirà $riapertura.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 14)),
+          const SizedBox(height: 6),
+          Text('Puoi consultare i giocatori, ma non puoi modificare la rosa.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.6), fontSize: 12)),
         ],
       ),
     );

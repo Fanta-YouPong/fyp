@@ -22,7 +22,6 @@ class FakeLeaderboardService implements LeaderboardService {
   FakeLeaderboardService({
     this.giornate = const [],
     this.classifiche = const {},
-    this.legacy,
   });
 
   final List<FantagiornataModel> giornate;
@@ -30,10 +29,8 @@ class FakeLeaderboardService implements LeaderboardService {
   /// id → risultato; id ASSENTE dalla mappa ⇒ classifica inesistente
   /// (getClassifica restituisce null, come le entries vuote).
   final Map<String, ClassificaResult> classifiche;
-  final LeaderboardResult? legacy;
 
   final chiamate = <String, int>{};
-  int legacyCalls = 0;
 
   @override
   Future<List<FantagiornataModel>> getGiornateCalcolate() async => giornate;
@@ -46,13 +43,7 @@ class FakeLeaderboardService implements LeaderboardService {
   }
 
   @override
-  Future<LeaderboardResult> getLeaderboard(String currentUserId) async {
-    legacyCalls++;
-    return legacy!;
-  }
-
-  @override
-  Future<int> getUserRank(double punteggio) async => 1;
+  Future<int?> getGeneraleRank(String uid) async => null;
 }
 
 Future<void> _settle() async {
@@ -88,23 +79,19 @@ void main() {
     expect(s.giornate.map((g) => g.id), ['g1', 'g2']);
     expect(s.selectedTab, 'generale');
     final tab = s.cache['generale']!;
-    expect(tab.isFallback, isFalse);
-    expect(tab.classifica!.entries.map((e) => e.uid), ['u1', 'u2']);
-    expect(service.legacyCalls, 0);
+    expect(tab.classifica.entries.map((e) => e.uid), ['u1', 'u2']);
     await bloc.close();
   });
 
-  test('generale senza pubblicazioni: fallback legacy sugli utenti', () async {
-    final service = FakeLeaderboardService(
-      giornate: const [],
-      legacy: LeaderboardResult(topUsers: const [], isCurrentUserInTop: false),
-    );
+  test('nessuna giornata calcolata ⇒ Classifica CHIUSA (niente mock)',
+      () async {
+    final service = FakeLeaderboardService(giornate: const []);
     final bloc = LeaderboardBloc(service);
     bloc.add(LoadLeaderboard('u1'));
 
-    final s = await _readyCon(bloc, 'generale');
-    expect(s.cache['generale']!.isFallback, isTrue);
-    expect(service.legacyCalls, 1);
+    final s = await bloc.stream.firstWhere((s) => s is! LeaderboardLoading);
+    expect(s, isA<LeaderboardChiusa>());
+    expect(service.chiamate, isEmpty, reason: 'nessuna lettura classifica');
     await bloc.close();
   });
 
@@ -118,7 +105,7 @@ void main() {
     bloc.add(SelectClassifica('g1'));
     final s = await _readyCon(bloc, 'g1');
     expect(s.selectedTab, 'g1');
-    expect(s.cache['g1']!.classifica!.entries.first.uid, 'u2');
+    expect(s.cache['g1']!.classifica.entries.first.uid, 'u2');
 
     bloc.add(SelectClassifica('generale'));
     await _settle();

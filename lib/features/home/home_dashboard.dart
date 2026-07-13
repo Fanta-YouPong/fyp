@@ -107,7 +107,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
                   Row(
                     children: [
-                      Expanded(child: RankInfoCard(punteggio: user.punteggioTotale)),
+                      Expanded(child: RankInfoCard(uid: user.id)),
                       const SizedBox(width: 16),
                       Expanded(child: _buildInfoCard('Punteggio', '${user.punteggioTotale} PT', Icons.star_rounded, AppColors.metallicGold)),
                     ],

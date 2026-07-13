@@ -1,10 +1,13 @@
 import '../../../core/models/fantagiornata_model.dart';
-import '../../../core/models/user_model.dart';
 import '../services/leaderboard_service.dart';
 
 abstract class LeaderboardState {}
 
 class LeaderboardLoading extends LeaderboardState {}
+
+/// Nessuna giornata `calcolata`: la Classifica è chiusa (stato dedicato,
+/// nessun dato provvisorio/mock). Si apre da sola dopo il primo calcolo.
+class LeaderboardChiusa extends LeaderboardState {}
 
 /// Errore nel caricamento iniziale (chip non disponibili).
 class LeaderboardError extends LeaderboardState {
@@ -13,17 +16,12 @@ class LeaderboardError extends LeaderboardState {
   LeaderboardError(this.message);
 }
 
-/// Dati di una singola chip. Per la GENERALE, quando non esiste ancora
-/// nessuna pubblicazione (`classifiche/generale` vuota), si usa il
-/// fallback legacy sulla collection users (punteggi tutti a zero a
-/// inizio beta): [fallback] è valorizzato al posto di [classifica].
+/// Dati di una singola chip: SEMPRE dalle entries reali pubblicate
+/// (nessun fallback su utenti senza punteggio).
 class ClassificaTab {
-  final ClassificaResult? classifica;
-  final LeaderboardResult? fallback;
+  final ClassificaResult classifica;
 
-  const ClassificaTab({this.classifica, this.fallback});
-
-  bool get isFallback => fallback != null;
+  const ClassificaTab({required this.classifica});
 }
 
 class LeaderboardReady extends LeaderboardState {
@@ -64,6 +62,3 @@ class LeaderboardReady extends LeaderboardState {
     );
   }
 }
-
-/// Riferimento a UserModel per compatibilità con user_detail_sheet.
-typedef LeaderboardUser = UserModel;

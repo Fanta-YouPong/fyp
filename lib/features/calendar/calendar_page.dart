@@ -72,6 +72,10 @@ class _GiornataCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (etichetta, colore) = _stato(g.stato);
+    // Un SOLO momento chiave: la deadline coincide con la chiusura delle
+    // formazioni e l'inizio della giornata (niente più "Schieri entro"
+    // separato). Fallback a dataInizio se la deadline non è impostata.
+    final momento = g.deadline ?? g.dataInizio;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -83,40 +87,46 @@ class _GiornataCard extends StatelessWidget {
       child: Row(
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 52,
+            height: 52,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: AppColors.electricBlue.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
             ),
-            child: Text('${g.numero}',
-                style: const TextStyle(
-                    color: AppColors.electricBlue,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 18)),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('${g.numero}',
+                    style: const TextStyle(
+                        color: AppColors.electricBlue,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 22,
+                        height: 1)),
+                const Text('GIORN.',
+                    style: TextStyle(
+                        color: AppColors.electricBlue,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 8,
+                        letterSpacing: 0.5)),
+              ],
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${g.numero}ª Giornata',
+                // La DATA è l'informazione principale (a colpo d'occhio).
+                Text(momento == null ? 'Data da definire' : _data(momento),
                     style: const TextStyle(
                         fontWeight: FontWeight.w900,
-                        fontSize: 15,
+                        fontSize: 17,
                         color: Colors.black87)),
-                const SizedBox(height: 4),
-                Text(
-                    g.dataInizio == null
-                        ? 'Data da definire'
-                        : 'Inizio: ${_data(g.dataInizio!)}',
+                const SizedBox(height: 2),
+                Text('Inizio giornata e chiusura formazioni',
                     style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-                if (g.deadline != null)
-                  Text('Schieri entro: ${_data(g.deadline!)}',
-                      style: TextStyle(
-                          color: Colors.grey.shade500, fontSize: 12)),
+                        TextStyle(color: Colors.grey.shade500, fontSize: 11)),
               ],
             ),
           ),

@@ -64,6 +64,20 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     });
   }
 
+  /// Dopo il passaggio a modalità Panchina (via modal), attende il render
+  /// della NUOVA lista e scorre al suo inizio — senza riusare la posizione
+  /// della lista titolari. Una sola animazione per passaggio.
+  void _scrollPanchinaInizio() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<LineupBloc, LineupState>(
@@ -319,6 +333,9 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
             onPressed: () {
               Navigator.pop(dialogContext);
               setState(() => _mode = SelectorMode.panchina);
+              // Nuovo posizionamento all'inizio della Panchina (la lista è
+              // stata ricostruita dal cambio modalità).
+              _scrollPanchinaInizio();
             },
             child: const Text('Componi la panchina',
                 style: TextStyle(

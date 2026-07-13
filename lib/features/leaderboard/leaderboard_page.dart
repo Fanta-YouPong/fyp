@@ -84,6 +84,9 @@ class _LeaderboardView extends StatelessWidget {
               ),
             );
           }
+          if (state is LeaderboardChiusa) {
+            return const _ClassificaChiusa();
+          }
           if (state is LeaderboardReady) {
             return Column(
               children: [
@@ -193,14 +196,54 @@ class _TabBody extends StatelessWidget {
       color: AppColors.electricBlue,
       onRefresh: () async =>
           context.read<LeaderboardBloc>().add(RefreshClassifica()),
-      child: tab.isFallback
-          ? _FallbackList(
-              result: tab.fallback!, currentUserId: state.currentUserId)
-          : _EntriesList(
-              result: tab.classifica!,
-              currentUserId: state.currentUserId,
-              isGenerale: isGenerale,
+      child: _EntriesList(
+        result: tab.classifica,
+        currentUserId: state.currentUserId,
+        isGenerale: isGenerale,
+      ),
+    );
+  }
+}
+
+/// Stato "Classifica chiusa" prima del primo calcolo: grafico e chiaro,
+/// nessun dato provvisorio.
+class _ClassificaChiusa extends StatelessWidget {
+  const _ClassificaChiusa();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.electricBlue.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.emoji_events_outlined,
+                  size: 56, color: AppColors.electricBlue),
             ),
+            const SizedBox(height: 20),
+            const Text('Classifica non ancora disponibile',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.black87)),
+            const SizedBox(height: 8),
+            Text(
+              'La classifica sarà disponibile dopo il calcolo della prima '
+              'giornata.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -440,63 +483,3 @@ class _EntryCard extends StatelessWidget {
   }
 }
 
-/// Fallback legacy (nessuna pubblicazione ancora): riusa la vecchia
-/// query sugli utenti con dense ranking calcolato in lista.
-class _FallbackList extends StatelessWidget {
-  const _FallbackList(
-      {required this.result, required this.currentUserId});
-
-  final LeaderboardResult result;
-  final String currentUserId;
-
-  @override
-  Widget build(BuildContext context) {
-    final users = result.topUsers;
-    if (users.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          Container(
-            height: MediaQuery.of(context).size.height * 0.6,
-            alignment: Alignment.center,
-            child: Text('Nessuna squadra presente.',
-                style: TextStyle(color: Colors.grey.shade500)),
-          ),
-        ],
-      );
-    }
-
-    // Dense ranking client-side sulla lista caricata (1,1,2).
-    final ranks = <int>[];
-    var rank = 0;
-    double? ultimo;
-    for (final u in users) {
-      if (u.punteggioTotale != ultimo) {
-        rank += 1;
-        ultimo = u.punteggioTotale;
-      }
-      ranks.add(rank);
-    }
-
-    return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      itemCount: users.length,
-      itemBuilder: (context, index) {
-        final u = users[index];
-        return _EntryCard(
-          entry: ClassificaEntry(
-            uid: u.id,
-            rank: ranks[index],
-            punti: u.punteggioTotale,
-            username: u.username,
-            teamName: u.teamName,
-            profileImageUrl: u.profileImageUrl,
-          ),
-          isCurrentUser: u.id == currentUserId,
-          isGenerale: true,
-        );
-      },
-    );
-  }
-}

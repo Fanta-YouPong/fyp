@@ -23,6 +23,12 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
     emit(LeaderboardLoading());
     try {
       final giornate = await _service.getGiornateCalcolate();
+      // Nessuna giornata calcolata ⇒ Classifica CHIUSA (niente mock,
+      // niente generale vuota con utenti a 0 punti).
+      if (giornate.isEmpty) {
+        emit(LeaderboardChiusa());
+        return;
+      }
       final ready = LeaderboardReady(
         giornate: giornate,
         selectedTab: 'generale',
@@ -71,16 +77,12 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
       final result =
           await _service.getClassifica(classificaId, _currentUserId);
 
-      ClassificaTab tab;
-      if (result != null) {
-        tab = ClassificaTab(classifica: result);
-      } else if (tabId == 'generale') {
-        // Nessuna pubblicazione ancora: fallback legacy sugli utenti.
-        final legacy = await _service.getLeaderboard(_currentUserId);
-        tab = ClassificaTab(fallback: legacy);
-      } else {
-        throw Exception('Classifica di giornata non ancora disponibile.');
+      // In stato Ready c'è almeno una giornata calcolata: la generale è
+      // sempre pubblicata. Nessun fallback su dati mock.
+      if (result == null) {
+        throw Exception('Classifica non ancora disponibile.');
       }
+      final tab = ClassificaTab(classifica: result);
 
       final corrente = state;
       final aggiornato =

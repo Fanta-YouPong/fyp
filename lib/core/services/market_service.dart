@@ -77,23 +77,32 @@ class MarketService {
   Stream<bool> get isMercatoApertoStream =>
       marketInfoStream.map((info) => info.aperto);
 
-  /// Stato completo del mercato: flag effettivo + scadenza unica della
-  /// beta (per il banner con countdown nella pagina Mercato).
-  Stream<({bool aperto, DateTime? chiusuraAt})> get marketInfoStream {
+  /// Stato completo del mercato: flag effettivo + scadenza unica +
+  /// eventuale testo della prossima riapertura (`config/market
+  /// .riaperturaTesto`, configurabile: la data futura NON è hardcodata).
+  Stream<({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})>
+      get marketInfoStream {
     return _firestore
         .collection('config')
         .doc('market')
         .snapshots()
         .map((snapshot) {
       final data = snapshot.data();
-      if (data == null) return (aperto: false, chiusuraAt: null);
+      if (data == null) {
+        return (aperto: false, chiusuraAt: null, riaperturaTesto: null);
+      }
       final chiusura = data['chiusuraAt'] is Timestamp
           ? (data['chiusuraAt'] as Timestamp).toDate()
           : null;
       final flag = data['isMercatoAperto'] == true;
       final aperto =
           flag && (chiusura == null || DateTime.now().isBefore(chiusura));
-      return (aperto: aperto, chiusuraAt: chiusura);
+      final riapertura = data['riaperturaTesto'] as String?;
+      return (
+        aperto: aperto,
+        chiusuraAt: chiusura,
+        riaperturaTesto: riapertura,
+      );
     });
   }
 

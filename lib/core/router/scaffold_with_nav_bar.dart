@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../theme/app_colors.dart';
+import '../widgets/offline_banner.dart';
 
 /// Shell dell'app: bottom navigation + IndexedStack dei 5 branch gestita da
 /// [StatefulNavigationShell]. Sostituisce `MainShell` e il suo `ValueNotifier`
@@ -61,7 +62,13 @@ class ScaffoldWithNavBar extends StatelessWidget {
         }
       },
       child: Scaffold(
-        body: navigationShell,
+        // Banner offline globale sopra il contenuto di tutti i tab (A4).
+        body: Column(
+          children: [
+            const OfflineBanner(),
+            Expanded(child: navigationShell),
+          ],
+        ),
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
             color: Colors.white,

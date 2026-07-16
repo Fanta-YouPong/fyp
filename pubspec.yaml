@@ -23,6 +23,7 @@ dependencies:
   go_router: ^17.3.0
   package_info_plus: ^9.0.0
   firebase_crashlytics: ^5.2.6
+  connectivity_plus: ^7.3.0
 
 dev_dependencies:
   flutter_test:

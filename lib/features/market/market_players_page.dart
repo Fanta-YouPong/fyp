@@ -2,13 +2,43 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
+import '../../core/services/fascia_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/score_colors.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
 import 'bloc/market_state.dart';
 import 'models/market_draft.dart';
 
-enum PlayerSort { prezzoDesc, prezzoAsc, nomeAsc, nomeDesc }
+enum PlayerSort { prezzoDesc, prezzoAsc, mediaDesc, nomeAsc, nomeDesc }
+
+/// Badge compatto della media voti VIVA (`stats.media`): colore della scala
+/// punteggi FYP + presenze a voto; "—" grigio per chi non ha ancora voti.
+/// Riusato dalla pagina acquisti e dal listino in consultazione.
+class MediaBadge extends StatelessWidget {
+  const MediaBadge({super.key, required this.player});
+
+  final PlayerModel player;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = player.media;
+    final colore = scoreColor(media);
+    final testo = media == null
+        ? 'media —'
+        : 'media ${media.toStringAsFixed(1)} · ${player.presenzeAVoto} pres.';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: colore.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(testo,
+          style: TextStyle(
+              color: colore, fontWeight: FontWeight.w800, fontSize: 11)),
+    );
+  }
+}
 
 class MarketPlayersPage extends StatefulWidget {
   const MarketPlayersPage({super.key});
@@ -24,6 +54,28 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
   bool _showFilters = false;
   PlayerSort _selectedSort = PlayerSort.prezzoDesc;
   final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
+
+  /// Fascia selezionata (dipende dal sesso: chips visibili solo a sesso
+  /// scelto; il cambio sesso la azzera).
+  String? _selectedFascia;
+
+  /// Nasconde i giocatori già nella rosa in composizione.
+  bool _hideInRoster = false;
+
+  /// Azzera TUTTI i filtri (pulsante "Azzera" della barra chips e dello
+  /// stato vuoto). L'ordinamento resta: non è un filtro.
+  void _azzeraFiltri() {
+    setState(() {
+      _searchQuery = '';
+      _searchController.clear();
+      _selectedSesso = 'Tutti';
+      _selectedFascia = null;
+      _selectedPriceRange = null;
+      _hideInRoster = false;
+    });
+    _scrollToTop();
+  }
 
   // Cache del sottoinsieme di categoria (e min/max prezzo): il catalogo è
   // grande (~1400) e ogni tasto di ricerca fa un rebuild — il .where per
@@ -91,6 +143,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                   children: [
                     Expanded(
                       child: TextField(
+                        controller: _searchController,
                         decoration: InputDecoration(
                           hintText: 'Cerca per nome...',
                           prefixIcon: const Icon(Icons.search_rounded, color: AppColors.electricBlue),
@@ -145,29 +198,68 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                     double safeEnd = currentRange.end.clamp(safeStart, dataMax);
                     currentRange = RangeValues(safeStart, safeEnd);
 
+                    final inRosaIds =
+                        draft.players.map((p) => p.id).toSet();
                     var filteredPlayers = allPlayersInCategory.where((p) {
                       final matchName = p.nome.toLowerCase().contains(_searchQuery);
                       final matchSesso = _selectedSesso == 'Tutti' || p.sesso == _selectedSesso;
+                      final matchFascia =
+                          _selectedFascia == null || p.fascia == _selectedFascia;
                       final matchPrezzo = p.prezzo >= currentRange.start && p.prezzo <= currentRange.end;
-                      return matchName && matchSesso && matchPrezzo;
+                      final matchRosa =
+                          !_hideInRoster || !inRosaIds.contains(p.id);
+                      return matchName && matchSesso && matchFascia &&
+                          matchPrezzo && matchRosa;
                     }).toList();
 
                     filteredPlayers.sort((a, b) {
                       switch (_selectedSort) {
                         case PlayerSort.prezzoDesc: return b.prezzo.compareTo(a.prezzo);
                         case PlayerSort.prezzoAsc:  return a.prezzo.compareTo(b.prezzo);
+                        // Media viva desc; i senza-voto (null) in coda.
+                        case PlayerSort.mediaDesc:
+                          return (b.media ?? -1).compareTo(a.media ?? -1);
                         case PlayerSort.nomeAsc:    return a.nome.compareTo(b.nome);
                         case PlayerSort.nomeDesc:   return b.nome.compareTo(a.nome);
                       }
                     });
+
+                    final rangeAttivo = _selectedPriceRange != null &&
+                        (currentRange.start > dataMin ||
+                            currentRange.end < dataMax);
 
                     return Column(
                       children: [
                         AnimatedSize(
                           duration: const Duration(milliseconds: 300),
                           curve: Curves.easeInOut,
-                          child: _showFilters ? _buildFiltersPanel(dataMin, dataMax, currentRange) : const SizedBox.shrink(),
+                          child: _showFilters
+                              ? _buildFiltersPanel(dataMin, dataMax,
+                                  currentRange, currentTargetCategory)
+                              : const SizedBox.shrink(),
                         ),
+                        _buildActiveFiltersBar(rangeAttivo, currentRange),
+                        if (filteredPlayers.isEmpty)
+                          Expanded(
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.search_off_rounded,
+                                      size: 42, color: Colors.grey.shade400),
+                                  const SizedBox(height: 8),
+                                  Text('Nessun giocatore con questi filtri.',
+                                      style: TextStyle(
+                                          color: Colors.grey.shade600)),
+                                  TextButton(
+                                    onPressed: _azzeraFiltri,
+                                    child: const Text('Azzera filtri'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else
                         Expanded(
                           child: ListView.builder(
                             controller: _scrollController,
@@ -193,10 +285,39 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                   child: ListTile(
                                     leading: CircleAvatar(backgroundImage: NetworkImage(player.avatarUrl)),
                                     title: Text(player.nome, style: TextStyle(
-                                      color: isSelectable ? Colors.black87 : Colors.grey.shade800, 
+                                      color: isSelectable ? Colors.black87 : Colors.grey.shade800,
                                       fontWeight: FontWeight.bold,
                                     )),
-                                    subtitle: Text('${player.prezzo} CR • ${player.sesso}', style: TextStyle(color: isSelectable ? Colors.grey.shade600 : Colors.grey.shade800)),
+                                    // Gerarchia (audit M1): categoria/sesso/
+                                    // fascia, poi prezzo + media viva.
+                                    isThreeLine: true,
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                            '${player.categoria}ª ${player.sesso}'
+                                            '${player.fascia != null ? ' · fascia ${player.fascia}' : ''}',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                color: isSelectable
+                                                    ? Colors.grey.shade600
+                                                    : Colors.grey.shade800)),
+                                        const SizedBox(height: 3),
+                                        Row(
+                                          children: [
+                                            Text('${player.prezzo} CR',
+                                                style: const TextStyle(
+                                                    color: Colors.orange,
+                                                    fontWeight:
+                                                        FontWeight.w900,
+                                                    fontSize: 13)),
+                                            const SizedBox(width: 8),
+                                            MediaBadge(player: player),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
                                     trailing: AbsorbPointer(
                                       absorbing: !isCardActive,
                                       child: _buildTrailingAction(context, player, isAlreadySelected, isCategoryFull, isBudgetInsufficient)
@@ -222,6 +343,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
   @override
   void dispose() {
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
   
@@ -235,7 +357,16 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     }
   }
 
-  Widget _buildFiltersPanel(double dataMin, double dataMax, RangeValues currentRange) {
+  Widget _buildFiltersPanel(double dataMin, double dataMax,
+      RangeValues currentRange, int categoria) {
+    // Fasce della categoria corrente per il sesso scelto (le fasce sono
+    // PER SESSO: chips visibili solo dopo aver scelto M o F).
+    final fasce = _selectedSesso == 'Tutti'
+        ? const <FasciaDef>[]
+        : fasceUfficiali
+            .tabellaFor(_selectedSesso)
+            .where((f) => f.categoria == categoria)
+            .toList();
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -256,7 +387,49 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
               _buildGenderButton('F', Colors.pink),
             ],
           ),
+          if (fasce.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('Fascia:',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold, color: Colors.black54)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final f in fasce)
+                  ChoiceChip(
+                    label: Text(f.label),
+                    selected: _selectedFascia == f.label,
+                    onSelected: (sel) {
+                      setState(() =>
+                          _selectedFascia = sel ? f.label : null);
+                      _scrollToTop();
+                    },
+                    selectedColor:
+                        AppColors.electricBlue.withValues(alpha: 0.15),
+                    backgroundColor: Colors.grey.shade100,
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
+          // Nasconde chi è già nella rosa in composizione.
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: const Text('Nascondi già in rosa',
+                style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black54,
+                    fontSize: 14)),
+            value: _hideInRoster,
+            activeThumbColor: AppColors.electricBlue,
+            onChanged: (v) {
+              setState(() => _hideInRoster = v);
+              _scrollToTop();
+            },
+          ),
           const Text('Fascia di Prezzo:', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black54)),
           Row(
             children: [
@@ -292,9 +465,78 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
             children: [
               _buildSortChip('Prezzo ↓', PlayerSort.prezzoDesc),
               _buildSortChip('Prezzo ↑', PlayerSort.prezzoAsc),
+              _buildSortChip('Media ↓', PlayerSort.mediaDesc),
               _buildSortChip('A - Z', PlayerSort.nomeAsc),
               _buildSortChip('Z - A', PlayerSort.nomeDesc),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Barra dei FILTRI ATTIVI (audit M1): un chip per filtro con la sua ×
+  /// e il pulsante "Azzera" per toglierli tutti. Visibile solo quando
+  /// almeno un filtro è attivo, così i filtri applicati non restano mai
+  /// invisibili a pannello chiuso.
+  Widget _buildActiveFiltersBar(bool rangeAttivo, RangeValues range) {
+    final chips = <Widget>[];
+    void aggiungi(String label, VoidCallback rimuovi) {
+      chips.add(InputChip(
+        label: Text(label, style: const TextStyle(fontSize: 12)),
+        onDeleted: () {
+          rimuovi();
+          _scrollToTop();
+        },
+        deleteIconColor: Colors.grey.shade600,
+        backgroundColor: AppColors.electricBlue.withValues(alpha: 0.08),
+        side: BorderSide.none,
+        visualDensity: VisualDensity.compact,
+      ));
+    }
+
+    if (_searchQuery.isNotEmpty) {
+      aggiungi('"$_searchQuery"', () => setState(() {
+            _searchQuery = '';
+            _searchController.clear();
+          }));
+    }
+    if (_selectedSesso != 'Tutti') {
+      aggiungi('Sesso: $_selectedSesso', () => setState(() {
+            _selectedSesso = 'Tutti';
+            _selectedFascia = null; // la fascia dipende dal sesso
+          }));
+    }
+    if (_selectedFascia != null) {
+      aggiungi('Fascia $_selectedFascia',
+          () => setState(() => _selectedFascia = null));
+    }
+    if (rangeAttivo) {
+      aggiungi('${range.start.round()}–${range.end.round()} CR',
+          () => setState(() => _selectedPriceRange = null));
+    }
+    if (_hideInRoster) {
+      aggiungi('Senza già in rosa',
+          () => setState(() => _hideInRoster = false));
+    }
+
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(spacing: 6, runSpacing: 4, children: chips),
+          ),
+          TextButton(
+            onPressed: _azzeraFiltri,
+            style: TextButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                foregroundColor: AppColors.rubberRed),
+            child: const Text('Azzera',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
           ),
         ],
       ),
@@ -349,8 +591,11 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     final isSelected = _selectedSesso == value;
     return GestureDetector(
       onTap: () {
-        setState(() => _selectedSesso = value);
-        _scrollToTop(); 
+        setState(() {
+          _selectedSesso = value;
+          _selectedFascia = null; // le fasce sono per sesso: reset
+        });
+        _scrollToTop();
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),

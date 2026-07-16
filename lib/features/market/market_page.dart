@@ -601,6 +601,9 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
     lista.sort((a, b) => switch (_sort) {
           PlayerSort.prezzoDesc => b.prezzo.compareTo(a.prezzo),
           PlayerSort.prezzoAsc => a.prezzo.compareTo(b.prezzo),
+          // Media viva desc; i senza-voto (null) in coda.
+          PlayerSort.mediaDesc =>
+            (b.media ?? -1).compareTo(a.media ?? -1),
           PlayerSort.nomeAsc => a.nome.compareTo(b.nome),
           PlayerSort.nomeDesc => b.nome.compareTo(a.nome),
         });
@@ -699,6 +702,8 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                   PopupMenuItem(
                       value: PlayerSort.prezzoAsc, child: Text('Prezzo ↑')),
                   PopupMenuItem(
+                      value: PlayerSort.mediaDesc, child: Text('Media ↓')),
+                  PopupMenuItem(
                       value: PlayerSort.nomeAsc, child: Text('Nome A-Z')),
                   PopupMenuItem(
                       value: PlayerSort.nomeDesc, child: Text('Nome Z-A')),
@@ -747,10 +752,19 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                           title: Text(p.nome,
                               style: const TextStyle(
                                   fontWeight: FontWeight.bold)),
-                          subtitle: Text(
-                              '${p.categoria}ª cat · ${p.sesso}'
-                              '${p.fascia != null ? ' · fascia ${p.fascia}' : ''}',
-                              style: TextStyle(color: Colors.grey.shade600)),
+                          isThreeLine: true,
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  '${p.categoria}ª cat · ${p.sesso}'
+                                  '${p.fascia != null ? ' · fascia ${p.fascia}' : ''}',
+                                  style:
+                                      TextStyle(color: Colors.grey.shade600)),
+                              const SizedBox(height: 3),
+                              MediaBadge(player: p),
+                            ],
+                          ),
                           trailing: Text('${p.prezzo} CR',
                               style: const TextStyle(
                                   fontWeight: FontWeight.w900,

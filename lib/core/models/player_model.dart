@@ -18,6 +18,14 @@ class PlayerModel {
   final String? fascia;
   final int? ordineFascia;
 
+  /// Media VIVA dei voti (da `stats.media`, scritta dalla publish: S.V.
+  /// esclusi da somma e denominatore). `null` = mai sceso in campo a voto.
+  /// NON confondere con [punteggioMedio] (campo legacy statico del seed).
+  final double? media;
+
+  /// Presenze a voto (da `stats.presenzeAVoto`): contestualizza la media.
+  final int presenzeAVoto;
+
   PlayerModel({
     required this.id,
     required this.nome,
@@ -31,11 +39,16 @@ class PlayerModel {
     required this.avatarUrl,
     this.fascia,
     this.ordineFascia,
+    this.media,
+    this.presenzeAVoto = 0,
   });
 
   factory PlayerModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
-    
+    final stats = data['stats'] is Map
+        ? Map<String, dynamic>.from(data['stats'] as Map)
+        : const <String, dynamic>{};
+
     // SAFE PARSING: Previene i crash se Firestore restituisce tipi inattesi (es. int come double o Timestamp come String)
     return PlayerModel(
       id: doc.id,
@@ -53,6 +66,8 @@ class PlayerModel {
       avatarUrl: data['avatarUrl']?.toString() ?? '',
       fascia: data['fascia']?.toString(),
       ordineFascia: int.tryParse(data['ordineFascia']?.toString() ?? ''),
+      media: double.tryParse(stats['media']?.toString() ?? ''),
+      presenzeAVoto: int.tryParse(stats['presenzeAVoto']?.toString() ?? '') ?? 0,
     );
   }
 

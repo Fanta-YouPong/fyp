@@ -1,6 +1,10 @@
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -36,6 +40,18 @@ void main() async {
     FirebaseFunctions.instanceFor(region: kFunctionsRegion)
         .useFunctionsEmulator(_emulatorHost, 5001);
     await FirebaseStorage.instance.useStorageEmulator(_emulatorHost, 9199);
+  }
+  // Crashlytics (audit A1/D1): raccolta spenta nel manifest; si attiva SOLO
+  // nel flavor beta e mai su web (plugin non supportato). In prod resta
+  // tutto spento: nessun dato inviato.
+  if (!kIsWeb && kFypEnv == 'beta') {
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
+    FlutterError.onError =
+        FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
   }
   runApp(const FantaYouPongApp());
 }

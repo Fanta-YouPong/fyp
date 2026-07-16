@@ -35,3 +35,6 @@ class ConfirmCategory extends MarketEvent {}
 class ConfirmMarket extends MarketEvent {}
 
 class EditMarket extends MarketEvent {}
+
+/// Annulla la modifica in corso e ripristina la rosa originale completata.
+class CancelEdit extends MarketEvent {}

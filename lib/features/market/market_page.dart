@@ -108,6 +108,35 @@ class _MarketPageState extends State<MarketPage> {
     );
   }
 
+  /// Annulla la modifica della rosa: se ci sono modifiche non salvate chiede
+  /// conferma, poi ripristina la rosa originale e torna al riepilogo.
+  Future<void> _annullaModifica(BuildContext context, MarketState state) async {
+    if (state.isDirty) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Annullare le modifiche?'),
+          content: const Text(
+              'Le modifiche a questa rosa non verranno salvate: tornerai '
+              'alla squadra attuale.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Continua a modificare'),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Annulla modifiche'),
+            ),
+          ],
+        ),
+      );
+      if (discard != true) return;
+    }
+    if (context.mounted) context.read<MarketBloc>().add(CancelEdit());
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<MarketBloc, MarketState>(
@@ -184,10 +213,15 @@ class _MarketPageState extends State<MarketPage> {
         final isFirstCategory = state.currentCategoryIndex == 0;
         
         return PopScope(
-          canPop: !state.isDirty,
+          canPop: !state.isEditMode && !state.isDirty,
           onPopInvokedWithResult: (didPop, dynamic result) async {
             if (didPop) return;
-            // Bozza con modifiche non salvate: conferma prima di lasciare il mercato.
+            // In MODIFICA: indietro = annulla e torna al riepilogo (non alla
+            // home). In prima creazione: avviso bozza e uscita verso la home.
+            if (state.isEditMode) {
+              await _annullaModifica(context, state);
+              return;
+            }
             final shouldPop = await _showExitWarning(context);
             if (shouldPop == true && context.mounted) {
               context.go('/home');
@@ -196,7 +230,16 @@ class _MarketPageState extends State<MarketPage> {
           child: Scaffold(
                 backgroundColor: Theme.of(context).colorScheme.surface,
                 appBar: AppBar(
-                  title: Text('Mercato - Categoria $currentCatReal'),
+                  leading: state.isEditMode
+                      ? IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          tooltip: 'Annulla modifica',
+                          onPressed: () => _annullaModifica(context, state),
+                        )
+                      : null,
+                  title: Text(state.isEditMode
+                      ? 'Modifica rosa · Cat. $currentCatReal'
+                      : 'Mercato - Categoria $currentCatReal'),
                   actions: [
                     TextButton.icon(
                       onPressed: state.isDirty && state.status != MarketStatus.loading

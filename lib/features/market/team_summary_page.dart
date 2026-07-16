@@ -180,11 +180,9 @@ class TeamSummaryPage extends StatelessWidget {
   }
 
   Widget _buildRichCard(PlayerModel player) {
-    // 0 = mai sceso in campo ⇒ SV grigio (la convenzione della scala è
-    // null per il "senza voto"; lo 0 vero resta rosso per chi la chiama
-    // con voti reali).
-    final pmColor = scoreColor(
-        player.punteggioMedio == 0 ? null : player.punteggioMedio);
+    // Media VIVA da stats.media (audit M5): null = mai a voto ⇒ grigio.
+    // Il legacy punteggioMedio (statico del seed) non si mostra più.
+    final pmColor = scoreColor(player.media);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
@@ -218,7 +216,7 @@ class TeamSummaryPage extends StatelessWidget {
               _badge('${player.prezzo} CR', Colors.orange),
               const SizedBox(width: 6),
               // Punteggio medio con la scala colori FYP.
-              _badge(player.punteggioMedio.toStringAsFixed(1), pmColor),
+              _badge(player.media?.toStringAsFixed(1) ?? '—', pmColor),
             ],
           ),
           const SizedBox(height: 6),

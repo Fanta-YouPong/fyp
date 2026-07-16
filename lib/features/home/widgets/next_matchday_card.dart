@@ -1,11 +1,14 @@
 import 'dart:async';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/models/fantagiornata_model.dart';
 import '../../../core/models/schieramento_window.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../../../core/widgets/finestra_builder.dart';
+import '../../calendar/formazione_giornata_view.dart';
 
 /// Card della prossima giornata con COUNTDOWN protagonista. La finestra di
 /// schieramento (blocco a dataInizio−15min) è la stessa fonte di verità di
@@ -98,8 +101,8 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             ? 'Scadenza da definire'
             : 'Chiusura formazioni: ${formatScadenzaIt(termine)}')
         : (f.prossimaApertura == null
-            ? 'Giornata in corso'
-            : 'Riapre: ${formatScadenzaIt(f.prossimaApertura!)}');
+            ? 'La tua formazione è in gioco · risultati in arrivo'
+            : 'Prossima giornata: ${formatScadenzaIt(f.prossimaApertura!)}');
 
     return GestureDetector(
       onTap: () => context.push('/calendar'),
@@ -139,7 +142,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             const SizedBox(height: 16),
             // COUNTDOWN protagonista.
             if (urgenza == _Urgenza.chiuso)
-              _chiusoBig(tema)
+              _inCorsoBig()
             else
               _countdown(resto),
             const SizedBox(height: 16),
@@ -149,17 +152,20 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: f.aperta ? () => context.go('/team') : null,
+                // Aperta ⇒ schiera; in corso (chiusa) ⇒ consulta in sola
+                // lettura la formazione bloccata di questa giornata.
+                onPressed: f.aperta
+                    ? () => context.go('/team')
+                    : () => _vediFormazione(context, giornata),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: tema.gradiente.last,
-                  disabledBackgroundColor: Colors.white38,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(
-                    f.aperta ? 'SCHIERA FORMAZIONE' : 'FORMAZIONE BLOCCATA',
+                    f.aperta ? 'SCHIERA FORMAZIONE' : 'VEDI LA TUA FORMAZIONE',
                     style: const TextStyle(
                         fontWeight: FontWeight.w900, fontSize: 16)),
               ),
@@ -243,13 +249,13 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     );
   }
 
-  Widget _chiusoBig(_Tema tema) {
-    return Row(
+  Widget _inCorsoBig() {
+    return const Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(Icons.lock_rounded, color: Colors.white, size: 30),
-        const SizedBox(width: 10),
-        const Text('FORMAZIONI CHIUSE',
+        Icon(Icons.sports_tennis_rounded, color: Colors.white, size: 30),
+        SizedBox(width: 10),
+        Text('GIORNATA IN CORSO',
             style: TextStyle(
                 color: Colors.white,
                 fontSize: 22,
@@ -257,6 +263,14 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                 letterSpacing: 0.5)),
       ],
     );
+  }
+
+  void _vediFormazione(BuildContext context, FantagiornataModel giornata) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => FormazioneGiornataView(uid: uid, giornata: giornata),
+    ));
   }
 
   _Urgenza _urgenza(bool aperta, Duration resto) {
@@ -279,10 +293,10 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             [Color(0xFFDC2626), Color(0xFF991B1B)],
             Icons.local_fire_department_rounded,
             'ULTIMI MINUTI'),
-        _Urgenza.chiuso => _Tema(
-            [Colors.grey.shade600, Colors.grey.shade800],
-            Icons.lock_rounded,
-            'CHIUSA'),
+        _Urgenza.chiuso => const _Tema(
+            [Color(0xFF7C3AED), Color(0xFF5B21B6)],
+            Icons.sports_tennis_rounded,
+            'IN CORSO'),
       };
 }
 

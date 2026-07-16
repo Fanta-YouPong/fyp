@@ -21,6 +21,11 @@ class _ProfilePageState extends State<ProfilePage> {
   final ImagePicker _picker = ImagePicker();
   bool _isUploadingImage = false;
 
+  /// Stato verifica email (§5.1, non bloccante in beta): true di default per
+  /// non far lampeggiare il banner prima del reload.
+  bool _emailVerified = true;
+  bool _sendingVerifica = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -30,7 +35,94 @@ class _ProfilePageState extends State<ProfilePage> {
       _authService = AuthServiceScope.of(context);
       _userProfileStream = _authService.getUserProfile();
       _didInitDeps = true;
+      // Il flag emailVerified è cache-ato nel token: reload per averlo fresco.
+      _authService.reloadEmailVerified().then((v) {
+        if (mounted) setState(() => _emailVerified = v);
+      });
     }
+  }
+
+  Future<void> _reinviaVerifica() async {
+    if (_sendingVerifica) return;
+    setState(() => _sendingVerifica = true);
+    try {
+      await _authService.sendEmailVerification();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Email di verifica inviata: controlla la casella '
+                '(anche lo spam).')));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text("Invio non riuscito. Riprova tra qualche minuto.")));
+      }
+    } finally {
+      if (mounted) setState(() => _sendingVerifica = false);
+    }
+  }
+
+  Future<void> _ricontrollaVerifica() async {
+    final v = await _authService.reloadEmailVerified();
+    if (!mounted) return;
+    setState(() => _emailVerified = v);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(v
+            ? 'Email verificata, grazie!'
+            : 'Risulta ancora non verificata: apri il link nella mail.')));
+  }
+
+  /// Banner promemoria verifica email: NON blocca nessuna funzione (beta).
+  Widget _buildVerificaEmailBanner() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 24),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.amber.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.amber.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.mark_email_unread_rounded,
+                  color: Colors.amber.shade800),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text('Email non ancora verificata',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Colors.amber.shade900)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Ti abbiamo inviato un link di verifica alla registrazione. '
+            'Verificala per partecipare alla stagione ufficiale.',
+            style: TextStyle(fontSize: 12.5, color: Colors.amber.shade900),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              TextButton.icon(
+                onPressed: _sendingVerifica ? null : _reinviaVerifica,
+                icon: const Icon(Icons.send_rounded, size: 16),
+                label: Text(_sendingVerifica ? 'Invio…' : 'Reinvia email'),
+              ),
+              const SizedBox(width: 4),
+              TextButton.icon(
+                onPressed: _ricontrollaVerifica,
+                icon: const Icon(Icons.refresh_rounded, size: 16),
+                label: const Text('Ho verificato'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _showDeleteAccountDialog(BuildContext context) async {
@@ -313,7 +405,10 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
                 const SizedBox(height: 32),
               ],
-              
+
+              // Promemoria verifica email (§5.1) — mai bloccante in beta.
+              if (!_emailVerified) _buildVerificaEmailBanner(),
+
               const Text('Sicurezza', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.electricBlue)),
               const SizedBox(height: 8),
               

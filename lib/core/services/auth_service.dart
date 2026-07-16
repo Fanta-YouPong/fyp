@@ -83,6 +83,33 @@ class AuthService {
     await _auth.signOut();
   }
 
+  /// Stato di verifica dell'email (regolamento §5.1). In beta la verifica
+  /// NON è bloccante: la UI mostra solo un promemoria con reinvio.
+  bool get isEmailVerified => _auth.currentUser?.emailVerified ?? true;
+
+  /// Reinvia l'email di verifica all'utente corrente.
+  Future<void> sendEmailVerification() async {
+    try {
+      await _auth.currentUser?.sendEmailVerification();
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
+  /// Ricarica l'utente da Firebase Auth e ritorna lo stato di verifica
+  /// aggiornato (il flag è cache-ato nel token locale finché non si fa
+  /// reload: senza, il banner resterebbe visibile anche a verifica fatta).
+  Future<bool> reloadEmailVerified() async {
+    final user = _auth.currentUser;
+    if (user == null) return true;
+    try {
+      await user.reload();
+    } catch (_) {
+      // Offline/errore transitorio: si mantiene lo stato corrente.
+    }
+    return _auth.currentUser?.emailVerified ?? true;
+  }
+
   Future<void> sendPasswordResetEmail(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email);

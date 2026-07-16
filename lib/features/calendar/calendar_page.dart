@@ -82,6 +82,18 @@ class _GiornataCard extends StatelessWidget {
       // Tap ⇒ formazione della giornata in sola lettura (E1).
       borderRadius: BorderRadius.circular(16),
       onTap: () {
+        // Giornata non ancora aperta ⇒ non c'è formazione da consultare:
+        // piccolo avviso e nessuna navigazione (richiesta esplicita).
+        if (g.stato == StatoGiornata.programmata) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text('La ${g.numero}ª giornata non è ancora aperta.'),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 2),
+            ));
+          return;
+        }
         final uid = FirebaseAuth.instance.currentUser?.uid;
         if (uid == null) return;
         Navigator.of(context).push(MaterialPageRoute<void>(

@@ -4,6 +4,7 @@ import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/score_colors.dart';
+import 'voto_breakdown_widgets.dart';
 
 /// Widget condivisi delle pagelle, riusati da Home, Squadra, Dettaglio
 /// Giornata e (Fase B) dettaglio Classifica: un'unica resa dei voti così
@@ -23,13 +24,13 @@ class VotoBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = voto;
     final color = scoreColor(v);
-    final label = v == null
-        ? 'SV'
-        : v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
+    final label = v == null ? 'SV' : v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
     return Container(
       constraints: BoxConstraints(minWidth: compatto ? 40 : 56),
       padding: EdgeInsets.symmetric(
-          horizontal: compatto ? 8 : 12, vertical: compatto ? 4 : 8),
+        horizontal: compatto ? 8 : 12,
+        vertical: compatto ? 4 : 8,
+      ),
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
@@ -40,9 +41,10 @@ class VotoBadge extends StatelessWidget {
         label,
         semanticsLabel: v == null ? 'Senza voto' : 'Voto $label',
         style: TextStyle(
-            color: color,
-            fontWeight: FontWeight.w900,
-            fontSize: compatto ? 14 : 18),
+          color: color,
+          fontWeight: FontWeight.w900,
+          fontSize: compatto ? 14 : 18,
+        ),
       ),
     );
   }
@@ -50,8 +52,11 @@ class VotoBadge extends StatelessWidget {
 
 /// Card compatta orizzontale per lo slider Home "Le tue pagelle".
 class PagellaCompactCard extends StatelessWidget {
-  const PagellaCompactCard(
-      {super.key, required this.slot, required this.player});
+  const PagellaCompactCard({
+    super.key,
+    required this.slot,
+    required this.player,
+  });
 
   final ScoreDetail slot;
   final PlayerModel? player;
@@ -60,49 +65,91 @@ class PagellaCompactCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final nome = player?.nome ?? slot.playerId;
     final avatar = player?.avatarUrl ?? '';
+    final breakdown = slot.breakdown;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final maxVisibleWidth = MediaQuery.sizeOf(context).width > 122
+        ? MediaQuery.sizeOf(context).width - 12
+        : 110.0;
+    final preferredBreakdownWidth = 184 * textScale;
+    final larghezza = breakdown == null
+        ? 110.0
+        : preferredBreakdownWidth.clamp(110.0, maxVisibleWidth).toDouble();
+    final avatarWidget = CircleAvatar(
+      radius: 22,
+      backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
+      backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+      child: avatar.isEmpty
+          ? const Icon(Icons.person, color: AppColors.electricBlue)
+          : null,
+    );
+    final infoWidget = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          nome,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            color: Colors.black87,
+          ),
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+        ),
+        Text(
+          player != null
+              ? '${player!.categoria}ª Cat'
+              : (slot.sostituito ? 'Subentrato' : ''),
+          style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+        ),
+      ],
+    );
+    Widget breakdownSummary() => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        VotoBadge(voto: slot.votoFinale, compatto: true),
+        const SizedBox(width: 6),
+        VotoDeltaChip(delta: breakdown!.delta),
+      ],
+    );
+    final legacySummaryWidget = VotoBadge(
+      voto: slot.votoFinale,
+      compatto: true,
+    );
     // spaceBetween + mainAxisSize.min sui blocchi: si adatta all'altezza del
     // ListView senza overflow (i "bottom overflowed by Npx" nascevano dalle
     // altezze fisse che superavano lo spazio disponibile).
-    return Container(
-      width: 110,
+    return _PagellaCardSurface(
+      width: larghezza,
       margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+      padding: breakdown == null
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 12)
+          : const EdgeInsets.all(8),
+      semanticsLabel: 'Pagella di $nome',
+      semanticsValue: _pagellaSemanticsValue(
+        slot,
+        ruolo: player != null ? '${player!.categoria}ª categoria' : 'Giocatore',
+        statoSubentro: 'Subentrato',
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-            backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-            child: avatar.isEmpty
-                ? const Icon(Icons.person, color: AppColors.electricBlue)
-                : null,
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(nome,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: Colors.black87),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1),
-              Text(
-                  player != null
-                      ? '${player!.categoria}ª Cat'
-                      : (slot.sostituito ? 'Subentrato' : ''),
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
-            ],
-          ),
-          VotoBadge(voto: slot.votoFinale, compatto: true),
-        ],
-      ),
+      onTap: () => showVotoBreakdownSheet(context, slot),
+      child: breakdown != null
+          ? Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Row(
+                  children: [
+                    avatarWidget,
+                    const SizedBox(width: 10),
+                    Expanded(child: infoWidget),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                breakdownSummary(),
+              ],
+            )
+          : Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [avatarWidget, infoWidget, legacySummaryWidget],
+            ),
     );
   }
 }
@@ -111,8 +158,7 @@ class PagellaCompactCard extends StatelessWidget {
 /// ruolo/subentro/politico/override e voto. [voto] è preso da [slot]; per
 /// panchina/riserve senza slot si usa [PagellaRosterRow].
 class PagellaSlotCard extends StatelessWidget {
-  const PagellaSlotCard(
-      {super.key, required this.slot, required this.players});
+  const PagellaSlotCard({super.key, required this.slot, required this.players});
 
   final ScoreDetail slot;
   final Map<String, PlayerModel> players;
@@ -124,63 +170,183 @@ class PagellaSlotCard extends StatelessWidget {
     final nome = slot.votoPolitico
         ? (titolare?.nome ?? slot.titolareId)
         : (effettivo?.nome ?? slot.playerId);
+    final usaLayoutVerticale =
+        slot.breakdown != null && MediaQuery.textScalerOf(context).scale(1) > 1;
+    final avatarWidget = CircleAvatar(
+      backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
+      backgroundImage: effettivo != null && effettivo.avatarUrl.isNotEmpty
+          ? NetworkImage(effettivo.avatarUrl)
+          : null,
+      child: effettivo == null || effettivo.avatarUrl.isEmpty
+          ? const Icon(Icons.person, color: AppColors.electricBlue)
+          : null,
+    );
+    final infoWidget = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          nome,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: Colors.black87,
+          ),
+        ),
+        const SizedBox(height: 4),
+        if (slot.votoPolitico)
+          PagellaBadge('Voto politico: nessun sostituto idoneo', Colors.orange)
+        else if (slot.sostituito)
+          PagellaBadge(
+            'Subentrato per ${titolare?.nome ?? slot.titolareId}',
+            Colors.blue,
+          )
+        else
+          Text(
+            effettivo != null
+                ? '${effettivo.categoria}ª categoria'
+                      '${effettivo.fascia != null ? ' · fascia ${effettivo.fascia}' : ''}'
+                : 'Titolare',
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+          ),
+        if (slot.overrideVoto)
+          PagellaBadge('Voto assegnato d\'ufficio dall\'admin', Colors.purple),
+      ],
+    );
+    final summaryWidget = usaLayoutVerticale
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              VotoBadge(voto: slot.votoFinale),
+              const SizedBox(height: 6),
+              VotoDeltaChip(delta: slot.breakdown!.delta),
+            ],
+          )
+        : VotoBreakdownSummary(slot: slot);
 
-    return Container(
+    return _PagellaCardSurface(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+      semanticsLabel: 'Pagella di $nome',
+      semanticsValue: _pagellaSemanticsValue(
+        slot,
+        ruolo: effettivo != null
+            ? '${effettivo.categoria}ª categoria'
+            : 'Titolare',
+        statoSubentro: 'Subentrato per ${titolare?.nome ?? slot.titolareId}',
       ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-            backgroundImage: effettivo != null && effettivo.avatarUrl.isNotEmpty
-                ? NetworkImage(effettivo.avatarUrl)
-                : null,
-            child: effettivo == null || effettivo.avatarUrl.isEmpty
-                ? const Icon(Icons.person, color: AppColors.electricBlue)
-                : null,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      onTap: () => showVotoBreakdownSheet(context, slot),
+      child: usaLayoutVerticale
+          ? Column(
               children: [
-                Text(nome,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Colors.black87)),
-                const SizedBox(height: 4),
-                if (slot.votoPolitico)
-                  PagellaBadge('Voto politico: nessun sostituto idoneo',
-                      Colors.orange)
-                else if (slot.sostituito)
-                  PagellaBadge(
-                      'Subentrato per ${titolare?.nome ?? slot.titolareId}',
-                      Colors.blue)
-                else
-                  Text(
-                    effettivo != null
-                        ? '${effettivo.categoria}ª categoria'
-                            '${effettivo.fascia != null ? ' · fascia ${effettivo.fascia}' : ''}'
-                        : 'Titolare',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
-                  ),
-                if (slot.overrideVoto)
-                  PagellaBadge(
-                      'Voto assegnato d\'ufficio dall\'admin', Colors.purple),
+                Row(
+                  children: [
+                    avatarWidget,
+                    const SizedBox(width: 16),
+                    Expanded(child: infoWidget),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Align(alignment: Alignment.centerRight, child: summaryWidget),
+              ],
+            )
+          : Row(
+              children: [
+                avatarWidget,
+                const SizedBox(width: 16),
+                Expanded(child: infoWidget),
+                summaryWidget,
               ],
             ),
+    );
+  }
+}
+
+class _PagellaCardSurface extends StatelessWidget {
+  const _PagellaCardSurface({
+    this.width,
+    required this.margin,
+    required this.padding,
+    required this.semanticsLabel,
+    required this.semanticsValue,
+    required this.onTap,
+    required this.child,
+  });
+
+  final double? width;
+  final EdgeInsetsGeometry margin;
+  final EdgeInsetsGeometry padding;
+  final String semanticsLabel;
+  final String semanticsValue;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(16));
+    return Container(
+      width: width,
+      margin: margin,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: radius,
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Semantics(
+        container: true,
+        button: true,
+        label: semanticsLabel,
+        value: semanticsValue,
+        hint: 'Apri il dettaglio del voto',
+        onTap: onTap,
+        excludeSemantics: true,
+        child: Tooltip(
+          message: 'Apri dettaglio voto',
+          excludeFromSemantics: true,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: onTap,
+              excludeFromSemantics: true,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                child: Padding(padding: padding, child: child),
+              ),
+            ),
           ),
-          VotoBadge(voto: slot.votoFinale),
-        ],
+        ),
       ),
     );
   }
+}
+
+String _pagellaSemanticsValue(
+  ScoreDetail slot, {
+  required String ruolo,
+  required String statoSubentro,
+}) {
+  final parti = <String>[
+    'Voto ${_formatSemanticsNumber(slot.votoFinale)}',
+    if (slot.breakdown case final breakdown?) _deltaSemantics(breakdown.delta),
+    ruolo,
+    if (slot.sostituito) statoSubentro,
+    if (slot.votoPolitico) 'Voto politico: nessun sostituto idoneo',
+    if (slot.overrideVoto) "Voto assegnato d'ufficio dall'admin",
+  ];
+  return parti.join('; ');
+}
+
+String _deltaSemantics(double delta) {
+  final value = _formatSemanticsNumber(delta.abs());
+  if (delta > 0) return 'Bonus totale più $value';
+  if (delta < 0) return 'Malus totale meno $value';
+  return 'Nessun bonus o malus';
+}
+
+String _formatSemanticsNumber(double value) {
+  final fixed = value.toStringAsFixed(2);
+  return fixed.replaceFirst(RegExp(r'\.?0+$'), '').replaceAll('.', ',');
 }
 
 /// Riga per un giocatore SENZA slot titolare (panchina non subentrata /
@@ -226,20 +392,31 @@ class PagellaRosterRow extends StatelessWidget {
               height: 24,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                  color: Colors.grey.shade200, shape: BoxShape.circle),
-              child: Text('$order',
-                  style:
-                      const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                color: Colors.grey.shade200,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                '$order',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
             ),
             const SizedBox(width: 12),
           ],
           CircleAvatar(
             radius: 18,
             backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-            backgroundImage:
-                player.avatarUrl.isNotEmpty ? NetworkImage(player.avatarUrl) : null,
+            backgroundImage: player.avatarUrl.isNotEmpty
+                ? NetworkImage(player.avatarUrl)
+                : null,
             child: player.avatarUrl.isEmpty
-                ? const Icon(Icons.person, color: AppColors.electricBlue, size: 20)
+                ? const Icon(
+                    Icons.person,
+                    color: AppColors.electricBlue,
+                    size: 20,
+                  )
                 : null,
           ),
           const SizedBox(width: 12),
@@ -247,15 +424,20 @@ class PagellaRosterRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(player.nome,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, color: Colors.black87)),
+                Text(
+                  player.nome,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black87,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
-                    nota != null
-                        ? '$etichettaRuolo · $nota · ${player.categoria}ª cat'
-                        : '$etichettaRuolo · ${player.categoria}ª cat',
-                    style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+                  nota != null
+                      ? '$etichettaRuolo · $nota · ${player.categoria}ª cat'
+                      : '$etichettaRuolo · ${player.categoria}ª cat',
+                  style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                ),
               ],
             ),
           ),
@@ -282,12 +464,15 @@ class UfficioView extends StatelessWidget {
         const SizedBox(height: 8),
         Icon(Icons.person_off_rounded, size: 56, color: Colors.grey.shade400),
         const SizedBox(height: 12),
-        const Text('Formazione non inserita',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: Colors.black87)),
+        const Text(
+          'Formazione non inserita',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+            color: Colors.black87,
+          ),
+        ),
         const SizedBox(height: 16),
         Container(
           padding: const EdgeInsets.all(16),
@@ -304,9 +489,13 @@ class UfficioView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${punteggio.toStringAsFixed(0)} punti d\'ufficio',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 16)),
+                    Text(
+                      '${punteggio.toStringAsFixed(0)} punti d\'ufficio',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     const Text(
                       'Nessuna formazione salvata entro la deadline: alla '
@@ -341,8 +530,10 @@ class PagellaBadge extends StatelessWidget {
         color: colore.shade50,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(testo,
-          style: TextStyle(fontSize: 11, color: colore.shade800)),
+      child: Text(
+        testo,
+        style: TextStyle(fontSize: 11, color: colore.shade800),
+      ),
     );
   }
 }

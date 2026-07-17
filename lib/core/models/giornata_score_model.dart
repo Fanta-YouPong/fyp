@@ -1,6 +1,69 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
 
+/// Evento che contribuisce al calcolo del voto finale.
+class VotoEvento extends Equatable {
+  final String codice;
+  final String label;
+  final double valore;
+  final double? moltiplicatore;
+  final String? icona;
+
+  const VotoEvento({
+    required this.codice,
+    required this.label,
+    required this.valore,
+    this.moltiplicatore,
+    this.icona,
+  });
+
+  factory VotoEvento.fromMap(Map<String, dynamic> map) {
+    return VotoEvento(
+      codice: map['codice'] as String,
+      label: map['label'] as String,
+      valore: (map['valore'] as num).toDouble(),
+      moltiplicatore: (map['moltiplicatore'] as num?)?.toDouble(),
+      icona: map['icona'] as String?,
+    );
+  }
+
+  @override
+  List<Object?> get props => [codice, label, valore, moltiplicatore, icona];
+}
+
+/// Dettaglio server-authoritative del calcolo di un voto.
+class VotoBreakdown extends Equatable {
+  final double base;
+  final List<VotoEvento> eventi;
+  final double preArrotondamento;
+  final double delta;
+
+  VotoBreakdown({
+    required this.base,
+    required List<VotoEvento> eventi,
+    required this.preArrotondamento,
+    required this.delta,
+  }) : eventi = List.unmodifiable(eventi);
+
+  factory VotoBreakdown.fromMap(Map<String, dynamic> map) {
+    final rawEventi = map['eventi'] as List<dynamic>;
+    return VotoBreakdown(
+      base: (map['base'] as num).toDouble(),
+      eventi: rawEventi
+          .map(
+            (evento) =>
+                VotoEvento.fromMap(Map<String, dynamic>.from(evento as Map)),
+          )
+          .toList(growable: false),
+      preArrotondamento: (map['preArrotondamento'] as num).toDouble(),
+      delta: (map['delta'] as num).toDouble(),
+    );
+  }
+
+  @override
+  List<Object?> get props => [base, eventi, preArrotondamento, delta];
+}
+
 /// Riga di dettaglio del punteggio di uno slot titolare in una
 /// fantagiornata.
 class ScoreDetail extends Equatable {
@@ -10,6 +73,7 @@ class ScoreDetail extends Equatable {
   /// Il titolare originale dello slot (== [playerId] se non sostituito).
   final String titolareId;
   final double votoFinale;
+  final VotoBreakdown? breakdown;
   // Il titolare era assente ed è stato rimpiazzato da un subentrante.
   final bool sostituito;
   // Nessun subentrante idoneo: applicato il voto politico (4).
@@ -22,6 +86,7 @@ class ScoreDetail extends Equatable {
     required this.playerId,
     String? titolareId,
     required this.votoFinale,
+    this.breakdown,
     this.sostituito = false,
     this.votoPolitico = false,
     this.overrideVoto = false,
@@ -29,10 +94,14 @@ class ScoreDetail extends Equatable {
 
   factory ScoreDetail.fromMap(Map<String, dynamic> map) {
     final playerId = (map['playerId'] ?? '').toString();
+    final rawBreakdown = map['breakdown'];
     return ScoreDetail(
       playerId: playerId,
       titolareId: (map['titolareId'] ?? playerId).toString(),
       votoFinale: (map['votoFinale'] ?? 0).toDouble(),
+      breakdown: rawBreakdown is Map
+          ? VotoBreakdown.fromMap(Map<String, dynamic>.from(rawBreakdown))
+          : null,
       sostituito: map['sostituito'] ?? false,
       votoPolitico: map['votoPolitico'] ?? false,
       overrideVoto: map['override'] ?? false,
@@ -41,13 +110,14 @@ class ScoreDetail extends Equatable {
 
   @override
   List<Object?> get props => [
-        playerId,
-        titolareId,
-        votoFinale,
-        sostituito,
-        votoPolitico,
-        overrideVoto,
-      ];
+    playerId,
+    titolareId,
+    votoFinale,
+    breakdown,
+    sostituito,
+    votoPolitico,
+    overrideVoto,
+  ];
 }
 
 /// Punteggio di un utente in una fantagiornata.
@@ -94,6 +164,11 @@ class GiornataScoreModel extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [giornataId, punti, dettaglio, calcolatoAt, ufficio];
+  List<Object?> get props => [
+    giornataId,
+    punti,
+    dettaglio,
+    calcolatoAt,
+    ufficio,
+  ];
 }

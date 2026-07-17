@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/models/fantagiornata_model.dart';
@@ -16,13 +17,16 @@ import 'services/top_players_repository.dart';
 /// Chip condizionali: sulle giornate precedenti resta SOLO la
 /// classifica di giornata (le altre chip sono nascoste).
 class TopPlayersPage extends StatelessWidget {
-  const TopPlayersPage({super.key});
+  const TopPlayersPage({super.key, this.repository});
+
+  final TopPlayersRepository? repository;
 
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
       create: (_) =>
-          TopPlayersBloc(TopPlayersRepository())..add(TopPlayersStarted()),
+          TopPlayersBloc(repository ?? TopPlayersRepository())
+            ..add(TopPlayersStarted()),
       child: const _TopPlayersView(),
     );
   }
@@ -44,8 +48,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_scroll.position.pixels >
-          _scroll.position.maxScrollExtent - 300) {
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 300) {
         context.read<TopPlayersBloc>().add(NextPageRequested());
       }
     });
@@ -63,8 +66,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 400), () {
       final bloc = context.read<TopPlayersBloc>();
-      bloc.add(FiltersChanged(
-          bloc.state.filters.copyWith(search: testo)));
+      bloc.add(FiltersChanged(bloc.state.filters.copyWith(search: testo)));
     });
   }
 
@@ -76,17 +78,21 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black87),
-        title: const Text('Migliori giocatori',
-            style: TextStyle(
-                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+        title: const Text(
+          'Migliori giocatori',
+          style: TextStyle(
+            color: AppColors.electricBlue,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
       ),
       body: BlocBuilder<TopPlayersBloc, TopPlayersState>(
         builder: (context, state) {
           if (state.status == TopStatus.initial ||
               (state.status == TopStatus.loading && state.giornate.isEmpty)) {
             return const Center(
-                child:
-                    CircularProgressIndicator(color: AppColors.electricBlue));
+              child: CircularProgressIndicator(color: AppColors.electricBlue),
+            );
           }
           if (state.giornate.isEmpty) {
             return const Center(
@@ -100,15 +106,35 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
               ),
             );
           }
-          return Column(
-            children: [
-              _selettoreGiornata(context, state),
-              _chips(context, state),
-              _ricerca(),
-              _filtri(context, state),
-              const Divider(height: 1),
-              Expanded(child: _lista(context, state)),
-            ],
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              return Column(
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight * 0.6,
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _selettoreGiornata(context, state),
+                          _chips(context, state),
+                          _SortingCriterion(
+                            chip: state.chip,
+                            hasSearch: state.filters.hasSearch,
+                          ),
+                          _ricerca(),
+                          _filtri(context, state),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(child: _lista(context, state)),
+                ],
+              );
+            },
           );
         },
       ),
@@ -121,7 +147,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
       final data = d == null
           ? ''
           : ' · ${d.day.toString().padLeft(2, '0')}/'
-              '${d.month.toString().padLeft(2, '0')}';
+                '${d.month.toString().padLeft(2, '0')}';
       return 'G${g.numero}$data';
     }
 
@@ -135,12 +161,12 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                label: Text(label(g) +
-                    (g.id == state.ultimaGid ? ' (ultima)' : '')),
+                label: Text(
+                  label(g) + (g.id == state.ultimaGid ? ' (ultima)' : ''),
+                ),
                 selected: state.selectedGid == g.id,
-                onSelected: (_) => context
-                    .read<TopPlayersBloc>()
-                    .add(GiornataChanged(g.id)),
+                onSelected: (_) =>
+                    context.read<TopPlayersBloc>().add(GiornataChanged(g.id)),
               ),
             ),
         ],
@@ -171,8 +197,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
               child: ChoiceChip(
                 label: Text(label),
                 selected: state.chip == chip,
-                selectedColor:
-                    AppColors.electricBlue.withValues(alpha: 0.15),
+                selectedColor: AppColors.electricBlue.withValues(alpha: 0.15),
                 onSelected: (_) =>
                     context.read<TopPlayersBloc>().add(ChipChanged(chip)),
               ),
@@ -216,8 +241,9 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
   Widget _filtri(BuildContext context, TopPlayersState state) {
     final bloc = context.read<TopPlayersBloc>();
     final f = state.filters;
-    final fasce =
-        f.sesso == null ? const <FasciaDef>[] : fasceUfficiali.tabellaFor(f.sesso!);
+    final fasce = f.sesso == null
+        ? const <FasciaDef>[]
+        : fasceUfficiali.tabellaFor(f.sesso!);
 
     void applica(TopFilters nuovi) => bloc.add(FiltersChanged(nuovi));
 
@@ -230,21 +256,25 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
           FilterChip(
             label: const Text('M'),
             selected: f.sesso == 'M',
-            onSelected: (_) => applica(f.copyWith(
-              sesso: () => f.sesso == 'M' ? null : 'M',
-              categoria: () => null,
-              fascia: () => null,
-            )),
+            onSelected: (_) => applica(
+              f.copyWith(
+                sesso: () => f.sesso == 'M' ? null : 'M',
+                categoria: () => null,
+                fascia: () => null,
+              ),
+            ),
           ),
           const SizedBox(width: 4),
           FilterChip(
             label: const Text('F'),
             selected: f.sesso == 'F',
-            onSelected: (_) => applica(f.copyWith(
-              sesso: () => f.sesso == 'F' ? null : 'F',
-              categoria: () => null,
-              fascia: () => null,
-            )),
+            onSelected: (_) => applica(
+              f.copyWith(
+                sesso: () => f.sesso == 'F' ? null : 'F',
+                categoria: () => null,
+                fascia: () => null,
+              ),
+            ),
           ),
           const SizedBox(width: 10),
           for (var c = 1; c <= 4; c++) ...[
@@ -253,10 +283,12 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
               selected: f.categoria == c && f.fascia == null,
               onSelected: f.sesso == null
                   ? null
-                  : (_) => applica(f.copyWith(
+                  : (_) => applica(
+                      f.copyWith(
                         categoria: () => f.categoria == c ? null : c,
                         fascia: () => null,
-                      )),
+                      ),
+                    ),
             ),
             const SizedBox(width: 4),
           ],
@@ -265,10 +297,12 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
             FilterChip(
               label: Text(fa.label),
               selected: f.fascia == fa.label,
-              onSelected: (_) => applica(f.copyWith(
-                fascia: () => f.fascia == fa.label ? null : fa.label,
-                categoria: () => null,
-              )),
+              onSelected: (_) => applica(
+                f.copyWith(
+                  fascia: () => f.fascia == fa.label ? null : fa.label,
+                  categoria: () => null,
+                ),
+              ),
             ),
             const SizedBox(width: 4),
           ],
@@ -288,7 +322,8 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
   Widget _lista(BuildContext context, TopPlayersState state) {
     if (state.status == TopStatus.loading) {
       return const Center(
-          child: CircularProgressIndicator(color: AppColors.electricBlue));
+        child: CircularProgressIndicator(color: AppColors.electricBlue),
+      );
     }
     if (state.status == TopStatus.error && state.rows.isEmpty) {
       return Center(
@@ -297,18 +332,23 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: Text('Errore: ${state.errore}',
-                  style: const TextStyle(color: Colors.red),
-                  textAlign: TextAlign.center),
+              child: Text(
+                'Errore: ${state.errore}',
+                style: const TextStyle(color: Colors.red),
+                textAlign: TextAlign.center,
+              ),
             ),
             const SizedBox(height: 12),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.electricBlue),
+                backgroundColor: AppColors.electricBlue,
+              ),
               onPressed: () =>
                   context.read<TopPlayersBloc>().add(TopPlayersRefreshed()),
-              child:
-                  const Text('Riprova', style: TextStyle(color: Colors.white)),
+              child: const Text(
+                'Riprova',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         ),
@@ -316,8 +356,18 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
     }
     if (state.rows.isEmpty) {
       return const Center(
-          child: Text('Nessun giocatore per i filtri correnti.'));
+        child: Text('Nessun giocatore per i filtri correnti.'),
+      );
     }
+    final mostraPodio = !state.filters.hasSearch;
+    final podio = mostraPodio
+        ? state.rows.take(3).toList(growable: false)
+        : const <TopPlayerRow>[];
+    final righeLista = mostraPodio
+        ? state.rows.skip(podio.length).toList(growable: false)
+        : state.rows;
+    final offsetPodio = podio.length;
+    final elementiPrimaDellaLista = mostraPodio ? 1 : 0;
     return RefreshIndicator(
       color: AppColors.electricBlue,
       onRefresh: () async =>
@@ -326,24 +376,298 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(12),
-        itemCount: state.rows.length + 1,
+        itemCount: elementiPrimaDellaLista + righeLista.length + 1,
         itemBuilder: (context, i) {
-          if (i == state.rows.length) {
+          if (mostraPodio && i == 0) {
+            return _TopThreePodium(rows: podio, chip: state.chip);
+          }
+          final indiceLista = i - elementiPrimaDellaLista;
+          if (indiceLista == righeLista.length) {
             if (!state.hasMore) return const SizedBox(height: 40);
             return const Padding(
               padding: EdgeInsets.all(16),
               child: Center(
-                  child: CircularProgressIndicator(
-                      color: AppColors.electricBlue)),
+                child: CircularProgressIndicator(color: AppColors.electricBlue),
+              ),
             );
           }
           return _TopPlayerCard(
-            row: state.rows[i],
-            posizione: i + 1,
+            row: righeLista[indiceLista],
+            posizione: offsetPodio + indiceLista + 1,
             chip: state.chip,
             inRicerca: state.filters.hasSearch,
           );
         },
+      ),
+    );
+  }
+}
+
+class _SortingCriterion extends StatelessWidget {
+  const _SortingCriterion({required this.chip, required this.hasSearch});
+
+  final TopChip chip;
+  final bool hasSearch;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: AppColors.electricBlue.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.info_outline,
+              size: 15,
+              color: AppColors.electricBlue,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              _testo,
+              style: TextStyle(
+                color: Colors.grey.shade700,
+                fontSize: 11,
+                height: 1.25,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String get _testo {
+    if (hasSearch) {
+      return 'Criterio ricerca: ordine alfabetico per nome.';
+    }
+    switch (chip) {
+      case TopChip.giornata:
+        return 'Criterio: voto della giornata; a parità di voto, presenze, '
+            'ordine di fascia e nome.';
+      case TopChip.media:
+        return 'Criterio: media totale, S.V. esclusi; a parità di media, '
+            'presenze, ordine di fascia e nome.';
+      case TopChip.acquistati:
+        return 'Criterio: numero di rose congelato alla chiusura mercato; '
+            'a parità di rose, presenze, ordine di fascia e nome.';
+      case TopChip.schierati:
+        return 'Criterio: numero di schieramenti da titolare; a parità di '
+            'schieramenti, presenze, ordine di fascia e nome.';
+    }
+  }
+}
+
+class _TopThreePodium extends StatelessWidget {
+  const _TopThreePodium({required this.rows, required this.chip});
+
+  final List<TopPlayerRow> rows;
+  final TopChip chip;
+
+  @override
+  Widget build(BuildContext context) {
+    final ordineVisuale = switch (rows.length) {
+      1 => const [0],
+      2 => const [1, 0],
+      _ => const [1, 0, 2],
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final indice in ordineVisuale)
+            Expanded(
+              child: _posto(row: rows[indice], posizione: indice + 1),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _posto({required TopPlayerRow row, required int posizione}) {
+    final coloreDecorativo = posizione == 1
+        ? AppColors.metallicGold
+        : posizione == 2
+        ? Colors.blueGrey.shade400
+        : const Color(0xFFB87333);
+    final coloreForeground = posizione == 1
+        ? const Color(0xFF6B5600)
+        : posizione == 2
+        ? Colors.blueGrey.shade700
+        : const Color(0xFF7A3E00);
+    return Semantics(
+      key: ValueKey('top-player-podium-$posizione'),
+      container: true,
+      sortKey: OrdinalSortKey(posizione.toDouble()),
+      label:
+          'Posizione $posizione, ${row.nome}, '
+          '${_valoreSemantico(row, chip)}, '
+          '${row.presenzeAVoto} presenze a voto'
+          '${chip == TopChip.media && row.presenzeAVoto < 3 ? ', Poche presenze' : ''}',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(3, posizione == 1 ? 0 : 24, 3, 0),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: coloreDecorativo.withValues(alpha: 0.55),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: coloreDecorativo.withValues(alpha: 0.09),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '$posizione°',
+                  style: TextStyle(
+                    color: coloreForeground,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                CircleAvatar(
+                  radius: posizione == 1 ? 23 : 20,
+                  backgroundColor: AppColors.electricBlue.withValues(
+                    alpha: 0.08,
+                  ),
+                  backgroundImage: row.avatarUrl.isNotEmpty
+                      ? NetworkImage(row.avatarUrl)
+                      : null,
+                  child: row.avatarUrl.isEmpty
+                      ? const Icon(Icons.person, color: AppColors.electricBlue)
+                      : null,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  row.nome,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.black87,
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  _valoreBreve(row, chip),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: coloreForeground,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                if (_unitaValore(chip) != null)
+                  Text(
+                    _unitaValore(chip)!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: coloreForeground,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                if (chip == TopChip.media && row.presenzeAVoto < 3) ...[
+                  const SizedBox(height: 5),
+                  const _SampleSizeBadge(),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _valoreBreve(TopPlayerRow row, TopChip chip) {
+    switch (chip) {
+      case TopChip.giornata:
+        return row.votoGiornata == null ? 'S.V.' : _fmt(row.votoGiornata!);
+      case TopChip.media:
+        return row.media == null ? '—' : _fmt(row.media!);
+      case TopChip.acquistati:
+        return '${row.acquisti}';
+      case TopChip.schierati:
+        return '${row.schierati}';
+    }
+  }
+
+  String? _unitaValore(TopChip chip) {
+    switch (chip) {
+      case TopChip.giornata:
+      case TopChip.media:
+        return null;
+      case TopChip.acquistati:
+        return 'rose';
+      case TopChip.schierati:
+        return 'tit.';
+    }
+  }
+}
+
+String _valoreSemantico(TopPlayerRow row, TopChip chip) {
+  switch (chip) {
+    case TopChip.giornata:
+      return row.votoGiornata == null
+          ? 'senza voto'
+          : 'voto della giornata ${_fmt(row.votoGiornata!)}';
+    case TopChip.media:
+      return row.media == null
+          ? 'media non disponibile'
+          : 'media totale ${_fmt(row.media!)}';
+    case TopChip.acquistati:
+      return '${row.acquisti} rose';
+    case TopChip.schierati:
+      return '${row.schierati} volte titolare';
+  }
+}
+
+String _fmt(double value) => value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
+
+class _SampleSizeBadge extends StatelessWidget {
+  const _SampleSizeBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: Colors.orange.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.45)),
+      ),
+      child: const Text(
+        'Poche presenze',
+        maxLines: 2,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Color(0xFF9A5B00),
+          fontSize: 9,
+          height: 1.1,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -365,6 +689,7 @@ class _TopPlayerCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      key: ValueKey('top-player-list-${row.id}'),
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -377,20 +702,24 @@ class _TopPlayerCard extends StatelessWidget {
           if (!inRicerca)
             SizedBox(
               width: 32,
-              child: Text('$posizione',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
-                      color: posizione <= 3
-                          ? AppColors.metallicGold
-                          : Colors.grey.shade600)),
+              child: Text(
+                '$posizione',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                  color: posizione <= 3
+                      ? AppColors.metallicGold
+                      : Colors.grey.shade600,
+                ),
+              ),
             ),
           CircleAvatar(
             radius: 22,
             backgroundColor: AppColors.electricBlue.withValues(alpha: 0.08),
-            backgroundImage:
-                row.avatarUrl.isNotEmpty ? NetworkImage(row.avatarUrl) : null,
+            backgroundImage: row.avatarUrl.isNotEmpty
+                ? NetworkImage(row.avatarUrl)
+                : null,
             child: row.avatarUrl.isEmpty
                 ? const Icon(Icons.person, color: AppColors.electricBlue)
                 : null,
@@ -400,13 +729,16 @@ class _TopPlayerCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(row.nome,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15,
-                        color: Colors.black87)),
+                Text(
+                  row.nome,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: Colors.black87,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   '${row.sesso} · ${row.categoria}ª'
@@ -419,6 +751,13 @@ class _TopPlayerCard extends StatelessWidget {
                   _rigaSecondaria(),
                   style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
                 ),
+                if (chip == TopChip.media && row.presenzeAVoto < 3) ...[
+                  const SizedBox(height: 4),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: _SampleSizeBadge(),
+                  ),
+                ],
               ],
             ),
           ),
@@ -465,11 +804,13 @@ class _TopPlayerCard extends StatelessWidget {
           media == null ? Colors.grey : scoreColor(media),
         );
       case TopChip.acquistati:
-        return _badge('${row.acquisti}', AppColors.electricBlue,
-            sotto: 'rose');
+        return _badge('${row.acquisti}', AppColors.electricBlue, sotto: 'rose');
       case TopChip.schierati:
-        return _badge('${row.schierati}', AppColors.electricBlue,
-            sotto: 'titolare');
+        return _badge(
+          '${row.schierati}',
+          AppColors.electricBlue,
+          sotto: 'titolare',
+        );
     }
   }
 
@@ -484,9 +825,14 @@ class _TopPlayerCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text(testo,
-              style: TextStyle(
-                  color: colore, fontWeight: FontWeight.w900, fontSize: 17)),
+          Text(
+            testo,
+            style: TextStyle(
+              color: colore,
+              fontWeight: FontWeight.w900,
+              fontSize: 17,
+            ),
+          ),
           if (sotto != null)
             Text(sotto, style: TextStyle(color: colore, fontSize: 9)),
         ],

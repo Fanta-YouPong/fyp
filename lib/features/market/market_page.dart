@@ -15,7 +15,9 @@ import 'market_regulation_page.dart';
 import 'team_summary_page.dart';
 
 class MarketPage extends StatefulWidget {
-  const MarketPage({super.key});
+  const MarketPage({super.key, this.marketOpenStream});
+
+  final Stream<bool>? marketOpenStream;
 
   @override
   State<MarketPage> createState() => _MarketPageState();
@@ -25,15 +27,31 @@ class _MarketPageState extends State<MarketPage> {
   late PageController _pageController;
 
   /// Stato di apertura del mercato: guida la matrice (aperto × rosa
-  /// completata). Sottoscritto una volta, aggiornato via setState.
-  bool _aperto = true;
+  /// completata). Aggiornato via setState dallo stream corrente.
+  bool? _aperto;
   StreamSubscription<bool>? _apertoSub;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
-    _apertoSub = MarketService().isMercatoApertoStream.listen((v) {
+    _subscribeMarketOpen();
+  }
+
+  @override
+  void didUpdateWidget(covariant MarketPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.marketOpenStream, widget.marketOpenStream)) {
+      _subscribeMarketOpen(resetState: true);
+    }
+  }
+
+  void _subscribeMarketOpen({bool resetState = false}) {
+    _apertoSub?.cancel();
+    if (resetState) _aperto = null;
+    final marketOpenStream =
+        widget.marketOpenStream ?? MarketService().isMercatoApertoStream;
+    _apertoSub = marketOpenStream.listen((v) {
       if (mounted && v != _aperto) setState(() => _aperto = v);
     });
   }
@@ -125,6 +143,7 @@ class _MarketPageState extends State<MarketPage> {
               child: const Text('Continua a modificare'),
             ),
             TextButton(
+              key: const ValueKey('market-confirm-cancel'),
               style: TextButton.styleFrom(foregroundColor: Colors.red),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Annulla modifiche'),
@@ -200,12 +219,18 @@ class _MarketPageState extends State<MarketPage> {
         if (completata) {
           // Rosa completata: mercato aperto ⇒ riepilogo (modificabile);
           // mercato CHIUSO ⇒ sola consultazione del listino (E2).
-          return _aperto
-              ? TeamSummaryPage(draft: state.draft)
-              : _ConsultazioneListino(players: state.allPlayers);
+          if (_aperto == false) {
+            return _ConsultazioneListino(players: state.allPlayers);
+          }
+          return TeamSummaryPage(
+            draft: state.draft,
+            marketOpen: _aperto ?? false,
+          );
         }
         // Da qui: rosa NON completata ⇒ procedura di creazione, consentita
         // anche a mercato chiuso (prima rosa) con conferma definitiva.
+
+        final isOpen = _aperto ?? true;
 
         final currentCatReal = state.currentCategoryIndex + 1;
         final isLastCategory = state.currentCategoryIndex == 3;
@@ -232,6 +257,7 @@ class _MarketPageState extends State<MarketPage> {
                 appBar: AppBar(
                   leading: state.isEditMode
                       ? IconButton(
+                          key: const ValueKey('market-cancel'),
                           icon: const Icon(Icons.close_rounded),
                           tooltip: 'Annulla modifica',
                           onPressed: () => _annullaModifica(context, state),
@@ -261,7 +287,7 @@ class _MarketPageState extends State<MarketPage> {
                     // "MERCATO APERTO": budget e progressione bastano). A
                     // mercato chiuso resta l'avviso "ultima possibilità", che
                     // non blocca il completamento della prima rosa.
-                    if (!_aperto) const _UltimaPossibilitaBanner(),
+                    if (!isOpen) const _UltimaPossibilitaBanner(),
                     _buildProgressBar(state.currentCategoryIndex),
                     _buildBudgetHeader(state.draft.remainingBudget),
                     
@@ -331,7 +357,7 @@ class _MarketPageState extends State<MarketPage> {
                                     }
                                     // Prima rosa a mercato CHIUSO: conferma
                                     // definitiva obbligatoria (rosa poi bloccata).
-                                    if (!_aperto) {
+                                    if (!isOpen) {
                                       final ok = await _confermaDefinitiva(context);
                                       if (ok != true) return;
                                     }

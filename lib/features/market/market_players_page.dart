@@ -283,7 +283,14 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                     border: Border.all(color: isAlreadySelected ? Colors.green.withValues(alpha: 0.4) : Colors.grey.shade200)
                                   ),
                                   child: ListTile(
-                                    leading: CircleAvatar(backgroundImage: NetworkImage(player.avatarUrl)),
+                                    leading: CircleAvatar(
+                                      backgroundImage: player.avatarUrl.trim().isEmpty
+                                          ? null
+                                          : NetworkImage(player.avatarUrl),
+                                      child: player.avatarUrl.trim().isEmpty
+                                          ? const Icon(Icons.person_outline_rounded)
+                                          : null,
+                                    ),
                                     title: Text(player.nome, style: TextStyle(
                                       color: isSelectable ? Colors.black87 : Colors.grey.shade800,
                                       fontWeight: FontWeight.bold,

@@ -14,20 +14,51 @@ import '../../calendar/formazione_giornata_view.dart';
 /// schieramento (blocco a dataInizio−15min) è la stessa fonte di verità di
 /// pagina Squadra e banner mercato. Tutta la card apre il calendario.
 class NextMatchdayCard extends StatelessWidget {
-  const NextMatchdayCard({super.key});
+  const NextMatchdayCard({
+    super.key,
+    this.finestra,
+    this.now = DateTime.now,
+    this.tickerStream,
+    this.onViewLineup,
+  });
+
+  final FinestraSchieramento? finestra;
+  final DateTime Function() now;
+  final Stream<void>? tickerStream;
+  final ValueChanged<FantagiornataModel>? onViewLineup;
 
   @override
   Widget build(BuildContext context) {
+    final injectedWindow = finestra;
+    if (injectedWindow != null) {
+      return _buildForWindow(context, injectedWindow);
+    }
     return FinestraBuilder(
-      builder: (context, finestra) {
-        if (finestra.giornataTarget == null) return _emptyState(context);
-        return _MatchdayCard(finestra: finestra);
-      },
+      builder: _buildForWindow,
     );
   }
 
+  Widget _buildForWindow(BuildContext context, FinestraSchieramento window) {
+    if (window.giornataTarget == null) return _emptyState(context);
+    return _bounded(_MatchdayCard(
+      finestra: window,
+      now: now,
+      tickerStream: tickerStream,
+      onViewLineup: onViewLineup,
+    ));
+  }
+
+  Widget _bounded(Widget child) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: child,
+        ),
+      );
+
   Widget _emptyState(BuildContext context) {
-    return GestureDetector(
+    return _bounded(GestureDetector(
+      key: const ValueKey('next-matchday-calendar'),
       onTap: () => context.push('/calendar'),
       child: Container(
         padding: const EdgeInsets.all(20),
@@ -50,7 +81,7 @@ class NextMatchdayCard extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
@@ -59,9 +90,17 @@ class NextMatchdayCard extends StatelessWidget {
 enum _Urgenza { lontano, vicino, urgente, chiuso }
 
 class _MatchdayCard extends StatefulWidget {
-  const _MatchdayCard({required this.finestra});
+  const _MatchdayCard({
+    required this.finestra,
+    required this.now,
+    this.tickerStream,
+    this.onViewLineup,
+  });
 
   final FinestraSchieramento finestra;
+  final DateTime Function() now;
+  final Stream<void>? tickerStream;
+  final ValueChanged<FantagiornataModel>? onViewLineup;
 
   @override
   State<_MatchdayCard> createState() => _MatchdayCardState();
@@ -69,19 +108,45 @@ class _MatchdayCard extends StatefulWidget {
 
 class _MatchdayCardState extends State<_MatchdayCard> {
   Timer? _ticker;
+  StreamSubscription<void>? _tickerSub;
 
   @override
   void initState() {
     super.initState();
+    _subscribeTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MatchdayCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.tickerStream, widget.tickerStream)) {
+      _subscribeTicker();
+    }
+  }
+
+  void _subscribeTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+    _tickerSub?.cancel();
+    _tickerSub = null;
+
     // Tick al secondo: aggiorna countdown e soglie di colore in tempo reale.
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
+    final tickerStream = widget.tickerStream;
+    if (tickerStream == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _tickerSub = tickerStream.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    _tickerSub?.cancel();
     super.dispose();
   }
 
@@ -91,10 +156,14 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     final giornata = f.giornataTarget!;
     final termine = f.termine;
     final resto = (f.aperta && termine != null)
-        ? termine.difference(DateTime.now())
+        ? termine.difference(widget.now())
         : Duration.zero;
     final urgenza = _urgenza(f.aperta, resto);
     final tema = _tema(urgenza);
+    final isClosed = !f.aperta ||
+        giornata.stato == StatoGiornata.chiusa ||
+        giornata.stato == StatoGiornata.calcolata;
+    final isOpen = f.aperta && giornata.stato == StatoGiornata.aperta;
 
     final sottotitolo = f.aperta
         ? (termine == null
@@ -123,21 +192,39 @@ class _MatchdayCardState extends State<_MatchdayCard> {
           ],
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Text('${giornata.numero}ª Giornata',
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(width: 6),
-                const Icon(Icons.calendar_month_rounded,
-                    color: Colors.white70, size: 18),
-                const Spacer(),
-                _statoPill(tema),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 360;
+                return Row(
+                  children: [
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${giornata.numero}ª Giornata',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.calendar_month_rounded,
+                              color: Colors.white70, size: 18),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _statoPill(tema, compact: compact),
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 16),
             // COUNTDOWN protagonista.
@@ -152,11 +239,16 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                // Aperta ⇒ schiera; in corso (chiusa) ⇒ consulta in sola
-                // lettura la formazione bloccata di questa giornata.
-                onPressed: f.aperta
-                    ? () => context.go('/team')
-                    : () => _vediFormazione(context, giornata),
+                key: isClosed
+                    ? const ValueKey('next-matchday-view-lineup')
+                    : isOpen
+                        ? const ValueKey('next-matchday-open-team')
+                        : const ValueKey('next-matchday-calendar'),
+                onPressed: isClosed
+                    ? () => _viewLineup(context, giornata)
+                    : isOpen
+                        ? () => context.go('/team')
+                        : () => context.push('/calendar'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: tema.gradiente.last,
@@ -165,7 +257,11 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                       borderRadius: BorderRadius.circular(12)),
                 ),
                 child: Text(
-                    f.aperta ? 'SCHIERA FORMAZIONE' : 'VEDI LA TUA FORMAZIONE',
+                    isClosed
+                        ? 'VEDI LA TUA FORMAZIONE'
+                        : isOpen
+                            ? 'SCHIERA FORMAZIONE'
+                            : 'VEDI CALENDARIO',
                     style: const TextStyle(
                         fontWeight: FontWeight.w900, fontSize: 16)),
               ),
@@ -176,21 +272,22 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     );
   }
 
-  Widget _statoPill(_Tema tema) {
+  Widget _statoPill(_Tema tema, {required bool compact}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6 : 10, vertical: 4),
       decoration: BoxDecoration(
           color: Colors.white24, borderRadius: BorderRadius.circular(20)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(tema.icona, color: Colors.white, size: 14),
-          const SizedBox(width: 4),
+          Icon(tema.icona, color: Colors.white, size: compact ? 12 : 14),
+          SizedBox(width: compact ? 3 : 4),
           Text(tema.etichetta,
-              style: const TextStyle(
+              style: TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w800,
-                  fontSize: 11)),
+                  fontSize: compact ? 9 : 11)),
         ],
       ),
     );
@@ -205,63 +302,82 @@ class _MatchdayCardState extends State<_MatchdayCard> {
       ('${resto.inMinutes % 60}'.padLeft(2, '0'), 'MIN'),
       ('${resto.inSeconds % 60}'.padLeft(2, '0'), 'SEC'),
     ];
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < blocchi.length; i++) ...[
-          if (i > 0)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4),
-              child: Text(':',
-                  style: TextStyle(
-                      color: Colors.white70,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 30)),
-            ),
-          Column(
-            children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 360;
+        return Row(
+          children: [
+            for (var i = 0; i < blocchi.length; i++) ...[
+              if (i > 0)
+                SizedBox(
+                  width: compact ? 10 : 18,
+                  child: Text(':',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w900,
+                          fontSize: compact ? 22 : 30)),
                 ),
-                child: Text(blocchi[i].$1,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 34,
-                        fontWeight: FontWeight.w900,
-                        height: 1,
-                        fontFeatures: [FontFeature.tabularFigures()])),
+              Expanded(
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 4 : 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(blocchi[i].$1,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: compact ? 26 : 34,
+                              fontWeight: FontWeight.w900,
+                              height: 1,
+                              fontFeatures: const [FontFeature.tabularFigures()])),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(blocchi[i].$2,
+                        style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5)),
+                  ],
+                ),
               ),
-              const SizedBox(height: 4),
-              Text(blocchi[i].$2,
-                  style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.5)),
             ],
-          ),
-        ],
-      ],
+          ],
+        );
+      },
     );
   }
 
   Widget _inCorsoBig() {
-    return const Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.sports_tennis_rounded, color: Colors.white, size: 30),
-        SizedBox(width: 10),
-        Text('GIORNATA IN CORSO',
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.5)),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 360;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.sports_tennis_rounded,
+                color: Colors.white, size: compact ? 26 : 30),
+            SizedBox(width: compact ? 8 : 10),
+            Flexible(
+              child: Text('GIORNATA IN CORSO',
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: compact ? 18 : 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5)),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -271,6 +387,15 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => FormazioneGiornataView(uid: uid, giornata: giornata),
     ));
+  }
+
+  void _viewLineup(BuildContext context, FantagiornataModel giornata) {
+    final onViewLineup = widget.onViewLineup;
+    if (onViewLineup != null) {
+      onViewLineup(giornata);
+      return;
+    }
+    _vediFormazione(context, giornata);
   }
 
   _Urgenza _urgenza(bool aperta, Duration resto) {

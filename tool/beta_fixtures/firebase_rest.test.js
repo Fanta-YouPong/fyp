@@ -7,6 +7,7 @@ const test = require('node:test');
 
 const {
   createFirebaseRest,
+  createFirebaseCliAccessTokenProvider,
   formatError,
   fromFirestoreFields,
   fromFirestoreValue,
@@ -68,6 +69,69 @@ test('rejects non-beta projects before credentials or network are touched', () =
     apiKeyProvider: () => { touched = true; },
   }), /beta only/i);
   assert.equal(touched, false);
+});
+
+test('Firebase CLI OAuth refresh stays in memory and never calls persistence paths', async () => {
+  const writes = [];
+  const fetchCalls = [];
+  const provider = createFirebaseCliAccessTokenProvider({
+    authModuleLoader: () => ({
+      getGlobalDefaultAccount: () => ({tokens: {refresh_token: 'refresh-secret'}}),
+      getAccessToken: () => { throw new Error('must not call firebase-tools getAccessToken'); },
+      configstore: {set: (...args) => writes.push(args)},
+    }),
+    apiModuleLoader: () => ({
+      clientId: () => 'firebase-cli-client-id',
+      clientSecret: () => 'firebase-cli-client-secret',
+    }),
+    fetchImpl: async (url, init) => {
+      fetchCalls.push({url, init, params: new URLSearchParams(init.body)});
+      return jsonResponse(200, {
+        access_token: 'memory-only-access',
+        expires_in: 3600,
+        token_type: 'Bearer',
+      });
+    },
+    now: () => 1_000,
+  });
+
+  assert.deepEqual(await provider(), {access_token: 'memory-only-access'});
+  assert.deepEqual(await provider(), {access_token: 'memory-only-access'});
+  assert.equal(fetchCalls.length, 1);
+  assert.equal(fetchCalls[0].url, 'https://www.googleapis.com/oauth2/v3/token');
+  assert.equal(fetchCalls[0].init.method, 'POST');
+  assert.equal(fetchCalls[0].init.headers['Content-Type'], 'application/x-www-form-urlencoded');
+  assert.equal(fetchCalls[0].params.get('refresh_token'), 'refresh-secret');
+  assert.equal(fetchCalls[0].params.get('client_id'), 'firebase-cli-client-id');
+  assert.equal(fetchCalls[0].params.get('client_secret'), 'firebase-cli-client-secret');
+  assert.equal(fetchCalls[0].params.get('grant_type'), 'refresh_token');
+  assert.equal(writes.length, 0);
+});
+
+test('memory-only OAuth refresh redacts token endpoint failures', async () => {
+  const provider = createFirebaseCliAccessTokenProvider({
+    authModuleLoader: () => ({
+      getGlobalDefaultAccount: () => ({tokens: {refresh_token: 'refresh-secret'}}),
+      getAccessToken: () => { throw new Error('must not call firebase-tools getAccessToken'); },
+    }),
+    apiModuleLoader: () => ({
+      clientId: () => 'firebase-cli-client-id',
+      clientSecret: () => 'firebase-cli-client-secret',
+    }),
+    fetchImpl: async () => jsonResponse(400, {
+      error: 'invalid_grant',
+      error_description: 'Authorization: Bearer access-secret refresh_token=refresh-secret access_token=access-secret firebase-cli-client-secret',
+    }),
+  });
+
+  await assert.rejects(provider(), (error) => {
+    assert.match(error.message, /OAuth token refresh failed \(400\)/i);
+    assert.doesNotMatch(
+      error.message,
+      /refresh-secret|access-secret|firebase-cli-client-secret|Bearer\s+\S+/i,
+    );
+    return true;
+  });
 });
 
 test('Firestore values round-trip every supported scalar and nested type', () => {

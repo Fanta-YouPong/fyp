@@ -4,13 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const betaProjectId = 'fanta-youpong-beta';
-const firebaseScopes = Object.freeze([
-  'email',
-  'openid',
-  'https://www.googleapis.com/auth/cloudplatformprojects.readonly',
-  'https://www.googleapis.com/auth/cloud-platform',
-  'https://www.googleapis.com/auth/firebase',
-]);
+const googleTokenEndpoint = 'https://www.googleapis.com/oauth2/v3/token';
 
 function redactSecrets(value, secrets = []) {
   let text = String(value ?? '');
@@ -104,10 +98,13 @@ function fromFirestoreFields(fields) {
   );
 }
 
-function locateFirebaseAuthModule() {
+function locateFirebaseToolsModule(moduleName) {
+  if (!/^[a-zA-Z0-9_-]+\.js$/.test(moduleName)) {
+    throw new Error('Invalid firebase-tools module name');
+  }
   const candidates = [];
   try {
-    candidates.push(require.resolve('firebase-tools/lib/auth.js'));
+    candidates.push(require.resolve(`firebase-tools/lib/${moduleName}`));
   } catch {
     // firebase-tools is commonly installed globally rather than in this project.
   }
@@ -118,7 +115,7 @@ function locateFirebaseAuthModule() {
       'node_modules',
       'firebase-tools',
       'lib',
-      'auth.js',
+      moduleName,
     ));
   }
   if (process.env.npm_config_prefix) {
@@ -127,7 +124,7 @@ function locateFirebaseAuthModule() {
       'node_modules',
       'firebase-tools',
       'lib',
-      'auth.js',
+      moduleName,
     ));
     candidates.push(path.join(
       process.env.npm_config_prefix,
@@ -135,16 +132,16 @@ function locateFirebaseAuthModule() {
       'node_modules',
       'firebase-tools',
       'lib',
-      'auth.js',
+      moduleName,
     ));
   }
   for (const root of (process.env.NODE_PATH ?? '').split(path.delimiter).filter(Boolean)) {
-    candidates.push(path.join(root, 'firebase-tools', 'lib', 'auth.js'));
+    candidates.push(path.join(root, 'firebase-tools', 'lib', moduleName));
   }
   candidates.push(
-    path.join(path.dirname(process.execPath), 'node_modules', 'firebase-tools', 'lib', 'auth.js'),
-    '/usr/local/lib/node_modules/firebase-tools/lib/auth.js',
-    '/usr/lib/node_modules/firebase-tools/lib/auth.js',
+    path.join(path.dirname(process.execPath), 'node_modules', 'firebase-tools', 'lib', moduleName),
+    path.join('/usr/local/lib/node_modules/firebase-tools/lib', moduleName),
+    path.join('/usr/lib/node_modules/firebase-tools/lib', moduleName),
   );
 
   const modulePath = candidates.find((candidate) => {
@@ -155,23 +152,95 @@ function locateFirebaseAuthModule() {
     }
   });
   if (!modulePath) {
-    throw new Error('Unable to locate the global firebase-tools authentication module');
+    throw new Error(`Unable to locate the global firebase-tools ${moduleName} module`);
   }
   return fs.realpathSync(modulePath);
 }
 
-async function defaultAccessTokenProvider() {
-  const auth = require(locateFirebaseAuthModule());
-  const account = auth.getGlobalDefaultAccount();
-  const refreshToken = account?.tokens?.refresh_token;
-  if (!refreshToken) {
-    throw new Error('No logged-in Firebase CLI account; run firebase login first');
-  }
-  const tokens = await auth.getAccessToken(refreshToken, [...firebaseScopes]);
-  if (!tokens?.access_token) {
-    throw new Error('Firebase CLI did not provide an OAuth access token');
-  }
-  return tokens;
+function createFirebaseCliAccessTokenProvider({
+  fetchImpl = globalThis.fetch,
+  authModuleLoader = () => require(locateFirebaseToolsModule('auth.js')),
+  apiModuleLoader = () => require(locateFirebaseToolsModule('api.js')),
+  clientId,
+  clientSecret,
+  tokenEndpoint = googleTokenEndpoint,
+  now = Date.now,
+} = {}) {
+  if (typeof fetchImpl !== 'function') throw new Error('A token fetch implementation is required');
+  if (typeof authModuleLoader !== 'function') throw new Error('An auth module loader is required');
+  if (typeof apiModuleLoader !== 'function') throw new Error('An API module loader is required');
+  if (typeof now !== 'function') throw new Error('An OAuth clock is required');
+
+  let cachedToken;
+  let refreshAfter = 0;
+  return async function provideAccessToken() {
+    if (cachedToken && now() < refreshAfter) return {access_token: cachedToken};
+
+    let refreshToken;
+    let resolvedClientSecret = clientSecret;
+    let accessToken;
+    try {
+      const auth = authModuleLoader();
+      const account = auth?.getGlobalDefaultAccount?.();
+      refreshToken = account?.tokens?.refresh_token;
+      if (typeof refreshToken !== 'string' || refreshToken.length === 0) {
+        throw new Error('No logged-in Firebase CLI account; run firebase login first');
+      }
+
+      const api = apiModuleLoader();
+      const resolvedClientId = clientId ?? api?.clientId?.();
+      resolvedClientSecret = clientSecret ?? api?.clientSecret?.();
+      if (typeof resolvedClientId !== 'string' || resolvedClientId.length === 0) {
+        throw new Error('Unable to read the Firebase CLI OAuth client ID');
+      }
+      if (typeof resolvedClientSecret !== 'string' || resolvedClientSecret.length === 0) {
+        throw new Error('Unable to read the Firebase CLI OAuth client secret');
+      }
+
+      const form = new URLSearchParams({
+        refresh_token: refreshToken,
+        client_id: resolvedClientId,
+        client_secret: resolvedClientSecret,
+        grant_type: 'refresh_token',
+      });
+      const response = await fetchImpl(tokenEndpoint, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: form.toString(),
+      });
+      const responseText = await response.text();
+      let responseBody;
+      if (responseText.length > 0) {
+        try {
+          responseBody = JSON.parse(responseText);
+        } catch {
+          responseBody = responseText;
+        }
+      }
+      if (!response.ok) {
+        const detail = responseBody?.error_description
+          ?? responseBody?.error?.message
+          ?? responseBody?.error
+          ?? responseBody
+          ?? response.statusText;
+        throw new Error(`OAuth token refresh failed (${response.status}): ${detail}`);
+      }
+      accessToken = responseBody?.access_token;
+      if (typeof accessToken !== 'string' || accessToken.length === 0) {
+        throw new Error('OAuth token refresh returned no access token');
+      }
+      const expiresIn = Number(responseBody?.expires_in);
+      const lifetimeMs = Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn * 1000 : 0;
+      cachedToken = accessToken;
+      refreshAfter = now() + Math.max(0, lifetimeMs - 60_000);
+      return {access_token: cachedToken};
+    } catch (error) {
+      throw new Error(formatError(error, [refreshToken, resolvedClientSecret, accessToken]));
+    }
+  };
 }
 
 function defaultApiKeyProvider() {
@@ -234,14 +303,18 @@ function normalizeUpsertArguments(input, passwordArgument) {
 function createFirebaseRest({
   projectId,
   fetchImpl = globalThis.fetch,
-  accessTokenProvider = defaultAccessTokenProvider,
+  accessTokenProvider,
   apiKeyProvider = defaultApiKeyProvider,
 } = {}) {
   if (projectId !== betaProjectId) {
     throw new Error('Firebase fixture adapter is beta only; expected fanta-youpong-beta');
   }
   if (typeof fetchImpl !== 'function') throw new Error('A fetch implementation is required');
-  if (typeof accessTokenProvider !== 'function') throw new Error('An access token provider is required');
+  const resolvedAccessTokenProvider = accessTokenProvider
+    ?? createFirebaseCliAccessTokenProvider({fetchImpl});
+  if (typeof resolvedAccessTokenProvider !== 'function') {
+    throw new Error('An access token provider is required');
+  }
   if (typeof apiKeyProvider !== 'function') throw new Error('An API key provider is required');
 
   const authBase = `https://identitytoolkit.googleapis.com/v1/projects/${projectId}`;
@@ -251,7 +324,7 @@ function createFirebaseRest({
     let accessToken;
     let key;
     try {
-      const tokenResult = await accessTokenProvider();
+      const tokenResult = await resolvedAccessTokenProvider();
       accessToken = typeof tokenResult === 'string' ? tokenResult : tokenResult?.access_token;
       if (typeof accessToken !== 'string' || accessToken.length === 0) {
         throw new Error('OAuth access token provider returned no token');
@@ -449,6 +522,7 @@ function createFirebaseRest({
 
 module.exports = {
   createFirebaseRest,
+  createFirebaseCliAccessTokenProvider,
   toFirestoreValue,
   fromFirestoreValue,
   toFirestoreFields,

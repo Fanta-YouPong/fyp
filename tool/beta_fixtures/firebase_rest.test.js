@@ -169,9 +169,9 @@ test('Firestore conversion rejects unsupported and malformed values', () => {
 
 test('findAuthUser queries by email and normalizes the stable UID', async () => {
   const mock = createMockClient((call) => {
-    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:query`);
-    assert.deepEqual(call.body, {expression: [{email: 'test1@test.it'}], limit: '1'});
-    return jsonResponse(200, {userInfo: [{localId: 'stable-uid', email: 'test1@test.it'}]});
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:lookup`);
+    assert.deepEqual(call.body, {email: ['test1@test.it']});
+    return jsonResponse(200, {users: [{localId: 'stable-uid', email: 'test1@test.it'}]});
   });
 
   const user = await mock.client.findAuthUser('test1@test.it');
@@ -183,13 +183,17 @@ test('findAuthUser queries by email and normalizes the stable UID', async () => 
 });
 
 test('findAuthUser returns null when the query has no match', async () => {
-  const mock = createMockClient(() => jsonResponse(200, {recordsCount: '0'}));
+  const mock = createMockClient((call) => {
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:lookup`);
+    assert.deepEqual(call.body, {email: ['missing@test.it']});
+    return jsonResponse(200, {});
+  });
   assert.equal(await mock.client.findAuthUser('missing@test.it'), null);
 });
 
 test('upsertAuthUser creates a missing user with password tester', async () => {
   const mock = createMockClient((call, index) => {
-    if (index === 0) return jsonResponse(200, {userInfo: []});
+    if (index === 0) return jsonResponse(200, {users: []});
     assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts`);
     assert.deepEqual(call.body, {
       email: 'test2@test.it',
@@ -207,7 +211,7 @@ test('upsertAuthUser creates a missing user with password tester', async () => {
 
 test('upsertAuthUser creates a missing user with a validated preferred UID', async () => {
   const mock = createMockClient((call, index) => {
-    if (index === 0) return jsonResponse(200, {userInfo: []});
+    if (index === 0) return jsonResponse(200, {users: []});
     assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts`);
     assert.deepEqual(call.body, {
       localId: 'beta-test-user-2',
@@ -232,7 +236,7 @@ test('upsertAuthUser reuses the UID and resets the existing password', async () 
   const mock = createMockClient((call, index) => {
     if (index === 0) {
       return jsonResponse(200, {
-        userInfo: [{localId: 'existing-uid', email: 'test3@test.it'}],
+        users: [{localId: 'existing-uid', email: 'test3@test.it'}],
       });
     }
     assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:update`);

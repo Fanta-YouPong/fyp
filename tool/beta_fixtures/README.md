@@ -110,7 +110,9 @@ remain.
 
 Do not edit or delete `.state/backup.json` before restore. Restore is
 destructive for fixture-owned documents and fixture-created Auth accounts; it
-preserves unrelated data but cannot recover a damaged or missing backup. If an
-operation fails partway through, the state file is deliberately retained:
-correct the failure and run `restore` again. The state file is cleared only
-after the full restore succeeds.
+preserves unrelated data. If seed fails while creating Auth users, before any
+Firestore backup or write, `restore` can still remove the recorded partial Auth
+setup. Once Firestore work has begun, restore cannot recover a damaged or
+missing backup. If an operation fails partway through, the state file is
+deliberately retained: correct the failure and run `restore` again. The state
+file is cleared only after the full restore succeeds.

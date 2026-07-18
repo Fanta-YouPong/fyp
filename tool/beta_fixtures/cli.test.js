@@ -304,6 +304,20 @@ test('each newly created Auth user is recorded even when a later Auth upsert fai
     {email: 'test1@test.it', uid: 'beta-test-user-1'},
   ]);
   assert.equal(fake.events.some((event) => event === 'backup' || event.startsWith('write:')), false);
+
+  fake.events.length = 0;
+  await runCli(['restore'], {
+    adapterFactory: () => fake.adapter,
+    stateStore,
+    output: () => {},
+  });
+  assert.deepEqual(fake.events, [
+    'find:test1@test.it',
+    'delete-auth:beta-test-user-1',
+    'find:test2@test.it',
+  ]);
+  assert.equal(fake.auth.size, 0);
+  assert.equal(stateStore.read(), null);
 });
 
 test('Auth ownership intent survives a lost create response and the next run resumes it', async () => {

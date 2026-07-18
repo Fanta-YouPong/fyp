@@ -503,11 +503,19 @@ async function readStatus({adapter, stateStore, clock = () => new Date()} = {}) 
 }
 
 async function restoreFixtures({adapter, stateStore} = {}) {
-  const state = requireOperationalState(await stateStore.load());
+  const state = await stateStore.load();
+  if (state === null) throw new Error('No fixture state; run seed first');
+  validateLoadedState(state);
   if (typeof stateStore.clear !== 'function') {
     throw new Error('Fixture state store cannot clear completed restore state');
   }
-  const documentCounts = await adapter.restoreDocuments(state.backup);
+  const hasFirestoreState = state.backup !== null
+    || (state.manifest.accounts ?? []).length > 0
+    || state.manifest.fixturePaths.length > 0;
+  if (hasFirestoreState) requireOperationalState(state);
+  const documentCounts = hasFirestoreState
+    ? await adapter.restoreDocuments(state.backup)
+    : {restored: 0, removed: 0};
   const authRecords = [
     ...state.manifest.createdAuthUsers,
     ...(state.manifest.pendingAuthUsers ?? []),

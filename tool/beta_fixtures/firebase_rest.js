@@ -505,11 +505,11 @@ function createFirebaseRest({
   async function findAuthUser(email) {
     if (typeof email !== 'string' || email.length === 0) throw new Error('Auth email is required');
     const body = await authRequest(
-      'accounts:query',
-      {expression: [{email}], limit: '1'},
+      'accounts:lookup',
+      {email: [email]},
       `Auth lookup ${email}`,
     );
-    const user = body.userInfo?.[0];
+    const user = body.users?.[0];
     return user ? normalizeAuthUser(user) : null;
   }
 

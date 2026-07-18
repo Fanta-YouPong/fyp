@@ -7,7 +7,9 @@ const accountEmails = Object.freeze(Array.from(
 
 const categoryLimits = new Map([[1, 3], [2, 7], [3, 10], [4, 5]]);
 const rosterBudget = 350;
-const calculatedFixtureTotal = 72;
+const starterVotes = Object.freeze([7, 6.5, 7, 6, 6.5, 7, 6, 6.5, 7, 6, 6.5]);
+const calculatedFixtureTotal = starterVotes.reduce((sum, vote) => sum + vote, 0);
+const historyCalculatedOffsetMinutes = -9_840;
 
 function validatePlayerInventory(players) {
   if (!Array.isArray(players)) {
@@ -38,7 +40,7 @@ function validatePlayerInventory(players) {
 function selectRoster(players) {
   validatePlayerInventory(players);
   const ordered = players
-    .filter((player) => player.attivo !== false)
+    .filter((player) => player.isActive !== false)
     .slice()
     .sort((left, right) => (
       left.prezzo - right.prezzo
@@ -102,14 +104,69 @@ function validateLineup(lineup) {
   }
 }
 
+function validateCanonicalRoster(roster) {
+  const counts = new Map([...categoryLimits].map(([category]) => [category, 0]));
+  let totalPrice = 0;
+  const ids = new Set();
+  if (!Array.isArray(roster) || roster.length !== 25) {
+    throw new Error('Canonical roster must contain exactly 25 players');
+  }
+  for (const player of roster) {
+    if (
+      player === null
+      || typeof player !== 'object'
+      || typeof player.id !== 'string'
+      || player.id.length === 0
+      || ids.has(player.id)
+      || !categoryLimits.has(player.categoria)
+      || !Number.isFinite(player.prezzo)
+      || player.prezzo < 0
+      || player.isActive === false
+    ) {
+      throw new Error('Canonical roster contains invalid or duplicate players');
+    }
+    ids.add(player.id);
+    counts.set(player.categoria, counts.get(player.categoria) + 1);
+    totalPrice += player.prezzo;
+  }
+  if (
+    [...categoryLimits].some(([category, limit]) => counts.get(category) !== limit)
+    || totalPrice > rosterBudget
+  ) {
+    throw new Error('Canonical roster must satisfy 3/7/10/5 within 350 credits');
+  }
+}
+
+function validateLineupAgainstRoster(lineup, roster) {
+  validateLineup(lineup);
+  const playersById = new Map(roster.map((player) => [player.id, player]));
+  const lineupIds = [...lineup.titolari, ...lineup.panchina];
+  if (lineupIds.some((id) => !playersById.has(id))) {
+    throw new Error('Lineup players must all belong to the canonical roster');
+  }
+  const category12 = lineup.titolari.filter(
+    (id) => playersById.get(id).categoria === 1 || playersById.get(id).categoria === 2,
+  ).length;
+  if (category12 !== 5) {
+    throw new Error('Lineup composition must contain 5 category-1/2 and 6 category-3/4 starters');
+  }
+}
+
+function historicalCalculatedAt(now) {
+  return new Date(now.getTime() + historyCalculatedOffsetMinutes * 60_000);
+}
+
 function buildAccountDocuments({uids, roster, lineup}) {
-  if (!Array.isArray(uids) || uids.length !== 8 || new Set(uids).size !== 8) {
+  if (
+    !Array.isArray(uids)
+    || uids.length !== 8
+    || new Set(uids).size !== 8
+    || uids.some((uid) => typeof uid !== 'string' || uid.trim().length === 0)
+  ) {
     throw new Error('Exactly eight distinct fixture UIDs required');
   }
-  if (!Array.isArray(roster) || roster.length !== 25) {
-    throw new Error('A complete 25-player roster is required');
-  }
-  validateLineup(lineup);
+  validateCanonicalRoster(roster);
+  validateLineupAgainstRoster(lineup, roster);
 
   return uids.map((uid, index) => ({
     uid,
@@ -130,7 +187,21 @@ function buildAccountDocuments({uids, roster, lineup}) {
 }
 
 function buildCalculatedFixtures({accounts, lineup, now}) {
-  if (!Array.isArray(accounts) || accounts.length !== 8) {
+  if (
+    !Array.isArray(accounts)
+    || accounts.length !== 8
+    || new Set(accounts.map((account) => account?.uid)).size !== 8
+    || accounts.some((account) => (
+      account === null
+      || typeof account !== 'object'
+      || typeof account.uid !== 'string'
+      || account.uid.trim().length === 0
+      || typeof account.username !== 'string'
+      || account.username.trim().length === 0
+      || typeof account.teamName !== 'string'
+      || account.teamName.trim().length === 0
+    ))
+  ) {
     throw new Error('Exactly eight fixture accounts required');
   }
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
@@ -142,7 +213,7 @@ function buildCalculatedFixtures({accounts, lineup, now}) {
   const dettaglio = lineup.titolari.map((titolareId, index) => ({
     playerId: index === 0 ? substitutionId : titolareId,
     titolareId,
-    votoFinale: index === 0 ? 7 : 6 + (index % 3) * 0.5,
+    votoFinale: starterVotes[index],
     sostituito: index === 0,
     votoPolitico: false,
     override: false,
@@ -150,6 +221,7 @@ function buildCalculatedFixtures({accounts, lineup, now}) {
   const punteggioFinale = dettaglio.reduce((sum, {votoFinale}) => sum + votoFinale, 0);
   const calculatedAccount = accounts[5];
   const officeAccount = accounts[6];
+  const calculationTime = historicalCalculatedAt(now);
   const scores = [
     {
       uid: calculatedAccount.uid,
@@ -158,7 +230,7 @@ function buildCalculatedFixtures({accounts, lineup, now}) {
       punteggioFinale,
       dettaglio,
       ufficio: false,
-      calcolatoAt: new Date(now),
+      calcolatoAt: new Date(calculationTime),
     },
     {
       uid: officeAccount.uid,
@@ -167,7 +239,7 @@ function buildCalculatedFixtures({accounts, lineup, now}) {
       punteggioFinale: 44,
       dettaglio: [],
       ufficio: true,
-      calcolatoAt: new Date(now),
+      calcolatoAt: new Date(calculationTime),
     },
   ];
   const votedPlayers = [...lineup.titolari, ...lineup.panchina];
@@ -187,11 +259,21 @@ function buildCalculatedFixtures({accounts, lineup, now}) {
       presente,
     };
   });
-  const leaderboardEntries = scores.map((score, index) => {
+  const rankedScores = [...scores].sort((left, right) => (
+    right.punteggioFinale - left.punteggioFinale
+    || (left.uid < right.uid ? -1 : left.uid > right.uid ? 1 : 0)
+  ));
+  let previousPoints;
+  let denseRank = 0;
+  const leaderboardEntries = rankedScores.map((score) => {
+    if (score.punteggioFinale !== previousPoints) {
+      denseRank += 1;
+      previousPoints = score.punteggioFinale;
+    }
     const account = accounts.find(({uid}) => uid === score.uid);
     return {
       uid: score.uid,
-      rank: index + 1,
+      rank: denseRank,
       punti: score.punteggioFinale,
       username: account.username,
       teamName: account.teamName,
@@ -199,7 +281,7 @@ function buildCalculatedFixtures({accounts, lineup, now}) {
   });
 
   return {
-    calcolatoAt: new Date(now),
+    calcolatoAt: new Date(calculationTime),
     historicalLineup: cloneLineup(lineup),
     scores,
     results,
@@ -225,14 +307,15 @@ function buildScenario(name, now) {
   }
 
   const deadline = minutes(definition.deadlineMinutes);
+  const dataInizio = minutes(definition.deadlineMinutes + 15);
   const target = {
     id: 'beta-test-target',
     numero: 1002,
     tipo: 'campionato',
     stato: definition.stato,
-    dataInizio: minutes(definition.deadlineMinutes - 60),
-    dataFine: minutes(definition.deadlineMinutes + 180),
-    deadline,
+    dataInizio,
+    dataFine: minutes(definition.deadlineMinutes + 195),
+    deadline: new Date(deadline),
   };
   const history = {
     id: 'beta-test-history',
@@ -242,11 +325,11 @@ function buildScenario(name, now) {
     dataInizio: minutes(-10_080),
     dataFine: minutes(-9_900),
     deadline: minutes(-10_140),
-    calcolatoAt: name === 'calculated' ? new Date(now) : minutes(-9_840),
+    calcolatoAt: historicalCalculatedAt(now),
   };
   const market = {
     isMercatoAperto: definition.marketOpen,
-    chiusuraAt: deadline,
+    chiusuraAt: new Date(deadline),
     riaperturaTesto: definition.marketOpen
       ? 'Mercato beta aperto'
       : 'Mercato beta chiuso',
@@ -257,7 +340,7 @@ function buildScenario(name, now) {
     signature: `${name}:${definition.stato}:${definition.deadlineMinutes}`,
     marketOpen: definition.marketOpen,
     stato: definition.stato,
-    deadline,
+    deadline: new Date(deadline),
     market,
     target,
     history,

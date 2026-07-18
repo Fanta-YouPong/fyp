@@ -19,6 +19,7 @@ function syntheticPlayers() {
         categoria,
         prezzo: 8 + index,
         rank: count - index,
+        isActive: true,
       });
     }
   }
@@ -46,15 +47,28 @@ test('selectRoster deterministically selects the cheapest canonical 3/7/10/5 ros
 test('selectRoster breaks price ties by rank then id', () => {
   const players = syntheticPlayers();
   players.push(
-    {id: 'tie-z', categoria: 1, prezzo: 1, rank: 2},
-    {id: 'tie-b', categoria: 1, prezzo: 1, rank: 1},
-    {id: 'tie-a', categoria: 1, prezzo: 1, rank: 1},
+    {id: 'tie-z', categoria: 1, prezzo: 1, rank: 2, isActive: true},
+    {id: 'tie-b', categoria: 1, prezzo: 1, rank: 1, isActive: true},
+    {id: 'tie-a', categoria: 1, prezzo: 1, rank: 1, isActive: true},
   );
 
   assert.deepEqual(
     selectRoster(players).filter(({categoria}) => categoria === 1).map(({id}) => id),
     ['tie-a', 'tie-b', 'tie-z'],
   );
+});
+
+test('selectRoster excludes cheaper players disabled through the isActive schema field', () => {
+  const players = syntheticPlayers();
+  players.push({
+    id: 'inactive-cheapest',
+    categoria: 1,
+    prezzo: 0,
+    rank: 0,
+    isActive: false,
+  });
+
+  assert.equal(selectRoster(players).some(({id}) => id === 'inactive-cheapest'), false);
 });
 
 test('accountEmails cannot be mutated by consumers', () => {
@@ -125,6 +139,32 @@ test('buildCalculatedFixtures rejects duplicate or overlapping lineup slots', ()
   );
 });
 
+test('buildCalculatedFixtures rejects duplicate UIDs and missing public account fields', () => {
+  const roster = selectRoster(syntheticPlayers());
+  const lineup = selectLineup(roster);
+  const accounts = buildAccountDocuments({
+    uids: accountEmails.map((_, index) => `uid-${index + 1}`),
+    roster,
+    lineup,
+  });
+  const now = new Date('2026-07-18T10:00:00.000Z');
+  const duplicateUid = accounts.map((account, index) => index === 1
+    ? {...account, uid: accounts[0].uid}
+    : account);
+  const missingTeamName = accounts.map((account, index) => index === 5
+    ? {...account, teamName: ''}
+    : account);
+
+  assert.throws(
+    () => buildCalculatedFixtures({accounts: duplicateUid, lineup, now}),
+    /fixture accounts/i,
+  );
+  assert.throws(
+    () => buildCalculatedFixtures({accounts: missingTeamName, lineup, now}),
+    /fixture accounts/i,
+  );
+});
+
 test('buildAccountDocuments encodes the permanent eight-account matrix', () => {
   const roster = selectRoster(syntheticPlayers());
   const lineup = selectLineup(roster);
@@ -144,6 +184,62 @@ test('buildAccountDocuments encodes the permanent eight-account matrix', () => {
     [false, false, false, false, true, true, false, true]);
   assert.equal(accounts[2].rosterCompletato, false);
   assert.deepEqual(accounts[2].roster, roster.slice(0, 5).map(({id}) => id));
+});
+
+test('buildAccountDocuments rejects non-canonical rosters before emitting accounts', () => {
+  const roster = selectRoster(syntheticPlayers());
+  const lineup = selectLineup(roster);
+  const uids = accountEmails.map((_, index) => `uid-${index + 1}`);
+  const duplicateRoster = roster.map((player, index) => index === 1 ? roster[0] : player);
+  const wrongCategories = roster.map((player, index) => index === 0
+    ? {...player, categoria: 2}
+    : player);
+  const overBudget = roster.map((player) => ({...player, prezzo: 20}));
+
+  assert.throws(
+    () => buildAccountDocuments({uids, roster: duplicateRoster, lineup}),
+    /canonical.*roster/i,
+  );
+  assert.throws(
+    () => buildAccountDocuments({uids, roster: wrongCategories, lineup}),
+    /canonical.*roster/i,
+  );
+  assert.throws(
+    () => buildAccountDocuments({uids, roster: overBudget, lineup}),
+    /canonical.*roster/i,
+  );
+});
+
+test('buildAccountDocuments rejects lineup IDs outside the roster and wrong composition', () => {
+  const roster = selectRoster(syntheticPlayers());
+  const lineup = selectLineup(roster);
+  const uids = accountEmails.map((_, index) => `uid-${index + 1}`);
+  const external = {
+    ...lineup,
+    panchina: ['external-player', ...lineup.panchina.slice(1)],
+  };
+  const wrongStarters = [
+    ...roster.filter(({categoria}) => categoria <= 2).slice(0, 4).map(({id}) => id),
+    ...roster.filter(({categoria}) => categoria >= 3).slice(0, 7).map(({id}) => id),
+  ];
+  const wrongStarterIds = new Set(wrongStarters);
+  const wrongComposition = {
+    titolari: wrongStarters,
+    panchina: roster.filter(({id}) => !wrongStarterIds.has(id)).slice(0, 5).map(({id}) => id),
+  };
+
+  assert.throws(
+    () => buildAccountDocuments({uids, roster, lineup: external}),
+    /lineup.*roster/i,
+  );
+  assert.throws(
+    () => buildAccountDocuments({uids, roster, lineup: wrongComposition}),
+    /lineup.*composition/i,
+  );
+  assert.throws(
+    () => buildAccountDocuments({uids: ['', ...uids.slice(1)], roster, lineup}),
+    /fixture uid/i,
+  );
 });
 
 test('buildCalculatedFixtures creates authoritative slots, a substitution, results, and office score', () => {
@@ -185,7 +281,11 @@ test('buildCalculatedFixtures creates authoritative slots, a substitution, resul
     presente: false,
   });
   assert.equal(fixtures.leaderboardEntries.length, 2);
-  assert.equal(fixtures.calcolatoAt.toISOString(), now.toISOString());
+  assert.equal(
+    fixtures.calcolatoAt.toISOString(),
+    buildScenario('open', now).history.calcolatoAt.toISOString(),
+  );
+  assert.deepEqual(fixtures.leaderboardEntries.map(({rank}) => rank), [1, 2]);
 });
 
 test('buildScenario makes all five calendar states mechanically distinguishable', () => {
@@ -206,6 +306,27 @@ test('buildScenario makes all five calendar states mechanically distinguishable'
   assert.ok(scenarios.closed.target.deadline < now);
   assert.equal(scenarios.calculated.history.stato, 'calcolata');
   assert.equal(scenarios.calculated.target.stato, 'programmata');
+  for (const scenario of Object.values(scenarios)) {
+    assert.equal(
+      scenario.target.dataInizio.getTime() - scenario.target.deadline.getTime(),
+      15 * 60_000,
+    );
+    assert.ok(scenario.target.dataFine > scenario.target.dataInizio);
+  }
   assert.equal(new Set(Object.values(scenarios).map(({signature}) => signature)).size, 5);
   assert.throws(() => buildScenario('production', now), /unsupported scenario/i);
+});
+
+test('date outputs do not alias the input or each other', () => {
+  const now = new Date('2026-07-18T10:00:00.000Z');
+  const originalNow = now.getTime();
+  const scenario = buildScenario('open', now);
+  const marketClose = scenario.market.chiusuraAt.getTime();
+
+  scenario.target.deadline.setUTCFullYear(2030);
+
+  assert.equal(now.getTime(), originalNow);
+  assert.equal(scenario.market.chiusuraAt.getTime(), marketClose);
+  assert.notEqual(scenario.deadline, scenario.target.deadline);
+  assert.notEqual(scenario.market.chiusuraAt, scenario.target.deadline);
 });

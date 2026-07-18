@@ -57,6 +57,7 @@ class _TeamPageState extends State<TeamPage> {
     return BlocProvider(
       create: (context) => LineupBloc(LineupService())..add(LoadLineup(uid)),
       child: _TeamPageView(
+        key: ValueKey(widget.initialGiornataId),
         uid: uid,
         loadGiornate: _scoresRepo.giornateCalcolate,
         initialGiornataId: widget.initialGiornataId,
@@ -135,7 +136,7 @@ class _TeamPageShellState extends State<TeamPageShell> {
       children: [
         TeamSectionSwitch(
           selected: section,
-          onSelected: (value) => setState(() => _section = value),
+          onSelected: _selectSection,
           enabled: state is LineupActive,
         ),
         Expanded(
@@ -213,7 +214,7 @@ class _TeamPageShellState extends State<TeamPageShell> {
           );
         }
         final giornate = snapshot.data!;
-        _resolveInitialGiornata(giornate, state);
+        _resolveInitialGiornata(giornate);
         return Column(
           children: [
             FormationContentSelector(
@@ -236,8 +237,7 @@ class _TeamPageShellState extends State<TeamPageShell> {
     );
   }
 
-  void _resolveInitialGiornata(
-      List<FantagiornataModel> giornate, LineupActive state) {
+  void _resolveInitialGiornata(List<FantagiornataModel> giornate) {
     final requestedGid = widget.initialGiornataId;
     if (_initialGiornataResolved || requestedGid == null) return;
     _initialGiornataResolved = true;
@@ -248,12 +248,7 @@ class _TeamPageShellState extends State<TeamPageShell> {
     final nextContent = valid
         ? MatchdayFormationContent(requestedGid)
         : const CurrentFormationContent();
-    final nextSection = valid
-        ? TeamSection.formation
-        : initialTeamSection(
-            hasSavedLineup: state.draft.titolari.isNotEmpty ||
-                state.draft.panchina.isNotEmpty,
-          );
+    const nextSection = TeamSection.formation;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || widget.initialGiornataId != requestedGid) return;
@@ -261,6 +256,15 @@ class _TeamPageShellState extends State<TeamPageShell> {
         _formationContent = nextContent;
         _section = nextSection;
       });
+    });
+  }
+
+  void _selectSection(TeamSection section) {
+    setState(() {
+      _section = section;
+      if (widget.initialGiornataId != null && !_initialGiornataResolved) {
+        _initialGiornataResolved = true;
+      }
     });
   }
 }
@@ -271,6 +275,7 @@ class _TeamPageView extends StatefulWidget {
   final String? initialGiornataId;
 
   const _TeamPageView({
+    super.key,
     required this.uid,
     required this.loadGiornate,
     this.initialGiornataId,

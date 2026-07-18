@@ -62,7 +62,8 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
         final valore = score.punti.abs().toStringAsFixed(1);
         return Padding(
           padding: const EdgeInsets.only(bottom: 24),
-          child: GestureDetector(
+          child: _lastMatchdayButton(InkWell(
+            borderRadius: BorderRadius.circular(16),
             onTap: () {
               if (widget.onOpenMatchday != null) {
                 widget.onOpenMatchday!(score.giornataId);
@@ -70,7 +71,7 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
               }
               context.go('/team?giornata=${Uri.encodeQueryComponent(score.giornataId)}');
             },
-            child: Container(
+            child: Ink(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -100,9 +101,15 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
                 ],
               ),
             ),
-          ),
+          )),
         );
       },
     );
   }
 }
+
+Widget _lastMatchdayButton(Widget child) => Semantics(
+      key: const Key('last-matchday-card-action'),
+      button: true,
+      child: child,
+    );

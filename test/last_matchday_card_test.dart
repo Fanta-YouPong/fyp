@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsAction;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
@@ -29,6 +31,11 @@ void main() {
 
     expect(find.text('Ultima Giornata'), findsOneWidget);
     expect(find.text('+ 8.5'), findsOneWidget);
+    final semantics = tester.getSemantics(
+      find.byKey(const Key('last-matchday-card-action')),
+    );
+    expect(semantics.flagsCollection.isButton, isTrue);
+    expect(semantics.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     await tester.tap(find.text('Ultima Giornata'));
 
     expect(opened, ['g03']);

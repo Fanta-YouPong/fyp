@@ -5,6 +5,20 @@ import 'package:go_router/go_router.dart';
 import '../theme/app_colors.dart';
 import '../widgets/offline_banner.dart';
 
+List<({int index, bool initialLocation})> bottomNavigationActions({
+  required int currentIndex,
+  required int targetIndex,
+}) {
+  return [
+    if (currentIndex == 1 && targetIndex != 1)
+      (index: 1, initialLocation: true),
+    (
+      index: targetIndex,
+      initialLocation: targetIndex == 1 || targetIndex == currentIndex,
+    ),
+  ];
+}
+
 /// Shell dell'app: bottom navigation + IndexedStack dei 5 branch gestita da
 /// [StatefulNavigationShell]. Sostituisce `MainShell` e il suo `ValueNotifier`
 /// statico globale (lo stato dei tab vive ora nel router, testabile).
@@ -14,11 +28,15 @@ class ScaffoldWithNavBar extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
   void _goBranch(int index) {
-    // Ritoccando lo stesso tab si torna alla sua location iniziale.
-    navigationShell.goBranch(
-      index,
-      initialLocation: index == navigationShell.currentIndex,
-    );
+    for (final action in bottomNavigationActions(
+      currentIndex: navigationShell.currentIndex,
+      targetIndex: index,
+    )) {
+      navigationShell.goBranch(
+        action.index,
+        initialLocation: action.initialLocation,
+      );
+    }
   }
 
   Future<bool> _showExitAppDialog(BuildContext context) async {

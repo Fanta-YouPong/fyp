@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
@@ -396,7 +397,7 @@ void main() {
       expect(find.text('Giornata 3'), findsOneWidget);
     });
 
-    testWidgets('invalid deep link falls back to the normal roster default', (
+    testWidgets('invalid deep link falls back to current Formation when empty', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -411,7 +412,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Rosa 0'), findsOneWidget);
+      expect(find.text('Corrente |'), findsOneWidget);
       expect(find.textContaining('Storico'), findsNothing);
     });
 
@@ -434,6 +435,36 @@ void main() {
 
       expect(find.text('Corrente Psaved|'), findsOneWidget);
       expect(find.textContaining('Storico'), findsNothing);
+    });
+
+    testWidgets('delayed deep link does not override a manual section choice', (
+      tester,
+    ) async {
+      final giornate = Completer<List<FantagiornataModel>>();
+      await tester.pumpWidget(
+        shell(
+          state: LineupActive(
+            draft: LineupDraft(titolari: [_player('saved')]),
+          ),
+          initialGiornataId: 'g03',
+          loadGiornate: () => giornate.future,
+        ),
+      );
+
+      await tester.tap(find.byKey(const Key('team-section-roster')));
+      await tester.pump();
+      expect(find.text('Rosa 0'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('team-section-formation')));
+      await tester.pump();
+
+      giornate.complete(const [
+        FantagiornataModel(
+          id: 'g03', numero: 3, stato: StatoGiornata.calcolata),
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Corrente Psaved|'), findsOneWidget);
+      expect(find.text('Storico g03'), findsNothing);
     });
   });
 }

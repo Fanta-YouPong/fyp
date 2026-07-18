@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../layout/responsive.dart';
 import '../theme/app_colors.dart';
 import '../widgets/offline_banner.dart';
 
@@ -19,9 +20,41 @@ List<({int index, bool initialLocation})> bottomNavigationActions({
   ];
 }
 
-/// Shell dell'app: bottom navigation + IndexedStack dei 5 branch gestita da
-/// [StatefulNavigationShell]. Sostituisce `MainShell` e il suo `ValueNotifier`
-/// statico globale (lo stato dei tab vive ora nel router, testabile).
+/// Destinazioni principali: UNICA definizione condivisa da bottom bar
+/// (telefono) e navigation rail (tablet/desktop).
+const _destinations = [
+  (icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'Home'),
+  // Squadra usa `groups`: l'icona precedente era un pallone da CALCIO in
+  // un'app di tennistavolo.
+  (
+    icon: Icons.groups_outlined,
+    selectedIcon: Icons.groups_rounded,
+    label: 'Squadra',
+  ),
+  (
+    icon: Icons.storefront_outlined,
+    selectedIcon: Icons.storefront_rounded,
+    label: 'Mercato',
+  ),
+  (
+    icon: Icons.leaderboard_outlined,
+    selectedIcon: Icons.leaderboard_rounded,
+    label: 'Classifica',
+  ),
+  (
+    icon: Icons.person_outline_rounded,
+    selectedIcon: Icons.person_rounded,
+    label: 'Profilo',
+  ),
+];
+
+/// Shell dell'app: naviga i 5 branch di [StatefulNavigationShell].
+/// - compact (telefono): NavigationBar in basso;
+/// - medium/expanded (tablet/desktop): NavigationRail laterale, invece di una
+///   bottom bar allargata a tutto schermo.
+///
+/// Sostituisce `MainShell` e il suo `ValueNotifier` statico globale (lo stato
+/// dei tab vive nel router, testabile).
 class ScaffoldWithNavBar extends StatelessWidget {
   const ScaffoldWithNavBar({super.key, required this.navigationShell});
 
@@ -66,6 +99,15 @@ class ScaffoldWithNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isCompact = context.isCompact;
+    // Banner offline globale sopra il contenuto di tutti i tab (A4).
+    final content = Column(
+      children: [
+        const OfflineBanner(),
+        Expanded(child: navigationShell),
+      ],
+    );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -80,40 +122,63 @@ class ScaffoldWithNavBar extends StatelessWidget {
         }
       },
       child: Scaffold(
-        // Banner offline globale sopra il contenuto di tutti i tab (A4).
-        body: Column(
-          children: [
-            const OfflineBanner(),
-            Expanded(child: navigationShell),
-          ],
-        ),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 16, offset: const Offset(0, -4)),
-            ],
-          ),
-          child: BottomNavigationBar(
-            currentIndex: navigationShell.currentIndex,
-            onTap: _goBranch,
-            type: BottomNavigationBarType.fixed,
-            backgroundColor: Colors.white,
-            selectedItemColor: AppColors.electricBlue,
-            unselectedItemColor: Colors.grey.shade400,
-            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 12),
-            elevation: 0,
-            items: const [
-              BottomNavigationBarItem(icon: Icon(Icons.home_rounded), label: 'Home'),
-              BottomNavigationBarItem(icon: Icon(Icons.sports_soccer_rounded), label: 'Squadra'),
-              BottomNavigationBarItem(icon: Icon(Icons.storefront_rounded), label: 'Mercato'),
-              BottomNavigationBarItem(icon: Icon(Icons.leaderboard_rounded), label: 'Classifica'),
-              BottomNavigationBarItem(icon: Icon(Icons.person_rounded), label: 'Profilo'),
-            ],
+        body: isCompact
+            ? content
+            : Row(
+                children: [
+                  _buildRail(context),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: content),
+                ],
+              ),
+        bottomNavigationBar: isCompact
+            ? NavigationBar(
+                selectedIndex: navigationShell.currentIndex,
+                onDestinationSelected: _goBranch,
+                destinations: [
+                  for (final d in _destinations)
+                    NavigationDestination(
+                      icon: Icon(d.icon),
+                      selectedIcon: Icon(d.selectedIcon),
+                      label: d.label,
+                    ),
+                ],
+              )
+            : null,
+      ),
+    );
+  }
+
+  Widget _buildRail(BuildContext context) {
+    final extended = context.appSize == AppSize.expanded;
+    return NavigationRail(
+      selectedIndex: navigationShell.currentIndex,
+      onDestinationSelected: _goBranch,
+      extended: extended,
+      minExtendedWidth: 200,
+      labelType: extended
+          ? NavigationRailLabelType.none
+          : NavigationRailLabelType.all,
+      leading: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Image.asset(
+          'assets/logo.png',
+          height: 36,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.sports_tennis_rounded,
+            size: 36,
+            color: AppColors.brandDark,
           ),
         ),
       ),
+      destinations: [
+        for (final d in _destinations)
+          NavigationRailDestination(
+            icon: Icon(d.icon),
+            selectedIcon: Icon(d.selectedIcon),
+            label: Text(d.label),
+          ),
+      ],
     );
   }
 }

@@ -78,18 +78,34 @@ class ScaffoldWithNavBar extends StatelessWidget {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Esci dall\'app',
-            style: TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
-        content: const Text('Vuoi davvero uscire da Fanta YouPong?',
-            style: TextStyle(color: Colors.black87)),
+        title: const Text(
+          'Esci dall\'app',
+          style: TextStyle(
+            color: AppColors.electricBlue,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+        content: const Text(
+          'Vuoi davvero uscire da Fanta YouPong?',
+          style: TextStyle(color: Colors.black87),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('ANNULLA', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'ANNULLA',
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
+            ),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('ESCI', style: TextStyle(color: AppColors.rubberRed, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'ESCI',
+              style: TextStyle(
+                color: AppColors.rubberRed,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),

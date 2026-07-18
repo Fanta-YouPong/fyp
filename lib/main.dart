@@ -22,8 +22,10 @@ import 'core/theme/app_theme.dart';
 /// GestFYP, che possiede il backend). Host sovrascrivibile per i device
 /// Android fisici/emulati: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
 const bool _useEmulators = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
-const String _emulatorHost =
-    String.fromEnvironment('FIREBASE_EMULATOR_HOST', defaultValue: 'localhost');
+const String _emulatorHost = String.fromEnvironment(
+  'FIREBASE_EMULATOR_HOST',
+  defaultValue: 'localhost',
+);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -38,8 +40,9 @@ void main() async {
     debugPrint('FYP: emulatori Firebase attivi, host=$_emulatorHost');
     await FirebaseAuth.instance.useAuthEmulator(_emulatorHost, 9099);
     FirebaseFirestore.instance.useFirestoreEmulator(_emulatorHost, 8080);
-    FirebaseFunctions.instanceFor(region: kFunctionsRegion)
-        .useFunctionsEmulator(_emulatorHost, 5001);
+    FirebaseFunctions.instanceFor(
+      region: kFunctionsRegion,
+    ).useFunctionsEmulator(_emulatorHost, 5001);
     await FirebaseStorage.instance.useStorageEmulator(_emulatorHost, 9199);
   }
   // Crashlytics (audit A1/D1): raccolta spenta nel manifest; si attiva SOLO
@@ -47,8 +50,7 @@ void main() async {
   // tutto spento: nessun dato inviato.
   if (!kIsWeb && kFypEnv == 'beta') {
     await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
-    FlutterError.onError =
-        FirebaseCrashlytics.instance.recordFlutterFatalError;
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
     PlatformDispatcher.instance.onError = (error, stack) {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
       return true;

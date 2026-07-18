@@ -61,11 +61,21 @@ class AppColors {
   // REGOLA DI GIOCO: la mappatura punteggio→colore è UNICA e vive in
   // score_colors.dart. Non modificare i valori senza decisione di prodotto.
   static const Color voteRed = error; //                  voto <= 4
-  static const Color voteOrange = Color(0xFFEA580C); //   4 < voto < 6  (orange-600)
-  static const Color voteYellow = Color(0xFFD97706); //   6 <= voto < 8 (amber-600)
-  static const Color voteGreen = Color(0xFF16A34A); //    8 <= voto < 10 (green-600)
-  static const Color voteDarkGreen = Color(0xFF166534); // voto >= 10   (green-800)
-  static const Color voteGrey = Color(0xFF64748B); //     SV            (slate-500)
+  static const Color voteOrange = Color(
+    0xFFEA580C,
+  ); //   4 < voto < 6  (orange-600)
+  static const Color voteYellow = Color(
+    0xFFD97706,
+  ); //   6 <= voto < 8 (amber-600)
+  static const Color voteGreen = Color(
+    0xFF16A34A,
+  ); //    8 <= voto < 10 (green-600)
+  static const Color voteDarkGreen = Color(
+    0xFF166534,
+  ); // voto >= 10   (green-800)
+  static const Color voteGrey = Color(
+    0xFF64748B,
+  ); //     SV            (slate-500)
 
   // --- ALIAS LEGACY (palette Tailwind) ---
   // DA MIGRARE verso i token semantici sopra, una schermata alla volta.

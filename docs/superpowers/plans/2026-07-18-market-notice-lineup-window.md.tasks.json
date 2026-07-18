@@ -1,0 +1,19 @@
+{
+  "planPath": "docs/superpowers/plans/2026-07-18-market-notice-lineup-window.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Persist closed-market notice per account",
+      "status": "pending",
+      "description": "**Goal:** Show the closed-market dialog on only the first eligible visit for an authenticated account without blocking read-only market access.\n\n**Files:** Create `lib/features/market/services/market_closed_notice_service.dart`; modify `lib/features/market/market_page.dart` and `test/market_page_widget_test.dart`.\n\n**Acceptance Criteria:** First successful claim displays the dialog; a claimed account does not; the toggle is absent; persistence errors do not block consultation; the compact reminder remains.\n\n**Verify:** `flutter test test/market_page_widget_test.dart`\n\n```json:metadata\n{\"files\":[\"lib/features/market/services/market_closed_notice_service.dart\",\"lib/features/market/market_page.dart\",\"test/market_page_widget_test.dart\"],\"verifyCommand\":\"flutter test test/market_page_widget_test.dart\",\"acceptanceCriteria\":[\"first claim shows dialog\",\"claimed account does not show dialog\",\"toggle absent\",\"failure does not block consultation\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Align lineup availability and messages",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "**Goal:** Make scheduled/deadline-closed lineups read-only before editing and translate authoritative server rejections without losing the draft.\n\n**Files:** Modify `lib/core/models/schieramento_window.dart`, `lib/features/team/widgets/lineup_lock_badge.dart`, `lib/features/team/services/lineup_service.dart`, `test/schieramento_window_test.dart`; create `test/lineup_lock_badge_test.dart` and `test/lineup_service_error_test.dart`; re-run `test/lineup_bloc_test.dart`.\n\n**Acceptance Criteria:** scheduled is read-only with approved copy; open pre-deadline is editable; deadline closes; stale server message is translated; draft preservation regression remains green.\n\n**Verify:** `flutter test test/schieramento_window_test.dart test/lineup_lock_badge_test.dart test/lineup_service_error_test.dart test/lineup_bloc_test.dart`\n\n```json:metadata\n{\"files\":[\"lib/core/models/schieramento_window.dart\",\"lib/features/team/widgets/lineup_lock_badge.dart\",\"lib/features/team/services/lineup_service.dart\",\"test/schieramento_window_test.dart\",\"test/lineup_lock_badge_test.dart\",\"test/lineup_service_error_test.dart\",\"test/lineup_bloc_test.dart\"],\"verifyCommand\":\"flutter test test/schieramento_window_test.dart test/lineup_lock_badge_test.dart test/lineup_service_error_test.dart test/lineup_bloc_test.dart\",\"acceptanceCriteria\":[\"scheduled target is read-only\",\"approved copy contains no internal terms\",\"deadline is enforced\",\"server rejection is translated\",\"draft is preserved\"],\"modelTier\":\"standard\"}\n```"
+    }
+  ],
+  "lastUpdated": "2026-07-18T00:00:00+02:00"
+}

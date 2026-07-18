@@ -499,7 +499,7 @@ function createFirebaseRest({
 
   async function authRequest(endpoint, body, operation) {
     const url = new URL(`${authBase}/${endpoint}`);
-    return (await request({url, method: 'POST', body, operation, apiKey: true})).body ?? {};
+    return (await request({url, method: 'POST', body, operation})).body ?? {};
   }
 
   async function findAuthUser(email) {

@@ -179,7 +179,7 @@ test('findAuthUser queries by email and normalizes the stable UID', async () => 
   assert.deepEqual(user, {uid: 'stable-uid', email: 'test1@test.it'});
   assert.equal(mock.calls[0].init.headers.Authorization, 'Bearer access-secret');
   assert.equal(mock.tokenCalls, 1);
-  assert.equal(mock.apiKeyCalls, 1);
+  assert.equal(mock.apiKeyCalls, 0);
 });
 
 test('findAuthUser returns null when the query has no match', async () => {
@@ -189,6 +189,40 @@ test('findAuthUser returns null when the query has no match', async () => {
     return jsonResponse(200, {});
   });
   assert.equal(await mock.client.findAuthUser('missing@test.it'), null);
+});
+
+test('project-scoped Auth admin requests use OAuth only and never request an API key', async () => {
+  const responses = [
+    {users: []},
+    {users: []},
+    {localId: 'created-uid', email: 'create@test.it'},
+    {users: [{localId: 'updated-uid', email: 'update@test.it'}]},
+    {localId: 'updated-uid', email: 'update@test.it'},
+    {},
+  ];
+  const mock = createMockClient((call, index) => {
+    assert.equal(call.url.searchParams.has('key'), false);
+    assert.equal(call.init.headers.Authorization, 'Bearer access-secret');
+    return jsonResponse(200, responses[index]);
+  });
+
+  assert.equal(await mock.client.findAuthUser('lookup@test.it'), null);
+  await mock.client.upsertAuthUser({email: 'create@test.it', password: 'tester'});
+  await mock.client.upsertAuthUser({email: 'update@test.it', password: 'tester'});
+  await mock.client.deleteAuthUser('updated-uid');
+
+  assert.deepEqual(
+    mock.calls.map((call) => call.url.pathname),
+    [
+      `/v1/projects/${projectId}/accounts:lookup`,
+      `/v1/projects/${projectId}/accounts:lookup`,
+      `/v1/projects/${projectId}/accounts`,
+      `/v1/projects/${projectId}/accounts:lookup`,
+      `/v1/projects/${projectId}/accounts:update`,
+      `/v1/projects/${projectId}/accounts:delete`,
+    ],
+  );
+  assert.equal(mock.apiKeyCalls, 0);
 });
 
 test('upsertAuthUser creates a missing user with password tester', async () => {

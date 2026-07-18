@@ -24,6 +24,7 @@ import 'widgets/formation_content_selector.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
 import 'widgets/player_row.dart';
+import 'widgets/player_detail_sheet.dart';
 import 'widgets/swap_sheet.dart';
 import 'widgets/team_section_switch.dart';
 
@@ -343,6 +344,8 @@ class _TeamPageViewState extends State<_TeamPageView>
                   giornate: giornate,
                   selectedGid: gid,
                   showSelector: false,
+                  onPlayerTap: (player) =>
+                      showPlayerDetailSheet(context, player),
                 ),
               ),
             );
@@ -365,7 +368,10 @@ class _TeamPageViewState extends State<_TeamPageView>
 
   Widget _buildRosterBody(BuildContext context, LineupState state) {
     if (state is LineupActive) {
-      return TeamRosterSection(players: state.draft.roster);
+      return TeamRosterSection(
+        players: state.draft.roster,
+        onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+      );
     }
     return const SizedBox.shrink();
   }
@@ -457,6 +463,7 @@ class _TeamPageViewState extends State<_TeamPageView>
                   draft.panchina.isEmpty
               ? () => setState(() => _mode = _TeamViewMode.composizione)
               : null,
+          onPlayerTap: (player) => showPlayerDetailSheet(context, player),
         ),
       _TeamViewMode.composizione => _buildGuidedFlow(context, state),
       _TeamViewMode.modifica => _buildTabsFlow(context, state),

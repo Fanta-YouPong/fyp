@@ -4,6 +4,7 @@ import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/theme/score_colors.dart';
 import 'package:fyp/features/team/models/roster_filter.dart';
 import 'package:fyp/features/team/team_roster_section.dart';
+import 'package:fyp/features/team/widgets/player_detail_sheet.dart';
 
 PlayerModel player({
   required String id,
@@ -251,5 +252,25 @@ void main() {
 
     expect(tapped, same(roster.first));
     expect(find.byType(BottomSheet), findsNothing);
+  });
+
+  testWidgets('roster callback can open the common player detail sheet', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => TeamRosterSection(
+            players: [roster.first],
+            onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(Key('roster-player-${roster.first.id}')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('player-detail-sheet')), findsOneWidget);
   });
 }

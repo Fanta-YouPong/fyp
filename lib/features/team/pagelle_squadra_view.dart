@@ -55,6 +55,7 @@ class PagelleSquadraView extends StatefulWidget {
     this.selectedGid,
     this.showSelector = true,
     this.dataSource,
+    this.onPlayerTap,
   });
 
   final String uid;
@@ -64,6 +65,7 @@ class PagelleSquadraView extends StatefulWidget {
   final String? selectedGid;
   final bool showSelector;
   final PagelleSquadraDataSource? dataSource;
+  final ValueChanged<PlayerModel>? onPlayerTap;
 
   @override
   State<PagelleSquadraView> createState() => _PagelleSquadraViewState();
@@ -230,7 +232,11 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
         _titoloSezione('Titolari'),
         for (final tid in ordineTitolari)
           if (slotPerTitolare[tid] != null)
-            PagellaSlotCard(slot: slotPerTitolare[tid]!, players: r.players),
+            PagellaSlotCard(
+              slot: slotPerTitolare[tid]!,
+              players: r.players,
+              onPlayerTap: widget.onPlayerTap,
+            ),
         if (r.panchina.isNotEmpty) ...[
           const SizedBox(height: 8),
           _titoloSezione('Panchina'),
@@ -242,6 +248,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                 voto: r.votiInformativi[r.panchina[i]],
                 order: i + 1,
                 nota: subentrati.contains(r.panchina[i]) ? 'Subentrato' : null,
+                onPlayerTap: widget.onPlayerTap,
               ),
         ],
       ],

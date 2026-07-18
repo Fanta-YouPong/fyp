@@ -144,6 +144,37 @@ void main() {
   });
 
   group('PagellaSlotCard', () {
+    testWidgets('player tap stays separate from vote breakdown tap', (
+      tester,
+    ) async {
+      PlayerModel? tapped;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PagellaSlotCard(
+              slot: _slotWithBreakdown(),
+              players: {'p1': _player},
+              onPlayerTap: (player) => tapped = player,
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.bySemanticsLabel('Dettaglio giocatore Giocatore Uno'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('pagella-player-p1')));
+      await tester.pump();
+      expect(tapped, same(_player));
+      expect(find.text('Dettaglio voto'), findsNothing);
+
+      await tester.tap(find.byType(VotoBadge));
+      await _finishSheetAnimation(tester);
+      expect(find.text('Dettaglio voto'), findsOneWidget);
+    });
+
     testWidgets('legacy non mostra il delta e il tap apre il fallback', (
       tester,
     ) async {
@@ -250,6 +281,25 @@ void main() {
       expect(find.text('▲ +1,5').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  });
+
+  testWidgets('historical bench row forwards player tap', (tester) async {
+    PlayerModel? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PagellaRosterRow(
+            player: _player,
+            ruolo: RuoloPagella.panchina,
+            voto: 6,
+            onPlayerTap: (player) => tapped = player,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('pagella-roster-player-p1')));
+    expect(tapped, same(_player));
   });
 }
 

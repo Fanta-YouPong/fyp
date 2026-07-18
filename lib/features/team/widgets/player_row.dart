@@ -44,6 +44,7 @@ class PlayerRow extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
+          key: Key('lineup-player-${player.id}'),
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
           child: Padding(
@@ -61,17 +62,22 @@ class PlayerRow extends StatelessWidget {
                   const SizedBox(width: 8),
                 ],
                 CircleAvatar(
-                    backgroundImage: NetworkImage(player.avatarUrl),
+                    backgroundImage: player.avatarUrl.trim().isNotEmpty
+                        ? NetworkImage(player.avatarUrl)
+                        : null,
                     backgroundColor:
-                        AppColors.electricBlue.withValues(alpha: 0.1)),
+                        AppColors.electricBlue.withValues(alpha: 0.1),
+                    child: player.avatarUrl.trim().isEmpty
+                        ? const Icon(Icons.person_outline_rounded,
+                            color: AppColors.electricBlue)
+                        : null),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(player.nome,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                          softWrap: true,
                           style: const TextStyle(
                               color: Colors.black87,
                               fontWeight: FontWeight.bold,

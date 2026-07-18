@@ -158,10 +158,16 @@ class PagellaCompactCard extends StatelessWidget {
 /// ruolo/subentro/politico/override e voto. [voto] è preso da [slot]; per
 /// panchina/riserve senza slot si usa [PagellaRosterRow].
 class PagellaSlotCard extends StatelessWidget {
-  const PagellaSlotCard({super.key, required this.slot, required this.players});
+  const PagellaSlotCard({
+    super.key,
+    required this.slot,
+    required this.players,
+    this.onPlayerTap,
+  });
 
   final ScoreDetail slot;
   final Map<String, PlayerModel> players;
+  final ValueChanged<PlayerModel>? onPlayerTap;
 
   @override
   Widget build(BuildContext context) {
@@ -170,6 +176,7 @@ class PagellaSlotCard extends StatelessWidget {
     final nome = slot.votoPolitico
         ? (titolare?.nome ?? slot.titolareId)
         : (effettivo?.nome ?? slot.playerId);
+    final displayedPlayer = slot.votoPolitico ? titolare : effettivo;
     final usaLayoutVerticale =
         slot.breakdown != null && MediaQuery.textScalerOf(context).scale(1) > 1;
     final avatarWidget = CircleAvatar(
@@ -204,7 +211,6 @@ class PagellaSlotCard extends StatelessWidget {
           Text(
             effettivo != null
                 ? '${effettivo.categoria}ª categoria'
-                      '${effettivo.fascia != null ? ' · fascia ${effettivo.fascia}' : ''}'
                 : 'Titolare',
             style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
           ),
@@ -223,6 +229,31 @@ class PagellaSlotCard extends StatelessWidget {
           )
         : VotoBreakdownSummary(slot: slot);
 
+    final playerWidget = displayedPlayer == null || onPlayerTap == null
+        ? Row(children: [
+            avatarWidget,
+            const SizedBox(width: 16),
+            Expanded(child: infoWidget),
+          ])
+        : Semantics(
+            container: true,
+            button: true,
+            label: 'Dettaglio giocatore $nome',
+            excludeSemantics: true,
+            child: InkWell(
+              key: Key('pagella-player-${displayedPlayer.id}'),
+              onTap: () => onPlayerTap!(displayedPlayer),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  avatarWidget,
+                  const SizedBox(width: 16),
+                  Expanded(child: infoWidget),
+                ]),
+              ),
+            ),
+          );
+
     return _PagellaCardSurface(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -234,26 +265,19 @@ class PagellaSlotCard extends StatelessWidget {
             : 'Titolare',
         statoSubentro: 'Subentrato per ${titolare?.nome ?? slot.titolareId}',
       ),
+      excludeChildSemantics: onPlayerTap == null,
       onTap: () => showVotoBreakdownSheet(context, slot),
       child: usaLayoutVerticale
           ? Column(
               children: [
-                Row(
-                  children: [
-                    avatarWidget,
-                    const SizedBox(width: 16),
-                    Expanded(child: infoWidget),
-                  ],
-                ),
+                playerWidget,
                 const SizedBox(height: 12),
                 Align(alignment: Alignment.centerRight, child: summaryWidget),
               ],
             )
           : Row(
               children: [
-                avatarWidget,
-                const SizedBox(width: 16),
-                Expanded(child: infoWidget),
+                Expanded(child: playerWidget),
                 summaryWidget,
               ],
             ),
@@ -270,6 +294,7 @@ class _PagellaCardSurface extends StatelessWidget {
     required this.semanticsValue,
     required this.onTap,
     required this.child,
+    this.excludeChildSemantics = true,
   });
 
   final double? width;
@@ -279,6 +304,7 @@ class _PagellaCardSurface extends StatelessWidget {
   final String semanticsValue;
   final VoidCallback onTap;
   final Widget child;
+  final bool excludeChildSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -299,7 +325,8 @@ class _PagellaCardSurface extends StatelessWidget {
         value: semanticsValue,
         hint: 'Apri il dettaglio del voto',
         onTap: onTap,
-        excludeSemantics: true,
+        explicitChildNodes: !excludeChildSemantics,
+        excludeSemantics: excludeChildSemantics,
         child: Tooltip(
           message: 'Apri dettaglio voto',
           excludeFromSemantics: true,
@@ -359,6 +386,7 @@ class PagellaRosterRow extends StatelessWidget {
     required this.voto,
     this.order,
     this.nota,
+    this.onPlayerTap,
   });
 
   final PlayerModel player;
@@ -368,6 +396,7 @@ class PagellaRosterRow extends StatelessWidget {
 
   /// Annotazione opzionale (es. "Subentrato") mostrata accanto al ruolo.
   final String? nota;
+  final ValueChanged<PlayerModel>? onPlayerTap;
 
   @override
   Widget build(BuildContext context) {
@@ -378,14 +407,21 @@ class PagellaRosterRow extends StatelessWidget {
     };
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Row(
-        children: [
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: Key('pagella-roster-player-${player.id}'),
+          onTap: onPlayerTap == null ? null : () => onPlayerTap!(player),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
           if (order != null) ...[
             Container(
               width: 24,
@@ -441,8 +477,11 @@ class PagellaRosterRow extends StatelessWidget {
               ],
             ),
           ),
-          VotoBadge(voto: voto, compatto: true),
-        ],
+                VotoBadge(voto: voto, compatto: true),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

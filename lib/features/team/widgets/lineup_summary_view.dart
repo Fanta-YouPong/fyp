@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/fyp_rules.dart';
 import '../../../core/models/schieramento_window.dart';
+import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../models/lineup_draft.dart';
@@ -15,6 +16,7 @@ class LineupSummaryView extends StatelessWidget {
   /// Callback del bottone di modifica; null quando la finestra è chiusa.
   final VoidCallback? onModifica;
   final VoidCallback? onInserisci;
+  final ValueChanged<PlayerModel>? onPlayerTap;
 
   const LineupSummaryView({
     super.key,
@@ -22,6 +24,7 @@ class LineupSummaryView extends StatelessWidget {
     required this.finestra,
     this.onModifica,
     this.onInserisci,
+    this.onPlayerTap,
   });
 
   bool get _schierata =>
@@ -41,12 +44,22 @@ class LineupSummaryView extends StatelessWidget {
           ],
           _sectionHeader(
               'Titolari', '${draft.titolari.length}/${FypRules.totalTitolari}'),
-          for (final p in draft.titolari) PlayerRow(player: p),
+          for (final p in draft.titolari)
+            PlayerRow(
+              player: p,
+              onTap: onPlayerTap == null ? null : () => onPlayerTap!(p),
+            ),
           const SizedBox(height: 8),
           _sectionHeader(
               'Panchina', '${draft.panchina.length}/${FypRules.maxPanchina}'),
           for (var i = 0; i < draft.panchina.length; i++)
-            PlayerRow(player: draft.panchina[i], orderIndex: i + 1),
+            PlayerRow(
+              player: draft.panchina[i],
+              orderIndex: i + 1,
+              onTap: onPlayerTap == null
+                  ? null
+                  : () => onPlayerTap!(draft.panchina[i]),
+            ),
         ],
       ],
     );

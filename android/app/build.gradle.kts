@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
     id("com.google.gms.google-services")
+    id("com.google.firebase.crashlytics")
     // END: FlutterFire Configuration
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -43,6 +44,25 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    // Flavor "beta": app installabile ACCANTO alla prod (.beta) che punta al
+    // progetto Firebase separato con suffisso -beta. Il google-services.json
+    // del progetto beta va in android/app/src/beta/ (il plugin google-services
+    // lo risolve per flavor). Build:
+    //   flutter build apk --release --flavor beta --dart-define=FYP_ENV=beta
+    flavorDimensions += "env"
+    productFlavors {
+        create("prod") {
+            dimension = "env"
+            resValue("string", "app_name", "FantaYouPong")
+        }
+        create("beta") {
+            dimension = "env"
+            applicationIdSuffix = ".beta"
+            versionNameSuffix = "-beta"
+            resValue("string", "app_name", "FYP Beta")
+        }
     }
 
     signingConfigs {

@@ -1,120 +1,453 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/models/fantagiornata_model.dart';
 import '../../../core/models/schieramento_window.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../../../core/widgets/finestra_builder.dart';
+import '../../calendar/formazione_giornata_view.dart';
 
-/// Card della prossima giornata: countdown e stato del bottone derivano
-/// dalla FINESTRA DI SCHIERAMENTO (blocco a dataInizio−15min, regola
-/// ufficiale) — la stessa fonte di verità di pagina Squadra e banner
-/// home, così le UI non si contraddicono mai. FinestraBuilder porta già
-/// stream del calendario e tick al minuto per il countdown.
+/// Card della prossima giornata con COUNTDOWN protagonista. La finestra di
+/// schieramento (blocco a dataInizio−15min) è la stessa fonte di verità di
+/// pagina Squadra e banner mercato. Tutta la card apre il calendario.
 class NextMatchdayCard extends StatelessWidget {
-  const NextMatchdayCard({super.key});
+  const NextMatchdayCard({
+    super.key,
+    this.finestra,
+    this.now = DateTime.now,
+    this.tickerStream,
+    this.onViewLineup,
+  });
+
+  final FinestraSchieramento? finestra;
+  final DateTime Function() now;
+  final Stream<void>? tickerStream;
+  final ValueChanged<FantagiornataModel>? onViewLineup;
 
   @override
   Widget build(BuildContext context) {
+    final injectedWindow = finestra;
+    if (injectedWindow != null) {
+      return _buildForWindow(context, injectedWindow);
+    }
     return FinestraBuilder(
-      builder: (context, finestra) {
-        if (finestra.giornataTarget == null) return _emptyState();
-        return _matchdayCard(context, finestra);
-      },
+      builder: _buildForWindow,
     );
   }
 
-  Widget _matchdayCard(BuildContext context, FinestraSchieramento finestra) {
-    final giornata = finestra.giornataTarget!;
-    final aperta = finestra.aperta;
-    final termine = finestra.termine;
-    final countdown = aperta && termine != null
-        ? formatCountdown(termine.difference(DateTime.now()))
-        : 'In corso';
-    final sottotitolo = aperta
-        ? (termine == null
-            ? 'Scadenza da definire'
-            : 'Scadenza: ${formatScadenzaIt(termine)}')
-        : (finestra.prossimaApertura == null
-            ? 'Giornata in corso'
-            : 'Riapre: ${formatScadenzaIt(finestra.prossimaApertura!)}');
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.electricBlue, AppColors.electricBlue.withValues(alpha: 0.8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+  Widget _buildForWindow(BuildContext context, FinestraSchieramento window) {
+    if (window.giornataTarget == null) return _emptyState(context);
+    return _bounded(_MatchdayCard(
+      finestra: window,
+      now: now,
+      tickerStream: tickerStream,
+      onViewLineup: onViewLineup,
+    ));
+  }
+
+  Widget _bounded(Widget child) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: child,
         ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: AppColors.electricBlue.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
+      );
+
+  Widget _emptyState(BuildContext context) {
+    return _bounded(GestureDetector(
+      key: const ValueKey('next-matchday-calendar'),
+      onTap: () => context.push('/calendar'),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 28),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Calendario in arrivo. Tocca per vedere le giornate.',
+                style: TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('${giornata.numero}ª Giornata', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                child: Row(
+    ));
+  }
+}
+
+/// Livello di urgenza della scadenza (colore + etichetta + icona, così lo
+/// stato non è comunicato dal solo colore — requisito di accessibilità).
+enum _Urgenza { lontano, vicino, urgente, nonAncoraAperta, bloccata }
+
+class _MatchdayCard extends StatefulWidget {
+  const _MatchdayCard({
+    required this.finestra,
+    required this.now,
+    this.tickerStream,
+    this.onViewLineup,
+  });
+
+  final FinestraSchieramento finestra;
+  final DateTime Function() now;
+  final Stream<void>? tickerStream;
+  final ValueChanged<FantagiornataModel>? onViewLineup;
+
+  @override
+  State<_MatchdayCard> createState() => _MatchdayCardState();
+}
+
+class _MatchdayCardState extends State<_MatchdayCard> {
+  Timer? _ticker;
+  StreamSubscription<void>? _tickerSub;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribeTicker();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MatchdayCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.tickerStream, widget.tickerStream)) {
+      _subscribeTicker();
+    }
+  }
+
+  void _subscribeTicker() {
+    _ticker?.cancel();
+    _ticker = null;
+    _tickerSub?.cancel();
+    _tickerSub = null;
+
+    // Tick al secondo: aggiorna countdown e soglie di colore in tempo reale.
+    final tickerStream = widget.tickerStream;
+    if (tickerStream == null) {
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _tickerSub = tickerStream.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _tickerSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.finestra;
+    final giornata = f.giornataTarget!;
+    final termine = f.termine;
+    final currentTime = widget.now();
+    final deadlinePassed =
+        termine != null && !currentTime.isBefore(termine);
+    final effectivelyOpen = f.aperta && !deadlinePassed;
+    final nonAncoraAperta =
+        f.motivo == MotivoFinestraSchieramento.nonAncoraAperta ||
+            giornata.stato == StatoGiornata.programmata;
+    final bloccata = !nonAncoraAperta &&
+        (!effectivelyOpen ||
+            giornata.stato == StatoGiornata.chiusa ||
+            giornata.stato == StatoGiornata.calcolata);
+    final resto = (effectivelyOpen && termine != null)
+        ? termine.difference(currentTime)
+        : Duration.zero;
+    final urgenza = nonAncoraAperta
+        ? _Urgenza.nonAncoraAperta
+        : bloccata
+            ? _Urgenza.bloccata
+            : _urgenza(resto);
+    final tema = _tema(urgenza);
+    final isClosed = bloccata;
+    final isOpen =
+        effectivelyOpen && giornata.stato == StatoGiornata.aperta;
+
+    final sottotitolo = nonAncoraAperta
+        ? kLineupNotOpenMessage
+        : bloccata
+            ? kLineupLockedMessage
+            : termine == null
+                ? 'Scadenza da definire'
+                : 'Chiusura formazioni: ${formatScadenzaIt(termine)}';
+
+    return GestureDetector(
+      onTap: () => context.push('/calendar'),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: tema.gradiente,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+                color: tema.gradiente.last.withValues(alpha: 0.35),
+                blurRadius: 14,
+                offset: const Offset(0, 6))
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 360;
+                return Row(
                   children: [
-                    Icon(aperta ? Icons.timer_rounded : Icons.lock_rounded,
-                        color: Colors.white, size: 16),
-                    const SizedBox(width: 4),
-                    Text(countdown, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              '${giornata.numero}ª Giornata',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          const Icon(Icons.calendar_month_rounded,
+                              color: Colors.white70, size: 18),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _statoPill(tema, compact: compact),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            // COUNTDOWN protagonista.
+            if (urgenza == _Urgenza.nonAncoraAperta)
+              _statoBig(Icons.event_rounded, 'FORMAZIONI NON ANCORA APERTE')
+            else if (urgenza == _Urgenza.bloccata)
+              _statoBig(Icons.lock_rounded, 'FORMAZIONE BLOCCATA')
+            else
+              _countdown(resto),
+            const SizedBox(height: 16),
+            Text(sottotitolo,
+                style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                key: isClosed
+                    ? const ValueKey('next-matchday-view-lineup')
+                    : isOpen
+                        ? const ValueKey('next-matchday-open-team')
+                        : const ValueKey('next-matchday-calendar'),
+                onPressed: isClosed
+                    ? () => _viewLineup(context, giornata)
+                    : isOpen
+                        ? () => context.go('/team')
+                        : () => context.push('/calendar'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: tema.gradiente.last,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(
+                    isClosed
+                        ? 'VEDI LA TUA FORMAZIONE'
+                        : isOpen
+                            ? 'SCHIERA FORMAZIONE'
+                            : 'VEDI CALENDARIO',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 16)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statoPill(_Tema tema, {required bool compact}) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? 6 : 10, vertical: 4),
+      decoration: BoxDecoration(
+          color: Colors.white24, borderRadius: BorderRadius.circular(20)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(tema.icona, color: Colors.white, size: compact ? 12 : 14),
+          SizedBox(width: compact ? 3 : 4),
+          Text(tema.etichetta,
+              style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w800,
+                  fontSize: compact ? 9 : 11)),
+        ],
+      ),
+    );
+  }
+
+  Widget _countdown(Duration resto) {
+    if (resto.isNegative) resto = Duration.zero;
+    final giorni = resto.inDays;
+    final blocchi = <(String, String)>[
+      if (giorni > 0) ('$giorni', giorni == 1 ? 'GIORNO' : 'GIORNI'),
+      ('${resto.inHours % 24}'.padLeft(2, '0'), 'ORE'),
+      ('${resto.inMinutes % 60}'.padLeft(2, '0'), 'MIN'),
+      ('${resto.inSeconds % 60}'.padLeft(2, '0'), 'SEC'),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 360;
+        return Row(
+          children: [
+            for (var i = 0; i < blocchi.length; i++) ...[
+              if (i > 0)
+                SizedBox(
+                  width: compact ? 10 : 18,
+                  child: Text(':',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w900,
+                          fontSize: compact ? 22 : 30)),
+                ),
+              Expanded(
+                child: Column(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 4 : 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(blocchi[i].$1,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: Colors.white,
+                              fontSize: compact ? 26 : 34,
+                              fontWeight: FontWeight.w900,
+                              height: 1,
+                              fontFeatures: const [FontFeature.tabularFigures()])),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(blocchi[i].$2,
+                        style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5)),
                   ],
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            sottotitolo,
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: aperta ? () => context.go('/team') : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.electricBlue,
-                disabledBackgroundColor: Colors.white38,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Text(aperta ? 'SCHIERA FORMAZIONE' : 'FORMAZIONE BLOCCATA',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
-  Widget _emptyState() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 28),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Calendario in arrivo. Nessuna giornata in programma.',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w600),
+  Widget _statoBig(IconData icon, String label) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 360;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: Colors.white, size: compact ? 26 : 30),
+            SizedBox(width: compact ? 8 : 10),
+            Flexible(
+              child: Text(label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: compact ? 18 : 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5)),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
+
+  void _vediFormazione(BuildContext context, FantagiornataModel giornata) {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => FormazioneGiornataView(uid: uid, giornata: giornata),
+    ));
+  }
+
+  void _viewLineup(BuildContext context, FantagiornataModel giornata) {
+    final onViewLineup = widget.onViewLineup;
+    if (onViewLineup != null) {
+      onViewLineup(giornata);
+      return;
+    }
+    _vediFormazione(context, giornata);
+  }
+
+  _Urgenza _urgenza(Duration resto) {
+    if (resto <= Duration.zero) return _Urgenza.bloccata;
+    if (resto < const Duration(minutes: 30)) return _Urgenza.urgente;
+    if (resto < const Duration(hours: 6)) return _Urgenza.vicino;
+    return _Urgenza.lontano;
+  }
+
+  _Tema _tema(_Urgenza u) => switch (u) {
+        _Urgenza.lontano => const _Tema(
+            [AppColors.electricBlue, Color(0xFF1E3A8A)],
+            Icons.event_available_rounded,
+            'IN PROGRAMMA'),
+        _Urgenza.vicino => const _Tema(
+            [Color(0xFFD97706), Color(0xFFB45309)],
+            Icons.timer_rounded,
+            'IN CHIUSURA'),
+        _Urgenza.urgente => const _Tema(
+            [Color(0xFFDC2626), Color(0xFF991B1B)],
+            Icons.local_fire_department_rounded,
+            'ULTIMI MINUTI'),
+        _Urgenza.nonAncoraAperta => const _Tema(
+            [Color(0xFF64748B), Color(0xFF334155)],
+            Icons.event_rounded,
+            'DA APRIRE'),
+        _Urgenza.bloccata => const _Tema(
+            [Color(0xFF7C3AED), Color(0xFF5B21B6)],
+            Icons.lock_rounded,
+            'BLOCCATA'),
+      };
+}
+
+class _Tema {
+  const _Tema(this.gradiente, this.icona, this.etichetta);
+
+  final List<Color> gradiente;
+  final IconData icona;
+  final String etichetta;
 }

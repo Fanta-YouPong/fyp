@@ -19,8 +19,12 @@ import '../../features/profile/profile_page.dart';
 import '../../features/market/market_page.dart';
 import '../../features/market/bloc/market_bloc.dart';
 import '../../features/market/bloc/market_event.dart';
+import '../../features/top_players/top_players_page.dart';
+import '../../features/calendar/calendar_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
+
+String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 
 /// Logica di guardia pura (senza Firebase/BuildContext), isolata per essere
 /// testabile in unità. Restituisce la location verso cui reindirizzare, oppure
@@ -86,6 +90,20 @@ GoRouter createRouter(AuthNotifier auth) {
       GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordPage()),
       GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingPage()),
 
+      // Migliori giocatori: schermo intero (root-level, fuori dalla shell),
+      // raggiungibile da Home e Classifica.
+      GoRoute(
+        path: '/top-players',
+        builder: (context, state) => const TopPlayersPage(),
+      ),
+
+      // Calendario completo: schermo intero, raggiungibile dalla card
+      // "prossima giornata" in Home.
+      GoRoute(
+        path: '/calendar',
+        builder: (context, state) => const CalendarPage(),
+      ),
+
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             ScaffoldWithNavBar(navigationShell: navigationShell),
@@ -97,7 +115,12 @@ GoRouter createRouter(AuthNotifier auth) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/team', builder: (context, state) => const TeamPage()),
+              GoRoute(
+                path: '/team',
+                builder: (context, state) => TeamPage(
+                  initialGiornataId: teamGiornataFromUri(state.uri),
+                ),
+              ),
             ],
           ),
           StatefulShellBranch(

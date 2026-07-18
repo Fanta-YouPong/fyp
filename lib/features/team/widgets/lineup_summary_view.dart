@@ -1,28 +1,30 @@
 import 'package:flutter/material.dart';
 import '../../../core/constants/fyp_rules.dart';
 import '../../../core/models/schieramento_window.dart';
+import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../models/lineup_draft.dart';
-import 'lineup_lock_badge.dart';
 import 'player_row.dart';
 
-/// Vista di riepilogo READ-ONLY della formazione: titolari, panchina
-/// ordinata e riserve, senza azioni sulle righe. In testa il bottone
-/// "Modifica formazione" (finestra aperta) o il badge di blocco.
+/// Vista di riepilogo READ-ONLY della formazione: titolari e panchina,
+/// senza azioni sulle righe. A finestra chiusa non espone messaggi o azioni.
 class LineupSummaryView extends StatelessWidget {
   final LineupDraft draft;
   final FinestraSchieramento finestra;
 
-  /// Callback del bottone di modifica; null quando la finestra è chiusa
-  /// (al suo posto compare il badge di blocco).
+  /// Callback del bottone di modifica; null quando la finestra è chiusa.
   final VoidCallback? onModifica;
+  final VoidCallback? onInserisci;
+  final ValueChanged<PlayerModel>? onPlayerTap;
 
   const LineupSummaryView({
     super.key,
     required this.draft,
     required this.finestra,
     this.onModifica,
+    this.onInserisci,
+    this.onPlayerTap,
   });
 
   bool get _schierata =>
@@ -33,33 +35,55 @@ class LineupSummaryView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (onModifica != null) _buildHeaderAperta() else LineupLockBadge(finestra: finestra),
-        const SizedBox(height: 16),
         if (draft.titolari.isEmpty && draft.panchina.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Nessuna formazione schierata per questo turno.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 15),
-            ),
-          )
+          _buildEmptyState()
         else ...[
+          if (onModifica != null) ...[
+            _buildHeaderAperta(),
+            const SizedBox(height: 16),
+          ],
           _sectionHeader(
               'Titolari', '${draft.titolari.length}/${FypRules.totalTitolari}'),
-          for (final p in draft.titolari) PlayerRow(player: p),
+          for (final p in draft.titolari)
+            PlayerRow(
+              player: p,
+              onTap: onPlayerTap == null ? null : () => onPlayerTap!(p),
+            ),
           const SizedBox(height: 8),
           _sectionHeader(
               'Panchina', '${draft.panchina.length}/${FypRules.maxPanchina}'),
           for (var i = 0; i < draft.panchina.length; i++)
-            PlayerRow(player: draft.panchina[i], orderIndex: i + 1),
-          const SizedBox(height: 8),
-          _sectionHeader('Riserve', '${draft.riserve.length}'),
-          for (final p in draft.riserve) PlayerRow(player: p),
+            PlayerRow(
+              player: draft.panchina[i],
+              orderIndex: i + 1,
+              onTap: onPlayerTap == null
+                  ? null
+                  : () => onPlayerTap!(draft.panchina[i]),
+            ),
         ],
       ],
     );
   }
+
+  Widget _buildEmptyState() => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          children: [
+            Text(
+              'Nessuna formazione inserita',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.grey.shade500, fontSize: 15),
+            ),
+            if (onInserisci != null) ...[
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: onInserisci,
+                child: const Text('INSERISCI FORMAZIONE'),
+              ),
+            ],
+          ],
+        ),
+      );
 
   Widget _buildHeaderAperta() {
     final termine = finestra.termine;

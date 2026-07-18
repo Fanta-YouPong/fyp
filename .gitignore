@@ -50,3 +50,6 @@ key.properties
 *.keystore
 
 errori.txtandroid/build/**
+
+# Local beta fixture backups (may contain existing Firestore data)
+tool/beta_fixtures/.state/

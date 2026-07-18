@@ -1,0 +1,350 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/models/fantagiornata_model.dart';
+import 'package:fyp/core/models/schieramento_window.dart';
+import 'package:fyp/features/home/widgets/next_matchday_card.dart';
+import 'package:go_router/go_router.dart';
+
+final _now = DateTime(2026, 7, 17, 10);
+
+FantagiornataModel _giornata(StatoGiornata stato) => FantagiornataModel(
+  id: 'g8',
+  numero: 8,
+  stato: stato,
+  dataInizio: _now.add(const Duration(days: 3)),
+  dataFine: _now.add(const Duration(days: 3, hours: 6)),
+);
+
+FinestraSchieramento _finestra(StatoGiornata stato, {required bool open}) =>
+    FinestraSchieramento(
+      aperta: open,
+      giornataTarget: _giornata(stato),
+      termine: open
+          ? _now.add(const Duration(days: 2, hours: 3, minutes: 4, seconds: 5))
+          : _now.subtract(const Duration(minutes: 1)),
+      prossimaApertura: open
+          ? null
+          : _now.add(const Duration(days: 3, hours: 6)),
+    );
+
+Future<void> _showCard(
+  WidgetTester tester,
+  FinestraSchieramento finestra, {
+  DateTime Function()? now,
+  Stream<void>? tickerStream,
+  ValueChanged<FantagiornataModel>? onViewLineup,
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: NextMatchdayCard(
+            finestra: finestra,
+            now: now ?? () => _now,
+            tickerStream: tickerStream ?? const Stream<void>.empty(),
+            onViewLineup: onViewLineup,
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+Future<void> _showRoutedCard(
+  WidgetTester tester,
+  FinestraSchieramento finestra,
+) async {
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: Scaffold(
+            body: Center(
+              child: NextMatchdayCard(
+                finestra: finestra,
+                now: () => _now,
+                tickerStream: const Stream<void>.empty(),
+              ),
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/calendar',
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const Scaffold(body: Text('calendar-destination')),
+        ),
+      ),
+      GoRoute(
+        path: '/team',
+        pageBuilder: (context, state) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: const Scaffold(body: Text('team-destination')),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+
+  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pump();
+}
+
+ElevatedButton _button(WidgetTester tester, Key key) =>
+    tester.widget<ElevatedButton>(find.byKey(key));
+
+void main() {
+  testWidgets('giornata programmata propone il calendario', (tester) async {
+    final programmata = _giornata(StatoGiornata.programmata);
+    final finestra = finestraSchieramento([programmata], _now);
+
+    await _showRoutedCard(
+      tester,
+      finestra,
+    );
+
+    const key = ValueKey('next-matchday-calendar');
+    expect(find.byKey(key), findsOneWidget);
+    expect(find.text('VEDI CALENDARIO'), findsOneWidget);
+    expect(
+      find.text(
+        'Le formazioni non sono ancora aperte. Potrai schierare la tua squadra '
+        'quando verrà aperta la prossima giornata.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('La tua formazione è in gioco · risultati in arrivo'),
+      findsNothing,
+    );
+    expect(find.text('VEDI LA TUA FORMAZIONE'), findsNothing);
+    expect(find.text('GIORNATA IN CORSO'), findsNothing);
+    expect(_button(tester, key).onPressed, isNotNull);
+    expect(find.byKey(const ValueKey('next-matchday-open-team')), findsNothing);
+
+    await tester.tap(find.byKey(key));
+    await tester.pump();
+    expect(find.text('calendar-destination'), findsOneWidget);
+  });
+
+  testWidgets('giornata aperta propone di schierare la formazione', (
+    tester,
+  ) async {
+    await _showRoutedCard(tester, _finestra(StatoGiornata.aperta, open: true));
+
+    const key = ValueKey('next-matchday-open-team');
+    expect(find.byKey(key), findsOneWidget);
+    expect(find.text('SCHIERA FORMAZIONE'), findsOneWidget);
+    expect(_button(tester, key).onPressed, isNotNull);
+
+    await tester.tap(find.byKey(key));
+    await tester.pump();
+    expect(find.text('team-destination'), findsOneWidget);
+  });
+
+  testWidgets('giornata chiusa propone la formazione bloccata', (tester) async {
+    final finestra = _finestra(StatoGiornata.chiusa, open: false);
+    FantagiornataModel? viewedLineup;
+    await _showCard(
+      tester,
+      finestra,
+      onViewLineup: (giornata) => viewedLineup = giornata,
+    );
+
+    const key = ValueKey('next-matchday-view-lineup');
+    expect(find.byKey(key), findsOneWidget);
+    expect(find.text('VEDI LA TUA FORMAZIONE'), findsOneWidget);
+    expect(_button(tester, key).onPressed, isNotNull);
+
+    await tester.tap(find.byKey(key));
+    await tester.pump();
+    expect(viewedLineup, same(finestra.giornataTarget));
+  });
+
+  testWidgets('senza giornata mostra lo stato vuoto collegato al calendario', (
+    tester,
+  ) async {
+    await _showRoutedCard(tester, const FinestraSchieramento(aperta: true));
+
+    expect(
+      find.text('Calendario in arrivo. Tocca per vedere le giornate.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('next-matchday-calendar')),
+      findsOneWidget,
+    );
+    expect(find.byType(ElevatedButton), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('next-matchday-calendar')));
+    await tester.pump();
+    expect(find.text('calendar-destination'), findsOneWidget);
+  });
+
+  testWidgets('il countdown cambia soltanto dopo un tick controllato', (
+    tester,
+  ) async {
+    var currentTime = _now;
+    final ticks = StreamController<void>(sync: true);
+    addTearDown(ticks.close);
+
+    await _showCard(
+      tester,
+      _finestra(StatoGiornata.aperta, open: true),
+      now: () => currentTime,
+      tickerStream: ticks.stream,
+    );
+
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('03'), findsOneWidget);
+    expect(find.text('04'), findsOneWidget);
+    expect(find.text('05'), findsOneWidget);
+
+    currentTime = _now.add(const Duration(hours: 1, minutes: 1, seconds: 1));
+    expect(find.text('03'), findsOneWidget);
+    expect(find.text('04'), findsOneWidget);
+    expect(find.text('05'), findsOneWidget);
+
+    ticks.add(null);
+    await tester.pump();
+
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('02'), findsOneWidget);
+    expect(find.text('03'), findsOneWidget);
+    expect(find.text('04'), findsOneWidget);
+    expect(find.text('05'), findsNothing);
+  });
+
+  testWidgets(
+    'alla deadline rimuove lo schieramento anche con finestra stale',
+    (tester) async {
+      var currentTime = _now;
+      final ticks = StreamController<void>(sync: true);
+      addTearDown(ticks.close);
+      final finestra = _finestra(StatoGiornata.aperta, open: true);
+
+      await _showCard(
+        tester,
+        finestra,
+        now: () => currentTime,
+        tickerStream: ticks.stream,
+      );
+      expect(
+        find.byKey(const ValueKey('next-matchday-open-team')),
+        findsOneWidget,
+      );
+
+      currentTime = finestra.termine!;
+      ticks.add(null);
+      await tester.pump();
+
+      expect(
+        find.byKey(const ValueKey('next-matchday-open-team')),
+        findsNothing,
+      );
+      expect(find.text('SCHIERA FORMAZIONE'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('next-matchday-view-lineup')),
+        findsOneWidget,
+      );
+      expect(find.text('FORMAZIONE BLOCCATA'), findsOneWidget);
+    },
+  );
+
+  testWidgets('al repump ascolta il nuovo ticker e ignora quello precedente', (
+    tester,
+  ) async {
+    var currentTime = _now;
+    final oldTicks = StreamController<void>.broadcast(sync: true);
+    final newTicks = StreamController<void>.broadcast(sync: true);
+    addTearDown(oldTicks.close);
+    addTearDown(newTicks.close);
+    final finestra = _finestra(StatoGiornata.aperta, open: true);
+
+    await _showCard(
+      tester,
+      finestra,
+      now: () => currentTime,
+      tickerStream: oldTicks.stream,
+    );
+    expect(find.text('05'), findsOneWidget);
+
+    await _showCard(
+      tester,
+      finestra,
+      now: () => currentTime,
+      tickerStream: newTicks.stream,
+    );
+    currentTime = _now.add(const Duration(seconds: 1));
+
+    oldTicks.add(null);
+    await tester.pump();
+    expect(find.text('05'), findsOneWidget);
+    expect(find.text('04'), findsOneWidget);
+
+    newTicks.add(null);
+    await tester.pump();
+    expect(find.text('05'), findsNothing);
+    expect(find.text('04'), findsNWidgets(2));
+  });
+
+  for (final size in const [Size(320, 568), Size(1280, 800)]) {
+    testWidgets(
+      'countdown resta leggibile nel viewport ${size.width.toInt()}',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final states = <FinestraSchieramento>[
+          _finestra(StatoGiornata.programmata, open: true),
+          _finestra(StatoGiornata.aperta, open: true),
+          _finestra(StatoGiornata.chiusa, open: false),
+          const FinestraSchieramento(aperta: true),
+        ];
+        for (final finestra in states) {
+          await _showCard(tester, finestra);
+          expect(
+            tester.takeException(),
+            isNull,
+            reason: 'stato ${finestra.giornataTarget?.stato.name ?? 'no-data'}',
+          );
+        }
+        await _showCard(tester, _finestra(StatoGiornata.aperta, open: true));
+
+        final cta = find.byKey(const ValueKey('next-matchday-open-team'));
+        final countdown = find.ancestor(
+          of: find.text('GIORNI'),
+          matching: find.byType(LayoutBuilder),
+        );
+        final decoratedCard = find.ancestor(
+          of: cta,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration! as BoxDecoration).gradient != null,
+          ),
+        );
+        expect(cta, findsOneWidget);
+        expect(countdown, findsOneWidget);
+        expect(decoratedCard, findsOneWidget);
+        expect(find.byType(FittedBox), findsNothing);
+        expect(
+          find.descendant(of: countdown, matching: find.byType(Transform)),
+          findsNothing,
+        );
+        expect(tester.getSize(cta).width, lessThanOrEqualTo(680));
+        expect(tester.getSize(decoratedCard).height, lessThanOrEqualTo(360));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}

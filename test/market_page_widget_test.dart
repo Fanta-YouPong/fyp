@@ -1,0 +1,474 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/models/player_model.dart';
+import 'package:fyp/core/services/auth_service.dart';
+import 'package:fyp/core/services/market_service.dart';
+import 'package:fyp/features/market/bloc/market_bloc.dart';
+import 'package:fyp/features/market/bloc/market_event.dart';
+import 'package:fyp/features/market/bloc/market_state.dart';
+import 'package:fyp/features/market/market_page.dart';
+import 'package:fyp/features/market/models/market_draft.dart';
+import 'package:fyp/features/market/services/market_closed_notice_service.dart';
+
+class _FakeUser implements User {
+  @override
+  String get uid => 'test-user';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeAuthService implements AuthService {
+  final User user = _FakeUser();
+
+  @override
+  User? get currentUser => user;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeMarketService implements MarketService {
+  _FakeMarketService({
+    required this.completed,
+    this.roster = const [],
+    this.catalog = const [],
+  });
+
+  final bool completed;
+  final List<PlayerModel> roster;
+  final List<PlayerModel> catalog;
+  final savedDrafts = <({MarketDraft draft, bool complete})>[];
+
+  @override
+  Future<List<PlayerModel>> getUserRoster(String uid) async => roster;
+
+  @override
+  Future<List<PlayerModel>> getAllActivePlayers() async => catalog;
+
+  @override
+  Future<bool> isRosterCompleted(String uid) async => completed;
+
+  @override
+  Future<void> saveUserDraft(
+    String uid,
+    MarketDraft draft,
+    bool isComplete,
+  ) async {
+    savedDrafts.add((draft: draft, complete: isComplete));
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeNoticeStore implements MarketClosedNoticeStore {
+  _FakeNoticeStore({this.error});
+
+  final Object? error;
+  final claimedUids = <String>{};
+  final claimCalls = <String>[];
+
+  @override
+  Future<bool> claim(String uid) async {
+    claimCalls.add(uid);
+    if (error != null) throw error!;
+    return claimedUids.add(uid);
+  }
+}
+
+final _originalPlayer = PlayerModel(
+  id: 'original',
+  nome: 'Giocatrice Originale',
+  categoria: 1,
+  rank: 1,
+  prezzo: 10,
+  punteggioMedio: 6,
+  sesso: 'F',
+  dataNascita: DateTime(2000),
+  avatarUrl: '',
+);
+
+List<PlayerModel> _completeRoster() => [
+  for (final limit in MarketDraft.categoryLimits.entries)
+    for (var index = 0; index < limit.value; index++)
+      PlayerModel(
+        id: 'cat-${limit.key}-$index',
+        nome: 'Giocatore ${limit.key}-$index',
+        categoria: limit.key,
+        rank: index + 1,
+        prezzo: 10,
+        punteggioMedio: 6,
+        sesso: 'M',
+        dataNascita: DateTime(2000),
+        avatarUrl: '',
+      ),
+];
+
+Future<void> _pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  String reason = 'condizione non raggiunta',
+  int maxPumps = 30,
+}) async {
+  for (var i = 0; i < maxPumps; i++) {
+    if (condition()) return;
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+  expect(condition(), isTrue, reason: reason);
+}
+
+Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
+  WidgetTester tester, {
+  required bool open,
+  required bool completed,
+  List<PlayerModel> roster = const [],
+  List<PlayerModel> catalog = const [],
+  Stream<bool>? marketOpenStream,
+  MarketClosedNoticeStore? noticeStore,
+}) async {
+  noticeStore ??= _FakeNoticeStore()..claimedUids.add('test-user');
+  final service = _FakeMarketService(
+    completed: completed,
+    roster: roster,
+    catalog: catalog,
+  );
+  final bloc = MarketBloc(
+    marketService: service,
+    authService: _FakeAuthService(),
+  )..add(LoadMarketDraft());
+  addTearDown(bloc.close);
+
+  await tester.pumpWidget(
+    AuthServiceScope(
+      service: _FakeAuthService(),
+      child: MaterialApp(
+        home: BlocProvider.value(
+          value: bloc,
+          child: MarketPage(
+            marketOpenStream: marketOpenStream ?? Stream.value(open),
+            closedNoticeStore: noticeStore,
+          ),
+        ),
+      ),
+    ),
+  );
+  await _pumpUntil(
+    tester,
+    () => bloc.state.status != MarketStatus.loading,
+    reason: 'il caricamento del MarketBloc non è terminato',
+  );
+  await tester.pump();
+  return (bloc: bloc, service: service);
+}
+
+Future<void> _enterDirtyEdit(WidgetTester tester, MarketBloc bloc) async {
+  final editButton = find.byKey(const ValueKey('market-edit'));
+  await _pumpUntil(
+    tester,
+    () => editButton.hitTestable().evaluate().isNotEmpty,
+    reason: 'il pulsante di modifica non è diventato cliccabile',
+  );
+  await tester.tap(editButton.hitTestable());
+  await _pumpUntil(tester, () => bloc.state.isEditMode);
+  bloc.add(RemovePlayer(_originalPlayer));
+  await _pumpUntil(tester, () => bloc.state.isDirty);
+}
+
+void main() {
+  group('avviso mercato chiuso', () {
+    testWidgets('il primo claim riuscito mostra il dialogo senza checkbox', (
+      tester,
+    ) async {
+      final noticeStore = _FakeNoticeStore();
+
+      await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: noticeStore,
+      );
+      await _pumpUntil(
+        tester,
+        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
+      );
+
+      expect(noticeStore.claimCalls, ['test-user']);
+      expect(find.text('Mercato chiuso'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.text('Non mostrarlo più'), findsNothing);
+      expect(
+        find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('un account già registrato non vede il dialogo al rebuild', (
+      tester,
+    ) async {
+      final noticeStore = _FakeNoticeStore();
+
+      final shown = await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: noticeStore,
+      );
+      await _pumpUntil(
+        tester,
+        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        AuthServiceScope(
+          service: _FakeAuthService(),
+          child: MaterialApp(
+            home: BlocProvider.value(
+              value: shown.bloc,
+              child: MarketPage(
+                key: const ValueKey('reconstructed-market-page'),
+                marketOpenStream: Stream.value(false),
+                closedNoticeStore: noticeStore,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(noticeStore.claimCalls, ['test-user', 'test-user']);
+      expect(find.text('Mercato chiuso'), findsNothing);
+      expect(find.text('Consultazione listino'), findsOneWidget);
+    });
+
+    testWidgets('un errore nel claim lascia il listino consultabile', (
+      tester,
+    ) async {
+      final noticeStore = _FakeNoticeStore(error: StateError('offline'));
+
+      await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: noticeStore,
+      );
+      await tester.pumpAndSettle();
+
+      expect(noticeStore.claimCalls, ['test-user']);
+      expect(find.text('Mercato chiuso'), findsNothing);
+      expect(find.text('Consultazione listino'), findsOneWidget);
+      expect(
+        find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('matrice mercato', () {
+    testWidgets('aperto e rosa assente mostra la creazione senza avviso', (
+      tester,
+    ) async {
+      await _showMarket(tester, open: true, completed: false);
+
+      expect(find.text('Mercato - Categoria 1'), findsOneWidget);
+      expect(find.text('Ultima possibilità'), findsNothing);
+      expect(find.byKey(const ValueKey('market-edit')), findsNothing);
+    });
+
+    testWidgets('chiuso e rosa assente lascia la creazione con avviso', (
+      tester,
+    ) async {
+      await _showMarket(tester, open: false, completed: false);
+
+      expect(find.text('Mercato - Categoria 1'), findsOneWidget);
+      expect(find.text('Ultima possibilità'), findsOneWidget);
+      expect(find.byKey(const ValueKey('market-edit')), findsNothing);
+    });
+
+    testWidgets('aperto e rosa completata mostra riepilogo modificabile', (
+      tester,
+    ) async {
+      final result = await _showMarket(
+        tester,
+        open: true,
+        completed: true,
+        roster: _completeRoster(),
+      );
+
+      expect(result.bloc.state.draft.isRosterComplete, isTrue);
+      expect(find.text('Riepilogo Roster'), findsOneWidget);
+      expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
+      expect(find.text('Consultazione listino'), findsNothing);
+    });
+
+    testWidgets(
+      'rosa completata attende il primo stato mercato prima di mostrare edit',
+      (tester) async {
+        final marketOpen = StreamController<bool>();
+        addTearDown(marketOpen.close);
+
+        await _showMarket(
+          tester,
+          open: true,
+          completed: true,
+          roster: _completeRoster(),
+          marketOpenStream: marketOpen.stream,
+        );
+
+        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        expect(find.byKey(const ValueKey('market-edit')), findsNothing);
+        expect(find.text('Consultazione listino'), findsNothing);
+
+        marketOpen.add(true);
+        await _pumpUntil(
+          tester,
+          () => find.byKey(const ValueKey('market-edit')).evaluate().isNotEmpty,
+        );
+
+        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'al repump ascolta il nuovo stato mercato e ignora quello precedente',
+      (tester) async {
+        final oldMarketOpen = StreamController<bool>.broadcast(sync: true);
+        final newMarketOpen = StreamController<bool>.broadcast(sync: true);
+        addTearDown(oldMarketOpen.close);
+        addTearDown(newMarketOpen.close);
+
+        final shown = await _showMarket(
+          tester,
+          open: true,
+          completed: true,
+          roster: _completeRoster(),
+          marketOpenStream: oldMarketOpen.stream,
+        );
+        oldMarketOpen.add(true);
+        await tester.pump();
+        expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
+
+        await tester.pumpWidget(
+          AuthServiceScope(
+            service: _FakeAuthService(),
+            child: MaterialApp(
+              home: BlocProvider.value(
+                value: shown.bloc,
+                child: MarketPage(
+                  marketOpenStream: newMarketOpen.stream,
+                  closedNoticeStore: _FakeNoticeStore()
+                    ..claimedUids.add('test-user'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        expect(find.byKey(const ValueKey('market-edit')), findsNothing);
+        expect(find.text('Consultazione listino'), findsNothing);
+
+        oldMarketOpen.add(false);
+        await tester.pump();
+        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        expect(find.byKey(const ValueKey('market-edit')), findsNothing);
+        expect(find.text('Consultazione listino'), findsNothing);
+
+        newMarketOpen.add(false);
+        await tester.pump();
+        expect(find.byKey(const ValueKey('market-edit')), findsNothing);
+        expect(find.text('Consultazione listino'), findsOneWidget);
+      },
+    );
+
+    testWidgets('chiuso e rosa completata mostra il listino in sola lettura', (
+      tester,
+    ) async {
+      final result = await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+      );
+
+      expect(result.bloc.state.draft.isRosterComplete, isTrue);
+      expect(find.text('Consultazione listino'), findsOneWidget);
+      expect(find.byKey(const ValueKey('market-edit')), findsNothing);
+      expect(find.text('Mercato - Categoria 1'), findsNothing);
+    });
+  });
+
+  testWidgets('annulla modifica sporca ripristina la rosa e il riepilogo', (
+    tester,
+  ) async {
+    final (:bloc, :service) = await _showMarket(
+      tester,
+      open: true,
+      completed: true,
+      roster: [_originalPlayer],
+    );
+    await _enterDirtyEdit(tester, bloc);
+
+    expect(bloc.state.draft.players, isEmpty);
+    expect(find.byKey(const ValueKey('market-cancel')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('market-cancel')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('market-confirm-cancel')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('market-confirm-cancel')));
+    await _pumpUntil(
+      tester,
+      () =>
+          !bloc.state.isEditMode &&
+          find.text('Riepilogo Roster').evaluate().isNotEmpty,
+    );
+
+    expect(find.text('Riepilogo Roster'), findsOneWidget);
+    expect(bloc.state.draft.players, [_originalPlayer]);
+    expect(bloc.state.isDirty, isFalse);
+    expect(service.savedDrafts.last.complete, isTrue);
+    expect(service.savedDrafts.last.draft.players, [_originalPlayer]);
+  });
+
+  testWidgets('back durante modifica sporca applica lo stesso annullamento', (
+    tester,
+  ) async {
+    final (:bloc, :service) = await _showMarket(
+      tester,
+      open: true,
+      completed: true,
+      roster: [_originalPlayer],
+    );
+    await _enterDirtyEdit(tester, bloc);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('market-confirm-cancel')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('market-confirm-cancel')));
+    await _pumpUntil(
+      tester,
+      () =>
+          !bloc.state.isEditMode &&
+          find.text('Riepilogo Roster').evaluate().isNotEmpty,
+    );
+
+    expect(find.text('Riepilogo Roster'), findsOneWidget);
+    expect(bloc.state.draft.players, [_originalPlayer]);
+    expect(service.savedDrafts.last.complete, isTrue);
+  });
+}

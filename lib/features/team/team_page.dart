@@ -4,22 +4,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/user_model.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/scores_repository.dart';
 import '../../core/constants/fyp_rules.dart';
 import '../../core/models/player_model.dart';
 import '../../core/models/schieramento_window.dart';
 import '../../core/widgets/finestra_builder.dart';
+import 'pagelle_squadra_view.dart';
 import 'bloc/lineup_bloc.dart';
 import 'bloc/lineup_event.dart';
 import 'bloc/lineup_state.dart';
 import 'models/lineup_draft.dart';
 import 'services/lineup_service.dart';
+import 'team_roster_section.dart';
 import 'widgets/add_cta.dart';
+import 'widgets/formation_content_selector.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
 import 'widgets/player_row.dart';
+import 'widgets/player_detail_sheet.dart';
 import 'widgets/swap_sheet.dart';
+import 'widgets/team_section_switch.dart';
 
 /// Modalità della pagina Squadra:
 /// - [composizione]: flusso guidato del primo schieramento (CTA + selettore);
@@ -28,24 +35,251 @@ import 'widgets/swap_sheet.dart';
 ///   e unica vista possibile a finestra di schieramento chiusa.
 enum _TeamViewMode { composizione, modifica, riepilogo }
 
-class TeamPage extends StatelessWidget {
-  const TeamPage({super.key});
+/// Pagina Squadra a due sezioni sempre disponibili: Formazione e Rosa.
+class TeamPage extends StatefulWidget {
+  const TeamPage({super.key, this.initialGiornataId});
+
+  final String? initialGiornataId;
+
+  @override
+  State<TeamPage> createState() => _TeamPageState();
+}
+class _TeamPageState extends State<TeamPage> {
+  final ScoresRepository _scoresRepo = ScoresRepository();
 
   @override
   Widget build(BuildContext context) {
     final uid = AuthServiceScope.of(context).currentUser?.uid;
-    if (uid == null) return const Center(child: Text('Errore di autenticazione'));
+    if (uid == null) {
+      return const Center(child: Text('Errore di autenticazione'));
+    }
 
     return BlocProvider(
       create: (context) => LineupBloc(LineupService())..add(LoadLineup(uid)),
-      child: _TeamPageView(uid: uid),
+      child: _TeamPageView(
+        key: ValueKey(widget.initialGiornataId),
+        uid: uid,
+        loadGiornate: _scoresRepo.giornateCalcolate,
+        initialGiornataId: widget.initialGiornataId,
+      ),
     );
+  }
+}
+
+class TeamPageShell extends StatefulWidget {
+  const TeamPageShell({
+    super.key,
+    required this.lineupState,
+    required this.editorMode,
+    this.initialGiornataId,
+    required this.loadGiornate,
+    required this.onRetryLineup,
+    required this.currentFormationBuilder,
+    required this.rosterBuilder,
+    required this.historicalFormationBuilder,
+  });
+
+  final LineupState lineupState;
+  final bool editorMode;
+  final String? initialGiornataId;
+  final Future<List<FantagiornataModel>> Function() loadGiornate;
+  final VoidCallback onRetryLineup;
+  final Widget Function(BuildContext, LineupActive) currentFormationBuilder;
+  final Widget Function(BuildContext, LineupActive) rosterBuilder;
+  final Widget Function(BuildContext, String, List<FantagiornataModel>)
+      historicalFormationBuilder;
+
+  @override
+  State<TeamPageShell> createState() => _TeamPageShellState();
+}
+
+class _TeamPageShellState extends State<TeamPageShell> {
+  TeamSection? _section;
+  FormationContent _formationContent = const CurrentFormationContent();
+  bool _initialGiornataResolved = false;
+  late Future<List<FantagiornataModel>> _giornateFuture =
+      widget.loadGiornate();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialGiornataId != null) _section = TeamSection.formation;
+  }
+
+  @override
+  void didUpdateWidget(TeamPageShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialGiornataId != widget.initialGiornataId) {
+      _initialGiornataResolved = false;
+      _formationContent = const CurrentFormationContent();
+      _section = widget.initialGiornataId == null
+          ? null
+          : TeamSection.formation;
+      _giornateFuture = widget.loadGiornate();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.lineupState;
+    if (_section == null && state is LineupActive) {
+      _section = resolveTeamSection(
+        selected: _section,
+        hasSavedLineup: state.draft.titolari.isNotEmpty ||
+            state.draft.panchina.isNotEmpty,
+      );
+    }
+
+    if (widget.editorMode) return _stateBody(context, state, formation: true);
+    final section = _section ?? TeamSection.roster;
+    return Column(
+      children: [
+        TeamSectionSwitch(
+          selected: section,
+          onSelected: _selectSection,
+          enabled: state is LineupActive,
+        ),
+        Expanded(
+          child: section == TeamSection.roster
+              ? _stateBody(context, state, formation: false)
+              : _formationBody(context, state),
+        ),
+      ],
+    );
+  }
+
+  Widget _stateBody(BuildContext context, LineupState state,
+      {required bool formation}) {
+    if (state is LineupLoading) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.electricBlue));
+    }
+    if (state is LineupError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Impossibile caricare la squadra. Riprova.',
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: widget.onRetryLineup,
+                child: const Text('Riprova'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (state is LineupActive) {
+      return formation
+          ? widget.currentFormationBuilder(context, state)
+          : widget.rosterBuilder(context, state);
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _formationBody(BuildContext context, LineupState state) {
+    if (state is! LineupActive) {
+      return _stateBody(context, state, formation: true);
+    }
+    return FutureBuilder<List<FantagiornataModel>>(
+      future: _giornateFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+              child: CircularProgressIndicator(color: AppColors.electricBlue));
+        }
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Impossibile caricare le giornate.'),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () {
+                    final retry = widget.loadGiornate();
+                    setState(() {
+                      _giornateFuture = retry;
+                    });
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Riprova'),
+                ),
+              ],
+            ),
+          );
+        }
+        final giornate = snapshot.data!;
+        _resolveInitialGiornata(giornate);
+        return Column(
+          children: [
+            FormationContentSelector(
+              selected: _formationContent,
+              giornate: giornate,
+              onSelected: (value) =>
+                  setState(() => _formationContent = value),
+            ),
+            Expanded(
+              child: switch (_formationContent) {
+                CurrentFormationContent() =>
+                  widget.currentFormationBuilder(context, state),
+                MatchdayFormationContent(:final gid) =>
+                  widget.historicalFormationBuilder(context, gid, giornate),
+              },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _resolveInitialGiornata(List<FantagiornataModel> giornate) {
+    final requestedGid = widget.initialGiornataId;
+    if (_initialGiornataResolved || requestedGid == null) return;
+    _initialGiornataResolved = true;
+
+    final valid = giornate.any((giornata) =>
+        giornata.id == requestedGid &&
+        giornata.stato == StatoGiornata.calcolata);
+    final nextContent = valid
+        ? MatchdayFormationContent(requestedGid)
+        : const CurrentFormationContent();
+    const nextSection = TeamSection.formation;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.initialGiornataId != requestedGid) return;
+      setState(() {
+        _formationContent = nextContent;
+        _section = nextSection;
+      });
+    });
+  }
+
+  void _selectSection(TeamSection section) {
+    setState(() {
+      _section = section;
+      if (widget.initialGiornataId != null && !_initialGiornataResolved) {
+        _initialGiornataResolved = true;
+      }
+    });
   }
 }
 
 class _TeamPageView extends StatefulWidget {
   final String uid;
-  const _TeamPageView({required this.uid});
+  final Future<List<FantagiornataModel>> Function() loadGiornate;
+  final String? initialGiornataId;
+
+  const _TeamPageView({
+    super.key,
+    required this.uid,
+    required this.loadGiornate,
+    this.initialGiornataId,
+  });
 
   @override
   State<_TeamPageView> createState() => _TeamPageViewState();
@@ -66,10 +300,20 @@ class _TeamPageViewState extends State<_TeamPageView>
   bool _evidenziaMancanze = false;
   Timer? _evidenziaTimer;
 
+  /// Profilo utente: serve il flag `rosterCompletato` per bloccare la
+  /// formazione finché la rosa non è confermata (E4).
+  Stream<UserModel?>? _profileStream;
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _profileStream ??= AuthServiceScope.of(context).getUserProfile();
   }
 
   @override
@@ -107,6 +351,8 @@ class _TeamPageViewState extends State<_TeamPageView>
           },
           builder: (context, state) {
             final mode = _decidiModalita(state, finestra);
+            final fullScreenFlow = mode == _TeamViewMode.composizione ||
+                mode == _TeamViewMode.modifica;
             return Scaffold(
               backgroundColor: const Color(0xFFF8FAFC),
               appBar: AppBar(
@@ -146,7 +392,27 @@ class _TeamPageViewState extends State<_TeamPageView>
                       )
                     : null,
               ),
-              body: _buildBody(context, state, finestra, mode),
+              body: TeamPageShell(
+                lineupState: state,
+                editorMode: fullScreenFlow,
+                initialGiornataId: widget.initialGiornataId,
+                loadGiornate: widget.loadGiornate,
+                onRetryLineup: () =>
+                    context.read<LineupBloc>().add(LoadLineup(widget.uid)),
+                currentFormationBuilder: (context, active) =>
+                    _buildBody(context, active, finestra, mode),
+                rosterBuilder: (context, active) =>
+                    _buildRosterBody(context, active),
+                historicalFormationBuilder: (context, gid, giornate) =>
+                    PagelleSquadraView(
+                  uid: widget.uid,
+                  giornate: giornate,
+                  selectedGid: gid,
+                  showSelector: false,
+                  onPlayerTap: (player) =>
+                      showPlayerDetailSheet(context, player),
+                ),
+              ),
             );
           },
         );
@@ -161,10 +427,18 @@ class _TeamPageViewState extends State<_TeamPageView>
       LineupState state, FinestraSchieramento finestra) {
     if (state is! LineupActive) return _mode ?? _TeamViewMode.riepilogo;
     if (!finestra.aperta) return _TeamViewMode.riepilogo;
-    _mode ??= (state.draft.isTitolariCompleti && state.draft.isPanchinaCompleta)
-        ? _TeamViewMode.riepilogo
-        : _TeamViewMode.composizione;
+    _mode ??= _TeamViewMode.riepilogo;
     return _mode!;
+  }
+
+  Widget _buildRosterBody(BuildContext context, LineupState state) {
+    if (state is LineupActive) {
+      return TeamRosterSection(
+        players: state.draft.roster,
+        onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+      );
+    }
+    return const SizedBox.shrink();
   }
 
   void _accendiEvidenza() {
@@ -216,27 +490,49 @@ class _TeamPageViewState extends State<_TeamPageView>
     }
     if (state is LineupActive) {
       final draft = state.draft;
-      if (draft.roster.length < FypRules.totalRosterSize) {
-        // La formazione si compone SOLO a rosa completa: il mercato salva la
-        // bozza una categoria alla volta, quindi a metà mercato la rosa
-        // conterrebbe solo le prime categorie confermate. Inoltre la pagina
-        // vive nella shell a tab e il bloc carica una volta sola: la vista
-        // si auto-ripara quando il mercato viene completato.
-        return _RosterIncompletoView(uid: widget.uid);
+      if (mode == _TeamViewMode.riepilogo &&
+          draft.titolari.isEmpty &&
+          draft.panchina.isEmpty) {
+        return _buildModalita(context, state, finestra, mode, draft);
       }
-      return switch (mode) {
-        _TeamViewMode.riepilogo => LineupSummaryView(
-            draft: draft,
-            finestra: finestra,
-            onModifica: finestra.aperta
-                ? () => setState(() => _mode = _TeamViewMode.modifica)
-                : null,
-          ),
-        _TeamViewMode.composizione => _buildGuidedFlow(context, state),
-        _TeamViewMode.modifica => _buildTabsFlow(context, state),
-      };
+      // La formazione è inseribile SOLO a rosa CONFERMATA (rosterCompletato):
+      // una bozza da 25 giocatori non ancora confermata non basta (il backend
+      // rifiuta comunque saveLineup). La vista si auto-ripara al completamento.
+      return StreamBuilder<UserModel?>(
+        stream: _profileStream,
+        builder: (context, snap) {
+          final completata = snap.data?.rosterCompletato == true;
+          if (!completata ||
+              draft.roster.length < FypRules.totalRosterSize) {
+            return _RosterIncompletoView(uid: widget.uid);
+          }
+          return _buildModalita(context, state, finestra, mode, draft);
+        },
+      );
     }
     return const SizedBox.shrink();
+  }
+
+  Widget _buildModalita(BuildContext context, LineupActive state,
+      FinestraSchieramento finestra, _TeamViewMode mode, LineupDraft draft) {
+    return switch (mode) {
+      _TeamViewMode.riepilogo => LineupSummaryView(
+          draft: draft,
+          finestra: finestra,
+          onModifica: finestra.aperta &&
+                  (draft.titolari.isNotEmpty || draft.panchina.isNotEmpty)
+              ? () => setState(() => _mode = _TeamViewMode.modifica)
+              : null,
+          onInserisci: finestra.aperta &&
+                  draft.titolari.isEmpty &&
+                  draft.panchina.isEmpty
+              ? () => setState(() => _mode = _TeamViewMode.composizione)
+              : null,
+          onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+        ),
+      _TeamViewMode.composizione => _buildGuidedFlow(context, state),
+      _TeamViewMode.modifica => _buildTabsFlow(context, state),
+    };
   }
 
   // ---------------------------------------------------------------------

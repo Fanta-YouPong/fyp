@@ -3,11 +3,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/models/user_model.dart';
-import 'widgets/incomplete_lineup_card.dart';
 import 'widgets/next_matchday_card.dart';
 import 'widgets/rank_info_card.dart';
 import 'widgets/last_matchday_card.dart';
-import 'widgets/top_players_slider.dart';
+import 'widgets/pagelle_home_section.dart';
 
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
@@ -20,6 +19,21 @@ class _HomeDashboardState extends State<HomeDashboard> {
   late final AuthService _authService;
   late final Stream<UserModel?> _userProfileStream;
   bool _didInitDeps = false;
+
+  /// Pull-to-refresh: cambiando questo tick i widget a FutureBuilder
+  /// (posizione, pagelle, ultima giornata) rifanno la loro query.
+  int _refreshTick = 0;
+  bool _refreshing = false;
+
+  Future<void> _onRefresh() async {
+    if (_refreshing) return; // niente refresh concorrenti
+    _refreshing = true;
+    setState(() => _refreshTick++);
+    // Il profilo/mercato/calendario sono a stream (già live): si attende un
+    // istante che i FutureBuilder ri-creati completino, senza ricreare l'app.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    _refreshing = false;
+  }
 
   @override
   void didChangeDependencies() {
@@ -77,7 +91,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
             // Calcolo visibilità Banner e Card
             final needsMarket = user.hasSeenOnboarding && !user.rosterCompletato;
 
-            return SingleChildScrollView(
+            return RefreshIndicator(
+              color: AppColors.electricBlue,
+              onRefresh: _onRefresh,
+              child: SingleChildScrollView(
+              // Sempre scrollabile: il pull funziona anche con poco contenuto.
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -99,15 +118,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
                     const SizedBox(height: 24),
                   ],
 
-                  // CTA FORMAZIONE (solo a rosa completa: mutuamente
-                  // esclusiva con la card mercato; visibilità interna
-                  // pilotata da lineup salvata + finestra di schieramento).
-                  if (user.rosterCompletato)
-                    IncompleteLineupCard(uid: user.id),
-
                   Row(
                     children: [
-                      Expanded(child: RankInfoCard(punteggio: user.punteggioTotale)),
+                      Expanded(
+                          child: RankInfoCard(
+                              key: ValueKey('rank-$_refreshTick'),
+                              uid: user.id)),
                       const SizedBox(width: 16),
                       Expanded(child: _buildInfoCard('Punteggio', '${user.punteggioTotale} PT', Icons.star_rounded, AppColors.metallicGold)),
                     ],
@@ -117,13 +133,63 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   const NextMatchdayCard(),
                   const SizedBox(height: 24),
 
-                  LastMatchdayCard(uid: user.id),
+                  LastMatchdayCard(
+                      key: ValueKey('last-$_refreshTick'), uid: user.id),
 
-                  const Text('I tuoi Top Player', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
-                  const SizedBox(height: 12),
-                  TopPlayersSlider(uid: user.id),
-                  const SizedBox(height: 24),
+                  // Accesso alla pagina "Migliori giocatori" (piano v3).
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    child: GestureDetector(
+                      onTap: () => context.push('/top-players'),
+                      child: Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.grey.shade200),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                  color: AppColors.electricBlue
+                                      .withValues(alpha: 0.08),
+                                  shape: BoxShape.circle),
+                              child: const Icon(Icons.stars_rounded,
+                                  color: AppColors.electricBlue, size: 28),
+                            ),
+                            const SizedBox(width: 16),
+                            const Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Migliori giocatori',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color: Colors.black87)),
+                                  Text('Voti di giornata, media, più '
+                                      'acquistati e schierati',
+                                      style: TextStyle(
+                                          color: Colors.grey, fontSize: 13)),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_right_rounded,
+                                color: Colors.grey.shade400),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // "I tuoi Top Players": sezione autonoma che si nasconde da
+                  // sé (header incluso) senza formazione/voti o nel caso 44.
+                  PagelleHomeSection(
+                      key: ValueKey('pagelle-$_refreshTick'), uid: user.id),
                 ],
+              ),
               ),
             );
           },

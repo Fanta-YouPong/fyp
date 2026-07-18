@@ -10,8 +10,9 @@ import 'bloc/market_event.dart'; // NUOVO IMPORT
 
 class TeamSummaryPage extends StatelessWidget {
   final MarketDraft draft;
+  final bool? marketOpen;
 
-  const TeamSummaryPage({super.key, required this.draft});
+  const TeamSummaryPage({super.key, required this.draft, this.marketOpen});
 
   @override
   Widget build(BuildContext context) {
@@ -50,26 +51,25 @@ class TeamSummaryPage extends StatelessWidget {
           ],
         ),
         // FIX F2: Pulsante floating per la modifica, visibile solo se mercato aperto
-        floatingActionButton: StreamBuilder<bool>(
-          stream: MarketService().isMercatoApertoStream,
-          builder: (context, snapshot) {
-            final isMercatoAperto = snapshot.data ?? false;
-            
-            if (!isMercatoAperto) {
-              return const SizedBox.shrink(); // Nasconde il tasto a campionato iniziato
-            }
-
-            return FloatingActionButton.extended(
-              backgroundColor: AppColors.electricBlue,
-              icon: const Icon(Icons.edit_rounded, color: Colors.white),
-              label: const Text('Modifica', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () {
-                context.read<MarketBloc>().add(EditMarket());
-              },
-            );
-          }
-        ),
+        floatingActionButton: marketOpen == null
+            ? StreamBuilder<bool>(
+                stream: MarketService().isMercatoApertoStream,
+                builder: (context, snapshot) =>
+                    _buildEditButton(context, snapshot.data ?? false),
+              )
+            : _buildEditButton(context, marketOpen!),
       ),
+    );
+  }
+
+  Widget _buildEditButton(BuildContext context, bool isMarketOpen) {
+    if (!isMarketOpen) return const SizedBox.shrink();
+    return FloatingActionButton.extended(
+      key: const ValueKey('market-edit'),
+      backgroundColor: AppColors.electricBlue,
+      icon: const Icon(Icons.edit_rounded, color: Colors.white),
+      label: const Text('Modifica', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      onPressed: () => context.read<MarketBloc>().add(EditMarket()),
     );
   }
 
@@ -157,7 +157,12 @@ class TeamSummaryPage extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircleAvatar(radius: 26, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
+          CircleAvatar(
+            radius: 26,
+            backgroundImage: player.avatarUrl.trim().isEmpty ? null : NetworkImage(player.avatarUrl),
+            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
+            child: player.avatarUrl.trim().isEmpty ? const Icon(Icons.person_outline_rounded) : null,
+          ),
           const SizedBox(height: 8),
           // FIX: Spazio fisso per 2 righe, centrato e ridimensionabile
           SizedBox(
@@ -180,11 +185,9 @@ class TeamSummaryPage extends StatelessWidget {
   }
 
   Widget _buildRichCard(PlayerModel player) {
-    // 0 = mai sceso in campo ⇒ SV grigio (la convenzione della scala è
-    // null per il "senza voto"; lo 0 vero resta rosso per chi la chiama
-    // con voti reali).
-    final pmColor = scoreColor(
-        player.punteggioMedio == 0 ? null : player.punteggioMedio);
+    // Media VIVA da stats.media (audit M5): null = mai a voto ⇒ grigio.
+    // Il legacy punteggioMedio (statico del seed) non si mostra più.
+    final pmColor = scoreColor(player.media);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
@@ -196,7 +199,12 @@ class TeamSummaryPage extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircleAvatar(radius: 22, backgroundImage: NetworkImage(player.avatarUrl), backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1)),
+          CircleAvatar(
+            radius: 22,
+            backgroundImage: player.avatarUrl.trim().isEmpty ? null : NetworkImage(player.avatarUrl),
+            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
+            child: player.avatarUrl.trim().isEmpty ? const Icon(Icons.person_outline_rounded) : null,
+          ),
           const SizedBox(height: 6),
           // Spazio fisso per 2 righe, centrato
           SizedBox(
@@ -218,7 +226,7 @@ class TeamSummaryPage extends StatelessWidget {
               _badge('${player.prezzo} CR', Colors.orange),
               const SizedBox(width: 6),
               // Punteggio medio con la scala colori FYP.
-              _badge(player.punteggioMedio.toStringAsFixed(1), pmColor),
+              _badge(player.media?.toStringAsFixed(1) ?? '—', pmColor),
             ],
           ),
           const SizedBox(height: 6),

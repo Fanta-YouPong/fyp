@@ -10,7 +10,12 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
   final MarketService marketService;
   final AuthService authService;
 
-  MarketBloc({required this.marketService, required this.authService}) 
+  /// Rosa completata PRIMA di entrare in modifica: serve ad "Annulla" per
+  /// ripristinare lo stato originale (annullando anche i salvataggi-bozza
+  /// intermedi, che lato server azzerano rosterCompletato).
+  MarketDraft? _rosaOriginale;
+
+  MarketBloc({required this.marketService, required this.authService})
       : super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
     on<LoadMarketDraft>(_onLoadMarketDraft);
     on<AddPlayer>(_onAddPlayer);
@@ -19,6 +24,7 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     on<ConfirmCategory>(_onConfirmCategory);
     on<ConfirmMarket>(_onConfirmMarket);
     on<EditMarket>(_onEditMarket);
+    on<CancelEdit>(_onCancelEdit);
     on<PreviousCategory>((event, emit) {
       if (state.currentCategoryIndex > 0) {
         emit(state.copyWith(currentCategoryIndex: state.currentCategoryIndex - 1));
@@ -123,11 +129,42 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     }
   }
   void _onEditMarket(EditMarket event, Emitter<MarketState> emit) {
+    _rosaOriginale = state.draft; // snapshot della rosa completata
     emit(state.copyWith(
       status: MarketStatus.initial,
-      currentCategoryIndex: 0, 
+      currentCategoryIndex: 0,
       isDirty: false,
       isEditMode: true, // FLAG ATTIVATO: L'utente sta modificando
     ));
+  }
+
+  /// Annulla la modifica: ripristina la rosa originale come COMPLETATA e
+  /// torna al riepilogo. Nessuna delle modifiche viene mantenuta (incluso il
+  /// ripristino di rosterCompletato=true, che i salvataggi-bozza avevano
+  /// azzerato lato server).
+  Future<void> _onCancelEdit(CancelEdit event, Emitter<MarketState> emit) async {
+    final original = _rosaOriginale;
+    if (original == null) {
+      emit(state.copyWith(
+          status: MarketStatus.alreadyCompleted,
+          isEditMode: false,
+          isDirty: false));
+      return;
+    }
+    emit(state.copyWith(status: MarketStatus.loading));
+    try {
+      final user = authService.currentUser;
+      if (user == null) throw Exception("Utente non autenticato");
+      await marketService.saveUserDraft(user.uid, original, true);
+      emit(state.copyWith(
+        draft: original,
+        status: MarketStatus.alreadyCompleted,
+        isDirty: false,
+        isEditMode: false,
+      ));
+    } catch (e) {
+      emit(state.copyWith(
+          status: MarketStatus.error, errorMessage: e.toString()));
+    }
   }
 }

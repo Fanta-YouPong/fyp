@@ -1,1 +1,29 @@
-{"flutter":{"platforms":{"android":{"default":{"projectId":"fanta-youpong","appId":"1:766080838846:android:6c8e2da31df406133742ef","fileOutput":"android/app/google-services.json"}},"dart":{"lib/firebase_options.dart":{"projectId":"fanta-youpong","configurations":{"android":"1:766080838846:android:6c8e2da31df406133742ef","ios":"1:766080838846:ios:a6274ccf2d69ec403742ef","web":"1:766080838846:web:ed9481a6e36abeac3742ef"}}}}}}
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "fanta-youpong",
+          "appId": "1:766080838846:android:6c8e2da31df406133742ef",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "fanta-youpong",
+          "configurations": {
+            "android": "1:766080838846:android:6c8e2da31df406133742ef",
+            "ios": "1:766080838846:ios:a6274ccf2d69ec403742ef",
+            "web": "1:766080838846:web:ed9481a6e36abeac3742ef"
+          }
+        },
+        "lib/firebase_options_beta.dart": {
+          "projectId": "fanta-youpong-beta",
+          "configurations": {
+            "android": "1:675661282917:android:6fb53ade5d556bd642108c"
+          }
+        }
+      }
+    }
+  }
+}

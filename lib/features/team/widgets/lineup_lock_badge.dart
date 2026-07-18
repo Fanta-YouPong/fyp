@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../core/models/schieramento_window.dart';
-import '../../../core/utils/date_format_it.dart';
 
 /// Stato informativo a finestra chiusa: sostituisce il bottone di modifica
-/// con il motivo del blocco e quando riaprirà.
+/// con il motivo del blocco senza promettere una data di riapertura.
 class LineupLockBadge extends StatelessWidget {
   final FinestraSchieramento finestra;
 
@@ -11,8 +10,8 @@ class LineupLockBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final riapertura = finestra.prossimaApertura;
-    final giornata = finestra.giornataTarget;
+    final nonAncoraAperta =
+        finestra.motivo == MotivoFinestraSchieramento.nonAncoraAperta;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -35,10 +34,9 @@ class LineupLockBadge extends StatelessWidget {
                         fontSize: 15)),
                 const SizedBox(height: 2),
                 Text(
-                  riapertura != null
-                      ? '${giornata != null ? 'Giornata ${giornata.numero} in corso. ' : ''}'
-                          'Riapre ${formatScadenzaIt(riapertura)}.'
-                      : 'Riapre alla conclusione della giornata.',
+                  nonAncoraAperta
+                      ? kLineupNotOpenMessage
+                      : kLineupLockedMessage,
                   style:
                       TextStyle(color: Colors.orange.shade900, fontSize: 12.5),
                 ),

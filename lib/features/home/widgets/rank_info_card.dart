@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../leaderboard/services/leaderboard_service.dart';
 
-/// Card "Posizione" con rank reale. Fetch una sola volta per [punteggio]
-/// (evita refetch a ogni rebuild dello StreamBuilder genitore).
+/// Card "Posizione": mostra la posizione REALE dell'utente dalla classifica
+/// generale pubblicata. Finché non c'è un primo calcolo (o l'utente non
+/// compare ancora in classifica) mostra "-", mai una posizione inventata
+/// da utenti senza punteggio.
 class RankInfoCard extends StatefulWidget {
-  final double punteggio;
-  const RankInfoCard({super.key, required this.punteggio});
+  final String uid;
+  const RankInfoCard({super.key, required this.uid});
 
   @override
   State<RankInfoCard> createState() => _RankInfoCardState();
@@ -15,28 +17,30 @@ class RankInfoCard extends StatefulWidget {
 
 class _RankInfoCardState extends State<RankInfoCard> {
   final LeaderboardService _service = LeaderboardService();
-  late Future<int> _rankFuture;
+  late Future<int?> _rankFuture;
 
   @override
   void initState() {
     super.initState();
-    _rankFuture = _service.getUserRank(widget.punteggio);
+    _rankFuture = _service.getGeneraleRank(widget.uid);
   }
 
   @override
   void didUpdateWidget(RankInfoCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.punteggio != widget.punteggio) {
-      _rankFuture = _service.getUserRank(widget.punteggio);
+    if (oldWidget.uid != widget.uid) {
+      _rankFuture = _service.getGeneraleRank(widget.uid);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<int>(
+    return FutureBuilder<int?>(
       future: _rankFuture,
       builder: (context, snapshot) {
-        final value = snapshot.hasData ? '${snapshot.data}°' : '—';
+        // Nessuna classifica ancora / utente non presente ⇒ "-".
+        final rank = snapshot.data;
+        final value = rank == null ? '-' : '$rank°';
         return GestureDetector(
           onTap: () => context.go('/leaderboard'),
           child: Container(

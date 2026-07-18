@@ -32,6 +32,11 @@ class FakeLineupService implements LineupService {
       null;
 
   @override
+  Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
+          String uid, String gid) async =>
+      null;
+
+  @override
   Stream<({List<String> titolari, List<String> panchina})?> savedLineupStream(String uid) =>
       const Stream.empty();
 

@@ -1,0 +1,465 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/models/giornata_score_model.dart';
+import 'package:fyp/core/models/player_model.dart';
+import 'package:fyp/features/scores/widgets/pagella_widgets.dart';
+import 'package:fyp/features/scores/widgets/voto_breakdown_widgets.dart';
+
+void main() {
+  group('PagellaCompactCard', () {
+    testWidgets('legacy non mostra il delta e il tap apre il fallback', (
+      tester,
+    ) async {
+      const slot = ScoreDetail(playerId: 'p1', votoFinale: 7.5);
+
+      await tester.pumpWidget(_compactApp(slot));
+
+      expect(tester.getSize(find.byType(PagellaCompactCard)).width, 122);
+      expect(find.byType(VotoDeltaChip), findsNothing);
+      expect(find.byTooltip('Apri dettaglio voto'), findsOneWidget);
+      expect(find.bySemanticsLabel('Pagella di Giocatore Uno'), findsOneWidget);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Pagella di Giocatore Uno'))
+            .flagsCollection
+            .isButton,
+        isTrue,
+      );
+
+      await _tapNearLeadingEdge(tester, find.byType(PagellaCompactCard));
+      await _finishSheetAnimation(tester);
+
+      expect(find.text('Dettaglio voto'), findsOneWidget);
+      expect(
+        find.text(
+          'Dettaglio bonus e malus non disponibile per questa giornata',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('espone un solo nodo azionabile con tutti i dati leggibili', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_compactApp(_slotWithAllStates()));
+
+      final semantics = tester.getSemantics(
+        find.bySemanticsLabel('Pagella di Giocatore Uno'),
+      );
+      final data = semantics.getSemanticsData();
+
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
+      expect(data.value, contains('Voto 7,5'));
+      expect(data.value, contains('Bonus totale più 1,5'));
+      expect(data.value, contains('2ª categoria'));
+      expect(data.value, contains('Subentrato'));
+      expect(data.value, contains('Voto politico'));
+      expect(data.value, contains("Voto assegnato d'ufficio dall'admin"));
+      expect(data.hint, 'Apri il dettaglio del voto');
+      expect(find.semantics.byAction(ui.SemanticsAction.tap), findsOneWidget);
+    });
+
+    testWidgets('con breakdown mostra il delta e apre le righe evento', (
+      tester,
+    ) async {
+      final slot = _slotWithBreakdown();
+
+      await tester.pumpWidget(_compactApp(slot));
+
+      expect(find.byType(VotoDeltaChip), findsOneWidget);
+      expect(find.text('▲ +1,5'), findsOneWidget);
+
+      await tester.tap(find.byType(PagellaCompactCard));
+      await _finishSheetAnimation(tester);
+
+      expect(find.text('Vittoria inattesa'), findsOneWidget);
+      expect(find.text('Eventi'), findsOneWidget);
+    });
+
+    testWidgets('è attivabile da tastiera', (tester) async {
+      const slot = ScoreDetail(playerId: 'p1', votoFinale: 7.5);
+
+      await _expectKeyboardOpensSheet(tester, _compactApp(slot));
+    });
+
+    testWidgets('con breakdown non va in overflow nello spazio compatto', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              height: 152,
+              child: Row(
+                children: [
+                  PagellaCompactCard(
+                    slot: _slotWithBreakdown(),
+                    player: _player,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a scala 2 non riduce voto e delta con una trasformazione', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _compactScaledApp(
+          _slotWithBreakdown(),
+          player: _longNamePlayer,
+          textScaler: TextScaler.linear(2),
+        ),
+      );
+
+      expect(find.byType(FittedBox), findsNothing);
+      expect(find.text('7.5').hitTestable(), findsOneWidget);
+      expect(find.text('▲ +1,5').hitTestable(), findsOneWidget);
+      expect(tester.getRect(find.text('7.5')).height, greaterThanOrEqualTo(24));
+      expect(
+        tester.getRect(find.text('▲ +1,5')).height,
+        greaterThanOrEqualTo(24),
+      );
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('PagellaSlotCard', () {
+    testWidgets('player tap stays separate from vote breakdown tap', (
+      tester,
+    ) async {
+      PlayerModel? tapped;
+      var tapCount = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PagellaSlotCard(
+              slot: _slotWithBreakdown(),
+              players: {'p1': _player},
+              onPlayerTap: (player) {
+                tapped = player;
+                tapCount++;
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(
+        find.bySemanticsLabel('Dettaglio giocatore Giocatore Uno'),
+        findsOneWidget,
+      );
+
+      final playerSemantics = tester.getSemantics(
+        find.bySemanticsLabel('Dettaglio giocatore Giocatore Uno'),
+      );
+      expect(
+        playerSemantics.getSemanticsData().hasAction(ui.SemanticsAction.tap),
+        isTrue,
+      );
+      tester.binding.performSemanticsAction(
+        ui.SemanticsActionEvent(
+          type: ui.SemanticsAction.tap,
+          nodeId: playerSemantics.id,
+          viewId: tester.view.viewId,
+        ),
+      );
+      await tester.pump();
+      expect(tapped, same(_player));
+      expect(tapCount, 1);
+      expect(find.text('Dettaglio voto'), findsNothing);
+
+      await tester.tap(find.byType(VotoBadge));
+      await _finishSheetAnimation(tester);
+      expect(find.text('Dettaglio voto'), findsOneWidget);
+    });
+
+    testWidgets('legacy non mostra il delta e il tap apre il fallback', (
+      tester,
+    ) async {
+      const slot = ScoreDetail(playerId: 'p1', votoFinale: 7.5);
+
+      await tester.pumpWidget(_slotApp(slot));
+
+      expect(find.byType(VotoDeltaChip), findsNothing);
+      expect(find.byTooltip('Apri dettaglio voto'), findsOneWidget);
+      expect(find.bySemanticsLabel('Pagella di Giocatore Uno'), findsOneWidget);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Pagella di Giocatore Uno'))
+            .flagsCollection
+            .isButton,
+        isTrue,
+      );
+
+      await _tapNearLeadingEdge(tester, find.byType(PagellaSlotCard));
+      await _finishSheetAnimation(tester);
+
+      expect(find.text('Dettaglio voto'), findsOneWidget);
+      expect(
+        find.text(
+          'Dettaglio bonus e malus non disponibile per questa giornata',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('espone un solo nodo azionabile con tutti i dati leggibili', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_slotApp(_slotWithAllStates()));
+
+      final semantics = tester.getSemantics(
+        find.bySemanticsLabel('Pagella di Titolare Storico'),
+      );
+      final data = semantics.getSemanticsData();
+
+      expect(data.flagsCollection.isButton, isTrue);
+      expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
+      expect(data.value, contains('Voto 7,5'));
+      expect(data.value, contains('Bonus totale più 1,5'));
+      expect(data.value, contains('2ª categoria'));
+      expect(data.value, contains('Subentrato per Titolare Storico'));
+      expect(data.value, contains('Voto politico'));
+      expect(data.value, contains("Voto assegnato d'ufficio dall'admin"));
+      expect(data.hint, 'Apri il dettaglio del voto');
+      expect(find.semantics.byAction(ui.SemanticsAction.tap), findsOneWidget);
+    });
+
+    testWidgets('con breakdown mostra il delta e apre le righe evento', (
+      tester,
+    ) async {
+      final slot = _slotWithBreakdown();
+
+      await tester.pumpWidget(_slotApp(slot));
+
+      expect(find.byType(VotoDeltaChip), findsOneWidget);
+      expect(find.text('▲ +1,5'), findsOneWidget);
+
+      await tester.tap(find.byType(PagellaSlotCard));
+      await _finishSheetAnimation(tester);
+
+      expect(find.text('Vittoria inattesa'), findsOneWidget);
+      expect(find.text('Eventi'), findsOneWidget);
+    });
+
+    testWidgets('è attivabile da tastiera', (tester) async {
+      const slot = ScoreDetail(playerId: 'p1', votoFinale: 7.5);
+
+      await _expectKeyboardOpensSheet(tester, _slotApp(slot));
+    });
+
+    testWidgets('con breakdown non va in overflow a 320 px', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(_slotApp(_slotWithBreakdown()));
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('resta leggibile a 320 px con scala testo 2 e nome lungo', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _slotScaledApp(
+          _slotWithBreakdown(),
+          player: _longNamePlayer,
+          textScaler: TextScaler.linear(2),
+        ),
+      );
+
+      expect(find.text('7.5').hitTestable(), findsOneWidget);
+      expect(find.text('▲ +1,5').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('historical bench row forwards player tap', (tester) async {
+    PlayerModel? tapped;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PagellaRosterRow(
+            player: _player,
+            ruolo: RuoloPagella.panchina,
+            voto: 6,
+            onPlayerTap: (player) => tapped = player,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('pagella-roster-player-p1')));
+    expect(tapped, same(_player));
+  });
+}
+
+final _player = PlayerModel(
+  id: 'p1',
+  nome: 'Giocatore Uno',
+  categoria: 2,
+  rank: 1,
+  prezzo: 10,
+  punteggioMedio: 6,
+  sesso: 'M',
+  dataNascita: DateTime(2000),
+  avatarUrl: '',
+);
+
+final _titolare = PlayerModel(
+  id: 'p0',
+  nome: 'Titolare Storico',
+  categoria: 2,
+  rank: 2,
+  prezzo: 10,
+  punteggioMedio: 6,
+  sesso: 'M',
+  dataNascita: DateTime(2000),
+  avatarUrl: '',
+);
+
+final _longNamePlayer = PlayerModel(
+  id: 'p1',
+  nome: 'Alessandro Giocatore Dal Nome Lungo',
+  categoria: 2,
+  rank: 1,
+  prezzo: 10,
+  punteggioMedio: 6,
+  sesso: 'M',
+  dataNascita: DateTime(2000),
+  avatarUrl: '',
+);
+
+ScoreDetail _slotWithBreakdown() => ScoreDetail(
+  playerId: 'p1',
+  votoFinale: 7.5,
+  breakdown: VotoBreakdown(
+    base: 6,
+    eventi: const [
+      VotoEvento(
+        codice: 'vittoria_inattesa',
+        label: 'Vittoria inattesa',
+        valore: 1.5,
+      ),
+    ],
+    preArrotondamento: 7.5,
+    delta: 1.5,
+  ),
+);
+
+ScoreDetail _slotWithAllStates() => ScoreDetail(
+  playerId: 'p1',
+  titolareId: 'p0',
+  votoFinale: 7.5,
+  sostituito: true,
+  votoPolitico: true,
+  overrideVoto: true,
+  breakdown: VotoBreakdown(
+    base: 6,
+    eventi: const [],
+    preArrotondamento: 7.5,
+    delta: 1.5,
+  ),
+);
+
+Widget _compactApp(ScoreDetail slot) => MaterialApp(
+  home: Scaffold(
+    body: PagellaCompactCard(slot: slot, player: _player),
+  ),
+);
+
+Widget _compactScaledApp(
+  ScoreDetail slot, {
+  required PlayerModel player,
+  required TextScaler textScaler,
+}) => MaterialApp(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+    child: child!,
+  ),
+  home: Scaffold(
+    body: SizedBox(
+      height: 152,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [PagellaCompactCard(slot: slot, player: player)],
+      ),
+    ),
+  ),
+);
+
+Widget _slotApp(ScoreDetail slot) => MaterialApp(
+  home: Scaffold(
+    body: PagellaSlotCard(
+      slot: slot,
+      players: {'p0': _titolare, 'p1': _player},
+    ),
+  ),
+);
+
+Widget _slotScaledApp(
+  ScoreDetail slot, {
+  required PlayerModel player,
+  required TextScaler textScaler,
+}) => MaterialApp(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+    child: child!,
+  ),
+  home: Scaffold(
+    body: ListView(
+      children: [
+        PagellaSlotCard(slot: slot, players: {player.id: player}),
+      ],
+    ),
+  ),
+);
+
+Future<void> _tapNearLeadingEdge(WidgetTester tester, Finder card) async {
+  final rect = tester.getRect(card);
+  await tester.tapAt(Offset(rect.left + 4, rect.center.dy));
+}
+
+Future<void> _expectKeyboardOpensSheet(WidgetTester tester, Widget app) async {
+  await tester.pumpWidget(app);
+  await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+
+  expect(tester.binding.focusManager.primaryFocus, isNotNull);
+
+  await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+  await _finishSheetAnimation(tester);
+
+  expect(find.text('Dettaglio voto'), findsOneWidget);
+}
+
+Future<void> _finishSheetAnimation(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 500));
+}

@@ -1,29 +1,105 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../services/leaderboard_service.dart';
 import 'leaderboard_event.dart';
 import 'leaderboard_state.dart';
 
+/// Classifica con chip (piano v3 B12): stessa pagina, stato parametrico
+/// nel bloc. Le chip mostrano solo le giornate CALCOLATE; ogni tab è
+/// cache-ata (nessuna chiamata duplicata quando si torna su una chip).
 class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
-  final LeaderboardService _leaderboardService;
+  final LeaderboardService _service;
+  String _currentUserId = '';
 
-  LeaderboardBloc(this._leaderboardService) : super(LeaderboardLoading()) {
-    on<LoadLeaderboard>(_onLoadLeaderboard);
+  LeaderboardBloc(this._service) : super(LeaderboardLoading()) {
+    on<LoadLeaderboard>(_onLoad);
+    on<SelectClassifica>(_onSelect);
+    on<RefreshClassifica>(_onRefresh);
   }
 
-  Future<void> _onLoadLeaderboard(LoadLeaderboard event, Emitter<LeaderboardState> emit) async {
+  Future<void> _onLoad(
+      LoadLeaderboard event, Emitter<LeaderboardState> emit) async {
+    _currentUserId = event.currentUserId;
     emit(LeaderboardLoading());
     try {
-      // Abbandoniamo lo stream (emit.forEach) a favore di un singolo fetch mirato
-      final result = await _leaderboardService.getLeaderboard(event.currentUserId);
-      
-      emit(LeaderboardLoaded(
-        topUsers: result.topUsers,
-        isCurrentUserInTop: result.isCurrentUserInTop,
-        currentUserOutsideTop: result.currentUserOutsideTop,
-        currentUserRank: result.currentUserRank,
-      ));
+      final giornate = await _service.getGiornateCalcolate();
+      // Nessuna giornata calcolata ⇒ Classifica CHIUSA (niente mock,
+      // niente generale vuota con utenti a 0 punti).
+      if (giornate.isEmpty) {
+        emit(LeaderboardChiusa());
+        return;
+      }
+      final ready = LeaderboardReady(
+        giornate: giornate,
+        selectedTab: 'generale',
+        cache: const {},
+        loadingTabs: const {},
+        errori: const {},
+        currentUserId: _currentUserId,
+      );
+      emit(ready);
+      await _caricaTab(ready, 'generale', emit);
     } catch (e) {
       emit(LeaderboardError(e.toString()));
+    }
+  }
+
+  Future<void> _onSelect(
+      SelectClassifica event, Emitter<LeaderboardState> emit) async {
+    final s = state;
+    if (s is! LeaderboardReady) return;
+    final selezionato = s.copyWith(selectedTab: event.tabId);
+    emit(selezionato);
+    // Cache hit o caricamento già in corso: nessuna chiamata duplicata.
+    if (selezionato.cache.containsKey(event.tabId) ||
+        selezionato.loadingTabs.contains(event.tabId)) {
+      return;
+    }
+    await _caricaTab(selezionato, event.tabId, emit);
+  }
+
+  Future<void> _onRefresh(
+      RefreshClassifica event, Emitter<LeaderboardState> emit) async {
+    final s = state;
+    if (s is! LeaderboardReady) return;
+    final tab = s.selectedTab;
+    final cache = Map<String, ClassificaTab>.from(s.cache)..remove(tab);
+    final ripulito = s.copyWith(cache: cache);
+    emit(ripulito);
+    await _caricaTab(ripulito, tab, emit);
+  }
+
+  Future<void> _caricaTab(LeaderboardReady base, String tabId,
+      Emitter<LeaderboardState> emit) async {
+    emit(base.copyWith(loadingTabs: {...base.loadingTabs, tabId}));
+    try {
+      final classificaId = tabId == 'generale' ? 'generale' : tabId;
+      final result =
+          await _service.getClassifica(classificaId, _currentUserId);
+
+      // In stato Ready c'è almeno una giornata calcolata: la generale è
+      // sempre pubblicata. Nessun fallback su dati mock.
+      if (result == null) {
+        throw Exception('Classifica non ancora disponibile.');
+      }
+      final tab = ClassificaTab(classifica: result);
+
+      final corrente = state;
+      final aggiornato =
+          corrente is LeaderboardReady ? corrente : base;
+      emit(aggiornato.copyWith(
+        cache: {...aggiornato.cache, tabId: tab},
+        loadingTabs: {...aggiornato.loadingTabs}..remove(tabId),
+        errori: {...aggiornato.errori}..remove(tabId),
+      ));
+    } catch (e) {
+      final corrente = state;
+      final aggiornato =
+          corrente is LeaderboardReady ? corrente : base;
+      emit(aggiornato.copyWith(
+        loadingTabs: {...aggiornato.loadingTabs}..remove(tabId),
+        errori: {...aggiornato.errori, tabId: e.toString()},
+      ));
     }
   }
 }

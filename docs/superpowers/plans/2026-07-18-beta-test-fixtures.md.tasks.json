@@ -4,13 +4,13 @@
     {
       "id": 1,
       "subject": "Build and validate fixture data",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Produce deterministic valid rosters, lineups, account documents, scores, results and scenario documents from beta player input.\n\n**Files:**\n- Create `tool/beta_fixtures/fixture_model.js`\n- Create `tool/beta_fixtures/fixture_model.test.js`\n\n**Acceptance Criteria:**\n- Complete rosters contain 25 distinct players with category counts 3/7/10/5 and price <=350.\n- Lineups contain 11 starters (5 cat1/2 + 6 cat3/4) and five disjoint bench players.\n- Scores map all starter slots and include one substitution.\n- All five scenario timestamps are mechanically distinct.\n\n**Verify:** `node --test tool/beta_fixtures/fixture_model.test.js`\n\n```json:metadata\n{\"files\":[\"tool/beta_fixtures/fixture_model.js\",\"tool/beta_fixtures/fixture_model.test.js\"],\"verifyCommand\":\"node --test tool/beta_fixtures/fixture_model.test.js\",\"acceptanceCriteria\":[\"valid 25-player roster\",\"valid 16-player lineup\",\"authoritative score slots\",\"five deterministic scenarios\"],\"modelTier\":\"standard\"}\n```"
     },
     {
       "id": 2,
       "subject": "Add reversible Firebase REST access",
-      "status": "pending",
+      "status": "in_progress",
       "blockedBy": [1],
       "description": "**Goal:** Provide a secret-safe Firebase REST adapter with typed Firestore conversion, Auth operations and backup/restore primitives.\n\n**Files:**\n- Create `tool/beta_fixtures/firebase_rest.js`\n- Create `tool/beta_fixtures/firebase_rest.test.js`\n- Modify `.gitignore`\n\n**Acceptance Criteria:**\n- Reject non-beta project IDs.\n- Never print or persist OAuth tokens.\n- Round-trip supported Firestore value types.\n- Create/reuse Auth users with stable UIDs.\n- Back up existing and missing documents; ignore `.state`.\n\n**Verify:** `node --test tool/beta_fixtures/firebase_rest.test.js`\n\n```json:metadata\n{\"files\":[\"tool/beta_fixtures/firebase_rest.js\",\"tool/beta_fixtures/firebase_rest.test.js\",\".gitignore\"],\"verifyCommand\":\"node --test tool/beta_fixtures/firebase_rest.test.js\",\"acceptanceCriteria\":[\"beta-only guard\",\"secret-safe OAuth\",\"Firestore conversion\",\"reversible backup\"],\"modelTier\":\"standard\"}\n```"
     },
@@ -36,5 +36,5 @@
       "description": "**Goal:** Execute the reviewed utility against fanta-youpong-beta, prove all fixtures and initial open scenario, and launch the beta APK on device 014c10de.\n\n**Files:**\n- Runtime only `tool/beta_fixtures/.state/backup.json`\n\n**Acceptance Criteria:**\n- Seed reports eight accounts and valid invariant counts.\n- All eight password sign-ins succeed.\n- Open scenario reads back market open, target open/future and history calculated.\n- Android beta package is resumed.\n- No production/deploy/push/merge operation occurs.\n\n**Verify:** `node tool/beta_fixtures/cli.js seed && node tool/beta_fixtures/cli.js scenario open && node tool/beta_fixtures/cli.js status`, then `flutter run --no-resident -d 014c10de --flavor beta --dart-define=FYP_ENV=beta`\n\n```json:metadata\n{\"files\":[\"tool/beta_fixtures/.state/backup.json\"],\"verifyCommand\":\"node tool/beta_fixtures/cli.js seed && node tool/beta_fixtures/cli.js scenario open && node tool/beta_fixtures/cli.js status\",\"acceptanceCriteria\":[\"eight successful sign-ins\",\"open scenario readback\",\"beta Android PID\",\"no production mutation\"],\"modelTier\":\"standard\"}\n```"
     }
   ],
-  "lastUpdated": "2026-07-18T18:20:00+02:00"
+  "lastUpdated": "2026-07-18T18:45:54+02:00"
 }

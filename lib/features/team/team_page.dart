@@ -3,22 +3,33 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/models/user_model.dart';
-import '../../core/services/auth_service.dart';
+
 import '../../core/constants/fyp_rules.dart';
+import '../../core/layout/responsive.dart';
 import '../../core/models/player_model.dart';
 import '../../core/models/schieramento_window.dart';
+import '../../core/models/user_model.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/error_messages.dart';
+import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/confirm_dialog.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/error_state.dart';
 import '../../core/widgets/finestra_builder.dart';
+import '../../core/widgets/player_tile.dart';
+import '../../core/widgets/section_header.dart';
+import '../../core/widgets/skeletons.dart';
 import 'bloc/lineup_bloc.dart';
 import 'bloc/lineup_event.dart';
 import 'bloc/lineup_state.dart';
 import 'models/lineup_draft.dart';
 import 'services/lineup_service.dart';
 import 'widgets/add_cta.dart';
+import 'widgets/deadline_banner.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
-import 'widgets/player_row.dart';
 import 'widgets/swap_sheet.dart';
 
 /// Modalità della pagina Squadra:
@@ -34,7 +45,11 @@ class TeamPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uid = AuthServiceScope.of(context).currentUser?.uid;
-    if (uid == null) return const Center(child: Text('Errore di autenticazione'));
+    if (uid == null) {
+      return const ErrorState(
+        message: 'Sessione scaduta. Esci e accedi di nuovo.',
+      );
+    }
 
     return BlocProvider(
       create: (context) => LineupBloc(LineupService())..add(LoadLineup(uid)),
@@ -61,10 +76,18 @@ class _TeamPageViewState extends State<_TeamPageView>
   /// arrivato.
   _TeamViewMode? _mode;
 
+  /// Snapshot del draft all'ingresso in modifica: l'uscita con la X chiede
+  /// conferma SOLO se il draft è cambiato (niente dialog inutili).
+  LineupDraft? _draftIngressoModifica;
+
   /// Enfasi temporanea sulle chip incomplete dopo un tentativo di
   /// salvataggio con formazione invalida (modello "quieto finché non salvi").
   bool _evidenziaMancanze = false;
   Timer? _evidenziaTimer;
+
+  /// Hint di validazione persistente vicino al bottone Salva, acceso dal
+  /// primo tentativo fallito e spento quando la formazione torna valida.
+  bool _mostraHintValidazione = false;
 
   @override
   void initState() {
@@ -86,67 +109,62 @@ class _TeamPageViewState extends State<_TeamPageView>
         return BlocConsumer<LineupBloc, LineupState>(
           listener: (context, state) {
             if (state is LineupActive && state.errorMessage != null) {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(
-                    content: Text(state.errorMessage!),
-                    backgroundColor: AppColors.rubberRed));
-              // Errore di composizione ⇒ accendi l'enfasi sulle chip.
-              if (!state.draft.isLineupValid) _accendiEvidenza();
+              showAppSnack(
+                context,
+                friendlyError(state.errorMessage!),
+                kind: SnackKind.error,
+              );
+              // Errore di composizione ⇒ enfasi sulle chip + hint contestuale.
+              if (!state.draft.isLineupValid) {
+                _accendiEvidenza();
+                setState(() => _mostraHintValidazione = true);
+              }
             } else if (state is LineupActive &&
                 state.saveStatus == LineupSaveStatus.success) {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(const SnackBar(
-                    content: Text('Formazione salvata con successo!'),
-                    backgroundColor: Colors.green));
+              showAppSnack(
+                context,
+                'Formazione salvata.',
+                kind: SnackKind.success,
+              );
               // Redirect obbligato al riepilogo: SOLO sul successo del
               // salvataggio (l'errore resta in modifica per il retry).
-              setState(() => _mode = _TeamViewMode.riepilogo);
+              setState(() {
+                _mode = _TeamViewMode.riepilogo;
+                _mostraHintValidazione = false;
+                _draftIngressoModifica = null;
+              });
             }
           },
           builder: (context, state) {
             final mode = _decidiModalita(state, finestra);
             return Scaffold(
-              backgroundColor: const Color(0xFFF8FAFC),
               appBar: AppBar(
-                backgroundColor: Colors.white,
-                elevation: 0,
                 leading: mode == _TeamViewMode.modifica
                     ? IconButton(
-                        icon: const Icon(Icons.close_rounded,
-                            color: Colors.black87),
-                        tooltip: 'Torna al riepilogo (scarta le modifiche)',
+                        icon: const Icon(Icons.close_rounded),
+                        tooltip: 'Torna al riepilogo',
                         onPressed: () => _tornaAlRiepilogo(context),
                       )
                     : null,
-                title: Text(
-                    switch (mode) {
-                      _TeamViewMode.composizione => 'Componi la Squadra',
-                      _TeamViewMode.modifica => 'Modifica Formazione',
-                      _TeamViewMode.riepilogo => 'La Mia Squadra',
-                    },
-                    style: const TextStyle(
-                        color: AppColors.electricBlue,
-                        fontWeight: FontWeight.w900)),
+                title: Text(switch (mode) {
+                  _TeamViewMode.composizione => 'Componi la squadra',
+                  _TeamViewMode.modifica => 'Modifica formazione',
+                  _TeamViewMode.riepilogo => 'La mia squadra',
+                }),
                 bottom: mode == _TeamViewMode.modifica
                     ? TabBar(
                         controller: _tabController,
-                        indicatorColor: AppColors.electricBlue,
-                        labelColor: AppColors.electricBlue,
-                        unselectedLabelColor: Colors.grey.shade500,
-                        indicatorWeight: 3,
-                        labelStyle: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 12.5),
                         tabs: const [
-                          Tab(text: 'TITOLARI'),
-                          Tab(text: 'PANCHINA'),
-                          Tab(text: 'DISPONIBILI'),
+                          Tab(text: 'Titolari'),
+                          Tab(text: 'Panchina'),
+                          Tab(text: 'Riserve'),
                         ],
                       )
                     : null,
               ),
-              body: _buildBody(context, state, finestra, mode),
+              body: ContentWidth(
+                child: _buildBody(context, state, finestra, mode),
+              ),
             );
           },
         );
@@ -158,7 +176,9 @@ class _TeamPageViewState extends State<_TeamPageView>
   /// a finestra aperta la modalità è decisa al primo caricamento e cambia
   /// solo per azioni esplicite (Modifica / salvataggio riuscito / selettore).
   _TeamViewMode _decidiModalita(
-      LineupState state, FinestraSchieramento finestra) {
+    LineupState state,
+    FinestraSchieramento finestra,
+  ) {
     if (state is! LineupActive) return _mode ?? _TeamViewMode.riepilogo;
     if (!finestra.aperta) return _TeamViewMode.riepilogo;
     _mode ??= (state.draft.isTitolariCompleti && state.draft.isPanchinaCompleta)
@@ -175,43 +195,59 @@ class _TeamPageViewState extends State<_TeamPageView>
     });
   }
 
-  /// Uscita dalla modifica: scarta esplicitamente il draft non salvato
-  /// ricaricando dal server e torna al riepilogo.
-  void _tornaAlRiepilogo(BuildContext context) {
-    context.read<LineupBloc>().add(LoadLineup(widget.uid));
-    setState(() => _mode = _TeamViewMode.riepilogo);
+  void _entraInModifica(LineupDraft draftCorrente) {
+    setState(() {
+      _mode = _TeamViewMode.modifica;
+      _draftIngressoModifica = draftCorrente;
+    });
   }
 
-  Widget _buildBody(BuildContext context, LineupState state,
-      FinestraSchieramento finestra, _TeamViewMode mode) {
-    // Spinner full-body SOLO per il caricamento iniziale: durante il
-    // salvataggio la squadra resta visibile (spinner inline nel bottone).
+  /// Uscita dalla modifica: se il draft è cambiato chiede conferma, poi
+  /// scarta esplicitamente ricaricando dal server e torna al riepilogo.
+  Future<void> _tornaAlRiepilogo(BuildContext context) async {
+    final bloc = context.read<LineupBloc>();
+    final s = bloc.state;
+    final modificato =
+        s is LineupActive &&
+        _draftIngressoModifica != null &&
+        s.draft != _draftIngressoModifica;
+
+    if (modificato) {
+      final scarta = await showConfirmDialog(
+        context,
+        title: 'Scartare le modifiche?',
+        message:
+            'Le modifiche alla formazione non sono state salvate e andranno perse.',
+        confirmLabel: 'Scarta',
+        cancelLabel: 'Continua a modificare',
+        destructive: true,
+      );
+      if (!scarta || !mounted) return;
+    }
+
+    bloc.add(LoadLineup(widget.uid));
+    setState(() {
+      _mode = _TeamViewMode.riepilogo;
+      _mostraHintValidazione = false;
+      _draftIngressoModifica = null;
+    });
+  }
+
+  Widget _buildBody(
+    BuildContext context,
+    LineupState state,
+    FinestraSchieramento finestra,
+    _TeamViewMode mode,
+  ) {
+    // Skeleton SOLO per il caricamento iniziale: durante il salvataggio la
+    // squadra resta visibile (spinner inline nel bottone).
     if (state is LineupLoading) {
-      return const Center(
-          child: CircularProgressIndicator(color: AppColors.electricBlue));
+      return const SkeletonList(count: 8);
     }
     if (state is LineupError) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline_rounded,
-                  size: 60, color: AppColors.rubberRed),
-              const SizedBox(height: 16),
-              Text('Errore nel caricamento.\n${state.message}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade600)),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () =>
-                    context.read<LineupBloc>().add(LoadLineup(widget.uid)),
-                child: const Text('Riprova'),
-              ),
-            ],
-          ),
-        ),
+      return ErrorState(
+        message: friendlyError(state.message),
+        onRetry: () => context.read<LineupBloc>().add(LoadLineup(widget.uid)),
       );
     }
     if (state is LineupActive) {
@@ -226,14 +262,16 @@ class _TeamPageViewState extends State<_TeamPageView>
       }
       return switch (mode) {
         _TeamViewMode.riepilogo => LineupSummaryView(
-            draft: draft,
-            finestra: finestra,
-            onModifica: finestra.aperta
-                ? () => setState(() => _mode = _TeamViewMode.modifica)
-                : null,
-          ),
-        _TeamViewMode.composizione => _buildGuidedFlow(context, state),
-        _TeamViewMode.modifica => _buildTabsFlow(context, state),
+          draft: draft,
+          finestra: finestra,
+          onModifica: finestra.aperta ? () => _entraInModifica(draft) : null,
+        ),
+        _TeamViewMode.composizione => _buildGuidedFlow(
+          context,
+          state,
+          finestra,
+        ),
+        _TeamViewMode.modifica => _buildTabsFlow(context, state, finestra),
       };
     }
     return const SizedBox.shrink();
@@ -244,38 +282,53 @@ class _TeamPageViewState extends State<_TeamPageView>
   // selettore full-screen.
   // ---------------------------------------------------------------------
 
-  Widget _buildGuidedFlow(BuildContext context, LineupActive state) {
+  Widget _buildGuidedFlow(
+    BuildContext context,
+    LineupActive state,
+    FinestraSchieramento finestra,
+  ) {
     final draft = state.draft;
     return Column(
       children: [
+        DeadlineBanner(finestra: finestra),
         _buildProgressChips(draft),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
             children: [
-              _buildSectionHeader('Titolari',
-                  '${draft.titolari.length}/${FypRules.totalTitolari}'),
+              SectionHeader(
+                title: 'Titolari',
+                count: '${draft.titolari.length}/${FypRules.totalTitolari}',
+                complete: draft.isTitolariCompleti,
+              ),
               for (final player in draft.titolari)
-                PlayerRow(
+                PlayerTile(
                   player: player,
-                  actions: [
-                    _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                        'Rimuovi',
-                        () => context
-                            .read<LineupBloc>()
-                            .add(MovePlayerToRiserve(player))),
+                  showAverage: true,
+                  trailing: [
+                    _actionButton(
+                      Icons.close_rounded,
+                      AppColors.error,
+                      'Rimuovi dai titolari',
+                      () => context.read<LineupBloc>().add(
+                        MovePlayerToRiserve(player),
+                      ),
+                    ),
                   ],
                 ),
               if (!draft.isTitolariCompleti)
                 AddCta(
                   label: 'Aggiungi titolari',
                   sublabel:
-                      '${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª',
+                      '${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª categoria',
                   onTap: () => _openSelector(context, SelectorMode.titolari),
                 ),
-              const SizedBox(height: 8),
-              _buildSectionHeader('Panchina',
-                  '${draft.panchina.length}/${FypRules.maxPanchina}'),
+              const SizedBox(height: AppSpacing.sm),
+              SectionHeader(
+                title: 'Panchina',
+                count: '${draft.panchina.length}/${FypRules.maxPanchina}',
+                complete: draft.isPanchinaCompleta,
+              ),
               if (draft.panchina.isNotEmpty)
                 ReorderableListView.builder(
                   shrinkWrap: true,
@@ -286,20 +339,29 @@ class _TeamPageViewState extends State<_TeamPageView>
                       .add(ReorderPanchina(oldIndex, newIndex)),
                   itemBuilder: (context, index) {
                     final player = draft.panchina[index];
-                    return PlayerRow(
+                    return PlayerTile(
                       key: ValueKey(player.id),
                       player: player,
                       orderIndex: index + 1,
-                      actions: [
-                        _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                            'Rimuovi',
-                            () => context
-                                .read<LineupBloc>()
-                                .add(MovePlayerToRiserve(player))),
+                      trailing: [
+                        _actionButton(
+                          Icons.close_rounded,
+                          AppColors.error,
+                          'Rimuovi dalla panchina',
+                          () => context.read<LineupBloc>().add(
+                            MovePlayerToRiserve(player),
+                          ),
+                        ),
                         ReorderableDragStartListener(
-                            index: index,
-                            child: const Icon(Icons.drag_handle_rounded,
-                                color: Colors.black26)),
+                          index: index,
+                          child: const Padding(
+                            padding: EdgeInsets.all(AppSpacing.sm),
+                            child: Icon(
+                              Icons.drag_handle_rounded,
+                              color: AppColors.textDisabled,
+                            ),
+                          ),
+                        ),
                       ],
                     );
                   },
@@ -308,55 +370,30 @@ class _TeamPageViewState extends State<_TeamPageView>
                 AddCta(
                   label: 'Aggiungi panchinari',
                   sublabel:
-                      'Fino a ${FypRules.maxPanchina} sostituti in ordine di subentro',
+                      'Scegli i ${FypRules.maxPanchina} sostituti in ordine di subentro',
                   onTap: () => _openSelector(context, SelectorMode.panchina),
                 ),
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
             ],
           ),
         ),
-        _buildSaveButton(context, state),
+        _buildSaveArea(context, state),
       ],
-    );
-  }
-
-  Widget _buildSectionHeader(String title, String count) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 8),
-      child: Row(
-        children: [
-          Text(title,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  color: Colors.black87)),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-                color: AppColors.electricBlue.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10)),
-            child: Text(count,
-                style: const TextStyle(
-                    color: AppColors.electricBlue,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12)),
-          ),
-        ],
-      ),
     );
   }
 
   Future<void> _openSelector(BuildContext context, SelectorMode mode) async {
     final bloc = context.read<LineupBloc>();
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      // Il route ha un context nuovo: senza value il bloc non è raggiungibile.
-      builder: (_) => BlocProvider.value(
-        value: bloc,
-        child: LineupSelectorPage(uid: widget.uid, initialMode: mode),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        // Il route ha un context nuovo: senza value il bloc non è raggiungibile.
+        builder: (_) => BlocProvider.value(
+          value: bloc,
+          child: LineupSelectorPage(uid: widget.uid, initialMode: mode),
+        ),
       ),
-    ));
+    );
     // Composizione conclusa dal selettore: si passa alla modifica a tab per
     // la revisione (il salvataggio dal dialog porta invece al riepilogo via
     // listener del success).
@@ -366,7 +403,7 @@ class _TeamPageViewState extends State<_TeamPageView>
         s is LineupActive &&
         s.draft.isTitolariCompleti &&
         s.draft.isPanchinaCompleta) {
-      setState(() => _mode = _TeamViewMode.modifica);
+      _entraInModifica(s.draft);
     }
   }
 
@@ -375,10 +412,15 @@ class _TeamPageViewState extends State<_TeamPageView>
   // guidato quando il reparto di destinazione è pieno.
   // ---------------------------------------------------------------------
 
-  Widget _buildTabsFlow(BuildContext context, LineupActive state) {
+  Widget _buildTabsFlow(
+    BuildContext context,
+    LineupActive state,
+    FinestraSchieramento finestra,
+  ) {
     final draft = state.draft;
     return Column(
       children: [
+        DeadlineBanner(finestra: finestra),
         _buildProgressChips(draft),
         Expanded(
           child: TabBarView(
@@ -390,7 +432,7 @@ class _TeamPageViewState extends State<_TeamPageView>
             ],
           ),
         ),
-        _buildSaveButton(context, state),
+        _buildSaveArea(context, state),
       ],
     );
   }
@@ -408,7 +450,11 @@ class _TeamPageViewState extends State<_TeamPageView>
       bloc.add(MovePlayerToTitolari(player));
     } else {
       showSwapSheet(
-          context: context, bloc: bloc, entrante: player, versoTitolari: true);
+        context: context,
+        bloc: bloc,
+        entrante: player,
+        versoTitolari: true,
+      );
     }
   }
 
@@ -419,50 +465,75 @@ class _TeamPageViewState extends State<_TeamPageView>
     if (s is! LineupActive) return;
     if (s.draft.isPanchinaCompleta) {
       showSwapSheet(
-          context: context, bloc: bloc, entrante: player, versoTitolari: false);
+        context: context,
+        bloc: bloc,
+        entrante: player,
+        versoTitolari: false,
+      );
     } else {
       bloc.add(MovePlayerToPanchina(player));
     }
   }
 
-  /// Chip di progresso "quiete": neutre/blu finché si compone, verdi a
-  /// reparto completo, rosse SOLO per qualche secondo dopo un tentativo di
+  /// Chip di progresso "quiete": neutre finché si compone, verdi a reparto
+  /// completo, rosse SOLO per qualche secondo dopo un tentativo di
   /// salvataggio invalido (guidare senza sensazione di errore continuo).
   Widget _buildProgressChips(LineupDraft draft) {
     Widget chip(String label, int fatto, int totale) {
       final completo = fatto == totale;
       final evidenzia = _evidenziaMancanze && !completo;
-      final Color base = evidenzia
-          ? AppColors.rubberRed
-          : (completo ? Colors.green.shade600 : AppColors.electricBlue);
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: base.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(20),
-          border:
-              Border.all(color: base.withValues(alpha: evidenzia ? 0.8 : 0.35)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (completo) ...[
-              Icon(Icons.check_circle_rounded, size: 14, color: base),
-              const SizedBox(width: 4),
-            ],
-            Text('$label $fatto/$totale',
+      final (Color fg, Color bg) = evidenzia
+          ? (AppColors.error, AppColors.errorSoft)
+          : completo
+          ? (AppColors.success, AppColors.successSoft)
+          : (AppColors.textSecondary, AppColors.surfaceDim);
+      return Semantics(
+        label:
+            '$label: $fatto su $totale'
+            '${completo ? ', completo' : ''}',
+        excludeSemantics: true,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 250),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(
+              color: fg.withValues(alpha: evidenzia ? 0.8 : 0.3),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (completo) ...[
+                Icon(Icons.check_circle_rounded, size: 15, color: fg),
+                const SizedBox(width: AppSpacing.xs),
+              ],
+              Text(
+                '$label $fatto/$totale',
                 style: TextStyle(
-                    color: base,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5)),
-          ],
+                  color: fg,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.md,
+        AppSpacing.lg,
+        AppSpacing.xs,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
@@ -476,24 +547,33 @@ class _TeamPageViewState extends State<_TeamPageView>
 
   Widget _buildTitolariList(BuildContext context, LineupDraft draft) {
     if (draft.titolari.isEmpty) {
-      return _emptyHint(
-          'Nessun titolare.\nPromuovi i tuoi 11 dai "Disponibili".');
+      return const EmptyState(
+        icon: Icons.groups_outlined,
+        title: 'Nessun titolare',
+        message: 'Promuovi i tuoi 11 dalla tab "Riserve".',
+      );
     }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       itemCount: draft.titolari.length,
       itemBuilder: (context, index) {
         final player = draft.titolari[index];
-        return PlayerRow(
+        return PlayerTile(
           player: player,
-          actions: [
-            _actionButton(Icons.event_seat_rounded, AppColors.electricBlue,
-                'In panchina', () => _spostaInPanchina(context, player)),
-            _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                'Tra i disponibili',
-                () => context
-                    .read<LineupBloc>()
-                    .add(MovePlayerToRiserve(player))),
+          showAverage: true,
+          trailing: [
+            _actionButton(
+              Icons.event_seat_rounded,
+              AppColors.brandBlue,
+              'Sposta in panchina',
+              () => _spostaInPanchina(context, player),
+            ),
+            _actionButton(
+              Icons.close_rounded,
+              AppColors.error,
+              'Sposta tra le riserve',
+              () => context.read<LineupBloc>().add(MovePlayerToRiserve(player)),
+            ),
           ],
         );
       },
@@ -502,32 +582,50 @@ class _TeamPageViewState extends State<_TeamPageView>
 
   Widget _buildPanchinaList(BuildContext context, LineupDraft draft) {
     if (draft.panchina.isEmpty) {
-      return _emptyHint(
-          'Panchina vuota.\nAggiungi fino a ${FypRules.maxPanchina} sostituti dai "Disponibili".');
+      return EmptyState(
+        icon: Icons.event_seat_outlined,
+        title: 'Panchina vuota',
+        message:
+            'Aggiungi i ${FypRules.maxPanchina} sostituti dalla tab "Riserve".',
+      );
     }
     return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
       itemCount: draft.panchina.length,
       onReorderItem: (oldIndex, newIndex) =>
           context.read<LineupBloc>().add(ReorderPanchina(oldIndex, newIndex)),
       itemBuilder: (context, index) {
         final player = draft.panchina[index];
-        return PlayerRow(
+        return PlayerTile(
           key: ValueKey(player.id),
           player: player,
           orderIndex: index + 1,
-          actions: [
-            _actionButton(Icons.arrow_upward_rounded, Colors.green, 'Titolare',
-                () => _promuoviATitolare(context, player)),
-            _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                'Tra i disponibili',
-                () => context
-                    .read<LineupBloc>()
-                    .add(MovePlayerToRiserve(player))),
+          trailing: [
+            _actionButton(
+              Icons.arrow_upward_rounded,
+              AppColors.success,
+              'Promuovi titolare',
+              () => _promuoviATitolare(context, player),
+            ),
+            _actionButton(
+              Icons.close_rounded,
+              AppColors.error,
+              'Sposta tra le riserve',
+              () => context.read<LineupBloc>().add(MovePlayerToRiserve(player)),
+            ),
             ReorderableDragStartListener(
-                index: index,
-                child: const Icon(Icons.drag_handle_rounded,
-                    color: Colors.black26)),
+              index: index,
+              child: const Padding(
+                padding: EdgeInsets.all(AppSpacing.sm),
+                child: Icon(
+                  Icons.drag_handle_rounded,
+                  color: AppColors.textDisabled,
+                ),
+              ),
+            ),
           ],
         );
       },
@@ -537,71 +635,114 @@ class _TeamPageViewState extends State<_TeamPageView>
   Widget _buildRiserveList(BuildContext context, LineupDraft draft) {
     final riserve = draft.riserve;
     if (riserve.isEmpty) {
-      return _emptyHint('Tutti i giocatori della rosa sono schierati.');
+      return const EmptyState(
+        icon: Icons.done_all_rounded,
+        title: 'Tutti schierati',
+        message: 'Tutti i giocatori della rosa sono titolari o in panchina.',
+      );
     }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       itemCount: riserve.length,
       itemBuilder: (context, index) {
         final player = riserve[index];
-        return PlayerRow(
+        return PlayerTile(
           player: player,
-          actions: [
-            _actionButton(Icons.arrow_upward_rounded, Colors.green, 'Titolare',
-                () => _promuoviATitolare(context, player)),
-            _actionButton(Icons.event_seat_rounded, AppColors.electricBlue,
-                'In panchina', () => _spostaInPanchina(context, player)),
+          showAverage: true,
+          trailing: [
+            _actionButton(
+              Icons.arrow_upward_rounded,
+              AppColors.success,
+              'Promuovi titolare',
+              () => _promuoviATitolare(context, player),
+            ),
+            _actionButton(
+              Icons.event_seat_rounded,
+              AppColors.brandBlue,
+              'Sposta in panchina',
+              () => _spostaInPanchina(context, player),
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _buildSaveButton(BuildContext context, LineupActive state) {
+  /// Testo dell'hint di validazione: dice ESATTAMENTE cosa manca.
+  String _hintMancanze(LineupDraft draft) {
+    final mancanze = <String>[
+      if (draft.slotLiberiCat12 > 0)
+        '${draft.slotLiberiCat12} titolari di 1ª/2ª',
+      if (draft.slotLiberiCat34 > 0)
+        '${draft.slotLiberiCat34} titolari di 3ª/4ª',
+      if (!draft.isPanchinaCompleta)
+        '${FypRules.maxPanchina - draft.panchina.length} panchinari',
+    ];
+    if (mancanze.isEmpty) return '';
+    return 'Mancano: ${mancanze.join(', ')}.';
+  }
+
+  Widget _buildSaveArea(BuildContext context, LineupActive state) {
     final isSaving = state.saveStatus == LineupSaveStatus.saving;
+    final draft = state.draft;
+    final mostraHint = _mostraHintValidazione && !draft.isLineupValid;
     return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: ElevatedButton(
-        // Sempre attivo (tranne durante il salvataggio): un tap con
-        // formazione invalida passa dal ramo di validazione del bloc, che
-        // spiega cosa manca (snackbar + enfasi sulle chip).
-        onPressed: isSaving
-            ? null
-            : () => context.read<LineupBloc>().add(SaveLineup(widget.uid)),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.electricBlue,
-          // Durante il salvataggio resta blu: rende visibile lo spinner
-          // bianco inline.
-          disabledBackgroundColor: AppColors.electricBlue,
-          minimumSize: const Size(double.infinity, 56),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-        child: isSaving
-            ? const SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2))
-            : const Text('SALVA FORMAZIONE',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16)),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (mostraHint) ...[
+            Text(
+              _hintMancanze(draft),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.error,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          FilledButton(
+            // Sempre attivo (tranne durante il salvataggio): un tap con
+            // formazione invalida passa dal ramo di validazione del bloc, che
+            // spiega cosa manca (snackbar + enfasi chip + hint).
+            onPressed: isSaving
+                ? null
+                : () => context.read<LineupBloc>().add(SaveLineup(widget.uid)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(double.infinity, 52),
+              // Durante il salvataggio resta blu: rende visibile lo spinner
+              // bianco inline.
+              disabledBackgroundColor: AppColors.brandBlue,
+            ),
+            child: isSaving
+                ? const SizedBox(
+                    height: 20,
+                    width: 20,
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
+                  )
+                : const Text('Salva formazione'),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _emptyHint(String text) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(text,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 15)),
-        ),
-      );
-
-  Widget _actionButton(IconData icon, Color color, String tooltip, VoidCallback onTap) {
-    return IconButton(icon: Icon(icon, color: color), tooltip: tooltip, onPressed: onTap);
+  Widget _actionButton(
+    IconData icon,
+    Color color,
+    String tooltip,
+    VoidCallback onTap,
+  ) {
+    return IconButton(
+      icon: Icon(icon, color: color),
+      tooltip: tooltip,
+      onPressed: onTap,
+    );
   }
 }
 
@@ -639,7 +780,8 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
       stream: _userStream,
       builder: (context, snap) {
         final user = snap.data;
-        final rosaPronta = user != null &&
+        final rosaPronta =
+            user != null &&
             user.rosterCompletato &&
             user.roster.length >= FypRules.totalRosterSize;
         if (rosaPronta && !_reloadInviato) {
@@ -652,44 +794,22 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
           });
         }
         if (rosaPronta) {
-          return const Center(
-              child:
-                  CircularProgressIndicator(color: AppColors.electricBlue));
+          return const Center(child: CircularProgressIndicator());
         }
         final acquistati = user?.roster.length ?? 0;
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                    acquistati == 0
-                        ? Icons.warning_amber_rounded
-                        : Icons.storefront_rounded,
-                    size: 60,
-                    color: Colors.orangeAccent),
-                const SizedBox(height: 16),
-                Text(
-                    acquistati == 0
-                        ? 'Roster vuoto.\nVai al Mercato per acquistare i giocatori.'
-                        : 'Mercato in corso: $acquistati/${FypRules.totalRosterSize} giocatori.\n'
-                            'Completa la rosa per schierare la formazione.',
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 16)),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => context.go('/market'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.electricBlue,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text('VAI AL MERCATO',
-                      style: TextStyle(fontWeight: FontWeight.w900)),
-                ),
-              ],
-            ),
+        return EmptyState(
+          icon: acquistati == 0
+              ? Icons.storefront_outlined
+              : Icons.hourglass_top_rounded,
+          title: acquistati == 0
+              ? 'La tua rosa è vuota'
+              : 'Mercato in corso: $acquistati/${FypRules.totalRosterSize}',
+          message: acquistati == 0
+              ? 'Vai al Mercato per acquistare i tuoi 25 giocatori.'
+              : 'Completa la rosa per poter schierare la formazione.',
+          action: FilledButton(
+            onPressed: () => context.go('/market'),
+            child: const Text('Vai al Mercato'),
           ),
         );
       },

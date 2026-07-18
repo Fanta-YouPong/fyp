@@ -18,7 +18,9 @@ class LineupService {
   }
 
   // Carica l'ultima formazione salvata (solo gli id), o null se non esiste.
-  Future<({List<String> titolari, List<String> panchina})?> getSavedLineup(String uid) async {
+  Future<({List<String> titolari, List<String> panchina})?> getSavedLineup(
+    String uid,
+  ) async {
     final doc = await _firestore
         .collection('users')
         .doc(uid)
@@ -36,7 +38,8 @@ class LineupService {
   /// Stream della formazione salvata (null se non esiste ancora): alimenta
   /// il banner in home e si aggiorna da solo dopo il salvataggio via callable.
   Stream<({List<String> titolari, List<String> panchina})?> savedLineupStream(
-      String uid) {
+    String uid,
+  ) {
     return _firestore
         .collection('users')
         .doc(uid)
@@ -44,20 +47,24 @@ class LineupService {
         .doc('current')
         .snapshots()
         .map((doc) {
-      if (!doc.exists) return null;
-      final data = doc.data()!;
-      return (
-        titolari: List<String>.from(data['titolari'] ?? const []),
-        panchina: List<String>.from(data['panchina'] ?? const []),
-      );
-    });
+          if (!doc.exists) return null;
+          final data = doc.data()!;
+          return (
+            titolari: List<String>.from(data['titolari'] ?? const []),
+            panchina: List<String>.from(data['panchina'] ?? const []),
+          );
+        });
   }
 
   // Salvataggio SERVER-AUTHORITATIVE: la callable valida la composizione
   // (11=5+6, panchina 5, tutti in rosa) e scrive lei lineups/current (le
   // rules vietano la scrittura diretta dal client). [uid] resta in firma per
   // compatibilità: il server usa l'utente autenticato.
-  Future<void> saveLineup(String uid, List<String> titolariIds, List<String> panchinaIds) async {
+  Future<void> saveLineup(
+    String uid,
+    List<String> titolariIds,
+    List<String> panchinaIds,
+  ) async {
     try {
       await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
           .httpsCallable(
@@ -67,14 +74,18 @@ class LineupService {
             options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
           )
           .call<Map<String, dynamic>>({
-        'titolariIds': titolariIds,
-        'panchinaIds': panchinaIds,
-      });
+            'titolariIds': titolariIds,
+            'panchinaIds': panchinaIds,
+          });
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'deadline-exceeded' || e.code == 'unavailable') {
-        throw Exception('Server non raggiungibile. Controlla la connessione e riprova.');
+        throw Exception(
+          'Server non raggiungibile. Controlla la connessione e riprova.',
+        );
       }
-      throw Exception(e.message ?? 'Salvataggio della formazione non riuscito. Riprova.');
+      throw Exception(
+        e.message ?? 'Salvataggio della formazione non riuscito. Riprova.',
+      );
     }
   }
 }

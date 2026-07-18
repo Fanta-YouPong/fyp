@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/player_tile.dart';
 import '../bloc/lineup_bloc.dart';
 import '../bloc/lineup_event.dart';
 import '../bloc/lineup_state.dart';
-import 'player_row.dart';
 
 /// Bottom-sheet di scambio quando il reparto di destinazione è pieno:
 /// tap su chi esce = scambio immediato con [entrante].
@@ -26,8 +28,9 @@ Future<void> showSwapSheet({
   final String titolo;
   if (versoTitolari) {
     final gruppo12 = entrante.categoria <= 2;
-    uscenti =
-        draft.titolari.where((p) => (p.categoria <= 2) == gruppo12).toList();
+    uscenti = draft.titolari
+        .where((p) => (p.categoria <= 2) == gruppo12)
+        .toList();
     titolo = 'Titolari al completo: chi esce?';
   } else {
     uscenti = List.of(draft.panchina);
@@ -36,45 +39,50 @@ Future<void> showSwapSheet({
 
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.white,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (sheetContext) {
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(titolo,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
-                      color: Colors.black87)),
-              const SizedBox(height: 4),
-              Text('Entra: ${entrante.nome} (${entrante.categoria}ª)',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
-              const SizedBox(height: 12),
+              Text(titolo, style: Theme.of(sheetContext).textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Entra: ${entrante.nome} (${entrante.categoria}ª categoria)',
+                style: Theme.of(sheetContext).textTheme.bodySmall,
+              ),
+              const SizedBox(height: AppSpacing.md),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
                   children: [
                     for (final uscente in uscenti)
-                      PlayerRow(
+                      PlayerTile(
                         player: uscente,
-                        actions: [
+                        trailing: [
                           IconButton(
-                            icon: const Icon(Icons.swap_horiz_rounded,
-                                color: AppColors.electricBlue, size: 28),
-                            tooltip: 'Scambia',
+                            icon: const Icon(
+                              Icons.swap_horiz_rounded,
+                              color: AppColors.brandBlue,
+                              size: 26,
+                            ),
+                            tooltip: 'Scambia con ${uscente.nome}',
                             onPressed: () {
                               // FIFO: prima l'uscita, poi l'ingresso — la
                               // guardia del bloc trova lo slot già libero.
                               bloc.add(MovePlayerToRiserve(uscente));
-                              bloc.add(versoTitolari
-                                  ? MovePlayerToTitolari(entrante)
-                                  : MovePlayerToPanchina(entrante));
+                              bloc.add(
+                                versoTitolari
+                                    ? MovePlayerToTitolari(entrante)
+                                    : MovePlayerToPanchina(entrante),
+                              );
                               Navigator.pop(sheetContext);
                             },
                           ),

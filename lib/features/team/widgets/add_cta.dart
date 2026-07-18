@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
 
-/// CTA invitante del flusso guidato: card full-width con il + che apre
-/// il selettore dei giocatori.
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+
+/// CTA del flusso guidato: card full-width con il + che apre il selettore
+/// dei giocatori.
 class AddCta extends StatelessWidget {
   final String label;
   final String sublabel;
@@ -18,20 +20,21 @@ class AddCta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: Material(
-        color: AppColors.electricBlue.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.brandBlueSoft,
+        borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.md),
           child: Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(AppRadius.md),
               border: Border.all(
-                  color: AppColors.electricBlue.withValues(alpha: 0.35),
-                  width: 1.5),
+                color: AppColors.brandBlue.withValues(alpha: 0.35),
+                width: 1.5,
+              ),
             ),
             child: Row(
               children: [
@@ -39,28 +42,39 @@ class AddCta extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: const BoxDecoration(
-                      color: AppColors.electricBlue, shape: BoxShape.circle),
-                  child: const Icon(Icons.add_rounded,
-                      color: Colors.white, size: 26),
+                    color: AppColors.brandBlue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 26,
+                  ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: AppSpacing.lg),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label,
-                          style: const TextStyle(
-                              color: AppColors.electricBlue,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15)),
-                      Text(sublabel,
-                          style: TextStyle(
-                              color: Colors.grey.shade600, fontSize: 12)),
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: AppColors.brandDark,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        sublabel,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded,
-                    color: AppColors.electricBlue),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.brandBlue,
+                ),
               ],
             ),
           ),

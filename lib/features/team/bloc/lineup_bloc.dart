@@ -20,7 +20,10 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
     on<SaveLineup>(_onSaveLineup);
   }
 
-  Future<void> _onLoadLineup(LoadLineup event, Emitter<LineupState> emit) async {
+  Future<void> _onLoadLineup(
+    LoadLineup event,
+    Emitter<LineupState> emit,
+  ) async {
     emit(const LineupLoading());
     try {
       final roster = await _lineupService.getRosterPlayers(event.uid);
@@ -32,41 +35,64 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
       List<PlayerModel> panchina = const [];
       if (saved != null) {
         final byId = {for (final p in roster) p.id: p};
-        titolari = saved.titolari.map((id) => byId[id]).whereType<PlayerModel>().toList();
-        panchina = saved.panchina.map((id) => byId[id]).whereType<PlayerModel>().toList();
+        titolari = saved.titolari
+            .map((id) => byId[id])
+            .whereType<PlayerModel>()
+            .toList();
+        panchina = saved.panchina
+            .map((id) => byId[id])
+            .whereType<PlayerModel>()
+            .toList();
       }
 
-      emit(LineupActive(
-        draft: LineupDraft(roster: roster, titolari: titolari, panchina: panchina),
-      ));
+      emit(
+        LineupActive(
+          draft: LineupDraft(
+            roster: roster,
+            titolari: titolari,
+            panchina: panchina,
+          ),
+        ),
+      );
     } catch (e) {
       emit(LineupError(e.toString()));
     }
   }
 
-  void _onMoveToTitolari(MovePlayerToTitolari event, Emitter<LineupState> emit) {
+  void _onMoveToTitolari(
+    MovePlayerToTitolari event,
+    Emitter<LineupState> emit,
+  ) {
     final s = state;
     if (s is! LineupActive) return;
     if (s.draft.titolari.contains(event.player)) return;
     if (s.draft.titolari.length >= FypRules.totalTitolari) {
-      emit(LineupActive(
-        draft: s.draft,
-        errorMessage: 'Hai già ${FypRules.totalTitolari} titolari. Liberane uno prima.',
-      ));
+      emit(
+        LineupActive(
+          draft: s.draft,
+          errorMessage:
+              'Hai già ${FypRules.totalTitolari} titolari. Liberane uno prima.',
+        ),
+      );
       return;
     }
     emit(LineupActive(draft: _moveTo(s.draft, event.player, _Bucket.titolari)));
   }
 
-  void _onMoveToPanchina(MovePlayerToPanchina event, Emitter<LineupState> emit) {
+  void _onMoveToPanchina(
+    MovePlayerToPanchina event,
+    Emitter<LineupState> emit,
+  ) {
     final s = state;
     if (s is! LineupActive) return;
     if (s.draft.panchina.contains(event.player)) return;
     if (s.draft.panchina.length >= FypRules.maxPanchina) {
-      emit(LineupActive(
-        draft: s.draft,
-        errorMessage: 'Panchina piena (max ${FypRules.maxPanchina}).',
-      ));
+      emit(
+        LineupActive(
+          draft: s.draft,
+          errorMessage: 'Panchina piena (max ${FypRules.maxPanchina}).',
+        ),
+      );
       return;
     }
     emit(LineupActive(draft: _moveTo(s.draft, event.player, _Bucket.panchina)));
@@ -83,29 +109,34 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
     if (s is! LineupActive) return;
 
     final newPanchina = List<PlayerModel>.from(s.draft.panchina);
-    
+
     // Rimuoviamo l'elemento dalla vecchia posizione
     final player = newPanchina.removeAt(event.oldIndex);
-    
+
     // Lo inseriamo nella nuova posizione (event.newIndex è già corretto grazie a onReorderItem)
     newPanchina.insert(event.newIndex, player);
 
     emit(LineupActive(draft: s.draft.copyWith(panchina: newPanchina)));
   }
 
-  Future<void> _onSaveLineup(SaveLineup event, Emitter<LineupState> emit) async {
+  Future<void> _onSaveLineup(
+    SaveLineup event,
+    Emitter<LineupState> emit,
+  ) async {
     final s = state;
     if (s is! LineupActive) return;
     final draft = s.draft;
 
     if (!draft.isLineupValid) {
-      emit(LineupActive(
-        draft: draft,
-        errorMessage:
-            'Formazione non valida: ${FypRules.totalTitolari} titolari '
-            '(${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª) '
-            'e ${FypRules.maxPanchina} in panchina.',
-      ));
+      emit(
+        LineupActive(
+          draft: draft,
+          errorMessage:
+              'Formazione non valida: ${FypRules.totalTitolari} titolari '
+              '(${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª) '
+              'e ${FypRules.maxPanchina} in panchina.',
+        ),
+      );
       return;
     }
 
@@ -121,16 +152,22 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
       // Dopo l'await si riemette il draft CORRENTE: gli handler di
       // spostamento girano su pipeline separate e possono averlo già
       // modificato durante la chiamata.
-      emit(LineupActive(
-          draft: _draftCorrenteO(draft), saveStatus: LineupSaveStatus.success));
+      emit(
+        LineupActive(
+          draft: _draftCorrenteO(draft),
+          saveStatus: LineupSaveStatus.success,
+        ),
+      );
     } catch (e) {
       // Errore di salvataggio: NON LineupError (butterebbe via il draft),
       // stessa snackbar rossa degli errori di composizione. Il service
       // rilancia Exception con messaggi già user-friendly.
-      emit(LineupActive(
-        draft: _draftCorrenteO(draft),
-        errorMessage: e.toString().replaceFirst('Exception: ', ''),
-      ));
+      emit(
+        LineupActive(
+          draft: _draftCorrenteO(draft),
+          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+        ),
+      );
     }
   }
 

@@ -1,26 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/constants/fyp_rules.dart';
+import '../../../core/layout/responsive.dart';
 import '../../../core/models/player_model.dart';
+import '../../../core/models/schieramento_window.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/counters_header.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/finestra_builder.dart';
+import '../../../core/widgets/player_tile.dart';
 import '../bloc/lineup_bloc.dart';
 import '../bloc/lineup_event.dart';
 import '../bloc/lineup_state.dart';
 import '../models/lineup_draft.dart';
-import 'player_row.dart';
+import 'lineup_lock_badge.dart';
 
 enum SelectorMode { titolari, panchina }
 
-/// Selettore full-screen "tap-aggiungi" (stile pagina Acquista del Mercato):
-/// contatori live in alto, riga con + che aggiunge subito e resta aperto,
-/// righe disabilitate a slot di categoria pieni. Va pushato con
+/// Selettore full-screen "tap-aggiungi": contatori live in alto, riga a
+/// toggle che aggiunge/rimuove subito e resta al suo posto (tollerante ai
+/// misclick), righe disabilitate CON MOTIVO a slot pieni. Va pushato con
 /// BlocProvider.value del LineupBloc della pagina (il route ha context nuovo).
 class LineupSelectorPage extends StatefulWidget {
   final String uid;
   final SelectorMode initialMode;
 
-  const LineupSelectorPage(
-      {super.key, required this.uid, required this.initialMode});
+  const LineupSelectorPage({
+    super.key,
+    required this.uid,
+    required this.initialMode,
+  });
 
   @override
   State<LineupSelectorPage> createState() => _LineupSelectorPageState();
@@ -33,6 +44,41 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
 
   @override
   Widget build(BuildContext context) {
+    // La finestra può chiudersi MENTRE il selettore è aperto (route pushata):
+    // in quel caso si blocca qui, senza lasciar credere che si possa salvare.
+    return FinestraBuilder(
+      builder: (context, finestra) {
+        if (!finestra.aperta) return _buildFinestraChiusa(context, finestra);
+        return _buildSelector(context);
+      },
+    );
+  }
+
+  Widget _buildFinestraChiusa(
+    BuildContext context,
+    FinestraSchieramento finestra,
+  ) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Formazione bloccata')),
+      body: ContentWidth(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            children: [
+              LineupLockBadge(finestra: finestra),
+              const SizedBox(height: AppSpacing.lg),
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Torna al riepilogo'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSelector(BuildContext context) {
     return BlocConsumer<LineupBloc, LineupState>(
       // Dialog di avanzamento sulla TRANSIZIONE a reparto completo
       // (una sola volta, non a ogni rebuild).
@@ -49,33 +95,25 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         if (state is! LineupActive) return const SizedBox.shrink();
         final draft = state.draft;
         return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
           appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            iconTheme: const IconThemeData(color: Colors.black87),
             title: Text(
-                _isTitolari ? 'Scegli i titolari' : 'Componi la panchina',
-                style: const TextStyle(
-                    color: AppColors.electricBlue,
-                    fontWeight: FontWeight.w900)),
+              _isTitolari ? 'Scegli i titolari' : 'Componi la panchina',
+            ),
             actions: [
               TextButton.icon(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.check_rounded),
-                label: const Text('Fine',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                style: TextButton.styleFrom(
-                    foregroundColor: AppColors.electricBlue),
+                label: const Text('Fine'),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: AppSpacing.sm),
             ],
           ),
           body: Column(
             children: [
               _buildCountersHeader(draft),
-              Expanded(child: _buildRiserveList(context, draft)),
+              Expanded(
+                child: ContentWidth(child: _buildCandidatiList(context, draft)),
+              ),
             ],
           ),
         );
@@ -83,55 +121,28 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     );
   }
 
-  /// Header contatori stile Mercato: oro quando il reparto è completo.
   Widget _buildCountersHeader(LineupDraft draft) {
     final items = _isTitolari
-        ? [
+        ? <CounterItem>[
             (
-              '1ª/2ª categoria',
-              '${draft.titolariCat12} / ${FypRules.titolariCat12}',
-              draft.slotLiberiCat12 == 0
+              label: '1ª/2ª categoria',
+              value: '${draft.titolariCat12} / ${FypRules.titolariCat12}',
+              complete: draft.slotLiberiCat12 == 0,
             ),
             (
-              '3ª/4ª categoria',
-              '${draft.titolariCat34} / ${FypRules.titolariCat34}',
-              draft.slotLiberiCat34 == 0
+              label: '3ª/4ª categoria',
+              value: '${draft.titolariCat34} / ${FypRules.titolariCat34}',
+              complete: draft.slotLiberiCat34 == 0,
             ),
           ]
-        : [
+        : <CounterItem>[
             (
-              'Panchina',
-              '${draft.panchina.length} / ${FypRules.maxPanchina}',
-              draft.isPanchinaCompleta
+              label: 'Panchina',
+              value: '${draft.panchina.length} / ${FypRules.maxPanchina}',
+              complete: draft.isPanchinaCompleta,
             ),
           ];
-    return Container(
-      color: AppColors.electricBlue,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          for (final (label, value, complete) in items)
-            Column(
-              children: [
-                Text(label,
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(height: 4),
-                Text(value,
-                    style: TextStyle(
-                        color: complete
-                            ? AppColors.metallicGold
-                            : Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold)),
-              ],
-            ),
-        ],
-      ),
-    );
+    return CountersHeader(items: items);
   }
 
   /// Candidati del reparto corrente: TUTTA la rosa meno l'altro reparto,
@@ -151,20 +162,17 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       });
   }
 
-  Widget _buildRiserveList(BuildContext context, LineupDraft draft) {
+  Widget _buildCandidatiList(BuildContext context, LineupDraft draft) {
     final candidati = _candidati(draft);
     if (candidati.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text('Nessun giocatore disponibile.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 15)),
-        ),
+      return const EmptyState(
+        icon: Icons.person_search_outlined,
+        title: 'Nessun giocatore disponibile',
+        message: 'Tutti i giocatori della rosa sono già schierati.',
       );
     }
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         for (var cat = 1; cat <= 4; cat++)
           ..._buildCategorySection(context, draft, cat, candidati),
@@ -172,68 +180,95 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     );
   }
 
-  List<Widget> _buildCategorySection(BuildContext context, LineupDraft draft,
-      int cat, List<PlayerModel> candidati) {
+  List<Widget> _buildCategorySection(
+    BuildContext context,
+    LineupDraft draft,
+    int cat,
+    List<PlayerModel> candidati,
+  ) {
     final players = candidati.where((p) => p.categoria == cat).toList();
     if (players.isEmpty) return const [];
     return [
       Padding(
-        padding: const EdgeInsets.only(bottom: 8, top: 4),
-        child: Text('$catª categoria',
-            style: TextStyle(
-                color: Colors.grey.shade700,
-                fontWeight: FontWeight.w900,
-                fontSize: 13)),
+        padding: const EdgeInsets.only(
+          bottom: AppSpacing.sm,
+          top: AppSpacing.xs,
+        ),
+        child: Text(
+          '$catª categoria',
+          style: Theme.of(context).textTheme.labelMedium,
+        ),
       ),
       for (final player in players) _buildToggleRow(context, draft, player),
     ];
   }
 
-  /// Riga a toggle, tollerante ai misclick: il giocatore selezionato resta
-  /// al suo posto evidenziato in verde; un secondo tap lo deseleziona.
-  /// A slot pieni si disabilitano SOLO i non selezionati.
+  /// Riga a toggle: il giocatore selezionato resta al suo posto evidenziato;
+  /// un secondo tap lo deseleziona. A slot pieni si disabilitano SOLO i non
+  /// selezionati, con il motivo scritto nella riga.
   Widget _buildToggleRow(
-      BuildContext context, LineupDraft draft, PlayerModel player) {
+    BuildContext context,
+    LineupDraft draft,
+    PlayerModel player,
+  ) {
     final bucket = _isTitolari ? draft.titolari : draft.panchina;
     final selezionato = bucket.any((p) => p.id == player.id);
     final bool aggiungibile = _isTitolari
         ? (player.categoria <= 2
-            ? draft.slotLiberiCat12 > 0
-            : draft.slotLiberiCat34 > 0)
+              ? draft.slotLiberiCat12 > 0
+              : draft.slotLiberiCat34 > 0)
         : !draft.isPanchinaCompleta;
     final abilitato = selezionato || aggiungibile;
+
+    final String? motivoBlocco = abilitato
+        ? null
+        : (_isTitolari
+              ? (player.categoria <= 2
+                    ? 'Slot 1ª/2ª al completo'
+                    : 'Slot 3ª/4ª al completo')
+              : 'Panchina al completo');
 
     void toggle() {
       final bloc = context.read<LineupBloc>();
       if (selezionato) {
         bloc.add(MovePlayerToRiserve(player));
       } else {
-        bloc.add(_isTitolari
-            ? MovePlayerToTitolari(player)
-            : MovePlayerToPanchina(player));
+        bloc.add(
+          _isTitolari
+              ? MovePlayerToTitolari(player)
+              : MovePlayerToPanchina(player),
+        );
       }
     }
 
-    return Opacity(
-      opacity: abilitato ? 1.0 : 0.4,
-      child: PlayerRow(
-        player: player,
-        selected: selezionato,
-        onTap: abilitato ? toggle : null,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: selezionato
-                ? const Icon(Icons.check_circle_rounded,
-                    color: Colors.green, size: 26)
-                : (aggiungibile
-                    ? const Icon(Icons.add_circle_outline_rounded,
-                        color: AppColors.electricBlue, size: 26)
-                    : const Icon(Icons.block_rounded,
-                        color: AppColors.rubberRed, size: 24)),
-          ),
-        ],
-      ),
+    return PlayerTile(
+      player: player,
+      selected: selezionato,
+      disabledReason: motivoBlocco,
+      showAverage: true,
+      onTap: abilitato ? toggle : null,
+      trailing: [
+        Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.sm),
+          child: selezionato
+              ? const Icon(
+                  Icons.check_circle_rounded,
+                  color: AppColors.success,
+                  size: 26,
+                )
+              : (aggiungibile
+                    ? const Icon(
+                        Icons.add_circle_outline_rounded,
+                        color: AppColors.brandBlue,
+                        size: 26,
+                      )
+                    : const Icon(
+                        Icons.block_rounded,
+                        color: AppColors.textDisabled,
+                        size: 24,
+                      )),
+        ),
+      ],
     );
   }
 
@@ -241,9 +276,10 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Titolari al completo!'),
+        title: const Text('Titolari al completo'),
         content: const Text(
-            'Hai schierato tutti gli 11 titolari. Vuoi comporre subito la panchina (5 sostituti)?'),
+          'Hai schierato tutti gli 11 titolari. Vuoi comporre subito la panchina (5 sostituti)?',
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -252,16 +288,12 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
             },
             child: const Text('Più tardi'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.electricBlue),
+          FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);
               setState(() => _mode = SelectorMode.panchina);
             },
-            child: const Text('Componi la panchina',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Componi la panchina'),
           ),
         ],
       ),
@@ -273,9 +305,10 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Formazione completa!'),
+        title: const Text('Formazione completa'),
         content: const Text(
-            'Titolari e panchina sono al completo. Vuoi salvare subito la formazione?'),
+          'Titolari e panchina sono al completo. Vuoi salvare subito la formazione?',
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -284,17 +317,13 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
             },
             child: const Text('Rivedi prima'),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.electricBlue),
+          FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);
               Navigator.pop(context);
               bloc.add(SaveLineup(widget.uid));
             },
-            child: const Text('Salva formazione',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text('Salva formazione'),
           ),
         ],
       ),

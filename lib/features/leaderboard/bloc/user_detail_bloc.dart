@@ -12,7 +12,10 @@ class UserDetailBloc extends Bloc<UserDetailEvent, UserDetailState> {
     on<LoadUserDetail>(_onLoadUserDetail);
   }
 
-  Future<void> _onLoadUserDetail(LoadUserDetail event, Emitter<UserDetailState> emit) async {
+  Future<void> _onLoadUserDetail(
+    LoadUserDetail event,
+    Emitter<UserDetailState> emit,
+  ) async {
     emit(UserDetailLoading());
     try {
       // 1. Recupero la rosa intera sfruttando la query ottimizzata (inBy) del Service

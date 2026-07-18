@@ -39,24 +39,24 @@ class LeaderboardService {
     // 2. Controllo presenza utente loggato nella Top 50
     final currentUserIndex = topUsers.indexWhere((u) => u.id == currentUserId);
     if (currentUserIndex != -1) {
-      return LeaderboardResult(
-        topUsers: topUsers,
-        isCurrentUserInTop: true,
-      );
+      return LeaderboardResult(topUsers: topUsers, isCurrentUserInTop: true);
     }
 
     // 3. Utente fuori dalla Top 50 - Fetch Mirato del singolo documento
-    final userDoc = await _firestore.collection('users').doc(currentUserId).get();
+    final userDoc = await _firestore
+        .collection('users')
+        .doc(currentUserId)
+        .get();
     if (!userDoc.exists) {
-       // In caso di anomalia torniamo solo la classifica standard
-       return LeaderboardResult(topUsers: topUsers, isCurrentUserInTop: false);
+      // In caso di anomalia torniamo solo la classifica standard
+      return LeaderboardResult(topUsers: topUsers, isCurrentUserInTop: false);
     }
 
     final currentUser = UserModel.fromFirestorePublic(userDoc);
-    
+
     // Se l'utente non è 'user' (es. è un admin), non mostriamo la sua riga a fondo classifica
     if (currentUser.role != 'user') {
-       return LeaderboardResult(topUsers: topUsers, isCurrentUserInTop: false);
+      return LeaderboardResult(topUsers: topUsers, isCurrentUserInTop: false);
     }
 
     // 4. Calcolo Posizione Assoluta

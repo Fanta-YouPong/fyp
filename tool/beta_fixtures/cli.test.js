@@ -69,8 +69,8 @@ function fakeAdapter({players = syntheticPlayers()} = {}) {
   };
 }
 
-function memoryStateStore() {
-  let value = null;
+function memoryStateStore(initialValue = null) {
+  let value = initialValue;
   return {
     async load() { return value; },
     async save(next) { value = structuredClone(next); },
@@ -207,4 +207,129 @@ test('each newly created Auth user is recorded even when a later Auth upsert fai
     {email: 'test1@test.it', uid: 'fixture-1'},
   ]);
   assert.equal(fake.events.some((event) => event === 'backup' || event.startsWith('write:')), false);
+});
+
+test('poisoned manifest paths are rejected before any adapter call or mutation', async () => {
+  const fake = fakeAdapter();
+  const recordedAccounts = Array.from({length: 8}, (_, index) => ({
+    email: `test${index + 1}@test.it`,
+    uid: `fixture-${index + 1}`,
+  }));
+  const stateStore = memoryStateStore({
+    version: 1,
+    projectId: PROJECT_ID,
+    backup: {version: 1, projectId: PROJECT_ID, documents: []},
+    manifest: {
+      accounts: recordedAccounts,
+      createdAuthUsers: recordedAccounts,
+      fixturePaths: ['users/personal-user'],
+    },
+  });
+
+  await assert.rejects(
+    seedFixtures({adapter: fake.adapter, stateStore}),
+    /unowned fixture manifest path/i,
+  );
+  assert.deepEqual(fake.events, []);
+  assert.equal(fake.documents.size, 0);
+  assert.equal(fake.auth.size, 0);
+});
+
+test('created Auth records cannot widen the fixture path allowlist', async () => {
+  const fake = fakeAdapter();
+  const accounts = Array.from({length: 8}, (_, index) => ({
+    email: `test${index + 1}@test.it`,
+    uid: `fixture-${index + 1}`,
+  }));
+  const stateStore = memoryStateStore({
+    version: 1,
+    projectId: PROJECT_ID,
+    backup: null,
+    manifest: {
+      accounts,
+      createdAuthUsers: [{email: 'test1@test.it', uid: 'personal-user'}],
+      fixturePaths: ['users/personal-user'],
+    },
+  });
+
+  await assert.rejects(
+    seedFixtures({adapter: fake.adapter, stateStore}),
+    /created Auth users/i,
+  );
+  assert.deepEqual(fake.events, []);
+  assert.equal(fake.auth.size, 0);
+});
+
+test('unknown created Auth emails and invalid UIDs are rejected before adapter calls', async (t) => {
+  for (const [name, createdAuthUsers] of [
+    ['unknown email', [{email: 'personal@test.it', uid: 'fixture-1'}]],
+    ['invalid UID', [{email: 'test1@test.it', uid: 'fixture/1'}]],
+  ]) {
+    await t.test(name, async () => {
+      const fake = fakeAdapter();
+      const stateStore = memoryStateStore({
+        version: 1,
+        projectId: PROJECT_ID,
+        backup: null,
+        manifest: {createdAuthUsers, fixturePaths: []},
+      });
+      await assert.rejects(seedFixtures({adapter: fake.adapter, stateStore}), /created Auth users/i);
+      assert.deepEqual(fake.events, []);
+    });
+  }
+});
+
+test('duplicate and unrecorded-UID fixture paths are rejected before adapter calls', async (t) => {
+  const accounts = Array.from({length: 8}, (_, index) => ({
+    email: `test${index + 1}@test.it`,
+    uid: `fixture-${index + 1}`,
+  }));
+  for (const [name, fixturePaths, message] of [
+    ['duplicate', ['users/fixture-1', 'users/fixture-1'], /fixture manifest paths/i],
+    ['unrecorded UID', ['classifiche/generale/entries/personal-user'], /unowned fixture manifest path/i],
+  ]) {
+    await t.test(name, async () => {
+      const fake = fakeAdapter();
+      const stateStore = memoryStateStore({
+        version: 1,
+        projectId: PROJECT_ID,
+        backup: null,
+        manifest: {accounts, createdAuthUsers: [], fixturePaths},
+      });
+      await assert.rejects(seedFixtures({adapter: fake.adapter, stateStore}), message);
+      assert.deepEqual(fake.events, []);
+    });
+  }
+});
+
+test('fixture paths require a complete eight-account manifest before adapter calls', async () => {
+  const fake = fakeAdapter();
+  const stateStore = memoryStateStore({
+    version: 1,
+    projectId: PROJECT_ID,
+    backup: null,
+    manifest: {
+      createdAuthUsers: [{email: 'test1@test.it', uid: 'fixture-1'}],
+      fixturePaths: ['users/fixture-1'],
+    },
+  });
+
+  await assert.rejects(
+    seedFixtures({adapter: fake.adapter, stateStore}),
+    /complete fixture accounts/i,
+  );
+  assert.deepEqual(fake.events, []);
+  assert.equal(fake.auth.size, 0);
+});
+
+test('cross-project loaded state is rejected before the player query', async () => {
+  const fake = fakeAdapter();
+  const stateStore = memoryStateStore({
+    version: 1,
+    projectId: 'fanta-youpong',
+    backup: null,
+    manifest: {createdAuthUsers: [], fixturePaths: []},
+  });
+  await assert.rejects(seedFixtures({adapter: fake.adapter, stateStore}), /cross-project/i);
+  assert.deepEqual(fake.events, []);
 });

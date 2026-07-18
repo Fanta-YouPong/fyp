@@ -108,6 +108,127 @@ function accountCandidatePaths(uid) {
   ];
 }
 
+function isPlainObject(value) {
+  return Boolean(
+    value
+    && typeof value === 'object'
+    && !Array.isArray(value)
+    && Object.getPrototypeOf(value) === Object.prototype,
+  );
+}
+
+function isValidPathSegment(value) {
+  return typeof value === 'string'
+    && value.length > 0
+    && value !== '.'
+    && value !== '..'
+    && !value.includes('/');
+}
+
+function validateAccountRecords(records, {complete = false, label}) {
+  if (!Array.isArray(records) || (complete && records.length !== accountEmails.length)) {
+    throw new Error(`Invalid fixture state ${label}`);
+  }
+  const emails = new Set();
+  const uids = new Set();
+  for (const record of records) {
+    if (
+      !isPlainObject(record)
+      || !accountEmails.includes(record.email)
+      || !isValidPathSegment(record.uid)
+      || emails.has(record.email)
+      || uids.has(record.uid)
+    ) {
+      throw new Error(`Invalid fixture state ${label}`);
+    }
+    emails.add(record.email);
+    uids.add(record.uid);
+  }
+  if (complete && accountEmails.some((email) => !emails.has(email))) {
+    throw new Error(`Invalid fixture state ${label}`);
+  }
+  return records.map(({uid}) => uid);
+}
+
+function isOwnedFixturePath(documentPath, fixtureUids) {
+  if (typeof documentPath !== 'string') return false;
+  if (/^fantagiornate\/beta-test-history\/results\/[^/]+$/.test(documentPath)) {
+    return isValidPathSegment(documentPath.split('/').at(-1));
+  }
+  return fixtureUids.some((uid) => accountCandidatePaths(uid).includes(documentPath));
+}
+
+function validateLoadedState(state) {
+  if (state === null) return;
+  if (
+    !isPlainObject(state)
+    || state.version !== 1
+    || state.projectId !== PROJECT_ID
+    || !isPlainObject(state.manifest)
+  ) {
+    throw new Error('Invalid or cross-project fixture state');
+  }
+
+  const createdUids = validateAccountRecords(
+    state.manifest.createdAuthUsers,
+    {label: 'created Auth users'},
+  );
+  const recordedAccounts = state.manifest.accounts ?? [];
+  const recordedUids = validateAccountRecords(recordedAccounts, {
+    complete: recordedAccounts.length > 0,
+    label: 'accounts',
+  });
+  const fixturePaths = state.manifest.fixturePaths;
+  if (!Array.isArray(fixturePaths) || new Set(fixturePaths).size !== fixturePaths.length) {
+    throw new Error('Invalid fixture manifest paths');
+  }
+  const hasCompleteAccounts = recordedAccounts.length === accountEmails.length;
+  if ((fixturePaths.length > 0 || state.backup !== null) && !hasCompleteAccounts) {
+    throw new Error('Fixture paths require complete fixture accounts');
+  }
+  if (hasCompleteAccounts) {
+    const accountUidByEmail = new Map(
+      recordedAccounts.map(({email, uid}) => [email, uid]),
+    );
+    for (const {email, uid} of state.manifest.createdAuthUsers) {
+      if (accountUidByEmail.get(email) !== uid) {
+        throw new Error('Invalid fixture state created Auth users');
+      }
+    }
+  }
+  const fixtureUids = hasCompleteAccounts ? recordedUids : createdUids;
+  for (const documentPath of fixturePaths) {
+    if (!isOwnedFixturePath(documentPath, fixtureUids)) {
+      throw new Error(`Unowned fixture manifest path: ${documentPath}`);
+    }
+  }
+
+  if (state.backup !== null) {
+    if (
+      !isPlainObject(state.backup)
+      || state.backup.version !== 1
+      || state.backup.projectId !== PROJECT_ID
+      || !Array.isArray(state.backup.documents)
+    ) {
+      throw new Error('Invalid or cross-project fixture state backup');
+    }
+    const backupPaths = new Set();
+    for (const document of state.backup.documents) {
+      if (
+        !isPlainObject(document)
+        || typeof document.path !== 'string'
+        || typeof document.exists !== 'boolean'
+        || backupPaths.has(document.path)
+        || (!GLOBAL_BACKUP_PATHS.includes(document.path)
+          && !isOwnedFixturePath(document.path, fixtureUids))
+      ) {
+        throw new Error('Invalid fixture state backup document');
+      }
+      backupPaths.add(document.path);
+    }
+  }
+}
+
 function userDocument(account) {
   const {currentLineup, historical, officeScore, ...document} = account;
   return document;
@@ -174,6 +295,9 @@ async function seedFixtures({
     throw new Error('A fixture state store is required');
   }
 
+  const previousState = await stateStore.load();
+  validateLoadedState(previousState);
+
   // All pure invariants are checked before any Auth or Firestore mutation.
   const playerRows = await adapter.runQuery('', playerInventoryQuery());
   const roster = selectRoster(normalizePlayers(playerRows));
@@ -186,10 +310,6 @@ async function seedFixtures({
   });
   buildCalculatedFixtures({accounts: preflightAccounts, lineup, now: seedTime});
 
-  const previousState = await stateStore.load();
-  if (previousState?.projectId && previousState.projectId !== PROJECT_ID) {
-    throw new Error('Invalid or cross-project fixture state');
-  }
   const previousCreated = new Map(
     (previousState?.manifest?.createdAuthUsers ?? []).map((user) => [user.email, user]),
   );
@@ -208,6 +328,7 @@ async function seedFixtures({
         projectId: PROJECT_ID,
         backup: previousState?.backup ?? null,
         manifest: {
+          accounts: [...(previousState?.manifest?.accounts ?? [])],
           createdAuthUsers: [...createdAuthUsers.values()],
           fixturePaths: [...(previousState?.manifest?.fixturePaths ?? [])],
         },
@@ -248,6 +369,7 @@ async function seedFixtures({
     projectId: PROJECT_ID,
     backup,
     manifest: {
+      accounts: authUsers,
       createdAuthUsers: [...createdAuthUsers.values()],
       fixturePaths,
     },

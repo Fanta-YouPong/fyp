@@ -5,19 +5,26 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/services/market_service.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
 import 'bloc/market_state.dart';
 import 'models/market_draft.dart';
+import 'services/market_closed_notice_service.dart';
 import 'market_players_page.dart';
 import 'market_regulation_page.dart';
 import 'team_summary_page.dart';
 
 class MarketPage extends StatefulWidget {
-  const MarketPage({super.key, this.marketOpenStream});
+  const MarketPage({
+    super.key,
+    this.marketOpenStream,
+    this.closedNoticeStore,
+  });
 
   final Stream<bool>? marketOpenStream;
+  final MarketClosedNoticeStore? closedNoticeStore;
 
   @override
   State<MarketPage> createState() => _MarketPageState();
@@ -220,7 +227,11 @@ class _MarketPageState extends State<MarketPage> {
           // Rosa completata: mercato aperto ⇒ riepilogo (modificabile);
           // mercato CHIUSO ⇒ sola consultazione del listino (E2).
           if (_aperto == false) {
-            return _ConsultazioneListino(players: state.allPlayers);
+            return _ConsultazioneListino(
+              players: state.allPlayers,
+              uid: AuthServiceScope.of(context).currentUser?.uid,
+              noticeStore: widget.closedNoticeStore,
+            );
           }
           return TeamSummaryPage(
             draft: state.draft,
@@ -534,15 +545,19 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
 }
 
 /// Modalità "Consultazione listino" a mercato chiuso con rosa completata:
-/// modal informativo una-tantum (per sessione) + reminder + catalogo in
+/// modal informativo una-tantum per account + reminder + catalogo in
 /// SOLA LETTURA (chip categoria, ricerca, filtri, ordinamento; nessuna
 /// azione di acquisto/rimozione/conferma né contatori).
-bool _modalChiusuraVisto = false;
-
 class _ConsultazioneListino extends StatefulWidget {
-  const _ConsultazioneListino({required this.players});
+  const _ConsultazioneListino({
+    required this.players,
+    required this.uid,
+    required this.noticeStore,
+  });
 
   final List<PlayerModel> players;
+  final String? uid;
+  final MarketClosedNoticeStore? noticeStore;
 
   @override
   State<_ConsultazioneListino> createState() => _ConsultazioneListinoState();
@@ -557,63 +572,53 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
   @override
   void initState() {
     super.initState();
-    if (!_modalChiusuraVisto) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _mostraModal());
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _claimAndShowNotice());
   }
 
-  Future<void> _mostraModal() async {
-    if (!mounted) return;
-    var nonMostrare = false;
+  Future<void> _claimAndShowNotice() async {
+    final uid = widget.uid;
+    if (uid == null) return;
+
+    final bool shouldShow;
+    try {
+      final store =
+          widget.noticeStore ?? FirestoreMarketClosedNoticeStore();
+      shouldShow = await store.claim(uid);
+    } catch (_) {
+      return;
+    }
+    if (!mounted || !shouldShow) return;
+
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              Icon(Icons.lock_rounded, color: Colors.grey.shade700),
-              const SizedBox(width: 8),
-              const Text('Mercato chiuso',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(
-                'Il mercato riaprirà durante la sessione di riparazione di '
-                'gennaio. Da qui puoi consultare il listino, ma non '
-                'modificare la rosa.',
-              ),
-              const SizedBox(height: 8),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: nonMostrare,
-                onChanged: (v) => setLocal(() => nonMostrare = v ?? false),
-                title: const Text('Non mostrarlo più'),
-              ),
-            ],
-          ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.electricBlue,
-                  foregroundColor: Colors.white),
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Conferma'),
-            ),
+      builder: (dialogContext) => AlertDialog(
+        shape:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: [
+            Icon(Icons.lock_rounded, color: Colors.grey.shade700),
+            const SizedBox(width: 8),
+            const Text('Mercato chiuso',
+                style: TextStyle(fontWeight: FontWeight.w900)),
           ],
         ),
+        content: const Text(
+          'Il mercato riaprirà durante la sessione di riparazione di '
+          'gennaio. Da qui puoi consultare il listino, ma non '
+          'modificare la rosa.',
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.electricBlue,
+                foregroundColor: Colors.white),
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Conferma'),
+          ),
+        ],
       ),
     );
-    // Chiuso ⇒ non riappare in questa sessione (a maggior ragione se la box
-    // "non mostrarlo più" è spuntata).
-    _modalChiusuraVisto = true;
-    if (nonMostrare && mounted) setState(() {});
   }
 
   @override

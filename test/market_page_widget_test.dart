@@ -12,6 +12,7 @@ import 'package:fyp/features/market/bloc/market_event.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_page.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
+import 'package:fyp/features/market/services/market_closed_notice_service.dart';
 
 class _FakeUser implements User {
   @override
@@ -65,6 +66,21 @@ class _FakeMarketService implements MarketService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeNoticeStore implements MarketClosedNoticeStore {
+  _FakeNoticeStore({this.error});
+
+  final Object? error;
+  final claimedUids = <String>{};
+  final claimCalls = <String>[];
+
+  @override
+  Future<bool> claim(String uid) async {
+    claimCalls.add(uid);
+    if (error != null) throw error!;
+    return claimedUids.add(uid);
+  }
+}
+
 final _originalPlayer = PlayerModel(
   id: 'original',
   nome: 'Giocatrice Originale',
@@ -113,7 +129,9 @@ Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
   List<PlayerModel> roster = const [],
   List<PlayerModel> catalog = const [],
   Stream<bool>? marketOpenStream,
+  MarketClosedNoticeStore? noticeStore,
 }) async {
+  noticeStore ??= _FakeNoticeStore()..claimedUids.add('test-user');
   final service = _FakeMarketService(
     completed: completed,
     roster: roster,
@@ -126,11 +144,15 @@ Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
   addTearDown(bloc.close);
 
   await tester.pumpWidget(
-    MaterialApp(
-      home: BlocProvider.value(
-        value: bloc,
-        child: MarketPage(
-          marketOpenStream: marketOpenStream ?? Stream.value(open),
+    AuthServiceScope(
+      service: _FakeAuthService(),
+      child: MaterialApp(
+        home: BlocProvider.value(
+          value: bloc,
+          child: MarketPage(
+            marketOpenStream: marketOpenStream ?? Stream.value(open),
+            closedNoticeStore: noticeStore,
+          ),
         ),
       ),
     ),
@@ -158,6 +180,102 @@ Future<void> _enterDirtyEdit(WidgetTester tester, MarketBloc bloc) async {
 }
 
 void main() {
+  group('avviso mercato chiuso', () {
+    testWidgets('il primo claim riuscito mostra il dialogo senza checkbox', (
+      tester,
+    ) async {
+      final noticeStore = _FakeNoticeStore();
+
+      await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: noticeStore,
+      );
+      await _pumpUntil(
+        tester,
+        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
+      );
+
+      expect(noticeStore.claimCalls, ['test-user']);
+      expect(find.text('Mercato chiuso'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      expect(find.text('Non mostrarlo più'), findsNothing);
+      expect(
+        find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('un account già registrato non vede il dialogo al rebuild', (
+      tester,
+    ) async {
+      final noticeStore = _FakeNoticeStore();
+
+      final shown = await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: noticeStore,
+      );
+      await _pumpUntil(
+        tester,
+        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
+      );
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        AuthServiceScope(
+          service: _FakeAuthService(),
+          child: MaterialApp(
+            home: BlocProvider.value(
+              value: shown.bloc,
+              child: MarketPage(
+                key: const ValueKey('reconstructed-market-page'),
+                marketOpenStream: Stream.value(false),
+                closedNoticeStore: noticeStore,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(noticeStore.claimCalls, ['test-user', 'test-user']);
+      expect(find.text('Mercato chiuso'), findsNothing);
+      expect(find.text('Consultazione listino'), findsOneWidget);
+    });
+
+    testWidgets('un errore nel claim lascia il listino consultabile', (
+      tester,
+    ) async {
+      final noticeStore = _FakeNoticeStore(error: StateError('offline'));
+
+      await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: noticeStore,
+      );
+      await tester.pumpAndSettle();
+
+      expect(noticeStore.claimCalls, ['test-user']);
+      expect(find.text('Mercato chiuso'), findsNothing);
+      expect(find.text('Consultazione listino'), findsOneWidget);
+      expect(
+        find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('matrice mercato', () {
     testWidgets('aperto e rosa assente mostra la creazione senza avviso', (
       tester,
@@ -244,10 +362,17 @@ void main() {
         expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: BlocProvider.value(
-              value: shown.bloc,
-              child: MarketPage(marketOpenStream: newMarketOpen.stream),
+          AuthServiceScope(
+            service: _FakeAuthService(),
+            child: MaterialApp(
+              home: BlocProvider.value(
+                value: shown.bloc,
+                child: MarketPage(
+                  marketOpenStream: newMarketOpen.stream,
+                  closedNoticeStore: _FakeNoticeStore()
+                    ..claimedUids.add('test-user'),
+                ),
+              ),
             ),
           ),
         );

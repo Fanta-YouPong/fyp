@@ -41,8 +41,10 @@ void main() {
     });
 
     test('esattamente al termine (inizio-15min): chiusa', () {
-      final f = finestraSchieramento(
-          [g1, g2], g1Inizio.subtract(const Duration(minutes: 15)));
+      final f = finestraSchieramento([
+        g1,
+        g2,
+      ], g1Inizio.subtract(const Duration(minutes: 15)));
       expect(f.aperta, isFalse);
       expect(f.giornataTarget, g1);
       expect(f.prossimaApertura, g1Fine);
@@ -61,17 +63,20 @@ void main() {
       expect(f.termine, g2Inizio.subtract(const Duration(minutes: 15)));
     });
 
-    test('ordine di input irrilevante (sceglie la piu vicina non conclusa)',
-        () {
-      final f = finestraSchieramento([g2, g1], DateTime(2026, 7, 10, 12, 0));
-      expect(f.giornataTarget, g1);
-    });
+    test(
+      'ordine di input irrilevante (sceglie la piu vicina non conclusa)',
+      () {
+        final f = finestraSchieramento([g2, g1], DateTime(2026, 7, 10, 12, 0));
+        expect(f.giornataTarget, g1);
+      },
+    );
 
     test('giornata senza dataFine: fine efficace = dataInizio', () {
       final senzaFine = _g(3, inizio: g1Inizio);
       // Subito dopo l'inizio la giornata è considerata conclusa: fail-open.
-      final f = finestraSchieramento(
-          [senzaFine], g1Inizio.add(const Duration(minutes: 1)));
+      final f = finestraSchieramento([
+        senzaFine,
+      ], g1Inizio.add(const Duration(minutes: 1)));
       expect(f.aperta, isTrue);
       expect(f.giornataTarget, isNull);
     });

@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/services/auth_service.dart';
-import '../../core/router/auth_notifier.dart';
 
+import '../../core/constants/fyp_rules.dart';
+import '../../core/layout/responsive.dart';
+import '../../core/router/auth_notifier.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/error_messages.dart';
+import '../../core/widgets/app_snackbar.dart';
+
+/// Benvenuto post-registrazione: le 3 regole base e la scelta se iniziare
+/// subito il mercato. Superficie navy di brand, coerente con le card dati.
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({super.key});
 
@@ -18,34 +25,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Future<void> _completeOnboarding(bool goToMarket) async {
     setState(() => _isLoading = true);
 
-    // Cattura PRIMA del gap async (CLAUDE.md: MAI BuildContext attraverso gap async).
-    // GoRouter è di proprietà di _FantaYouPongAppState → vive per tutta la sessione,
-    // indipendente dal ciclo di vita di questo widget.
-    final auth   = AuthScope.of(context);
+    // Cattura PRIMA del gap async (MAI BuildContext attraverso gap async).
+    // GoRouter è di proprietà di _FantaYouPongAppState → vive per tutta la
+    // sessione, indipendente dal ciclo di vita di questo widget.
+    final auth = AuthScope.of(context);
     final router = GoRouter.of(context);
-    final uid    = AuthServiceScope.of(context).currentUser?.uid;
+    final service = AuthServiceScope.of(context);
 
     try {
-      if (uid != null) {
-        // set(merge:true): scrive il flag sia se il documento esiste sia se manca.
-        // update() invece fallirebbe con 'not-found' su un doc utente assente.
-        await FirebaseFirestore.instance.collection('users').doc(uid).set(
-          {'hasSeenOnboarding': true},
-          SetOptions(merge: true),
-        );
-      }
+      // La scrittura del flag vive nel servizio (niente Firestore nella UI).
+      await service.markOnboardingSeen();
 
       // Aggiorna il notifier (sincrono): needsOnboarding = false da subito.
-      // Il redirect valuta la nuova destinazione vedendo già _hasSeenOnboarding = true
+      // Il redirect valuta la nuova destinazione vedendo già il flag a true
       // → nessun loop verso /onboarding.
       auth.markOnboardingSeen();
       router.go(goToMarket ? '/market' : '/home');
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Errore di salvataggio: $e')),
-        );
+        showAppSnack(context, friendlyError(e), kind: SnackKind.error);
       }
     }
   }
@@ -53,102 +52,123 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.electricBlue,
+      backgroundColor: AppColors.brandDark,
       body: SafeArea(
-        // Il LayoutBuilder legge l'altezza reale dello schermo
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              physics: const ClampingScrollPhysics(), // Evita l'effetto rimbalzo eccessivo
+              physics: const ClampingScrollPhysics(),
               child: ConstrainedBox(
-                // Forza la colonna ad essere ALMENO alta quanto lo schermo
+                // La colonna è ALMENO alta quanto lo schermo: gli Spacer
+                // distribuiscono lo spazio reale disponibile.
                 constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight( // Permette agli Spacer di funzionare dentro il SingleChildScrollView
+                child: IntrinsicHeight(
                   child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 480),
+                    child: ContentWidth(
+                      maxWidth: AppLayout.formMaxWidth,
                       child: Padding(
-                        // Padding generale leggermente ridotto per recuperare spazio
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.xl,
+                          vertical: AppSpacing.lg,
+                        ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             const Spacer(flex: 2),
-
                             Image.asset(
                               'assets/logo.png',
-                              height: 70, // Ridotto da 80 a 70
-                              errorBuilder: (context, error, stackTrace) => const Icon(
-                                Icons.sports_tennis_rounded,
-                                size: 70,
-                                color: Colors.white,
-                              ),
+                              height: 64,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  const Icon(
+                                    Icons.sports_tennis_rounded,
+                                    size: 64,
+                                    color: Colors.white,
+                                  ),
                             ),
-
-                            const Spacer(flex: 1), // Sostituito SizedBox fisso con Spacer
-                            
+                            const Spacer(flex: 1),
                             const Text(
-                              'Benvenuto in\nFanta YouPong!',
+                              'Benvenuto in\nFantaYouPong',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: Colors.white,
-                                fontSize: 30, // Ridotto da 32
-                                fontWeight: FontWeight.w900,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
                                 height: 1.2,
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: AppSpacing.md),
                             Text(
-                              'Il tuo club è stato fondato con successo. Prima di poter schierare la formazione, devi costruire la tua rosa.',
+                              'Il tuo club è stato fondato. Prima di schierare '
+                              'la formazione, costruisci la tua rosa.',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.white.withValues(alpha: 0.8), fontSize: 15),
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 15,
+                                height: 1.4,
+                              ),
                             ),
-
                             const Spacer(flex: 2),
-
-                            // Regole Box (Padding interni ottimizzati)
                             Container(
-                              padding: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.all(AppSpacing.lg),
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(20),
+                                color: AppColors.surface,
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.lg,
+                                ),
                               ),
                               child: Column(
                                 children: [
-                                  _buildRule(Icons.monetization_on_rounded, 'Hai 350 Crediti', 'Gestisci il budget.'),
-                                  const SizedBox(height: 12),
-                                  _buildRule(Icons.groups_rounded, 'Acquista 25 Giocatori', 'Rispetta i limiti.'),
-                                  const SizedBox(height: 12),
-                                  _buildRule(Icons.calendar_month_rounded, 'Schiera 11 Titolari', 'Ogni giornata.'),
+                                  _buildRule(
+                                    Icons.account_balance_wallet_rounded,
+                                    'Hai ${FypRules.maxBudget} crediti',
+                                    'Gestisci il budget con attenzione.',
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  _buildRule(
+                                    Icons.groups_rounded,
+                                    'Acquista ${FypRules.totalRosterSize} giocatori',
+                                    'Rispetta i limiti per categoria.',
+                                  ),
+                                  const SizedBox(height: AppSpacing.md),
+                                  _buildRule(
+                                    Icons.calendar_month_rounded,
+                                    'Schiera ${FypRules.totalTitolari} titolari',
+                                    'A ogni giornata, prima del blocco.',
+                                  ),
                                 ],
                               ),
                             ),
-
                             const Spacer(flex: 3),
-
-                            // Pulsanti
                             if (_isLoading)
                               const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 24.0),
-                                child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                                padding: EdgeInsets.symmetric(
+                                  vertical: AppSpacing.xl,
+                                ),
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                  ),
+                                ),
                               )
                             else ...[
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16.0),
-                                child: ElevatedButton(
-                                  onPressed: () => _completeOnboarding(true),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.metallicGold,
-                                    foregroundColor: Colors.black87,
-                                    padding: const EdgeInsets.symmetric(vertical: 16),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  child: const Text('INIZIA MERCATO', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                              FilledButton(
+                                onPressed: () => _completeOnboarding(true),
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: AppColors.brandDark,
+                                  minimumSize: const Size(double.infinity, 52),
                                 ),
+                                child: const Text('Inizia il mercato'),
                               ),
+                              const SizedBox(height: AppSpacing.sm),
                               TextButton(
                                 onPressed: () => _completeOnboarding(false),
-                                child: const Text('Fallo dopo', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold, fontSize: 16)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: Colors.white.withValues(
+                                    alpha: 0.85,
+                                  ),
+                                ),
+                                child: const Text('Lo faccio più tardi'),
                               ),
                             ],
                           ],
@@ -169,17 +189,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.electricBlue.withValues(alpha: 0.1), shape: BoxShape.circle),
-          child: Icon(icon, color: AppColors.electricBlue),
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: const BoxDecoration(
+            color: AppColors.brandBlueSoft,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: AppColors.brandDark),
         ),
-        const SizedBox(width: 16),
+        const SizedBox(width: AppSpacing.lg),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black87)),
-              Text(desc, style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+              Text(title, style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 2),
+              Text(desc, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
         ),

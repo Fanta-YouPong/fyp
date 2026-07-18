@@ -1,11 +1,17 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
+import 'package:image_picker/image_picker.dart';
+
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/widgets/custom_text_field.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/error_messages.dart';
 import '../../core/utils/validators.dart';
+import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/custom_text_field.dart';
+import 'widgets/auth_scaffold.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -17,7 +23,7 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController(); 
+  final _confirmPasswordController = TextEditingController();
   final _usernameController = TextEditingController();
   final _teamNameController = TextEditingController();
   late final AuthService _authService;
@@ -38,22 +44,22 @@ class _RegisterPageState extends State<RegisterPage> {
   }
 
   Future<void> _register() async {
-    if (_emailController.text.isEmpty || 
-        _passwordController.text.isEmpty || 
-        _confirmPasswordController.text.isEmpty || 
+    if (_emailController.text.isEmpty ||
+        _passwordController.text.isEmpty ||
+        _confirmPasswordController.text.isEmpty ||
         _usernameController.text.isEmpty ||
         _teamNameController.text.isEmpty) {
-      setState(() => _errorMessage = "Compila tutti i campi obbligatori.");
+      setState(() => _errorMessage = 'Compila tutti i campi obbligatori.');
       return;
     }
-    
+
     if (!Validators.isValidEmail(_emailController.text)) {
-      setState(() => _errorMessage = "Inserisci un'email valida.");
+      setState(() => _errorMessage = 'Inserisci un\'email valida.');
       return;
     }
 
     if (_passwordController.text != _confirmPasswordController.text) {
-      setState(() => _errorMessage = "Le password non coincidono.");
+      setState(() => _errorMessage = 'Le password non coincidono.');
       return;
     }
 
@@ -72,10 +78,9 @@ class _RegisterPageState extends State<RegisterPage> {
       );
       // Nessuna navigazione manuale: alla creazione dell'utente, il redirect
       // del router (basato su authStateChanges) lascia automaticamente questa
-      // pagina verso /onboarding o /home. Questo elimina la vecchia race
-      // condition che _closeSafely doveva gestire.
+      // pagina verso /onboarding o /home.
     } catch (e) {
-      if (mounted) setState(() => _errorMessage = e.toString());
+      if (mounted) setState(() => _errorMessage = friendlyError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -88,29 +93,22 @@ class _RegisterPageState extends State<RegisterPage> {
       );
 
       if (pickedFile != null) {
-        // 1. Controllo fondamentale: la pagina è ancora attiva dopo l'await?
-        if (!mounted) return; 
+        // La pagina è ancora attiva dopo l'await?
+        if (!mounted) return;
 
         final CroppedFile? croppedFile = await ImageCropper().cropImage(
           sourcePath: pickedFile.path,
           aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
           uiSettings: [
             AndroidUiSettings(
-              toolbarTitle: 'Ritaglia Profilo',
-              toolbarColor: AppColors.electricBlue,
+              toolbarTitle: 'Ritaglia foto',
+              toolbarColor: AppColors.brandDark,
               toolbarWidgetColor: Colors.white,
               initAspectRatio: CropAspectRatioPreset.square,
               lockAspectRatio: true,
             ),
-            IOSUiSettings(
-              title: 'Ritaglia Profilo',
-              aspectRatioLockEnabled: true,
-            ),
-            // 2. Classi aggiornate per l'ambiente Web
-           WebUiSettings(
-              context: context,
-              presentStyle: WebPresentStyle.page,
-            ),
+            IOSUiSettings(title: 'Ritaglia foto', aspectRatioLockEnabled: true),
+            WebUiSettings(context: context, presentStyle: WebPresentStyle.page),
           ],
         );
 
@@ -121,8 +119,10 @@ class _RegisterPageState extends State<RegisterPage> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Errore durante la selezione o il ritaglio dell\'immagine.')),
+      showAppSnack(
+        context,
+        'Errore durante la selezione o il ritaglio dell\'immagine.',
+        kind: SnackKind.error,
       );
     }
   }
@@ -139,68 +139,32 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Image.asset(
-                  'assets/logo.png',
-                  height: 60,
-                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.sports_tennis_rounded, size: 60, color: AppColors.electricBlue),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Fonda il tuo Club',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.black87, fontSize: 28, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Compila i dati e preparati al mercato.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 16),
-                ),
-                const SizedBox(height: 32),
-                
-                Container(
-                  padding: const EdgeInsets.all(24),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha:0.05), blurRadius: 20, offset: const Offset(0, 10)),
-                    ],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_errorMessage != null) ...[
-                        Text(_errorMessage!, style: const TextStyle(color: AppColors.rubberRed, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                      ],
-
-                      Center(
+    return AuthScaffold(
+      title: 'Fonda il tuo club',
+      subtitle: 'Compila i dati e preparati al mercato.',
+      showBack: true,
+      formChildren: [
+        if (_errorMessage != null) AuthErrorBanner(message: _errorMessage!),
+        Center(
+          child: Semantics(
+            button: true,
+            label: 'Aggiungi foto profilo (facoltativa)',
             child: GestureDetector(
               onTap: _pickImage,
               child: Stack(
                 children: [
                   CircleAvatar(
                     radius: 40,
-                    backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-                    backgroundImage: _profileImageBytes != null ? MemoryImage(_profileImageBytes!) : null,
-                    child: _profileImageBytes == null 
-                        ? const Icon(Icons.add_a_photo_rounded, size: 32, color: AppColors.electricBlue) 
+                    backgroundColor: AppColors.brandBlueSoft,
+                    backgroundImage: _profileImageBytes != null
+                        ? MemoryImage(_profileImageBytes!)
+                        : null,
+                    child: _profileImageBytes == null
+                        ? const Icon(
+                            Icons.add_a_photo_rounded,
+                            size: 30,
+                            color: AppColors.brandDark,
+                          )
                         : null,
                   ),
                   if (_profileImageBytes != null)
@@ -209,48 +173,81 @@ class _RegisterPageState extends State<RegisterPage> {
                       right: 0,
                       child: Container(
                         padding: const EdgeInsets.all(4),
-                        decoration: const BoxDecoration(color: AppColors.electricBlue, shape: BoxShape.circle),
-                        child: const Icon(Icons.edit, size: 14, color: Colors.white),
+                        decoration: const BoxDecoration(
+                          color: AppColors.brandBlue,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.edit,
+                          size: 14,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 24),
-                      
-                      CustomTextField(controller: _usernameController, label: 'Nome Allenatore', icon: Icons.person_outline),
-                      const SizedBox(height: 16),
-                      CustomTextField(controller: _teamNameController, label: 'Nome Squadra', icon: Icons.shield_outlined),
-                      const SizedBox(height: 16),
-                      CustomTextField(controller: _emailController, label: 'Email', icon: Icons.email_outlined, keyboardType: TextInputType.emailAddress),
-                      const SizedBox(height: 16),
-                      CustomTextField(controller: _passwordController, label: 'Password', icon: Icons.lock_outline, isPassword: true),
-                      const SizedBox(height: 16),
-                      CustomTextField(controller: _confirmPasswordController, label: 'Conferma Password', icon: Icons.lock_outline, isPassword: true),
-                      const SizedBox(height: 24),
-                      
-                      ElevatedButton(
-                        onPressed: _isLoading ? null : _register,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.electricBlue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          elevation: 0,
-                        ),
-                        child: _isLoading 
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : const Text('REGISTRATI', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.2)),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Center(
+          child: Text(
+            'Foto profilo (facoltativa)',
+            style: Theme.of(context).textTheme.labelSmall,
           ),
         ),
-      ),
+        const SizedBox(height: AppSpacing.xl),
+        CustomTextField(
+          controller: _usernameController,
+          label: 'Nome allenatore',
+          icon: Icons.person_outline,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        CustomTextField(
+          controller: _teamNameController,
+          label: 'Nome squadra',
+          icon: Icons.shield_outlined,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        CustomTextField(
+          controller: _emailController,
+          label: 'Email',
+          icon: Icons.email_outlined,
+          keyboardType: TextInputType.emailAddress,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        CustomTextField(
+          controller: _passwordController,
+          label: 'Password',
+          icon: Icons.lock_outline,
+          isPassword: true,
+          helperText: 'Almeno 6 caratteri',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        CustomTextField(
+          controller: _confirmPasswordController,
+          label: 'Conferma password',
+          icon: Icons.lock_outline,
+          isPassword: true,
+        ),
+        const SizedBox(height: AppSpacing.xl),
+        FilledButton(
+          onPressed: _isLoading ? null : _register,
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(double.infinity, 52),
+          ),
+          child: _isLoading
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2,
+                  ),
+                )
+              : const Text('Registrati'),
+        ),
+      ],
     );
   }
 }

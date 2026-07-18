@@ -18,6 +18,7 @@ import 'bloc/lineup_event.dart';
 import 'bloc/lineup_state.dart';
 import 'models/lineup_draft.dart';
 import 'services/lineup_service.dart';
+import 'team_roster_section.dart';
 import 'widgets/add_cta.dart';
 import 'widgets/formation_content_selector.dart';
 import 'widgets/lineup_selector_page.dart';
@@ -40,7 +41,6 @@ class TeamPage extends StatefulWidget {
   @override
   State<TeamPage> createState() => _TeamPageState();
 }
-
 class _TeamPageState extends State<TeamPage> {
   final ScoresRepository _scoresRepo = ScoresRepository();
 
@@ -365,15 +365,7 @@ class _TeamPageViewState extends State<_TeamPageView>
 
   Widget _buildRosterBody(BuildContext context, LineupState state) {
     if (state is LineupActive) {
-      if (state.draft.roster.isEmpty) {
-        return const Center(child: Text('Rosa vuota'));
-      }
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          for (final player in state.draft.roster) PlayerRow(player: player),
-        ],
-      );
+      return TeamRosterSection(players: state.draft.roster);
     }
     return const SizedBox.shrink();
   }

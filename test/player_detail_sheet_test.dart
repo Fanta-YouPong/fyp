@@ -29,6 +29,17 @@ void main() {
     expect(playerAge(DateTime(2000, 8, 20), DateTime(2026, 8, 20)), 26);
   });
 
+  test('birth labels reject same-year and future fallback dates', () {
+    final now = DateTime(2026, 7, 18);
+
+    expect(playerBirthDateLabel(DateTime(2026, 1, 1), now), 'Non disponibile');
+    expect(playerAgeLabel(DateTime(2026, 1, 1), now), 'Non disponibile');
+    expect(playerBirthDateLabel(DateTime(2027, 1, 1), now), 'Non disponibile');
+    expect(playerAgeLabel(DateTime(2027, 1, 1), now), 'Non disponibile');
+    expect(playerBirthDateLabel(DateTime(2000, 8, 20), now), '20/08/2000');
+    expect(playerAgeLabel(DateTime(2000, 8, 20), now), '25 anni');
+  });
+
   testWidgets('sheet shows approved public data and hides internal fields', (
     tester,
   ) async {
@@ -57,6 +68,7 @@ void main() {
     expect(find.text('7'), findsOneWidget);
 
     expect(find.textContaining('Fascia', findRichText: true), findsNothing);
+    expect(find.text('2.3'), findsNothing);
     expect(
       find.textContaining('public-player', findRichText: true),
       findsNothing,
@@ -67,6 +79,26 @@ void main() {
       find.textContaining('Punteggio medio', findRichText: true),
       findsNothing,
     );
+  });
+
+  testWidgets('sheet marks fallback and future birth dates unavailable', (
+    tester,
+  ) async {
+    final now = DateTime(2026, 7, 18);
+    for (final birthDate in [now, DateTime(2027, 1, 1)]) {
+      await tester.pumpWidget(
+        _launcher(player: _playerWithBirthDate(birthDate), now: now),
+      );
+      await tester.tap(find.text('Apri'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Non disponibile'), findsNWidgets(2));
+      expect(find.text('0 anni'), findsNothing);
+      expect(find.textContaining('-1 anni'), findsNothing);
+
+      await tester.tap(find.byTooltip('Chiudi dettaglio giocatore'));
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('sheet scrolls at 320 px and text scale 2 without clipping', (
@@ -116,7 +148,27 @@ void main() {
   });
 }
 
-Widget _launcher({TextScaler textScaler = TextScaler.noScaling}) => MaterialApp(
+PlayerModel _playerWithBirthDate(DateTime birthDate) => PlayerModel(
+  id: _player.id,
+  nome: _player.nome,
+  categoria: _player.categoria,
+  rank: _player.rank,
+  prezzo: _player.prezzo,
+  punteggioMedio: _player.punteggioMedio,
+  sesso: _player.sesso,
+  dataNascita: birthDate,
+  avatarUrl: _player.avatarUrl,
+  fascia: _player.fascia,
+  ordineFascia: _player.ordineFascia,
+  media: _player.media,
+  presenzeAVoto: _player.presenzeAVoto,
+);
+
+Widget _launcher({
+  TextScaler textScaler = TextScaler.noScaling,
+  PlayerModel? player,
+  DateTime? now,
+}) => MaterialApp(
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: textScaler),
     child: child!,
@@ -127,8 +179,8 @@ Widget _launcher({TextScaler textScaler = TextScaler.noScaling}) => MaterialApp(
         child: ElevatedButton(
           onPressed: () => showPlayerDetailSheet(
             context,
-            _player,
-            now: DateTime(2026, 7, 18),
+            player ?? _player,
+            now: now ?? DateTime(2026, 7, 18),
           ),
           child: const Text('Apri'),
         ),

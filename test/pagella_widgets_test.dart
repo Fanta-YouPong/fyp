@@ -148,13 +148,17 @@ void main() {
       tester,
     ) async {
       PlayerModel? tapped;
+      var tapCount = 0;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: PagellaSlotCard(
               slot: _slotWithBreakdown(),
               players: {'p1': _player},
-              onPlayerTap: (player) => tapped = player,
+              onPlayerTap: (player) {
+                tapped = player;
+                tapCount++;
+              },
             ),
           ),
         ),
@@ -165,9 +169,23 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.byKey(const Key('pagella-player-p1')));
+      final playerSemantics = tester.getSemantics(
+        find.bySemanticsLabel('Dettaglio giocatore Giocatore Uno'),
+      );
+      expect(
+        playerSemantics.getSemanticsData().hasAction(ui.SemanticsAction.tap),
+        isTrue,
+      );
+      tester.binding.performSemanticsAction(
+        ui.SemanticsActionEvent(
+          type: ui.SemanticsAction.tap,
+          nodeId: playerSemantics.id,
+          viewId: tester.view.viewId,
+        ),
+      );
       await tester.pump();
       expect(tapped, same(_player));
+      expect(tapCount, 1);
       expect(find.text('Dettaglio voto'), findsNothing);
 
       await tester.tap(find.byType(VotoBadge));

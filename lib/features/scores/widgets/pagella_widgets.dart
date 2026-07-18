@@ -240,6 +240,7 @@ class PagellaSlotCard extends StatelessWidget {
             button: true,
             label: 'Dettaglio giocatore $nome',
             excludeSemantics: true,
+            onTap: () => onPlayerTap!(displayedPlayer),
             child: InkWell(
               key: Key('pagella-player-${displayedPlayer.id}'),
               onTap: () => onPlayerTap!(displayedPlayer),

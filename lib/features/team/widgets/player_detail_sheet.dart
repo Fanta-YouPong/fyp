@@ -13,6 +13,21 @@ int playerAge(DateTime birthDate, DateTime now) {
   return age;
 }
 
+bool isPlausiblePlayerBirthDate(DateTime birthDate, DateTime now) {
+  final age = playerAge(birthDate, now);
+  return !birthDate.isAfter(now) && age >= 1 && age <= 120;
+}
+
+String playerBirthDateLabel(DateTime birthDate, DateTime now) =>
+    isPlausiblePlayerBirthDate(birthDate, now)
+    ? _formatDate(birthDate)
+    : 'Non disponibile';
+
+String playerAgeLabel(DateTime birthDate, DateTime now) =>
+    isPlausiblePlayerBirthDate(birthDate, now)
+    ? '${playerAge(birthDate, now)} anni'
+    : 'Non disponibile';
+
 Future<void> showPlayerDetailSheet(
   BuildContext context,
   PlayerModel player, {
@@ -89,11 +104,11 @@ class PlayerDetailSheet extends StatelessWidget {
             _DetailValue(label: 'Prezzo', value: '${player.prezzo} crediti'),
             _DetailValue(
               label: 'Data di nascita',
-              value: _formatDate(birthDate),
+              value: playerBirthDateLabel(birthDate, referenceDate),
             ),
             _DetailValue(
               label: 'Età',
-              value: '${playerAge(birthDate, referenceDate)} anni',
+              value: playerAgeLabel(birthDate, referenceDate),
             ),
             _DetailValue(
               label: 'Media',

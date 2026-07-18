@@ -32,9 +32,13 @@ function toFirestoreValue(value) {
     if (!Number.isFinite(value)) {
       throw new Error('Firestore numeric values must be finite');
     }
-    return Number.isInteger(value)
-      ? {integerValue: String(value)}
-      : {doubleValue: value};
+    if (Number.isInteger(value)) {
+      if (!Number.isSafeInteger(value)) {
+        throw new Error('Firestore integers must be safe integers');
+      }
+      return {integerValue: String(value)};
+    }
+    return {doubleValue: value};
   }
   if (value instanceof Date) {
     if (Number.isNaN(value.getTime())) {
@@ -96,6 +100,90 @@ function fromFirestoreFields(fields) {
   return Object.fromEntries(
     Object.entries(fields).map(([key, value]) => [key, fromFirestoreValue(value)]),
   );
+}
+
+function isPlainObject(value) {
+  return Boolean(
+    value
+    && typeof value === 'object'
+    && !Array.isArray(value)
+    && Object.getPrototypeOf(value) === Object.prototype,
+  );
+}
+
+function validateFirestoreWireValue(value, context) {
+  if (!isPlainObject(value)) throw new Error(`Invalid backup wire value at ${context}`);
+  const keys = Object.keys(value);
+  if (keys.length !== 1) throw new Error(`Invalid backup wire value at ${context}`);
+  const [kind] = keys;
+  const wireValue = value[kind];
+  if (kind === 'nullValue') {
+    if (wireValue !== null && wireValue !== 'NULL_VALUE') {
+      throw new Error(`Invalid backup null at ${context}`);
+    }
+    return;
+  }
+  if (kind === 'stringValue') {
+    if (typeof wireValue !== 'string') throw new Error(`Invalid backup string at ${context}`);
+    return;
+  }
+  if (kind === 'booleanValue') {
+    if (typeof wireValue !== 'boolean') throw new Error(`Invalid backup boolean at ${context}`);
+    return;
+  }
+  if (kind === 'integerValue') {
+    if (typeof wireValue !== 'string' || !/^-?\d+$/.test(wireValue)) {
+      throw new Error(`Invalid backup integer at ${context}`);
+    }
+    return;
+  }
+  if (kind === 'doubleValue') {
+    const validSpecial = ['NaN', 'Infinity', '-Infinity'].includes(wireValue);
+    if (!(typeof wireValue === 'number' && Number.isFinite(wireValue)) && !validSpecial) {
+      throw new Error(`Invalid backup double at ${context}`);
+    }
+    return;
+  }
+  if (kind === 'timestampValue') {
+    if (
+      typeof wireValue !== 'string'
+      || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(wireValue)
+      || Number.isNaN(Date.parse(wireValue))
+    ) {
+      throw new Error(`Invalid backup timestamp at ${context}`);
+    }
+    return;
+  }
+  if (kind === 'arrayValue') {
+    if (!isPlainObject(wireValue)) throw new Error(`Invalid backup array at ${context}`);
+    const arrayKeys = Object.keys(wireValue);
+    if (arrayKeys.some((key) => key !== 'values') || (
+      wireValue.values !== undefined && !Array.isArray(wireValue.values)
+    )) {
+      throw new Error(`Invalid backup array at ${context}`);
+    }
+    (wireValue.values ?? []).forEach((item, index) => (
+      validateFirestoreWireValue(item, `${context}[${index}]`)
+    ));
+    return;
+  }
+  if (kind === 'mapValue') {
+    if (!isPlainObject(wireValue)) throw new Error(`Invalid backup map at ${context}`);
+    const mapKeys = Object.keys(wireValue);
+    if (mapKeys.some((key) => key !== 'fields')) {
+      throw new Error(`Invalid backup map at ${context}`);
+    }
+    validateFirestoreWireFields(wireValue.fields ?? {}, context);
+    return;
+  }
+  throw new Error(`Unsupported backup wire value at ${context}`);
+}
+
+function validateFirestoreWireFields(fields, context = 'document') {
+  if (!isPlainObject(fields)) throw new Error(`Invalid backup wire fields at ${context}`);
+  for (const [field, value] of Object.entries(fields)) {
+    validateFirestoreWireValue(value, `${context}.${field}`);
+  }
 }
 
 function locateFirebaseToolsModule(moduleName) {
@@ -277,6 +365,13 @@ function encodeResourcePath(resourcePath, {allowEmpty = false} = {}) {
   return segments.map(encodeURIComponent).join('/');
 }
 
+function validateDocumentPath(documentPath) {
+  encodeResourcePath(documentPath);
+  if (documentPath.split('/').length % 2 !== 0) {
+    throw new Error(`Invalid Firestore document path: ${documentPath}`);
+  }
+}
+
 function normalizeAuthUser(user) {
   if (!user || typeof user !== 'object') return null;
   const uid = user.localId ?? user.uid;
@@ -411,27 +506,43 @@ function createFirebaseRest({
   }
 
   async function getDocument(documentPath) {
+    validateDocumentPath(documentPath);
+    const fields = await getDocumentWire(documentPath);
+    return fields === null ? null : fromFirestoreFields(fields);
+  }
+
+  async function getDocumentWire(documentPath) {
+    validateDocumentPath(documentPath);
     const encodedPath = encodeResourcePath(documentPath);
     const response = await request({
       url: new URL(`${firestoreBase}/${encodedPath}`),
       operation: `Firestore get ${documentPath}`,
       allow404: true,
     });
-    return response.missing ? null : fromFirestoreFields(response.body?.fields ?? {});
+    return response.missing ? null : response.body?.fields ?? {};
   }
 
   async function setDocument(documentPath, data) {
+    validateDocumentPath(documentPath);
+    const fields = toFirestoreFields(data);
+    const responseFields = await setDocumentWire(documentPath, fields);
+    return fromFirestoreFields(responseFields);
+  }
+
+  async function setDocumentWire(documentPath, fields) {
+    validateDocumentPath(documentPath);
     const encodedPath = encodeResourcePath(documentPath);
     const response = await request({
       url: new URL(`${firestoreBase}/${encodedPath}`),
       method: 'PATCH',
-      body: {fields: toFirestoreFields(data)},
+      body: {fields},
       operation: `Firestore set ${documentPath}`,
     });
-    return fromFirestoreFields(response.body?.fields ?? {});
+    return response.body?.fields ?? {};
   }
 
   async function deleteDocument(documentPath) {
+    validateDocumentPath(documentPath);
     const encodedPath = encodeResourcePath(documentPath);
     const response = await request({
       url: new URL(`${firestoreBase}/${encodedPath}`),
@@ -460,10 +571,7 @@ function createFirebaseRest({
         const markerIndex = document.name.indexOf(marker);
         if (markerIndex === -1) throw new Error('Firestore query returned an invalid document name');
         return {
-          path: document.name.slice(markerIndex + marker.length)
-            .split('/')
-            .map(decodeURIComponent)
-            .join('/'),
+          path: document.name.slice(markerIndex + marker.length),
           data: fromFirestoreFields(document.fields ?? {}),
         };
       });
@@ -475,33 +583,55 @@ function createFirebaseRest({
     }
     const documents = [];
     for (const documentPath of paths) {
-      const data = await getDocument(documentPath);
-      documents.push(data === null
+      const fields = await getDocumentWire(documentPath);
+      documents.push(fields === null
         ? {path: documentPath, exists: false}
-        : {path: documentPath, exists: true, data});
+        : {path: documentPath, exists: true, fields});
     }
     return {version: 1, projectId, documents};
   }
 
-  async function restoreDocuments(backup) {
+  function validateBackup(backup) {
     if (
-      backup?.version !== 1
-      || backup?.projectId !== projectId
-      || !Array.isArray(backup?.documents)
+      !isPlainObject(backup)
+      || backup.version !== 1
+      || backup.projectId !== projectId
+      || !Array.isArray(backup.documents)
     ) {
       throw new Error('Invalid or cross-project Firebase document backup');
     }
+    const paths = new Set();
+    for (const [index, document] of backup.documents.entries()) {
+      if (!isPlainObject(document) || typeof document.exists !== 'boolean') {
+        throw new Error(`Invalid backup document at index ${index}`);
+      }
+      validateDocumentPath(document.path);
+      if (paths.has(document.path)) {
+        throw new Error(`Duplicate backup document path: ${document.path}`);
+      }
+      paths.add(document.path);
+      if (document.exists) {
+        if (!Object.prototype.hasOwnProperty.call(document, 'fields')) {
+          throw new Error(`Existing backup document has no wire fields: ${document.path}`);
+        }
+        validateFirestoreWireFields(document.fields, document.path);
+      } else if (Object.prototype.hasOwnProperty.call(document, 'fields')) {
+        throw new Error(`Missing backup document contains wire fields: ${document.path}`);
+      }
+    }
+  }
+
+  async function restoreDocuments(backup) {
+    validateBackup(backup);
     let restored = 0;
     let removed = 0;
     for (const document of backup.documents) {
-      if (document?.exists === true) {
-        await setDocument(document.path, document.data);
+      if (document.exists) {
+        await setDocumentWire(document.path, document.fields);
         restored += 1;
-      } else if (document?.exists === false) {
+      } else {
         await deleteDocument(document.path);
         removed += 1;
-      } else {
-        throw new Error('Backup document is missing an explicit exists marker');
       }
     }
     return {restored, removed};

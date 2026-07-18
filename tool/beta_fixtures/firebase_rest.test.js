@@ -160,6 +160,10 @@ test('Firestore values round-trip every supported scalar and nested type', () =>
 test('Firestore conversion rejects unsupported and malformed values', () => {
   assert.throws(() => toFirestoreValue(undefined), /unsupported Firestore value/i);
   assert.throws(() => toFirestoreValue(Number.NaN), /finite/i);
+  assert.throws(
+    () => toFirestoreValue(Number.MAX_SAFE_INTEGER + 1),
+    /safe integer/i,
+  );
   assert.throws(() => fromFirestoreValue({bytesValue: 'abc'}), /unsupported Firestore value/i);
 });
 
@@ -278,25 +282,32 @@ test('getDocument returns null and deleteDocument tolerates missing documents', 
   assert.equal(await mock.client.deleteDocument('users/missing'), false);
 });
 
-test('runQuery returns decoded documents and ignores non-document rows', async () => {
+test('runQuery preserves literal resource paths and ignores non-document rows', async () => {
   const mock = createMockClient((call) => {
     assert.ok(call.url.pathname.endsWith('/documents/users:runQuery'));
     assert.deepEqual(call.body, {structuredQuery: {from: [{collectionId: 'scores'}]}});
     return jsonResponse(200, [
-      {document: {name: 'projects/p/databases/(default)/documents/users/u1', fields: {x: {doubleValue: 1.5}}}},
+      {document: {
+        name: 'projects/p/databases/(default)/documents/users/raw%id/scores/literal%2Fid',
+        fields: {x: {doubleValue: 1.5}},
+      }},
       {readTime: '2026-01-01T00:00:00Z'},
     ]);
   });
 
   assert.deepEqual(await mock.client.runQuery('users', {
     from: [{collectionId: 'scores'}],
-  }), [{path: 'users/u1', data: {x: 1.5}}]);
+  }), [{path: 'users/raw%id/scores/literal%2Fid', data: {x: 1.5}}]);
 });
 
-test('backupDocuments records explicit existing and missing markers', async () => {
+test('backupDocuments records lossless wire fields and explicit missing markers', async () => {
+  const preciseTimestamp = '2026-07-18T12:34:56.123456789Z';
   const mock = createMockClient((call) => (
     call.url.pathname.endsWith('/documents/config/market')
-      ? jsonResponse(200, {fields: {open: {booleanValue: true}}})
+      ? jsonResponse(200, {fields: {
+        open: {booleanValue: true},
+        updatedAt: {timestampValue: preciseTimestamp},
+      }})
       : jsonResponse(404, {error: {message: 'missing'}})
   ));
 
@@ -306,10 +317,35 @@ test('backupDocuments records explicit existing and missing markers', async () =
     version: 1,
     projectId,
     documents: [
-      {path: 'config/market', exists: true, data: {open: true}},
+      {path: 'config/market', exists: true, fields: {
+        open: {booleanValue: true},
+        updatedAt: {timestampValue: preciseTimestamp},
+      }},
       {path: 'users/new', exists: false},
     ],
   });
+});
+
+test('backup JSON round-trip restores timestamp nanoseconds verbatim', async () => {
+  const preciseTimestamp = '2026-07-18T12:34:56.123456789Z';
+  const mock = createMockClient((call, index) => {
+    if (index === 0) {
+      return jsonResponse(200, {fields: {
+        updatedAt: {timestampValue: preciseTimestamp},
+      }});
+    }
+    assert.equal(call.init.method, 'PATCH');
+    assert.deepEqual(call.body, {fields: {
+      updatedAt: {timestampValue: preciseTimestamp},
+    }});
+    return jsonResponse(200, call.body);
+  });
+
+  const backup = await mock.client.backupDocuments(['config/market']);
+  const persisted = JSON.parse(JSON.stringify(backup));
+  await mock.client.restoreDocuments(persisted);
+
+  assert.equal(mock.calls.length, 2);
 });
 
 test('restoreDocuments sets existing backups and deletes missing backups', async () => {
@@ -326,12 +362,58 @@ test('restoreDocuments sets existing backups and deletes missing backups', async
     version: 1,
     projectId,
     documents: [
-      {path: 'config/market', exists: true, data: {open: false}},
+      {path: 'config/market', exists: true, fields: {open: {booleanValue: false}}},
       {path: 'users/new', exists: false},
     ],
   });
 
   assert.deepEqual(result, {restored: 1, removed: 1});
+});
+
+test('restoreDocuments validates every manifest entry before the first mutation', async () => {
+  const corruptBackups = [
+    {
+      version: 1,
+      projectId,
+      documents: [
+        {path: 'config/market', exists: true, fields: {open: {booleanValue: false}}},
+        {path: 'users/later', exists: 'false'},
+      ],
+    },
+    {
+      version: 1,
+      projectId,
+      documents: [
+        {path: 'config/market', exists: true, fields: {open: {booleanValue: false}}},
+        {path: 'users', exists: false},
+      ],
+    },
+    {
+      version: 1,
+      projectId,
+      documents: [
+        {path: 'config/market', exists: true, fields: {open: {booleanValue: false}}},
+        {path: 'config/market', exists: false},
+      ],
+    },
+    {
+      version: 1,
+      projectId,
+      documents: [
+        {path: 'config/market', exists: true, fields: {open: {booleanValue: false}}},
+        {path: 'users/later', exists: true, fields: {bad: {timestampValue: 'not-a-time'}}},
+      ],
+    },
+  ];
+
+  for (const backup of corruptBackups) {
+    const mock = createMockClient(() => {
+      throw new Error('fetch must not run for an invalid manifest');
+    });
+    await assert.rejects(mock.client.restoreDocuments(backup), /backup|path|timestamp/i);
+    assert.equal(mock.calls.length, 0);
+    assert.equal(mock.tokenCalls, 0);
+  }
 });
 
 test('request errors redact authorization and token-shaped secrets', async () => {

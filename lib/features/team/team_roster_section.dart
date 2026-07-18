@@ -5,6 +5,7 @@ import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/score_colors.dart';
 import 'models/roster_filter.dart';
+import 'widgets/player_detail_sheet.dart';
 
 class TeamRosterSection extends StatefulWidget {
   const TeamRosterSection({
@@ -246,7 +247,7 @@ class _CategoryRoster extends StatelessWidget {
         return _RosterCard(
           player: player,
           detailed: true,
-          age: _ageAt(player.dataNascita, now),
+          ageLabel: playerAgeLabel(player.dataNascita, now),
           onTap: onPlayerTap == null ? null : () => onPlayerTap!(player),
         );
       },
@@ -254,26 +255,17 @@ class _CategoryRoster extends StatelessWidget {
   }
 }
 
-int _ageAt(DateTime birthDate, DateTime now) {
-  var age = now.year - birthDate.year;
-  if (now.month < birthDate.month ||
-      (now.month == birthDate.month && now.day < birthDate.day)) {
-    age--;
-  }
-  return age;
-}
-
 class _RosterCard extends StatelessWidget {
   const _RosterCard({
     required this.player,
     required this.detailed,
-    this.age,
+    this.ageLabel,
     this.onTap,
   });
 
   final PlayerModel player;
   final bool detailed;
-  final int? age;
+  final String? ageLabel;
   final VoidCallback? onTap;
 
   @override
@@ -311,7 +303,7 @@ class _RosterCard extends StatelessWidget {
                       children: [
                         Text('${player.sesso} · ${player.prezzo} CR'),
                         if (detailed) Text('Rank ${player.rank}'),
-                        if (detailed) Text('$age anni'),
+                        if (detailed) Text(ageLabel!),
                         Text(
                           player.media?.toStringAsFixed(1) ?? 'S.V.',
                           key: Key('roster-average-${player.id}'),

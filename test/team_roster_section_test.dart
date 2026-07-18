@@ -165,6 +165,42 @@ void main() {
     expect(avatar.radius, greaterThanOrEqualTo(32));
   });
 
+  testWidgets('selected category hides invalid or future ages', (tester) async {
+    final referenceDate = DateTime(2026, 7, 18);
+    await tester.pumpWidget(
+      app(
+        TeamRosterSection(
+          players: [
+            player(
+              id: 'missing-date',
+              name: 'Data Mancante',
+              category: 2,
+              rank: 1,
+              gender: 'F',
+              birthDate: referenceDate,
+            ),
+            player(
+              id: 'future-date',
+              name: 'Data Futura',
+              category: 2,
+              rank: 2,
+              gender: 'F',
+              birthDate: DateTime(2027, 1, 1),
+            ),
+          ],
+          now: () => referenceDate,
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('roster-category-2')));
+    await tester.pump();
+
+    expect(find.text('Non disponibile'), findsNWidgets(2));
+    expect(find.text('0 anni'), findsNothing);
+    expect(find.text('-1 anni'), findsNothing);
+  });
+
   testWidgets(
     'search accepts only name characters and combines with controls',
     (tester) async {

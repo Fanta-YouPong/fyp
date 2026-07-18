@@ -1,9 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/constants/fyp_rules.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/giornata_score_model.dart';
 import '../../core/models/player_model.dart';
+import '../../core/services/players_query.dart';
 import '../../core/services/scores_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../scores/pagelle_logic.dart';
@@ -14,7 +16,7 @@ abstract interface class PagelleSquadraDataSource {
   Future<GiornataScoreModel?> scoreFor(String uid, String gid);
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
       String uid, String gid);
-  Future<List<PlayerModel>> getRosterPlayers(String uid);
+  Future<List<PlayerModel>> getPlayersByIds(List<String> playerIds);
   Future<Map<String, double?>> votiResults(
       String gid, List<String> playerIds);
 }
@@ -29,8 +31,8 @@ class _FirebasePagelleSquadraDataSource
       _scores.scoreFor(uid, gid);
 
   @override
-  Future<List<PlayerModel>> getRosterPlayers(String uid) =>
-      _lineup.getRosterPlayers(uid);
+  Future<List<PlayerModel>> getPlayersByIds(List<String> playerIds) =>
+      fetchPlayersByIds(FirebaseFirestore.instance, playerIds);
 
   @override
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
@@ -114,8 +116,9 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     if (idsUnici.length != snapshotIds.length || !slotCompleti) {
       return _Riepilogo.snapshotMancante(score);
     }
-    final roster = await _dataSource.getRosterPlayers(widget.uid);
-    final players = {for (final p in roster) p.id: p};
+    final referencedIds = idsUnici.toList(growable: false);
+    final referencedPlayers = await _dataSource.getPlayersByIds(referencedIds);
+    final players = {for (final p in referencedPlayers) p.id: p};
     final titolari = snapshot.titolari;
     final panchina = snapshot.panchina;
     if (![...titolari, ...panchina].every(players.containsKey)) {
@@ -224,6 +227,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     final ordineTitolari = r.titolari;
     final subentrati =
         score.dettaglio.where((d) => d.sostituito).map((d) => d.playerId).toSet();
+    final votiSubentrati = {
+      for (final d in score.dettaglio.where((d) => d.sostituito))
+        d.playerId: d.votoFinale,
+    };
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -245,7 +252,8 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               PagellaRosterRow(
                 player: r.players[r.panchina[i]]!,
                 ruolo: RuoloPagella.panchina,
-                voto: r.votiInformativi[r.panchina[i]],
+                voto: votiSubentrati[r.panchina[i]] ??
+                    r.votiInformativi[r.panchina[i]],
                 order: i + 1,
                 nota: subentrati.contains(r.panchina[i]) ? 'Subentrato' : null,
                 onPlayerTap: widget.onPlayerTap,

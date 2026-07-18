@@ -19,10 +19,12 @@ import 'bloc/lineup_state.dart';
 import 'models/lineup_draft.dart';
 import 'services/lineup_service.dart';
 import 'widgets/add_cta.dart';
+import 'widgets/formation_content_selector.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
 import 'widgets/player_row.dart';
 import 'widgets/swap_sheet.dart';
+import 'widgets/team_section_switch.dart';
 
 /// Modalità della pagina Squadra:
 /// - [composizione]: flusso guidato del primo schieramento (CTA + selettore);
@@ -31,10 +33,7 @@ import 'widgets/swap_sheet.dart';
 ///   e unica vista possibile a finestra di schieramento chiusa.
 enum _TeamViewMode { composizione, modifica, riepilogo }
 
-/// Pagina Squadra a due sezioni: **Pagelle | Rosa**. Finché non esiste
-/// alcuna giornata `calcolata` è visibile SOLO la Rosa (nessun toggle,
-/// nessun placeholder). Dalla prima giornata calcolata compaiono le
-/// Pagelle, aperte di default (l'utente può passare manualmente alla Rosa).
+/// Pagina Squadra a due sezioni sempre disponibili: Formazione e Rosa.
 class TeamPage extends StatefulWidget {
   const TeamPage({super.key});
 
@@ -44,9 +43,6 @@ class TeamPage extends StatefulWidget {
 
 class _TeamPageState extends State<TeamPage> {
   final ScoresRepository _scoresRepo = ScoresRepository();
-  late final Future<List<FantagiornataModel>> _giornateFuture =
-      _scoresRepo.giornateCalcolate();
-  bool _pagelle = true; // default quando le Pagelle sono disponibili
 
   @override
   Widget build(BuildContext context) {
@@ -55,143 +51,170 @@ class _TeamPageState extends State<TeamPage> {
       return const Center(child: Text('Errore di autenticazione'));
     }
 
+    return BlocProvider(
+      create: (context) => LineupBloc(LineupService())..add(LoadLineup(uid)),
+      child: _TeamPageView(
+        uid: uid,
+        loadGiornate: _scoresRepo.giornateCalcolate,
+      ),
+    );
+  }
+}
+
+class TeamPageShell extends StatefulWidget {
+  const TeamPageShell({
+    super.key,
+    required this.lineupState,
+    required this.editorMode,
+    required this.loadGiornate,
+    required this.onRetryLineup,
+    required this.currentFormationBuilder,
+    required this.rosterBuilder,
+    required this.historicalFormationBuilder,
+  });
+
+  final LineupState lineupState;
+  final bool editorMode;
+  final Future<List<FantagiornataModel>> Function() loadGiornate;
+  final VoidCallback onRetryLineup;
+  final Widget Function(BuildContext, LineupActive) currentFormationBuilder;
+  final Widget Function(BuildContext, LineupActive) rosterBuilder;
+  final Widget Function(BuildContext, String, List<FantagiornataModel>)
+      historicalFormationBuilder;
+
+  @override
+  State<TeamPageShell> createState() => _TeamPageShellState();
+}
+
+class _TeamPageShellState extends State<TeamPageShell> {
+  TeamSection? _section;
+  FormationContent _formationContent = const CurrentFormationContent();
+  late Future<List<FantagiornataModel>> _giornateFuture =
+      widget.loadGiornate();
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.lineupState;
+    if (_section == null && state is LineupActive) {
+      _section = resolveTeamSection(
+        selected: _section,
+        hasSavedLineup: state.draft.titolari.isNotEmpty ||
+            state.draft.panchina.isNotEmpty,
+      );
+    }
+
+    if (widget.editorMode) return _stateBody(context, state, formation: true);
+    final section = _section ?? TeamSection.roster;
+    return Column(
+      children: [
+        TeamSectionSwitch(
+          selected: section,
+          onSelected: (value) => setState(() => _section = value),
+          enabled: state is LineupActive,
+        ),
+        Expanded(
+          child: section == TeamSection.roster
+              ? _stateBody(context, state, formation: false)
+              : _formationBody(context, state),
+        ),
+      ],
+    );
+  }
+
+  Widget _stateBody(BuildContext context, LineupState state,
+      {required bool formation}) {
+    if (state is LineupLoading) {
+      return const Center(
+          child: CircularProgressIndicator(color: AppColors.electricBlue));
+    }
+    if (state is LineupError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Impossibile caricare la squadra. Riprova.',
+                  textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: widget.onRetryLineup,
+                child: const Text('Riprova'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (state is LineupActive) {
+      return formation
+          ? widget.currentFormationBuilder(context, state)
+          : widget.rosterBuilder(context, state);
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _formationBody(BuildContext context, LineupState state) {
+    if (state is! LineupActive) {
+      return _stateBody(context, state, formation: true);
+    }
     return FutureBuilder<List<FantagiornataModel>>(
       future: _giornateFuture,
-      builder: (context, snap) {
-        if (snap.connectionState == ConnectionState.waiting) {
-          return Scaffold(
-            backgroundColor: const Color(0xFFF8FAFC),
-            appBar: _appBarTitolo(),
-            body: const Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.electricBlue)),
-          );
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(
+              child: CircularProgressIndicator(color: AppColors.electricBlue));
         }
-        final giornate = snap.data ?? const <FantagiornataModel>[];
-        final pagelleDisponibili = giornate.isNotEmpty;
-
-        // Rosa = flusso esistente, con il proprio LineupBloc.
-        Widget rosa() => BlocProvider(
-              create: (context) =>
-                  LineupBloc(LineupService())..add(LoadLineup(uid)),
-              child: _TeamPageView(
-                uid: uid,
-                onPagelle: pagelleDisponibili
-                    ? () => setState(() => _pagelle = true)
-                    : null,
-              ),
-            );
-
-        if (!pagelleDisponibili) return rosa();
-        if (_pagelle) {
-          return _PagelleScreen(
-            uid: uid,
-            giornate: giornate,
-            onRosa: () => setState(() => _pagelle = false),
-          );
-        }
-        return rosa();
-      },
-    );
-  }
-
-  AppBar _appBarTitolo() => AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('La Mia Squadra',
-            style: TextStyle(
-                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
-      );
-}
-
-/// Sezione Pagelle a schermo intero (con toggle verso la Rosa).
-class _PagelleScreen extends StatelessWidget {
-  const _PagelleScreen({
-    required this.uid,
-    required this.giornate,
-    required this.onRosa,
-  });
-
-  final String uid;
-  final List<FantagiornataModel> giornate;
-  final VoidCallback onRosa;
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text('La Mia Squadra',
-            style: TextStyle(
-                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
-      ),
-      body: Column(
-        children: [
-          _SezioneToggle(
-              pagelleSelezionata: true, onPagelle: () {}, onRosa: onRosa),
-          Expanded(child: PagelleSquadraView(uid: uid, giornate: giornate)),
-        ],
-      ),
-    );
-  }
-}
-
-/// Switch segmentato "Pagelle | Rosa".
-class _SezioneToggle extends StatelessWidget {
-  const _SezioneToggle({
-    required this.pagelleSelezionata,
-    required this.onPagelle,
-    required this.onRosa,
-  });
-
-  final bool pagelleSelezionata;
-  final VoidCallback onPagelle;
-  final VoidCallback onRosa;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget seg(String label, bool sel, VoidCallback onTap) => Expanded(
-          child: GestureDetector(
-            onTap: sel ? null : onTap,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: sel ? AppColors.electricBlue : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(label,
-                  style: TextStyle(
-                      color: sel ? Colors.white : AppColors.electricBlue,
-                      fontWeight: FontWeight.w900)),
+        if (snapshot.hasError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('Impossibile caricare le giornate.'),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () {
+                    final retry = widget.loadGiornate();
+                    setState(() {
+                      _giornateFuture = retry;
+                    });
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Riprova'),
+                ),
+              ],
             ),
-          ),
+          );
+        }
+        final giornate = snapshot.data!;
+        return Column(
+          children: [
+            FormationContentSelector(
+              selected: _formationContent,
+              giornate: giornate,
+              onSelected: (value) =>
+                  setState(() => _formationContent = value),
+            ),
+            Expanded(
+              child: switch (_formationContent) {
+                CurrentFormationContent() =>
+                  widget.currentFormationBuilder(context, state),
+                MatchdayFormationContent(:final gid) =>
+                  widget.historicalFormationBuilder(context, gid, giornate),
+              },
+            ),
+          ],
         );
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.electricBlue.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          seg('Pagelle', pagelleSelezionata, onPagelle),
-          seg('Rosa', !pagelleSelezionata, onRosa),
-        ],
-      ),
+      },
     );
   }
 }
 
 class _TeamPageView extends StatefulWidget {
   final String uid;
+  final Future<List<FantagiornataModel>> Function() loadGiornate;
 
-  /// Se non null, mostra il toggle "Pagelle | Rosa" (Pagelle disponibili).
-  final VoidCallback? onPagelle;
-  const _TeamPageView({required this.uid, this.onPagelle});
+  const _TeamPageView({required this.uid, required this.loadGiornate});
 
   @override
   State<_TeamPageView> createState() => _TeamPageViewState();
@@ -263,6 +286,8 @@ class _TeamPageViewState extends State<_TeamPageView>
           },
           builder: (context, state) {
             final mode = _decidiModalita(state, finestra);
+            final fullScreenFlow = mode == _TeamViewMode.composizione ||
+                mode == _TeamViewMode.modifica;
             return Scaffold(
               backgroundColor: const Color(0xFFF8FAFC),
               appBar: AppBar(
@@ -302,20 +327,23 @@ class _TeamPageViewState extends State<_TeamPageView>
                       )
                     : null,
               ),
-              body: Column(
-                children: [
-                  // Toggle verso le Pagelle: nascosto in modifica (l'utente sta
-                  // editando: chiude/salva prima di cambiare sezione).
-                  if (widget.onPagelle != null &&
-                      mode != _TeamViewMode.modifica)
-                    _SezioneToggle(
-                      pagelleSelezionata: false,
-                      onPagelle: widget.onPagelle!,
-                      onRosa: () {},
-                    ),
-                  Expanded(
-                      child: _buildBody(context, state, finestra, mode)),
-                ],
+              body: TeamPageShell(
+                lineupState: state,
+                editorMode: fullScreenFlow,
+                loadGiornate: widget.loadGiornate,
+                onRetryLineup: () =>
+                    context.read<LineupBloc>().add(LoadLineup(widget.uid)),
+                currentFormationBuilder: (context, active) =>
+                    _buildBody(context, active, finestra, mode),
+                rosterBuilder: (context, active) =>
+                    _buildRosterBody(context, active),
+                historicalFormationBuilder: (context, gid, giornate) =>
+                    PagelleSquadraView(
+                  uid: widget.uid,
+                  giornate: giornate,
+                  selectedGid: gid,
+                  showSelector: false,
+                ),
               ),
             );
           },
@@ -331,10 +359,23 @@ class _TeamPageViewState extends State<_TeamPageView>
       LineupState state, FinestraSchieramento finestra) {
     if (state is! LineupActive) return _mode ?? _TeamViewMode.riepilogo;
     if (!finestra.aperta) return _TeamViewMode.riepilogo;
-    _mode ??= (state.draft.isTitolariCompleti && state.draft.isPanchinaCompleta)
-        ? _TeamViewMode.riepilogo
-        : _TeamViewMode.composizione;
+    _mode ??= _TeamViewMode.riepilogo;
     return _mode!;
+  }
+
+  Widget _buildRosterBody(BuildContext context, LineupState state) {
+    if (state is LineupActive) {
+      if (state.draft.roster.isEmpty) {
+        return const Center(child: Text('Rosa vuota'));
+      }
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          for (final player in state.draft.roster) PlayerRow(player: player),
+        ],
+      );
+    }
+    return const SizedBox.shrink();
   }
 
   void _accendiEvidenza() {
@@ -386,6 +427,11 @@ class _TeamPageViewState extends State<_TeamPageView>
     }
     if (state is LineupActive) {
       final draft = state.draft;
+      if (mode == _TeamViewMode.riepilogo &&
+          draft.titolari.isEmpty &&
+          draft.panchina.isEmpty) {
+        return _buildModalita(context, state, finestra, mode, draft);
+      }
       // La formazione è inseribile SOLO a rosa CONFERMATA (rosterCompletato):
       // una bozza da 25 giocatori non ancora confermata non basta (il backend
       // rifiuta comunque saveLineup). La vista si auto-ripara al completamento.
@@ -410,8 +456,14 @@ class _TeamPageViewState extends State<_TeamPageView>
       _TeamViewMode.riepilogo => LineupSummaryView(
           draft: draft,
           finestra: finestra,
-          onModifica: finestra.aperta
+          onModifica: finestra.aperta &&
+                  (draft.titolari.isNotEmpty || draft.panchina.isNotEmpty)
               ? () => setState(() => _mode = _TeamViewMode.modifica)
+              : null,
+          onInserisci: finestra.aperta &&
+                  draft.titolari.isEmpty &&
+                  draft.panchina.isEmpty
+              ? () => setState(() => _mode = _TeamViewMode.composizione)
               : null,
         ),
       _TeamViewMode.composizione => _buildGuidedFlow(context, state),

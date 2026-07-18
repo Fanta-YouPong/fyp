@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/constants/fyp_rules.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/giornata_score_model.dart';
 import '../../core/models/player_model.dart';
@@ -8,6 +9,39 @@ import '../../core/theme/app_colors.dart';
 import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import 'services/lineup_service.dart';
+
+abstract interface class PagelleSquadraDataSource {
+  Future<GiornataScoreModel?> scoreFor(String uid, String gid);
+  Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
+      String uid, String gid);
+  Future<List<PlayerModel>> getRosterPlayers(String uid);
+  Future<Map<String, double?>> votiResults(
+      String gid, List<String> playerIds);
+}
+
+class _FirebasePagelleSquadraDataSource
+    implements PagelleSquadraDataSource {
+  final ScoresRepository _scores = ScoresRepository();
+  final LineupService _lineup = LineupService();
+
+  @override
+  Future<GiornataScoreModel?> scoreFor(String uid, String gid) =>
+      _scores.scoreFor(uid, gid);
+
+  @override
+  Future<List<PlayerModel>> getRosterPlayers(String uid) =>
+      _lineup.getRosterPlayers(uid);
+
+  @override
+  Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
+          String uid, String gid) =>
+      _lineup.snapshotLineup(uid, gid);
+
+  @override
+  Future<Map<String, double?>> votiResults(
+          String gid, List<String> playerIds) =>
+      _scores.votiResults(gid, playerIds);
+}
 
 /// Riepilogo voti della propria squadra per la giornata selezionata
 /// (sezione "Pagelle" della pagina Squadra). Default: ultima giornata
@@ -18,23 +52,39 @@ class PagelleSquadraView extends StatefulWidget {
     super.key,
     required this.uid,
     required this.giornate,
+    this.selectedGid,
+    this.showSelector = true,
+    this.dataSource,
   });
 
   final String uid;
 
   /// Giornate calcolate (ordine crescente); l'ultima è il default.
   final List<FantagiornataModel> giornate;
+  final String? selectedGid;
+  final bool showSelector;
+  final PagelleSquadraDataSource? dataSource;
 
   @override
   State<PagelleSquadraView> createState() => _PagelleSquadraViewState();
 }
 
 class _PagelleSquadraViewState extends State<PagelleSquadraView> {
-  final ScoresRepository _scores = ScoresRepository();
-  final LineupService _lineup = LineupService();
+  late final PagelleSquadraDataSource _dataSource =
+      widget.dataSource ?? _FirebasePagelleSquadraDataSource();
 
-  late String _gid = widget.giornate.last.id;
+  late String _gid = widget.selectedGid ?? widget.giornate.last.id;
   late Future<_Riepilogo> _future = _carica(_gid);
+
+  @override
+  void didUpdateWidget(covariant PagelleSquadraView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final selectedGid = widget.selectedGid;
+    if (selectedGid != null && selectedGid != _gid) {
+      _gid = selectedGid;
+      _future = _carica(_gid);
+    }
+  }
 
   void _cambiaGiornata(String gid) {
     if (gid == _gid) return;
@@ -45,24 +95,36 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   }
 
   Future<_Riepilogo> _carica(String gid) async {
-    final score = await _scores.scoreFor(widget.uid, gid);
+    final score = await _dataSource.scoreFor(widget.uid, gid);
     if (score == null) return const _Riepilogo.vuoto();
     if (score.ufficio) return _Riepilogo.ufficio(score);
 
-    final snapshot = await _lineup.snapshotLineup(widget.uid, gid);
-    final roster = await _lineup.getRosterPlayers(widget.uid);
+    final snapshot = await _dataSource.snapshotLineup(widget.uid, gid);
+    if (snapshot == null ||
+        snapshot.titolari.length != FypRules.totalTitolari ||
+        snapshot.panchina.length != FypRules.maxPanchina) {
+      return _Riepilogo.snapshotMancante(score);
+    }
+    final snapshotIds = [...snapshot.titolari, ...snapshot.panchina];
+    final idsUnici = snapshotIds.toSet();
+    final slotCompleti = snapshot.titolari.every((id) =>
+        score.dettaglio.where((slot) => slot.titolareId == id).length == 1);
+    if (idsUnici.length != snapshotIds.length || !slotCompleti) {
+      return _Riepilogo.snapshotMancante(score);
+    }
+    final roster = await _dataSource.getRosterPlayers(widget.uid);
     final players = {for (final p in roster) p.id: p};
-    final titolari = snapshot?.titolari ?? const <String>[];
-    final panchina = snapshot?.panchina ?? const <String>[];
+    final titolari = snapshot.titolari;
+    final panchina = snapshot.panchina;
+    if (![...titolari, ...panchina].every(players.containsKey)) {
+      return _Riepilogo.snapshotMancante(score);
+    }
 
-    // Voti pubblici per chi NON ha uno slot titolare (panchina/riserve).
+    // Voti pubblici per chi non ha uno slot titolare (panchina).
     final conSlot = score.dettaglio.map((d) => d.playerId).toSet();
-    final schierati = {...titolari, ...panchina};
-    final idsInformativi = [
-      ...panchina.where((id) => !conSlot.contains(id)),
-      ...roster.map((p) => p.id).where((id) => !schierati.contains(id)),
-    ];
-    final voti = await _scores.votiResults(gid, idsInformativi);
+    final idsInformativi =
+        panchina.where((id) => !conSlot.contains(id)).toList();
+    final voti = await _dataSource.votiResults(gid, idsInformativi);
 
     return _Riepilogo(
       score: score,
@@ -77,7 +139,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        _selettoreGiornata(),
+        if (widget.showSelector) _selettoreGiornata(),
         Expanded(
           child: FutureBuilder<_Riepilogo>(
             future: _future,
@@ -104,6 +166,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               if (r.vuoto) {
                 return _stato(Icons.hourglass_empty,
                     'Nessun voto per questa giornata.');
+              }
+              if (r.snapshotMancante) {
+                return _stato(Icons.history_toggle_off_rounded,
+                    'Formazione storica non disponibile.');
               }
               if (r.score!.ufficio) {
                 return UfficioView(punteggio: r.score!.punteggioFinale);
@@ -153,14 +219,9 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     final slotPerTitolare = {
       for (final d in score.dettaglio) d.titolareId: d,
     };
-    final ordineTitolari = r.titolari.isNotEmpty
-        ? r.titolari
-        : score.dettaglio.map((d) => d.titolareId).toList();
+    final ordineTitolari = r.titolari;
     final subentrati =
         score.dettaglio.where((d) => d.sostituito).map((d) => d.playerId).toSet();
-    final riserve = r.players.keys.where((id) =>
-        !r.titolari.contains(id) && !r.panchina.contains(id)).toList();
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -182,16 +243,6 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                 order: i + 1,
                 nota: subentrati.contains(r.panchina[i]) ? 'Subentrato' : null,
               ),
-        ],
-        if (riserve.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _titoloSezione('Non schierati'),
-          for (final id in riserve)
-            PagellaRosterRow(
-              player: r.players[id]!,
-              ruolo: RuoloPagella.riserva,
-              voto: r.votiInformativi[id],
-            ),
         ],
       ],
     );
@@ -256,7 +307,8 @@ class _Riepilogo {
     required this.titolari,
     required this.panchina,
     required this.votiInformativi,
-  }) : vuoto = false;
+  })  : snapshotMancante = false,
+        vuoto = false;
 
   const _Riepilogo.vuoto()
       : score = null,
@@ -264,7 +316,17 @@ class _Riepilogo {
         titolari = const [],
         panchina = const [],
         votiInformativi = const {},
+        snapshotMancante = false,
         vuoto = true;
+
+  _Riepilogo.snapshotMancante(GiornataScoreModel s)
+      : score = s,
+        players = const {},
+        titolari = const [],
+        panchina = const [],
+        votiInformativi = const {},
+        snapshotMancante = true,
+        vuoto = false;
 
   _Riepilogo.ufficio(GiornataScoreModel s)
       : score = s,
@@ -272,6 +334,7 @@ class _Riepilogo {
         titolari = const [],
         panchina = const [],
         votiInformativi = const {},
+        snapshotMancante = false,
         vuoto = false;
 
   final GiornataScoreModel? score;
@@ -279,5 +342,6 @@ class _Riepilogo {
   final List<String> titolari;
   final List<String> panchina;
   final Map<String, double?> votiInformativi;
+  final bool snapshotMancante;
   final bool vuoto;
 }

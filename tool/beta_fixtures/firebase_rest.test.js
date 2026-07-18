@@ -1,0 +1,300 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+
+const {
+  createFirebaseRest,
+  formatError,
+  fromFirestoreFields,
+  fromFirestoreValue,
+  toFirestoreFields,
+  toFirestoreValue,
+} = require('./firebase_rest');
+
+const projectId = 'fanta-youpong-beta';
+
+function jsonResponse(status, body) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    statusText: status === 404 ? 'Not Found' : status >= 400 ? 'Failure' : 'OK',
+    async text() {
+      return body === undefined ? '' : JSON.stringify(body);
+    },
+  };
+}
+
+function createMockClient(handler) {
+  const calls = [];
+  let tokenCalls = 0;
+  let apiKeyCalls = 0;
+  const client = createFirebaseRest({
+    projectId,
+    fetchImpl: async (url, init) => {
+      const call = {
+        url: new URL(url),
+        init,
+        body: init.body ? JSON.parse(init.body) : undefined,
+      };
+      calls.push(call);
+      return handler(call, calls.length - 1);
+    },
+    accessTokenProvider: async () => {
+      tokenCalls += 1;
+      return {access_token: 'access-secret'};
+    },
+    apiKeyProvider: () => {
+      apiKeyCalls += 1;
+      return 'api-key';
+    },
+  });
+  return {
+    client,
+    calls,
+    get tokenCalls() { return tokenCalls; },
+    get apiKeyCalls() { return apiKeyCalls; },
+  };
+}
+
+test('rejects non-beta projects before credentials or network are touched', () => {
+  let touched = false;
+  assert.throws(() => createFirebaseRest({
+    projectId: 'fanta-youpong',
+    fetchImpl: async () => { touched = true; },
+    accessTokenProvider: async () => { touched = true; },
+    apiKeyProvider: () => { touched = true; },
+  }), /beta only/i);
+  assert.equal(touched, false);
+});
+
+test('Firestore values round-trip every supported scalar and nested type', () => {
+  const timestamp = new Date('2026-07-18T12:34:56.789Z');
+  const sample = {
+    string: 'hello',
+    boolean: true,
+    integer: 42,
+    double: 4.25,
+    nil: null,
+    timestamp,
+    array: ['x', false, 7, null],
+    map: {nested: 9.5, when: timestamp},
+  };
+
+  const encoded = toFirestoreFields(sample);
+
+  assert.deepEqual(fromFirestoreFields(encoded), sample);
+  assert.deepEqual(encoded.integer, {integerValue: '42'});
+  assert.deepEqual(encoded.double, {doubleValue: 4.25});
+  assert.deepEqual(encoded.timestamp, {timestampValue: timestamp.toISOString()});
+  assert.deepEqual(toFirestoreValue(null), {nullValue: null});
+  assert.equal(fromFirestoreValue({nullValue: null}), null);
+});
+
+test('Firestore conversion rejects unsupported and malformed values', () => {
+  assert.throws(() => toFirestoreValue(undefined), /unsupported Firestore value/i);
+  assert.throws(() => toFirestoreValue(Number.NaN), /finite/i);
+  assert.throws(() => fromFirestoreValue({bytesValue: 'abc'}), /unsupported Firestore value/i);
+});
+
+test('findAuthUser queries by email and normalizes the stable UID', async () => {
+  const mock = createMockClient((call) => {
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:query`);
+    assert.deepEqual(call.body, {expression: [{email: 'test1@test.it'}], limit: '1'});
+    return jsonResponse(200, {userInfo: [{localId: 'stable-uid', email: 'test1@test.it'}]});
+  });
+
+  const user = await mock.client.findAuthUser('test1@test.it');
+
+  assert.deepEqual(user, {uid: 'stable-uid', email: 'test1@test.it'});
+  assert.equal(mock.calls[0].init.headers.Authorization, 'Bearer access-secret');
+  assert.equal(mock.tokenCalls, 1);
+  assert.equal(mock.apiKeyCalls, 1);
+});
+
+test('findAuthUser returns null when the query has no match', async () => {
+  const mock = createMockClient(() => jsonResponse(200, {recordsCount: '0'}));
+  assert.equal(await mock.client.findAuthUser('missing@test.it'), null);
+});
+
+test('upsertAuthUser creates a missing user with password tester', async () => {
+  const mock = createMockClient((call, index) => {
+    if (index === 0) return jsonResponse(200, {userInfo: []});
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts`);
+    assert.deepEqual(call.body, {
+      email: 'test2@test.it',
+      password: 'tester',
+      emailVerified: true,
+      disableUser: false,
+    });
+    return jsonResponse(200, {localId: 'created-uid', email: 'test2@test.it'});
+  });
+
+  const user = await mock.client.upsertAuthUser({email: 'test2@test.it', password: 'tester'});
+
+  assert.equal(user.uid, 'created-uid');
+});
+
+test('upsertAuthUser reuses the UID and resets the existing password', async () => {
+  const mock = createMockClient((call, index) => {
+    if (index === 0) {
+      return jsonResponse(200, {
+        userInfo: [{localId: 'existing-uid', email: 'test3@test.it'}],
+      });
+    }
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:update`);
+    assert.deepEqual(call.body, {
+      localId: 'existing-uid',
+      email: 'test3@test.it',
+      password: 'tester',
+      emailVerified: true,
+      disableUser: false,
+    });
+    return jsonResponse(200, {localId: 'existing-uid', email: 'test3@test.it'});
+  });
+
+  const user = await mock.client.upsertAuthUser('test3@test.it', 'tester');
+
+  assert.equal(user.uid, 'existing-uid');
+});
+
+test('upsertAuthUser rejects any password other than tester before network', async () => {
+  const mock = createMockClient(() => {
+    throw new Error('fetch must not run');
+  });
+  await assert.rejects(
+    mock.client.upsertAuthUser({email: 'test4@test.it', password: 'wrong'}),
+    /password must be tester/i,
+  );
+  assert.equal(mock.calls.length, 0);
+  assert.equal(mock.tokenCalls, 0);
+});
+
+test('deleteAuthUser targets the project-scoped delete endpoint', async () => {
+  const mock = createMockClient((call) => {
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:delete`);
+    assert.deepEqual(call.body, {localId: 'delete-uid'});
+    return jsonResponse(200, {});
+  });
+  await mock.client.deleteAuthUser({uid: 'delete-uid'});
+  assert.equal(mock.calls.length, 1);
+});
+
+test('Firestore get, set, and delete use typed document payloads', async () => {
+  const mock = createMockClient((call, index) => {
+    const suffix = `/documents/users/test%20uid`;
+    assert.ok(call.url.pathname.endsWith(suffix));
+    if (index === 0) {
+      return jsonResponse(200, {
+        name: `projects/${projectId}/databases/(default)/documents/users/test uid`,
+        fields: {enabled: {booleanValue: true}},
+        createTime: '2026-01-01T00:00:00.000Z',
+        updateTime: '2026-01-02T00:00:00.000Z',
+      });
+    }
+    if (index === 1) {
+      assert.equal(call.init.method, 'PATCH');
+      assert.deepEqual(call.body, {fields: {score: {integerValue: '7'}}});
+      return jsonResponse(200, {fields: {score: {integerValue: '7'}}});
+    }
+    assert.equal(call.init.method, 'DELETE');
+    return jsonResponse(200, {});
+  });
+
+  assert.deepEqual(await mock.client.getDocument('users/test uid'), {enabled: true});
+  assert.deepEqual(await mock.client.setDocument('users/test uid', {score: 7}), {score: 7});
+  await mock.client.deleteDocument('users/test uid');
+});
+
+test('getDocument returns null and deleteDocument tolerates missing documents', async () => {
+  const mock = createMockClient(() => jsonResponse(404, {error: {message: 'missing'}}));
+  assert.equal(await mock.client.getDocument('users/missing'), null);
+  assert.equal(await mock.client.deleteDocument('users/missing'), false);
+});
+
+test('runQuery returns decoded documents and ignores non-document rows', async () => {
+  const mock = createMockClient((call) => {
+    assert.ok(call.url.pathname.endsWith('/documents/users:runQuery'));
+    assert.deepEqual(call.body, {structuredQuery: {from: [{collectionId: 'scores'}]}});
+    return jsonResponse(200, [
+      {document: {name: 'projects/p/databases/(default)/documents/users/u1', fields: {x: {doubleValue: 1.5}}}},
+      {readTime: '2026-01-01T00:00:00Z'},
+    ]);
+  });
+
+  assert.deepEqual(await mock.client.runQuery('users', {
+    from: [{collectionId: 'scores'}],
+  }), [{path: 'users/u1', data: {x: 1.5}}]);
+});
+
+test('backupDocuments records explicit existing and missing markers', async () => {
+  const mock = createMockClient((call) => (
+    call.url.pathname.endsWith('/documents/config/market')
+      ? jsonResponse(200, {fields: {open: {booleanValue: true}}})
+      : jsonResponse(404, {error: {message: 'missing'}})
+  ));
+
+  const backup = await mock.client.backupDocuments(['config/market', 'users/new']);
+
+  assert.deepEqual(backup, {
+    version: 1,
+    projectId,
+    documents: [
+      {path: 'config/market', exists: true, data: {open: true}},
+      {path: 'users/new', exists: false},
+    ],
+  });
+});
+
+test('restoreDocuments sets existing backups and deletes missing backups', async () => {
+  const mock = createMockClient((call) => {
+    if (call.init.method === 'PATCH') {
+      assert.ok(call.url.pathname.endsWith('/documents/config/market'));
+      return jsonResponse(200, call.body);
+    }
+    assert.ok(call.url.pathname.endsWith('/documents/users/new'));
+    return jsonResponse(404, {error: {message: 'already missing'}});
+  });
+
+  const result = await mock.client.restoreDocuments({
+    version: 1,
+    projectId,
+    documents: [
+      {path: 'config/market', exists: true, data: {open: false}},
+      {path: 'users/new', exists: false},
+    ],
+  });
+
+  assert.deepEqual(result, {restored: 1, removed: 1});
+});
+
+test('request errors redact authorization and token-shaped secrets', async () => {
+  const mock = createMockClient(() => jsonResponse(500, {
+    error: {
+      message: 'Authorization: Bearer access-secret refresh_token=refresh-secret access_token=access-secret',
+    },
+  }));
+
+  await assert.rejects(mock.client.getDocument('users/u1'), (error) => {
+    assert.match(error.message, /Firestore get users\/u1 failed/i);
+    assert.doesNotMatch(error.message, /access-secret|refresh-secret|Bearer\s+\S+/i);
+    assert.doesNotMatch(error.stack, /access-secret|refresh-secret/i);
+    return true;
+  });
+});
+
+test('formatError redacts quoted authorization and OAuth token fields', () => {
+  const formatted = formatError(new Error(
+    '{"Authorization":"Basic authorization-secret",'
+    + '"refresh_token":"refresh-secret","access_token":"access-secret"}',
+  ));
+
+  assert.doesNotMatch(formatted, /authorization-secret|refresh-secret|access-secret/i);
+});
+
+test('.state fixture backups are ignored by Git', () => {
+  const gitignore = fs.readFileSync(path.join(__dirname, '..', '..', '.gitignore'), 'utf8');
+  assert.match(gitignore, /^tool\/beta_fixtures\/\.state\/$/m);
+});

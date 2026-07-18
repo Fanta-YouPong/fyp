@@ -10,10 +10,14 @@ const {
   selectLineup,
   selectRoster,
 } = require('./fixture_model');
-const {createFirebaseRest} = require('./firebase_rest');
+const {createFirebaseRest, validateBackup} = require('./firebase_rest');
 
 const PROJECT_ID = 'fanta-youpong-beta';
 const PASSWORD = 'tester';
+const FIXTURE_AUTH_USERS = Object.freeze(accountEmails.map((email, index) => Object.freeze({
+  email,
+  uid: `beta-test-user-${index + 1}`,
+})));
 const STATE_PATH = path.join(__dirname, '.state', 'backup.json');
 const GLOBAL_BACKUP_PATHS = Object.freeze([
   'config/market',
@@ -93,7 +97,7 @@ function normalizePlayers(rows) {
   if (!Array.isArray(rows)) throw new Error('Player query returned an invalid response');
   return rows.map(({path: documentPath, data}) => ({
     ...data,
-    id: data?.id ?? documentPath?.split('/').at(-1),
+    id: documentPath?.split('/').at(-1),
   }));
 }
 
@@ -173,6 +177,14 @@ function validateLoadedState(state) {
     state.manifest.createdAuthUsers,
     {label: 'created Auth users'},
   );
+  const pendingAuthUsers = state.manifest.pendingAuthUsers ?? [];
+  validateAccountRecords(pendingAuthUsers, {label: 'pending Auth users'});
+  const desiredUidByEmail = new Map(FIXTURE_AUTH_USERS.map(({email, uid}) => [email, uid]));
+  for (const {email, uid} of pendingAuthUsers) {
+    if (desiredUidByEmail.get(email) !== uid) {
+      throw new Error('Invalid fixture state pending Auth users');
+    }
+  }
   const recordedAccounts = state.manifest.accounts ?? [];
   const recordedUids = validateAccountRecords(recordedAccounts, {
     complete: recordedAccounts.length > 0,
@@ -204,27 +216,12 @@ function validateLoadedState(state) {
   }
 
   if (state.backup !== null) {
-    if (
-      !isPlainObject(state.backup)
-      || state.backup.version !== 1
-      || state.backup.projectId !== PROJECT_ID
-      || !Array.isArray(state.backup.documents)
-    ) {
-      throw new Error('Invalid or cross-project fixture state backup');
-    }
-    const backupPaths = new Set();
+    validateBackup(state.backup, PROJECT_ID);
     for (const document of state.backup.documents) {
-      if (
-        !isPlainObject(document)
-        || typeof document.path !== 'string'
-        || typeof document.exists !== 'boolean'
-        || backupPaths.has(document.path)
-        || (!GLOBAL_BACKUP_PATHS.includes(document.path)
-          && !isOwnedFixturePath(document.path, fixtureUids))
-      ) {
+      if (!GLOBAL_BACKUP_PATHS.includes(document.path)
+          && !isOwnedFixturePath(document.path, fixtureUids)) {
         throw new Error('Invalid fixture state backup document');
       }
-      backupPaths.add(document.path);
     }
   }
 }
@@ -313,26 +310,55 @@ async function seedFixtures({
   const previousCreated = new Map(
     (previousState?.manifest?.createdAuthUsers ?? []).map((user) => [user.email, user]),
   );
+  const pendingAuthUsers = new Map(
+    (previousState?.manifest?.pendingAuthUsers ?? []).map((user) => [user.email, user]),
+  );
   const createdAuthUsers = new Map(previousCreated);
   const authUsers = [];
-  for (const email of accountEmails) {
+  const previousAccountUidByEmail = new Map(
+    (previousState?.manifest?.accounts ?? []).map(({email, uid}) => [email, uid]),
+  );
+  const saveAuthProgress = () => stateStore.save({
+    version: 1,
+    projectId: PROJECT_ID,
+    backup: previousState?.backup ?? null,
+    manifest: {
+      accounts: [...(previousState?.manifest?.accounts ?? [])],
+      createdAuthUsers: [...createdAuthUsers.values()],
+      pendingAuthUsers: [...pendingAuthUsers.values()],
+      fixturePaths: [...(previousState?.manifest?.fixturePaths ?? [])],
+    },
+  });
+  for (const {email, uid: preferredUid} of FIXTURE_AUTH_USERS) {
     const existing = await adapter.findAuthUser(email);
-    const user = await adapter.upsertAuthUser({email, password: PASSWORD});
-    if (existing && user.uid !== existing.uid) {
+    const previousUid = previousAccountUidByEmail.get(email);
+    const resolvedUid = existing?.uid ?? preferredUid;
+    if (previousUid && previousUid !== resolvedUid) {
+      throw new Error(`Auth UID does not match the previous fixture UID for ${email}`);
+    }
+    if (existing && existing.uid !== preferredUid) {
+      throw new Error(`Auth UID does not match the deterministic fixture UID for ${email}`);
+    }
+    if (!existing) {
+      pendingAuthUsers.set(email, {email, uid: preferredUid});
+      await saveAuthProgress();
+    } else if (pendingAuthUsers.has(email)) {
+      createdAuthUsers.set(email, {email, uid: preferredUid});
+      pendingAuthUsers.delete(email);
+      await saveAuthProgress();
+    }
+    const user = await adapter.upsertAuthUser({
+      email,
+      password: PASSWORD,
+      preferredUid,
+    });
+    if (user.uid !== preferredUid) {
       throw new Error(`Auth upsert changed the stable UID for ${email}`);
     }
     if (!existing) {
-      createdAuthUsers.set(email, {email, uid: user.uid});
-      await stateStore.save({
-        version: 1,
-        projectId: PROJECT_ID,
-        backup: previousState?.backup ?? null,
-        manifest: {
-          accounts: [...(previousState?.manifest?.accounts ?? [])],
-          createdAuthUsers: [...createdAuthUsers.values()],
-          fixturePaths: [...(previousState?.manifest?.fixturePaths ?? [])],
-        },
-      });
+      createdAuthUsers.set(email, {email, uid: preferredUid});
+      pendingAuthUsers.delete(email);
+      await saveAuthProgress();
     }
     authUsers.push({email, uid: user.uid});
   }
@@ -371,6 +397,7 @@ async function seedFixtures({
     manifest: {
       accounts: authUsers,
       createdAuthUsers: [...createdAuthUsers.values()],
+      pendingAuthUsers: [...pendingAuthUsers.values()],
       fixturePaths,
     },
   };
@@ -416,7 +443,10 @@ async function runCli(args, {
   stateStore = createFileStateStore(),
   output = console.log,
 } = {}) {
-  if (!Array.isArray(args) || args[0] !== 'seed' || args.some((arg) => !['seed', '--dry-run'].includes(arg))) {
+  const validArgs = Array.isArray(args)
+    && (args.length === 1 || (args.length === 2 && args[1] === '--dry-run'))
+    && args[0] === 'seed';
+  if (!validArgs) {
     throw new Error('Usage: node tool/beta_fixtures/cli.js seed [--dry-run]');
   }
   const dryRun = args.includes('--dry-run');

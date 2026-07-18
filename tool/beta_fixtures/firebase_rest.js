@@ -372,6 +372,36 @@ function validateDocumentPath(documentPath) {
   }
 }
 
+function validateBackup(backup, projectId) {
+  if (
+    !isPlainObject(backup)
+    || backup.version !== 1
+    || backup.projectId !== projectId
+    || !Array.isArray(backup.documents)
+  ) {
+    throw new Error('Invalid or cross-project Firebase document backup');
+  }
+  const paths = new Set();
+  for (const [index, document] of backup.documents.entries()) {
+    if (!isPlainObject(document) || typeof document.exists !== 'boolean') {
+      throw new Error(`Invalid backup document at index ${index}`);
+    }
+    validateDocumentPath(document.path);
+    if (paths.has(document.path)) {
+      throw new Error(`Duplicate backup document path: ${document.path}`);
+    }
+    paths.add(document.path);
+    if (document.exists) {
+      if (!Object.prototype.hasOwnProperty.call(document, 'fields')) {
+        throw new Error(`Existing backup document has no wire fields: ${document.path}`);
+      }
+      validateFirestoreWireFields(document.fields, document.path);
+    } else if (Object.prototype.hasOwnProperty.call(document, 'fields')) {
+      throw new Error(`Missing backup document contains wire fields: ${document.path}`);
+    }
+  }
+}
+
 function normalizeAuthUser(user) {
   if (!user || typeof user !== 'object') return null;
   const uid = user.localId ?? user.uid;
@@ -386,13 +416,20 @@ function normalizeAuthUser(user) {
 function normalizeUpsertArguments(input, passwordArgument) {
   const email = typeof input === 'string' ? input : input?.email;
   const password = typeof input === 'string' ? passwordArgument : input?.password;
+  const preferredUid = typeof input === 'string' ? undefined : input?.preferredUid;
   if (typeof email !== 'string' || email.length === 0) {
     throw new Error('Auth email is required');
   }
   if (password !== 'tester') {
     throw new Error('Fixture account password must be tester');
   }
-  return {email, password};
+  if (
+    preferredUid !== undefined
+    && (typeof preferredUid !== 'string' || preferredUid.length === 0 || preferredUid.length > 128)
+  ) {
+    throw new Error('Preferred Auth UID must contain 1 to 128 characters');
+  }
+  return {email, password, preferredUid};
 }
 
 function createFirebaseRest({
@@ -477,10 +514,14 @@ function createFirebaseRest({
   }
 
   async function upsertAuthUser(input, passwordArgument) {
-    const {email, password} = normalizeUpsertArguments(input, passwordArgument);
+    const {email, password, preferredUid} = normalizeUpsertArguments(input, passwordArgument);
     const existing = await findAuthUser(email);
+    if (existing && preferredUid && existing.uid !== preferredUid) {
+      throw new Error(`Auth UID does not match the preferred UID for ${email}`);
+    }
+    const localId = existing?.uid ?? preferredUid;
     const body = {
-      ...(existing ? {localId: existing.uid} : {}),
+      ...(localId ? {localId} : {}),
       email,
       password,
       emailVerified: true,
@@ -492,7 +533,7 @@ function createFirebaseRest({
       `Auth upsert ${email}`,
     );
     const user = normalizeAuthUser(response);
-    if (existing && user.uid !== existing.uid) {
+    if ((existing && user.uid !== existing.uid) || (preferredUid && user.uid !== preferredUid)) {
       throw new Error(`Auth upsert changed the stable UID for ${email}`);
     }
     return user;
@@ -591,38 +632,8 @@ function createFirebaseRest({
     return {version: 1, projectId, documents};
   }
 
-  function validateBackup(backup) {
-    if (
-      !isPlainObject(backup)
-      || backup.version !== 1
-      || backup.projectId !== projectId
-      || !Array.isArray(backup.documents)
-    ) {
-      throw new Error('Invalid or cross-project Firebase document backup');
-    }
-    const paths = new Set();
-    for (const [index, document] of backup.documents.entries()) {
-      if (!isPlainObject(document) || typeof document.exists !== 'boolean') {
-        throw new Error(`Invalid backup document at index ${index}`);
-      }
-      validateDocumentPath(document.path);
-      if (paths.has(document.path)) {
-        throw new Error(`Duplicate backup document path: ${document.path}`);
-      }
-      paths.add(document.path);
-      if (document.exists) {
-        if (!Object.prototype.hasOwnProperty.call(document, 'fields')) {
-          throw new Error(`Existing backup document has no wire fields: ${document.path}`);
-        }
-        validateFirestoreWireFields(document.fields, document.path);
-      } else if (Object.prototype.hasOwnProperty.call(document, 'fields')) {
-        throw new Error(`Missing backup document contains wire fields: ${document.path}`);
-      }
-    }
-  }
-
   async function restoreDocuments(backup) {
-    validateBackup(backup);
+    validateBackup(backup, projectId);
     let restored = 0;
     let removed = 0;
     for (const document of backup.documents) {
@@ -646,6 +657,7 @@ function createFirebaseRest({
     deleteDocument,
     runQuery,
     backupDocuments,
+    validateBackup: (backup) => validateBackup(backup, projectId),
     restoreDocuments,
   });
 }
@@ -659,4 +671,5 @@ module.exports = {
   fromFirestoreFields,
   redactSecrets,
   formatError,
+  validateBackup,
 };

@@ -205,6 +205,29 @@ test('upsertAuthUser creates a missing user with password tester', async () => {
   assert.equal(user.uid, 'created-uid');
 });
 
+test('upsertAuthUser creates a missing user with a validated preferred UID', async () => {
+  const mock = createMockClient((call, index) => {
+    if (index === 0) return jsonResponse(200, {userInfo: []});
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts`);
+    assert.deepEqual(call.body, {
+      localId: 'beta-test-user-2',
+      email: 'test2@test.it',
+      password: 'tester',
+      emailVerified: true,
+      disableUser: false,
+    });
+    return jsonResponse(200, {localId: 'beta-test-user-2', email: 'test2@test.it'});
+  });
+
+  const user = await mock.client.upsertAuthUser({
+    email: 'test2@test.it',
+    password: 'tester',
+    preferredUid: 'beta-test-user-2',
+  });
+
+  assert.equal(user.uid, 'beta-test-user-2');
+});
+
 test('upsertAuthUser reuses the UID and resets the existing password', async () => {
   const mock = createMockClient((call, index) => {
     if (index === 0) {

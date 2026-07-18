@@ -1,10 +1,13 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
 import '../../../core/models/giornata_score_model.dart';
+import '../../../core/services/scores_service.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../last_matchday_page.dart';
 
-/// Card "Ultima Giornata": mostra il punteggio reale dell'ultimo score
-/// calcolato. Se non esiste alcuno score, la card non viene renderizzata.
+/// Card "Ultima giornata": punteggio reale dell'ultimo score calcolato.
+/// Se non esiste alcuno score, la card non viene renderizzata.
 class LastMatchdayCard extends StatefulWidget {
   final String uid;
   const LastMatchdayCard({super.key, required this.uid});
@@ -19,27 +22,15 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
   @override
   void initState() {
     super.initState();
-    _scoreFuture = _lastScore();
+    _scoreFuture = ScoresService().lastScore(widget.uid);
   }
 
   @override
   void didUpdateWidget(LastMatchdayCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.uid != widget.uid) {
-      _scoreFuture = _lastScore();
+      _scoreFuture = ScoresService().lastScore(widget.uid);
     }
-  }
-
-  Future<GiornataScoreModel?> _lastScore() async {
-    final snap = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(widget.uid)
-        .collection('scores')
-        .orderBy('calcolatoAt', descending: true)
-        .limit(1)
-        .get();
-    if (snap.docs.isEmpty) return null;
-    return GiornataScoreModel.fromFirestore(snap.docs.first);
   }
 
   @override
@@ -48,44 +39,82 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
       future: _scoreFuture,
       builder: (context, snapshot) {
         final score = snapshot.data;
-        if (score == null) return const SizedBox.shrink(); // nascosta se assente
-        final segno = score.punti >= 0 ? '+ ' : '- ';
-        final valore = score.punti.abs().toStringAsFixed(1);
+        if (score == null) {
+          return const SizedBox.shrink(); // nascosta se assente
+        }
+        final positivo = score.punti >= 0;
+        final colore = positivo ? AppColors.success : AppColors.error;
         return Padding(
-          padding: const EdgeInsets.only(bottom: 24),
-          child: GestureDetector(
-            onTap: () {
-              Navigator.of(context, rootNavigator: true)
-                  .push(MaterialPageRoute(builder: (_) => const LastMatchdayPage()));
-            },
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(color: Colors.green.shade50, shape: BoxShape.circle),
-                    child: Icon(Icons.trending_up_rounded, color: Colors.green.shade600, size: 28),
+          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+          child: Material(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppRadius.lg),
+              onTap: () {
+                Navigator.of(context, rootNavigator: true).push(
+                  MaterialPageRoute(
+                    builder: (_) => LastMatchdayPage(score: score),
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text('Ultima Giornata', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black87)),
-                        Text('Tocca per il dettaglio', style: TextStyle(color: Colors.grey, fontSize: 13)),
-                      ],
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: positivo
+                            ? AppColors.successSoft
+                            : AppColors.errorSoft,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        positivo
+                            ? Icons.trending_up_rounded
+                            : Icons.trending_down_rounded,
+                        color: colore,
+                        size: 26,
+                      ),
                     ),
-                  ),
-                  Text('$segno$valore', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 24, color: Colors.green.shade600)),
-                  const SizedBox(width: 8),
-                  Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400),
-                ],
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ultima giornata',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Tocca per il dettaglio dei voti',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      score.punti.toStringAsFixed(1),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 24,
+                        color: colore,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textDisabled,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

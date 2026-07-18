@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/player_avatar_circle.dart';
+import '../../../core/widgets/skeletons.dart';
+import '../../../core/widgets/vote_badge.dart';
 import '../../team/services/lineup_service.dart';
 
-/// Slider "Top Player" dalla rosa reale dell'utente. Nessun voto disponibile
-/// ancora → badge grigio (SV). Ordina per rank migliore, mostra fino a 5.
+/// Slider "Top player" dalla rosa reale dell'utente: i 5 con il rank
+/// migliore, con la media punti REALE quando esiste (0 = mai sceso in
+/// campo ⇒ SV, convenzione della scala ufficiale).
 class TopPlayersSlider extends StatefulWidget {
   final String uid;
   const TopPlayersSlider({super.key, required this.uid});
@@ -26,60 +32,75 @@ class _TopPlayersSliderState extends State<TopPlayersSlider> {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 140,
+      height: 172,
       child: FutureBuilder<List<PlayerModel>>(
         future: _rosterFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
+            return ListView.builder(
+              scrollDirection: Axis.horizontal,
+              itemCount: 3,
+              itemBuilder: (_, __) => Container(
+                width: 120,
+                margin: const EdgeInsets.only(right: AppSpacing.md),
+                child: const SkeletonBox(height: 160, radius: AppRadius.lg),
+              ),
+            );
           }
-          final roster = List<PlayerModel>.from(snapshot.data ?? const <PlayerModel>[])
-            ..sort((a, b) => a.rank.compareTo(b.rank));
+          final roster = List<PlayerModel>.from(
+            snapshot.data ?? const <PlayerModel>[],
+          )..sort((a, b) => a.rank.compareTo(b.rank));
           final top = roster.take(5).toList();
           if (top.isEmpty) {
             return Align(
               alignment: Alignment.centerLeft,
-              child: Text('Nessun giocatore in rosa', style: TextStyle(color: Colors.grey.shade500)),
+              child: Text(
+                'Nessun giocatore in rosa.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
             );
           }
           return ListView.builder(
             scrollDirection: Axis.horizontal,
             itemCount: top.length,
-            itemBuilder: (context, index) => _playerCard(top[index]),
+            itemBuilder: (context, index) => _playerCard(context, top[index]),
           );
         },
       ),
     );
   }
 
-  Widget _playerCard(PlayerModel p) {
-    const grey = AppColors.voteGrey; // SV = senza voto
+  Widget _playerCard(BuildContext context, PlayerModel p) {
     return Container(
-      width: 110,
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.all(12),
+      width: 120,
+      margin: const EdgeInsets.only(right: AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          CircleAvatar(
-            radius: 24,
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-            backgroundImage: p.avatarUrl.isNotEmpty ? NetworkImage(p.avatarUrl) : null,
-            child: p.avatarUrl.isEmpty ? const Icon(Icons.person, color: AppColors.electricBlue) : null,
+          PlayerAvatarCircle(avatarUrl: p.avatarUrl, name: p.nome, radius: 22),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            p.nome,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontSize: 13, height: 1.2),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
           ),
-          const SizedBox(height: 8),
-          Text(p.nome, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.black87), overflow: TextOverflow.ellipsis, maxLines: 1),
-          Text('${p.categoria}ª Cat', style: TextStyle(color: Colors.grey.shade500, fontSize: 12)),
+          Text(
+            '${p.categoria}ª cat.',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
           const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(color: grey.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
-            child: Text('SV', style: TextStyle(color: grey, fontWeight: FontWeight.bold, fontSize: 12)),
+          VoteBadge(
+            value: p.punteggioMedio == 0 ? null : p.punteggioMedio,
+            caption: 'Media',
+            compact: true,
           ),
         ],
       ),

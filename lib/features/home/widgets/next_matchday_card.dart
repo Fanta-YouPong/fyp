@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../core/models/schieramento_window.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../../../core/widgets/finestra_builder.dart';
 
@@ -17,7 +19,7 @@ class NextMatchdayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return FinestraBuilder(
       builder: (context, finestra) {
-        if (finestra.giornataTarget == null) return _emptyState();
+        if (finestra.giornataTarget == null) return _emptyState(context);
         return _matchdayCard(context, finestra);
       },
     );
@@ -27,90 +29,122 @@ class NextMatchdayCard extends StatelessWidget {
     final giornata = finestra.giornataTarget!;
     final aperta = finestra.aperta;
     final termine = finestra.termine;
-    final countdown = aperta && termine != null
-        ? formatCountdown(termine.difference(DateTime.now()))
-        : 'In corso';
+    // A finestra chiusa la giornata NON è necessariamente iniziata (chiude
+    // 15 minuti prima): "Bloccata" è sempre vero, "In corso" no.
+    final statoChip = aperta && termine != null
+        ? 'tra ${formatCountdown(termine.difference(DateTime.now()))}'
+        : 'Bloccata';
     final sottotitolo = aperta
         ? (termine == null
-            ? 'Scadenza da definire'
-            : 'Scadenza: ${formatScadenzaIt(termine)}')
+              ? 'Scadenza da definire'
+              : 'Si blocca ${formatScadenzaIt(termine)}')
         : (finestra.prossimaApertura == null
-            ? 'Giornata in corso'
-            : 'Riapre: ${formatScadenzaIt(finestra.prossimaApertura!)}');
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppColors.electricBlue, AppColors.electricBlue.withValues(alpha: 0.8)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+              ? 'Giornata in corso'
+              : 'Riapre ${formatScadenzaIt(finestra.prossimaApertura!)}');
+    return Semantics(
+      label: 'Giornata ${giornata.numero}: $sottotitolo',
+      child: Container(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        decoration: BoxDecoration(
+          color: AppColors.brandDark,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: AppColors.electricBlue.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('${giornata.numero}ª Giornata', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                child: Row(
-                  children: [
-                    Icon(aperta ? Icons.timer_rounded : Icons.lock_rounded,
-                        color: Colors.white, size: 16),
-                    const SizedBox(width: 4),
-                    Text(countdown, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Giornata ${giornata.numero}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                    vertical: AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(AppRadius.sm),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        aperta ? Icons.timer_outlined : Icons.lock_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        statoChip,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              sottotitolo,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.85),
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: aperta ? () => context.go('/team') : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: AppColors.brandDark,
+                  disabledBackgroundColor: Colors.white.withValues(alpha: 0.25),
+                  disabledForegroundColor: Colors.white,
+                  minimumSize: const Size(double.infinity, 48),
+                ),
+                child: Text(
+                  aperta ? 'Schiera la formazione' : 'Formazione bloccata',
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            sottotitolo,
-            style: const TextStyle(color: Colors.white70, fontSize: 14),
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: aperta ? () => context.go('/team') : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.electricBlue,
-                disabledBackgroundColor: Colors.white38,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: Text(aperta ? 'SCHIERA FORMAZIONE' : 'FORMAZIONE BLOCCATA',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _emptyState() {
+  Widget _emptyState(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(AppSpacing.xl),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
-          Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 28),
-          const SizedBox(width: 12),
+          const Icon(
+            Icons.event_busy_rounded,
+            color: AppColors.textDisabled,
+            size: 28,
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Text(
-              'Calendario in arrivo. Nessuna giornata in programma.',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 14, fontWeight: FontWeight.w600),
+              'Calendario in arrivo: nessuna giornata in programma.',
+              style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),
         ],

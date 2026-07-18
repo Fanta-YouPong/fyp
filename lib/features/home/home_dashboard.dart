@@ -1,14 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/services/auth_service.dart';
+
+import '../../core/layout/responsive.dart';
 import '../../core/models/user_model.dart';
+import '../../core/services/auth_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/error_state.dart';
+import '../../core/widgets/metric_card.dart';
+import '../../core/widgets/skeletons.dart';
+import '../../core/widgets/status_banner.dart';
 import 'widgets/incomplete_lineup_card.dart';
+import 'widgets/last_matchday_card.dart';
 import 'widgets/next_matchday_card.dart';
 import 'widgets/rank_info_card.dart';
-import 'widgets/last_matchday_card.dart';
 import 'widgets/top_players_slider.dart';
 
+/// Dashboard: gerarchia esplicita — 1) l'azione richiesta ORA, 2) la
+/// prossima giornata, 3) le metriche (posizione/punti), 4) approfondimenti.
 class HomeDashboard extends StatefulWidget {
   const HomeDashboard({super.key});
 
@@ -36,94 +45,94 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
         child: StreamBuilder<UserModel?>(
           stream: _userProfileStream,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
+              return const SkeletonList(count: 5);
             }
             if (snapshot.hasError) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(Icons.cloud_off_rounded, size: 56, color: Colors.grey),
-                      const SizedBox(height: 12),
-                      Text('Impossibile caricare il profilo.\nControlla la connessione e riprova.',
-                          textAlign: TextAlign.center, style: TextStyle(color: Colors.grey.shade600)),
-                    ],
-                  ),
-                ),
+              return const ErrorState(
+                message:
+                    'Impossibile caricare il profilo. Controlla la connessione.',
               );
             }
             final user = snapshot.data;
             if (user == null) {
-              return Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Text('Nessun profilo utente trovato.', style: TextStyle(color: Colors.black54)),
-                    const SizedBox(height: 12),
-                    TextButton(onPressed: () => _authService.signOut(), child: const Text('Esci')),
-                  ],
-                ),
+              return ErrorState(
+                message: 'Nessun profilo utente trovato.',
+                onRetry: () => _authService.signOut(),
               );
             }
 
-            // Calcolo visibilità Banner e Card
-            final needsMarket = user.hasSeenOnboarding && !user.rosterCompletato;
+            final needsMarket =
+                user.hasSeenOnboarding && !user.rosterCompletato;
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // BANNER DI AVVISO (Visibile solo dopo aver cliccato "Farlo Dopo")
-                  if (needsMarket) ...[
-                    _buildIncompleteMarketBanner(),
-                    const SizedBox(height: 16),
-                  ],
+            return ContentWidth(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(context, user),
+                    const SizedBox(height: AppSpacing.lg),
 
-                  Text('Ciao, ${user.username} 👋', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.black87)),
-                  const SizedBox(height: 4),
-                  Text(user.teamName, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.grey.shade600)),
-                  const SizedBox(height: 24),
-
-                  // CARD DEDICATA AL MERCATO
-                  if (needsMarket) ...[
-                    _buildIncompleteMarketCard(context),
-                    const SizedBox(height: 24),
-                  ],
-
-                  // CTA FORMAZIONE (solo a rosa completa: mutuamente
-                  // esclusiva con la card mercato; visibilità interna
-                  // pilotata da lineup salvata + finestra di schieramento).
-                  if (user.rosterCompletato)
-                    IncompleteLineupCard(uid: user.id),
-
-                  Row(
-                    children: [
-                      Expanded(child: RankInfoCard(punteggio: user.punteggioTotale)),
-                      const SizedBox(width: 16),
-                      Expanded(child: _buildInfoCard('Punteggio', '${user.punteggioTotale} PT', Icons.star_rounded, AppColors.metallicGold)),
+                    // 1) L'AZIONE RICHIESTA ORA: completare il mercato o
+                    //    schierare la formazione (mutuamente esclusive).
+                    if (needsMarket) ...[
+                      StatusBanner(
+                        kind: StatusKind.warning,
+                        icon: Icons.storefront_rounded,
+                        title: 'Completa la tua rosa',
+                        message:
+                            'Ti mancano ancora dei giocatori per riempire i 25 '
+                            'slot. Senza rosa completa non ricevi punti.',
+                        action: FilledButton(
+                          onPressed: () => context.go('/market'),
+                          child: const Text('Vai al Mercato'),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
                     ],
-                  ),
-                  const SizedBox(height: 24),
+                    if (user.rosterCompletato)
+                      IncompleteLineupCard(uid: user.id),
 
-                  const NextMatchdayCard(),
-                  const SizedBox(height: 24),
+                    // 2) La prossima giornata (countdown e stato).
+                    const NextMatchdayCard(),
+                    const SizedBox(height: AppSpacing.xl),
 
-                  LastMatchdayCard(uid: user.id),
+                    // 3) Le metriche.
+                    Row(
+                      children: [
+                        Expanded(
+                          child: RankInfoCard(punteggio: user.punteggioTotale),
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: MetricCard(
+                            icon: Icons.sports_score_rounded,
+                            iconColor: AppColors.brandDark,
+                            value: user.punteggioTotale.toStringAsFixed(1),
+                            label: 'Punti totali',
+                            onTap: () => context.go('/leaderboard'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
 
-                  const Text('I tuoi Top Player', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
-                  const SizedBox(height: 12),
-                  TopPlayersSlider(uid: user.id),
-                  const SizedBox(height: 24),
-                ],
+                    // 4) Approfondimenti.
+                    LastMatchdayCard(uid: user.id),
+                    Text(
+                      'I tuoi top player',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    TopPlayersSlider(uid: user.id),
+                    const SizedBox(height: AppSpacing.xl),
+                  ],
+                ),
               ),
             );
           },
@@ -132,93 +141,19 @@ class _HomeDashboardState extends State<HomeDashboard> {
     );
   }
 
-  Widget _buildIncompleteMarketBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.orange.shade50,
-        border: Border.all(color: Colors.orange.shade300),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.warning_amber_rounded, color: Colors.orange.shade700),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Attenzione: la tua squadra non è completa. Non riceverai punti finché non finisci il mercato!',
-              style: TextStyle(color: Colors.orange.shade900, fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIncompleteMarketCard(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.electricBlue.withValues(alpha: 0.3), width: 2),
-        boxShadow: [BoxShadow(color: AppColors.electricBlue.withValues(alpha: 0.1), blurRadius: 10, offset: const Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.storefront_rounded, color: AppColors.electricBlue),
-              SizedBox(width: 8),
-              Text('Mercato Aperto', style: TextStyle(color: AppColors.electricBlue, fontSize: 18, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Devi acquistare ancora dei giocatori per completare i 25 slot obbligatori della tua rosa.',
-            style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => context.go('/market'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.electricBlue,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              child: const Text('VAI AL MERCATO', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoCard(String title, String value, IconData icon, Color iconColor, {VoidCallback? onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:0.05), blurRadius: 10, offset: const Offset(0, 4))],
+  Widget _buildHeader(BuildContext context, UserModel user) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Ciao, ${user.username}',
+          style: Theme.of(context).textTheme.headlineMedium,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: iconColor, size: 28),
-            const SizedBox(height: 12),
-            Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
-            Text(title, style: TextStyle(fontSize: 14, color: Colors.grey.shade600)),
-          ],
-        ),
-      ),
+        if (user.teamName.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(user.teamName, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ],
     );
   }
-
 }

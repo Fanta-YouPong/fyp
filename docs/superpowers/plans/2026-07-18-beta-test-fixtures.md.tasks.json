@@ -24,17 +24,17 @@
     {
       "id": 4,
       "subject": "Switch and restore beta scenarios",
-      "status": "in_progress",
+      "status": "completed",
       "blockedBy": [3],
       "description": "**Goal:** Switch the shared beta calendar/market among approved states and restore the pre-seed environment.\n\n**Files:**\n- Modify `tool/beta_fixtures/cli.js`\n- Modify `tool/beta_fixtures/cli.test.js`\n- Modify `tool/beta_fixtures/README.md`\n\n**Acceptance Criteria:**\n- Support open/scheduled/deadline-expired/closed/calculated.\n- Status reports global state and account UIDs without secrets.\n- Scenario timestamps refresh on each application.\n- Restore affects only manifest-recorded paths/users.\n- Unsupported scenarios fail before writes.\n\n**Verify:** `node --test tool/beta_fixtures/cli.test.js`\n\n```json:metadata\n{\"files\":[\"tool/beta_fixtures/cli.js\",\"tool/beta_fixtures/cli.test.js\",\"tool/beta_fixtures/README.md\"],\"verifyCommand\":\"node --test tool/beta_fixtures/cli.test.js\",\"acceptanceCriteria\":[\"five scenario commands\",\"secret-safe status\",\"fresh timestamps\",\"manifest-only restore\"],\"modelTier\":\"standard\"}\n```"
     },
     {
       "id": 5,
       "subject": "Seed beta and open Android test gate",
-      "status": "pending",
+      "status": "in_progress",
       "blockedBy": [4],
       "description": "**Goal:** Execute the reviewed utility against fanta-youpong-beta, prove all fixtures and initial open scenario, and launch the beta APK on device 014c10de.\n\n**Files:**\n- Runtime only `tool/beta_fixtures/.state/backup.json`\n\n**Acceptance Criteria:**\n- Seed reports eight accounts and valid invariant counts.\n- All eight password sign-ins succeed.\n- Open scenario reads back market open, target open/future and history calculated.\n- Android beta package is resumed.\n- No production/deploy/push/merge operation occurs.\n\n**Verify:** `node tool/beta_fixtures/cli.js seed && node tool/beta_fixtures/cli.js scenario open && node tool/beta_fixtures/cli.js status`, then `flutter run --no-resident -d 014c10de --flavor beta --dart-define=FYP_ENV=beta`\n\n```json:metadata\n{\"files\":[\"tool/beta_fixtures/.state/backup.json\"],\"verifyCommand\":\"node tool/beta_fixtures/cli.js seed && node tool/beta_fixtures/cli.js scenario open && node tool/beta_fixtures/cli.js status\",\"acceptanceCriteria\":[\"eight successful sign-ins\",\"open scenario readback\",\"beta Android PID\",\"no production mutation\"],\"modelTier\":\"standard\"}\n```"
     }
   ],
-  "lastUpdated": "2026-07-18T19:42:00+02:00"
+  "lastUpdated": "2026-07-18T21:30:00+02:00"
 }

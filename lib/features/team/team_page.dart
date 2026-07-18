@@ -37,7 +37,9 @@ enum _TeamViewMode { composizione, modifica, riepilogo }
 
 /// Pagina Squadra a due sezioni sempre disponibili: Formazione e Rosa.
 class TeamPage extends StatefulWidget {
-  const TeamPage({super.key});
+  const TeamPage({super.key, this.initialGiornataId});
+
+  final String? initialGiornataId;
 
   @override
   State<TeamPage> createState() => _TeamPageState();
@@ -57,6 +59,7 @@ class _TeamPageState extends State<TeamPage> {
       child: _TeamPageView(
         uid: uid,
         loadGiornate: _scoresRepo.giornateCalcolate,
+        initialGiornataId: widget.initialGiornataId,
       ),
     );
   }
@@ -67,6 +70,7 @@ class TeamPageShell extends StatefulWidget {
     super.key,
     required this.lineupState,
     required this.editorMode,
+    this.initialGiornataId,
     required this.loadGiornate,
     required this.onRetryLineup,
     required this.currentFormationBuilder,
@@ -76,6 +80,7 @@ class TeamPageShell extends StatefulWidget {
 
   final LineupState lineupState;
   final bool editorMode;
+  final String? initialGiornataId;
   final Future<List<FantagiornataModel>> Function() loadGiornate;
   final VoidCallback onRetryLineup;
   final Widget Function(BuildContext, LineupActive) currentFormationBuilder;
@@ -90,8 +95,28 @@ class TeamPageShell extends StatefulWidget {
 class _TeamPageShellState extends State<TeamPageShell> {
   TeamSection? _section;
   FormationContent _formationContent = const CurrentFormationContent();
+  bool _initialGiornataResolved = false;
   late Future<List<FantagiornataModel>> _giornateFuture =
       widget.loadGiornate();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialGiornataId != null) _section = TeamSection.formation;
+  }
+
+  @override
+  void didUpdateWidget(TeamPageShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialGiornataId != widget.initialGiornataId) {
+      _initialGiornataResolved = false;
+      _formationContent = const CurrentFormationContent();
+      _section = widget.initialGiornataId == null
+          ? null
+          : TeamSection.formation;
+      _giornateFuture = widget.loadGiornate();
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +213,7 @@ class _TeamPageShellState extends State<TeamPageShell> {
           );
         }
         final giornate = snapshot.data!;
+        _resolveInitialGiornata(giornate, state);
         return Column(
           children: [
             FormationContentSelector(
@@ -209,13 +235,46 @@ class _TeamPageShellState extends State<TeamPageShell> {
       },
     );
   }
+
+  void _resolveInitialGiornata(
+      List<FantagiornataModel> giornate, LineupActive state) {
+    final requestedGid = widget.initialGiornataId;
+    if (_initialGiornataResolved || requestedGid == null) return;
+    _initialGiornataResolved = true;
+
+    final valid = giornate.any((giornata) =>
+        giornata.id == requestedGid &&
+        giornata.stato == StatoGiornata.calcolata);
+    final nextContent = valid
+        ? MatchdayFormationContent(requestedGid)
+        : const CurrentFormationContent();
+    final nextSection = valid
+        ? TeamSection.formation
+        : initialTeamSection(
+            hasSavedLineup: state.draft.titolari.isNotEmpty ||
+                state.draft.panchina.isNotEmpty,
+          );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.initialGiornataId != requestedGid) return;
+      setState(() {
+        _formationContent = nextContent;
+        _section = nextSection;
+      });
+    });
+  }
 }
 
 class _TeamPageView extends StatefulWidget {
   final String uid;
   final Future<List<FantagiornataModel>> Function() loadGiornate;
+  final String? initialGiornataId;
 
-  const _TeamPageView({required this.uid, required this.loadGiornate});
+  const _TeamPageView({
+    required this.uid,
+    required this.loadGiornate,
+    this.initialGiornataId,
+  });
 
   @override
   State<_TeamPageView> createState() => _TeamPageViewState();
@@ -331,6 +390,7 @@ class _TeamPageViewState extends State<_TeamPageView>
               body: TeamPageShell(
                 lineupState: state,
                 editorMode: fullScreenFlow,
+                initialGiornataId: widget.initialGiornataId,
                 loadGiornate: widget.loadGiornate,
                 onRetryLineup: () =>
                     context.read<LineupBloc>().add(LoadLineup(widget.uid)),

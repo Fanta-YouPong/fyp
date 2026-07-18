@@ -1,13 +1,20 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../core/models/giornata_score_model.dart';
-import '../last_matchday_page.dart';
 
 /// Card "Ultima Giornata": mostra il punteggio reale dell'ultimo score
 /// calcolato. Se non esiste alcuno score, la card non viene renderizzata.
 class LastMatchdayCard extends StatefulWidget {
   final String uid;
-  const LastMatchdayCard({super.key, required this.uid});
+  final Future<GiornataScoreModel?> Function()? loadScore;
+  final ValueChanged<String>? onOpenMatchday;
+  const LastMatchdayCard({
+    super.key,
+    required this.uid,
+    this.loadScore,
+    this.onOpenMatchday,
+  });
 
   @override
   State<LastMatchdayCard> createState() => _LastMatchdayCardState();
@@ -19,16 +26,18 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
   @override
   void initState() {
     super.initState();
-    _scoreFuture = _lastScore();
+    _scoreFuture = _loadScore();
   }
 
   @override
   void didUpdateWidget(LastMatchdayCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.uid != widget.uid) {
-      _scoreFuture = _lastScore();
+    if (oldWidget.uid != widget.uid || oldWidget.loadScore != widget.loadScore) {
+      _scoreFuture = _loadScore();
     }
   }
+
+  Future<GiornataScoreModel?> _loadScore() => widget.loadScore?.call() ?? _lastScore();
 
   Future<GiornataScoreModel?> _lastScore() async {
     final snap = await FirebaseFirestore.instance
@@ -55,8 +64,11 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
           padding: const EdgeInsets.only(bottom: 24),
           child: GestureDetector(
             onTap: () {
-              Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-                  builder: (_) => LastMatchdayPage(uid: widget.uid)));
+              if (widget.onOpenMatchday != null) {
+                widget.onOpenMatchday!(score.giornataId);
+                return;
+              }
+              context.go('/team?giornata=${Uri.encodeQueryComponent(score.giornataId)}');
             },
             child: Container(
               padding: const EdgeInsets.all(16),

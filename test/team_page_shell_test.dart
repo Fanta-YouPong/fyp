@@ -117,6 +117,7 @@ void main() {
     Widget shell({
       required LineupState state,
       required Future<List<FantagiornataModel>> Function() loadGiornate,
+      String? initialGiornataId,
       bool editorMode = false,
       VoidCallback? onRetryLineup,
       Widget Function(BuildContext, String, List<FantagiornataModel>)?
@@ -127,6 +128,7 @@ void main() {
           body: TeamPageShell(
             lineupState: state,
             editorMode: editorMode,
+            initialGiornataId: initialGiornataId,
             loadGiornate: loadGiornate,
             onRetryLineup: onRetryLineup ?? () {},
             currentFormationBuilder: (_, active) => Text(
@@ -371,6 +373,67 @@ void main() {
       expect(find.text('Storico g02'), findsOneWidget);
       expect(
           find.byKey(const Key('formation-content-selector')), findsOneWidget);
+    });
+
+    testWidgets('valid deep link opens its exact calculated matchday', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        shell(
+          state: const LineupActive(draft: LineupDraft()),
+          initialGiornataId: 'g03',
+          loadGiornate: () async => const [
+            FantagiornataModel(
+              id: 'g02', numero: 2, stato: StatoGiornata.calcolata),
+            FantagiornataModel(
+              id: 'g03', numero: 3, stato: StatoGiornata.calcolata),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Storico g03'), findsOneWidget);
+      expect(find.text('Giornata 3'), findsOneWidget);
+    });
+
+    testWidgets('invalid deep link falls back to the normal roster default', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        shell(
+          state: const LineupActive(draft: LineupDraft()),
+          initialGiornataId: 'missing',
+          loadGiornate: () async => const [
+            FantagiornataModel(
+              id: 'g03', numero: 3, stato: StatoGiornata.calcolata),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rosa 0'), findsOneWidget);
+      expect(find.textContaining('Storico'), findsNothing);
+    });
+
+    testWidgets('non-calculated deep link falls back to current Formation', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        shell(
+          state: LineupActive(
+            draft: LineupDraft(titolari: [_player('saved')]),
+          ),
+          initialGiornataId: 'g04',
+          loadGiornate: () async => const [
+            FantagiornataModel(
+              id: 'g04', numero: 4, stato: StatoGiornata.programmata),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Corrente Psaved|'), findsOneWidget);
+      expect(find.textContaining('Storico'), findsNothing);
     });
   });
 }

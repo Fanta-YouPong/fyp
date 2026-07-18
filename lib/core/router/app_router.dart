@@ -24,6 +24,8 @@ import '../../features/calendar/calendar_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
+String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
+
 /// Logica di guardia pura (senza Firebase/BuildContext), isolata per essere
 /// testabile in unità. Restituisce la location verso cui reindirizzare, oppure
 /// `null` per restare sulla location corrente.
@@ -113,7 +115,12 @@ GoRouter createRouter(AuthNotifier auth) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/team', builder: (context, state) => const TeamPage()),
+              GoRoute(
+                path: '/team',
+                builder: (context, state) => TeamPage(
+                  initialGiornataId: teamGiornataFromUri(state.uri),
+                ),
+              ),
             ],
           ),
           StatefulShellBranch(

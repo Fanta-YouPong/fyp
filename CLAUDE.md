@@ -1,0 +1,76 @@
+# CLAUDE.md — fyp (FantaYouPong, app giocatori)
+
+## Scopo
+
+App Flutter (mobile + web) per i giocatori del fantasy del tennistavolo FantaYouPong.
+La repo gemella **gestfyp** contiene backoffice, Cloud Functions e gestione punteggi:
+non modificarla da qui, non creare dipendenze tra le due repo.
+
+## Stack e architettura reali
+
+- Flutter (Material 3), Dart. Dipendenze: `flutter_bloc`, `equatable`, `go_router`,
+  `firebase_auth`, `cloud_firestore`, `cloud_functions`, `firebase_storage`,
+  `image_picker`, `image_cropper`.
+- Routing: `go_router` con `StatefulShellRoute.indexedStack` a 5 branch
+  (`/home`, `/team`, `/market`, `/leaderboard`, `/profile`) + rotte auth/onboarding.
+  Guardia centralizzata in `resolveRedirect()` ([lib/core/router/app_router.dart](lib/core/router/app_router.dart)).
+- Stato: BLoC per Market/Lineup/Leaderboard/UserDetail; stream Firestore per profilo
+  e calendario. `AuthServiceScope`/`AuthScope` (InheritedWidget) al posto di singleton.
+- Scritture critiche SERVER-AUTHORITATIVE via callable (`saveRoster`, `saveLineup`,
+  regione `us-east1` in [lib/core/constants/backend.dart](lib/core/constants/backend.dart)):
+  il client NON scrive mai roster/formazione direttamente.
+
+## Fonti di verità (NON toccare durante lavori grafici)
+
+- Vincoli di gioco: [lib/core/constants/fyp_rules.dart](lib/core/constants/fyp_rules.dart)
+  (budget 350, rosa 25 = 3/7/10/5 per categoria, 11 titolari = 5 di 1ª/2ª + 6 di 3ª/4ª,
+  panchina 5 ordinata).
+- Finestra di schieramento: `finestraSchieramento()` in
+  [lib/core/models/schieramento_window.dart](lib/core/models/schieramento_window.dart)
+  (blocco a dataInizio−15min, fail-open senza calendario). UI sempre via `FinestraBuilder`.
+- Scala colori punteggi: `scoreColor()` in
+  [lib/core/theme/score_colors.dart](lib/core/theme/score_colors.dart) — UNICA mappatura
+  voto→colore (null=SV grigio, ≤4 rosso, 4–6 arancio, 6–8 giallo, 8–10 verde, ≥10 verde scuro).
+- Validazione lato server nelle Cloud Functions (repo gestfyp): la validazione client è
+  solo UX.
+
+## Regole di lavoro
+
+- MAI BuildContext attraverso gap async: cattura prima dell'`await`.
+- Stream Firestore creati una sola volta (initState/didChangeDependencies), mai in `build`.
+- Niente business logic nei widget: vincoli da `FypRules`, finestra da `FinestraBuilder`.
+- Niente accessi Firestore diretti dalle pagine: passare da servizi/BLoC.
+- Niente dati mock nelle schermate.
+- Niente nuove dipendenze senza motivazione documentata.
+- Priorità smartphone (mobile-first), ma il web deve restare una vera web app
+  (layout adattivi, non mobile allargato).
+- Colori/tipografia dal tema e dai token (`lib/core/theme/`), niente valori hard-coded
+  nei widget.
+
+## Comandi
+
+```
+flutter pub get
+dart format .
+flutter analyze        # deve restare a zero problemi
+flutter test           # 69+ test, devono restare verdi
+flutter run -d chrome  # sviluppo web
+flutter build web --release
+flutter build apk --debug
+```
+
+Emulatori Firebase (backend nella repo gestfyp):
+`flutter run -d web-server --web-port=4444 --dart-define=USE_FIREBASE_EMULATORS=true`
+(host device fisico: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`).
+
+## Git
+
+- Lavorare su branch dedicati; mai commit/push senza richiesta esplicita.
+- Niente operazioni distruttive (reset --hard, clean, force push) né modifiche
+  ad altri worktree.
+- Messaggi commit in Conventional Commits, come lo storico del repo.
+
+## Documentazione redesign
+
+Il redesign UI/UX 2026 è documentato in `docs/ui-ux-redesign/`
+(baseline, mappa applicazione, audit, design system, report finale).

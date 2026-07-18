@@ -2,8 +2,36 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import '../../../core/constants/backend.dart';
 import '../../../core/models/player_model.dart';
+import '../../../core/models/schieramento_window.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/services/players_query.dart';
+
+String lineupSaveErrorMessage(String code, String? message) {
+  if (code == 'deadline-exceeded' || code == 'unavailable') {
+    return 'Server non raggiungibile. Controlla la connessione e riprova.';
+  }
+
+  final technicalMessage = message?.toLowerCase() ?? '';
+  final targetClosed =
+      technicalMessage.contains('target') &&
+      (technicalMessage.contains('programmata') ||
+          technicalMessage.contains('non è aperta') ||
+          technicalMessage.contains('non e aperta') ||
+          technicalMessage.contains('not open') ||
+          technicalMessage.contains('blocked') ||
+          technicalMessage.contains('closed') ||
+          technicalMessage.contains('chius'));
+  final lineupClosed =
+      technicalMessage.contains('lineup blocked') ||
+      technicalMessage.contains('lineup window is closed') ||
+      (technicalMessage.contains('finestra di schieramento') &&
+          technicalMessage.contains('chius'));
+  if (code == 'failed-precondition' && (targetClosed || lineupClosed)) {
+    return kLineupNotOpenMessage;
+  }
+
+  return message ?? 'Salvataggio della formazione non riuscito. Riprova.';
+}
 
 class LineupService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -90,10 +118,7 @@ class LineupService {
         'panchinaIds': panchinaIds,
       });
     } on FirebaseFunctionsException catch (e) {
-      if (e.code == 'deadline-exceeded' || e.code == 'unavailable') {
-        throw Exception('Server non raggiungibile. Controlla la connessione e riprova.');
-      }
-      throw Exception(e.message ?? 'Salvataggio della formazione non riuscito. Riprova.');
+      throw Exception(lineupSaveErrorMessage(e.code, e.message));
     }
   }
 }

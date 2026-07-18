@@ -101,14 +101,30 @@ ElevatedButton _button(WidgetTester tester, Key key) =>
 
 void main() {
   testWidgets('giornata programmata propone il calendario', (tester) async {
+    final programmata = _giornata(StatoGiornata.programmata);
+    final finestra = finestraSchieramento([programmata], _now);
+
     await _showRoutedCard(
       tester,
-      _finestra(StatoGiornata.programmata, open: true),
+      finestra,
     );
 
     const key = ValueKey('next-matchday-calendar');
     expect(find.byKey(key), findsOneWidget);
     expect(find.text('VEDI CALENDARIO'), findsOneWidget);
+    expect(
+      find.text(
+        'Le formazioni non sono ancora aperte. Potrai schierare la tua squadra '
+        'quando verrà aperta la prossima giornata.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('La tua formazione è in gioco · risultati in arrivo'),
+      findsNothing,
+    );
+    expect(find.text('VEDI LA TUA FORMAZIONE'), findsNothing);
+    expect(find.text('GIORNATA IN CORSO'), findsNothing);
     expect(_button(tester, key).onPressed, isNotNull);
     expect(find.byKey(const ValueKey('next-matchday-open-team')), findsNothing);
 

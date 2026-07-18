@@ -4,49 +4,69 @@ import 'fantagiornata_model.dart';
 /// Anticipo del blocco formazione rispetto all'inizio della giornata.
 const Duration kAnticipoBlocco = Duration(minutes: 15);
 
+const String kLineupNotOpenMessage =
+    'Le formazioni non sono ancora aperte. Potrai schierare la tua squadra '
+    'quando verrà aperta la prossima giornata.';
+
+const String kLineupLockedMessage =
+    'La formazione è bloccata per la giornata in corso. Potrai modificarla '
+    'quando si aprirà la prossima finestra di schieramento.';
+
+enum MotivoFinestraSchieramento {
+  disponibile,
+  nonAncoraAperta,
+  bloccata,
+  indisponibile,
+}
+
 /// Esito del calcolo della finestra di schieramento.
 class FinestraSchieramento extends Equatable {
   /// `true` quando la formazione è modificabile.
   final bool aperta;
 
-  /// La prossima giornata non ancora conclusa, o null se il calendario è
-  /// vuoto/esaurito.
+  /// Motivo leggibile dello stato della finestra.
+  final MotivoFinestraSchieramento motivo;
+
+  /// La prima giornata datata non ancora calcolata, o null se non c'è target.
   final FantagiornataModel? giornataTarget;
 
-  /// Momento del blocco (dataInizio − 15min del target), se c'è un target.
+  /// Deadline salvata, o dataInizio − 15min come fallback, se c'è un target.
   final DateTime? termine;
 
-  /// Quando la finestra riaprirà (fine della giornata target), solo se chiusa.
+  /// Apertura successiva, solo quando nota in modo autorevole.
   final DateTime? prossimaApertura;
 
   const FinestraSchieramento({
     required this.aperta,
+    this.motivo = MotivoFinestraSchieramento.disponibile,
     this.giornataTarget,
     this.termine,
     this.prossimaApertura,
   });
 
   @override
-  List<Object?> get props => [aperta, giornataTarget, termine, prossimaApertura];
+  List<Object?> get props => [
+    aperta,
+    motivo,
+    giornataTarget,
+    termine,
+    prossimaApertura,
+  ];
 }
 
 /// Calcola la finestra di schieramento a partire dal calendario importato.
 ///
-/// Regole (decise con l'utente): la formazione si blocca 15 minuti prima
-/// dell'inizio della prossima giornata e riapre alla sua conclusione
-/// (fine efficace = dataFine, o dataInizio se assente). FAIL-OPEN: senza
-/// giornate future la finestra è aperta — il lock server-side arriverà col
-/// motore di gioco.
+/// Il target è la prima giornata datata non ancora calcolata. È modificabile
+/// solo quando lo stato è `aperta` e la deadline non è trascorsa. Se la
+/// deadline non è salvata, usa dataInizio − 15 minuti. Senza target, fail-open.
 FinestraSchieramento finestraSchieramento(
-    List<FantagiornataModel> giornate, DateTime now) {
+  List<FantagiornataModel> giornate,
+  DateTime now,
+) {
   FantagiornataModel? target;
   for (final g in giornate) {
     final inizio = g.dataInizio;
-    if (inizio == null) continue; // senza data non concorre al calendario
-    final fineEfficace = g.dataFine ?? inizio;
-    if (fineEfficace.isBefore(now) || fineEfficace.isAtSameMomentAs(now)) {
-      continue; // giornata conclusa
-    }
+    if (inizio == null || g.stato == StatoGiornata.calcolata) continue;
     if (target == null || inizio.isBefore(target.dataInizio!)) {
       target = g;
     }
@@ -56,12 +76,19 @@ FinestraSchieramento finestraSchieramento(
     return const FinestraSchieramento(aperta: true);
   }
 
-  final termine = target.dataInizio!.subtract(kAnticipoBlocco);
-  final aperta = now.isBefore(termine);
+  final termine =
+      target.deadline ?? target.dataInizio!.subtract(kAnticipoBlocco);
+  final aperta = target.stato == StatoGiornata.aperta && now.isBefore(termine);
+  final motivo = aperta
+      ? MotivoFinestraSchieramento.disponibile
+      : target.stato == StatoGiornata.programmata
+      ? MotivoFinestraSchieramento.nonAncoraAperta
+      : MotivoFinestraSchieramento.bloccata;
   return FinestraSchieramento(
     aperta: aperta,
+    motivo: motivo,
     giornataTarget: target,
     termine: termine,
-    prossimaApertura: aperta ? null : (target.dataFine ?? target.dataInizio),
+    prossimaApertura: null,
   );
 }

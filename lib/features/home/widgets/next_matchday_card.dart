@@ -87,7 +87,7 @@ class NextMatchdayCard extends StatelessWidget {
 
 /// Livello di urgenza della scadenza (colore + etichetta + icona, così lo
 /// stato non è comunicato dal solo colore — requisito di accessibilità).
-enum _Urgenza { lontano, vicino, urgente, chiuso }
+enum _Urgenza { lontano, vicino, urgente, nonAncoraAperta, bloccata }
 
 class _MatchdayCard extends StatefulWidget {
   const _MatchdayCard({
@@ -155,23 +155,32 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     final f = widget.finestra;
     final giornata = f.giornataTarget!;
     final termine = f.termine;
+    final nonAncoraAperta =
+        f.motivo == MotivoFinestraSchieramento.nonAncoraAperta ||
+            giornata.stato == StatoGiornata.programmata;
+    final bloccata = !nonAncoraAperta &&
+        (!f.aperta ||
+            giornata.stato == StatoGiornata.chiusa ||
+            giornata.stato == StatoGiornata.calcolata);
     final resto = (f.aperta && termine != null)
         ? termine.difference(widget.now())
         : Duration.zero;
-    final urgenza = _urgenza(f.aperta, resto);
+    final urgenza = nonAncoraAperta
+        ? _Urgenza.nonAncoraAperta
+        : bloccata
+            ? _Urgenza.bloccata
+            : _urgenza(resto);
     final tema = _tema(urgenza);
-    final isClosed = !f.aperta ||
-        giornata.stato == StatoGiornata.chiusa ||
-        giornata.stato == StatoGiornata.calcolata;
+    final isClosed = bloccata;
     final isOpen = f.aperta && giornata.stato == StatoGiornata.aperta;
 
-    final sottotitolo = f.aperta
-        ? (termine == null
-            ? 'Scadenza da definire'
-            : 'Chiusura formazioni: ${formatScadenzaIt(termine)}')
-        : (f.prossimaApertura == null
-            ? 'La tua formazione è in gioco · risultati in arrivo'
-            : 'Prossima giornata: ${formatScadenzaIt(f.prossimaApertura!)}');
+    final sottotitolo = nonAncoraAperta
+        ? kLineupNotOpenMessage
+        : bloccata
+            ? kLineupLockedMessage
+            : termine == null
+                ? 'Scadenza da definire'
+                : 'Chiusura formazioni: ${formatScadenzaIt(termine)}';
 
     return GestureDetector(
       onTap: () => context.push('/calendar'),
@@ -228,8 +237,10 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             ),
             const SizedBox(height: 16),
             // COUNTDOWN protagonista.
-            if (urgenza == _Urgenza.chiuso)
-              _inCorsoBig()
+            if (urgenza == _Urgenza.nonAncoraAperta)
+              _statoBig(Icons.event_rounded, 'FORMAZIONI NON ANCORA APERTE')
+            else if (urgenza == _Urgenza.bloccata)
+              _statoBig(Icons.lock_rounded, 'FORMAZIONE BLOCCATA')
             else
               _countdown(resto),
             const SizedBox(height: 16),
@@ -355,18 +366,17 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     );
   }
 
-  Widget _inCorsoBig() {
+  Widget _statoBig(IconData icon, String label) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 360;
         return Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.sports_tennis_rounded,
-                color: Colors.white, size: compact ? 26 : 30),
+            Icon(icon, color: Colors.white, size: compact ? 26 : 30),
             SizedBox(width: compact ? 8 : 10),
             Flexible(
-              child: Text('GIORNATA IN CORSO',
+              child: Text(label,
                   maxLines: 2,
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -398,8 +408,8 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     _vediFormazione(context, giornata);
   }
 
-  _Urgenza _urgenza(bool aperta, Duration resto) {
-    if (!aperta || resto <= Duration.zero) return _Urgenza.chiuso;
+  _Urgenza _urgenza(Duration resto) {
+    if (resto <= Duration.zero) return _Urgenza.bloccata;
     if (resto < const Duration(minutes: 30)) return _Urgenza.urgente;
     if (resto < const Duration(hours: 6)) return _Urgenza.vicino;
     return _Urgenza.lontano;
@@ -418,10 +428,14 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             [Color(0xFFDC2626), Color(0xFF991B1B)],
             Icons.local_fire_department_rounded,
             'ULTIMI MINUTI'),
-        _Urgenza.chiuso => const _Tema(
+        _Urgenza.nonAncoraAperta => const _Tema(
+            [Color(0xFF64748B), Color(0xFF334155)],
+            Icons.event_rounded,
+            'DA APRIRE'),
+        _Urgenza.bloccata => const _Tema(
             [Color(0xFF7C3AED), Color(0xFF5B21B6)],
-            Icons.sports_tennis_rounded,
-            'IN CORSO'),
+            Icons.lock_rounded,
+            'BLOCCATA'),
       };
 }
 

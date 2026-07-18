@@ -2,83 +2,140 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 
-FantagiornataModel _g(int numero, {DateTime? inizio, DateTime? fine}) =>
-    FantagiornataModel(
-      id: 'g$numero',
-      numero: numero,
-      dataInizio: inizio,
-      dataFine: fine,
-    );
+FantagiornataModel _g(
+  int numero, {
+  required StatoGiornata stato,
+  DateTime? inizio,
+  DateTime? fine,
+  DateTime? deadline,
+}) => FantagiornataModel(
+  id: 'g$numero',
+  numero: numero,
+  stato: stato,
+  dataInizio: inizio,
+  dataFine: fine,
+  deadline: deadline,
+);
 
 void main() {
-  // Calendario di prova: g1 sabato 14:00-20:00, g2 sabato successivo.
-  final g1Inizio = DateTime(2026, 7, 11, 14, 0);
-  final g1Fine = DateTime(2026, 7, 11, 20, 0);
-  final g2Inizio = DateTime(2026, 7, 18, 14, 0);
-  final g1 = _g(1, inizio: g1Inizio, fine: g1Fine);
-  final g2 = _g(2, inizio: g2Inizio, fine: DateTime(2026, 7, 18, 20, 0));
+  final g1Inizio = DateTime(2026, 7, 11, 14);
+  final g1Fine = DateTime(2026, 7, 11, 20);
+  final g2Inizio = DateTime(2026, 7, 18, 14);
 
   group('finestraSchieramento', () {
-    test('senza calendario: fail-open (aperta, nessun target)', () {
+    test('senza calendario resta fail-open', () {
       final f = finestraSchieramento(const [], DateTime(2026, 7, 6));
+
       expect(f.aperta, isTrue);
+      expect(f.motivo, MotivoFinestraSchieramento.disponibile);
       expect(f.giornataTarget, isNull);
       expect(f.termine, isNull);
     });
 
-    test('tutte le giornate concluse: fail-open', () {
-      final f = finestraSchieramento([g1, g2], DateTime(2026, 8, 1));
+    test('senza target non calcolati resta fail-open', () {
+      final calcolata = _g(
+        1,
+        stato: StatoGiornata.calcolata,
+        inizio: g1Inizio,
+        fine: g1Fine,
+      );
+
+      final f = finestraSchieramento([calcolata], DateTime(2026, 7, 6));
+
       expect(f.aperta, isTrue);
       expect(f.giornataTarget, isNull);
     });
 
-    test('ben prima della giornata: aperta con termine a inizio-15min', () {
-      final f = finestraSchieramento([g1, g2], DateTime(2026, 7, 10, 12, 0));
+    test('programmata e datata è chiusa perché non ancora aperta', () {
+      final programmata = _g(
+        1,
+        stato: StatoGiornata.programmata,
+        inizio: g1Inizio,
+      );
+
+      final f = finestraSchieramento([programmata], DateTime(2026, 7, 6));
+
+      expect(f.aperta, isFalse);
+      expect(f.motivo, MotivoFinestraSchieramento.nonAncoraAperta);
+      expect(f.giornataTarget, programmata);
+    });
+
+    test('aperta prima della deadline salvata è modificabile', () {
+      final deadline = DateTime(2026, 7, 11, 12);
+      final aperta = _g(
+        1,
+        stato: StatoGiornata.aperta,
+        inizio: g1Inizio,
+        deadline: deadline,
+      );
+
+      final f = finestraSchieramento([
+        aperta,
+      ], deadline.subtract(const Duration(seconds: 1)));
+
       expect(f.aperta, isTrue);
-      expect(f.giornataTarget, g1);
-      expect(f.termine, g1Inizio.subtract(const Duration(minutes: 15)));
+      expect(f.motivo, MotivoFinestraSchieramento.disponibile);
+      expect(f.termine, deadline);
+    });
+
+    test('esattamente alla deadline salvata è bloccata', () {
+      final deadline = DateTime(2026, 7, 11, 12);
+      final aperta = _g(
+        1,
+        stato: StatoGiornata.aperta,
+        inizio: g1Inizio,
+        fine: g1Fine,
+        deadline: deadline,
+      );
+
+      final f = finestraSchieramento([aperta], deadline);
+
+      expect(f.aperta, isFalse);
+      expect(f.motivo, MotivoFinestraSchieramento.bloccata);
+      expect(f.termine, deadline);
       expect(f.prossimaApertura, isNull);
     });
 
-    test('esattamente al termine (inizio-15min): chiusa', () {
-      final f = finestraSchieramento(
-          [g1, g2], g1Inizio.subtract(const Duration(minutes: 15)));
-      expect(f.aperta, isFalse);
-      expect(f.giornataTarget, g1);
-      expect(f.prossimaApertura, g1Fine);
-    });
+    test('senza deadline usa dataInizio meno 15 minuti', () {
+      final aperta = _g(1, stato: StatoGiornata.aperta, inizio: g1Inizio);
 
-    test('durante la giornata: chiusa, riapre a fine giornata', () {
-      final f = finestraSchieramento([g1, g2], DateTime(2026, 7, 11, 16, 0));
-      expect(f.aperta, isFalse);
-      expect(f.prossimaApertura, g1Fine);
-    });
+      final f = finestraSchieramento([aperta], DateTime(2026, 7, 10));
 
-    test('dopo la fine di g1: target g2, di nuovo aperta', () {
-      final f = finestraSchieramento([g1, g2], DateTime(2026, 7, 12, 10, 0));
       expect(f.aperta, isTrue);
-      expect(f.giornataTarget, g2);
-      expect(f.termine, g2Inizio.subtract(const Duration(minutes: 15)));
+      expect(f.termine, g1Inizio.subtract(const Duration(minutes: 15)));
     });
 
-    test('ordine di input irrilevante (sceglie la piu vicina non conclusa)',
-        () {
-      final f = finestraSchieramento([g2, g1], DateTime(2026, 7, 10, 12, 0));
-      expect(f.giornataTarget, g1);
+    test('stato chiuso blocca anche prima della deadline', () {
+      final chiusa = _g(
+        1,
+        stato: StatoGiornata.chiusa,
+        inizio: g1Inizio,
+        deadline: DateTime(2026, 7, 11, 12),
+      );
+
+      final f = finestraSchieramento([chiusa], DateTime(2026, 7, 10));
+
+      expect(f.aperta, isFalse);
+      expect(f.motivo, MotivoFinestraSchieramento.bloccata);
     });
 
-    test('giornata senza dataFine: fine efficace = dataInizio', () {
-      final senzaFine = _g(3, inizio: g1Inizio);
-      // Subito dopo l'inizio la giornata è considerata conclusa: fail-open.
-      final f = finestraSchieramento(
-          [senzaFine], g1Inizio.add(const Duration(minutes: 1)));
-      expect(f.aperta, isTrue);
-      expect(f.giornataTarget, isNull);
+    test('sceglie il primo target datato non calcolato', () {
+      final calcolata = _g(1, stato: StatoGiornata.calcolata, inizio: g1Inizio);
+      final successiva = _g(2, stato: StatoGiornata.aperta, inizio: g2Inizio);
+
+      final f = finestraSchieramento([
+        successiva,
+        calcolata,
+      ], DateTime(2026, 7, 10));
+
+      expect(f.giornataTarget, successiva);
     });
 
-    test('giornate senza dataInizio ignorate', () {
-      final senzaDate = _g(4);
-      final f = finestraSchieramento([senzaDate], DateTime(2026, 7, 6));
+    test('giornate senza dataInizio sono ignorate', () {
+      final senzaData = _g(1, stato: StatoGiornata.programmata);
+
+      final f = finestraSchieramento([senzaData], DateTime(2026, 7, 6));
+
       expect(f.aperta, isTrue);
       expect(f.giornataTarget, isNull);
     });

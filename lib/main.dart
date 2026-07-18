@@ -10,25 +10,27 @@ import 'core/constants/backend.dart';
 import 'core/router/auth_notifier.dart';
 import 'core/router/app_router.dart';
 import 'core/services/auth_service.dart';
+import 'core/theme/app_theme.dart';
 
 /// Con `--dart-define=USE_FIREBASE_EMULATORS=true` l'app punta agli emulatori
 /// locali invece che alla produzione (gli emulatori si avviano dal repo
 /// GestFYP, che possiede il backend). Host sovrascrivibile per i device
 /// Android fisici/emulati: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
 const bool _useEmulators = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
-const String _emulatorHost =
-    String.fromEnvironment('FIREBASE_EMULATOR_HOST', defaultValue: 'localhost');
+const String _emulatorHost = String.fromEnvironment(
+  'FIREBASE_EMULATOR_HOST',
+  defaultValue: 'localhost',
+);
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   if (_useEmulators) {
     await FirebaseAuth.instance.useAuthEmulator(_emulatorHost, 9099);
     FirebaseFirestore.instance.useFirestoreEmulator(_emulatorHost, 8080);
-    FirebaseFunctions.instanceFor(region: kFunctionsRegion)
-        .useFunctionsEmulator(_emulatorHost, 5001);
+    FirebaseFunctions.instanceFor(
+      region: kFunctionsRegion,
+    ).useFunctionsEmulator(_emulatorHost, 5001);
     await FirebaseStorage.instance.useStorageEmulator(_emulatorHost, 9199);
   }
   runApp(const FantaYouPongApp());
@@ -36,9 +38,6 @@ void main() async {
 
 class FantaYouPongApp extends StatefulWidget {
   const FantaYouPongApp({super.key});
-
-  static const Color lightBg = Color(0xFFF8FAFC);
-  static const Color electricBlue = Color(0xFF1D4ED8);
 
   @override
   State<FantaYouPongApp> createState() => _FantaYouPongAppState();
@@ -76,19 +75,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
         child: MaterialApp.router(
           title: 'FantaYouPong',
           debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            scaffoldBackgroundColor: FantaYouPongApp.lightBg,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: FantaYouPongApp.electricBlue,
-              brightness: Brightness.light,
-            ),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: Colors.white,
-              elevation: 0,
-              iconTheme: IconThemeData(color: Colors.black87),
-            ),
-            useMaterial3: true,
-          ),
+          theme: buildAppTheme(),
           routerConfig: _router,
         ),
       ),

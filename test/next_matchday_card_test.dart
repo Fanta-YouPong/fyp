@@ -221,6 +221,42 @@ void main() {
     expect(find.text('05'), findsNothing);
   });
 
+  testWidgets(
+    'alla deadline rimuove lo schieramento anche con finestra stale',
+    (tester) async {
+      var currentTime = _now;
+      final ticks = StreamController<void>(sync: true);
+      addTearDown(ticks.close);
+      final finestra = _finestra(StatoGiornata.aperta, open: true);
+
+      await _showCard(
+        tester,
+        finestra,
+        now: () => currentTime,
+        tickerStream: ticks.stream,
+      );
+      expect(
+        find.byKey(const ValueKey('next-matchday-open-team')),
+        findsOneWidget,
+      );
+
+      currentTime = finestra.termine!;
+      ticks.add(null);
+      await tester.pump();
+
+      expect(
+        find.byKey(const ValueKey('next-matchday-open-team')),
+        findsNothing,
+      );
+      expect(find.text('SCHIERA FORMAZIONE'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('next-matchday-view-lineup')),
+        findsOneWidget,
+      );
+      expect(find.text('FORMAZIONE BLOCCATA'), findsOneWidget);
+    },
+  );
+
   testWidgets('al repump ascolta il nuovo ticker e ignora quello precedente', (
     tester,
   ) async {

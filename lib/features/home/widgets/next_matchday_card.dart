@@ -155,15 +155,19 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     final f = widget.finestra;
     final giornata = f.giornataTarget!;
     final termine = f.termine;
+    final currentTime = widget.now();
+    final deadlinePassed =
+        termine != null && !currentTime.isBefore(termine);
+    final effectivelyOpen = f.aperta && !deadlinePassed;
     final nonAncoraAperta =
         f.motivo == MotivoFinestraSchieramento.nonAncoraAperta ||
             giornata.stato == StatoGiornata.programmata;
     final bloccata = !nonAncoraAperta &&
-        (!f.aperta ||
+        (!effectivelyOpen ||
             giornata.stato == StatoGiornata.chiusa ||
             giornata.stato == StatoGiornata.calcolata);
-    final resto = (f.aperta && termine != null)
-        ? termine.difference(widget.now())
+    final resto = (effectivelyOpen && termine != null)
+        ? termine.difference(currentTime)
         : Duration.zero;
     final urgenza = nonAncoraAperta
         ? _Urgenza.nonAncoraAperta
@@ -172,7 +176,8 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             : _urgenza(resto);
     final tema = _tema(urgenza);
     final isClosed = bloccata;
-    final isOpen = f.aperta && giornata.stato == StatoGiornata.aperta;
+    final isOpen =
+        effectivelyOpen && giornata.stato == StatoGiornata.aperta;
 
     final sottotitolo = nonAncoraAperta
         ? kLineupNotOpenMessage

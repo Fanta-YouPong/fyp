@@ -10,7 +10,7 @@
     {
       "id": 2,
       "subject": "Add filtered complete roster",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [1],
       "description": "**Goal:** Render the complete roster in grouped and category-specific responsive views with name/category/gender filtering and ascending-rank ordering.\n\n**Files:** Create `lib/features/team/team_roster_section.dart`, `lib/features/team/models/roster_filter.dart`, `test/team_roster_section_test.dart`; modify `lib/features/team/team_page.dart`.\n\n**Acceptance Criteria:** Combined filters and rank ordering work; all view groups categories with requested fields; category view enlarges avatar and adds rank/age; names never ellipsize at narrow/large-text layouts; no fascia appears.\n\n**Verify:** `flutter test test/team_roster_section_test.dart test/team_page_shell_test.dart`\n\n```json:metadata\n{\"files\":[\"lib/features/team/team_roster_section.dart\",\"lib/features/team/models/roster_filter.dart\",\"lib/features/team/team_page.dart\",\"test/team_roster_section_test.dart\"],\"verifyCommand\":\"flutter test test/team_roster_section_test.dart test/team_page_shell_test.dart\",\"acceptanceCriteria\":[\"name/category/gender filters\",\"ascending rank\",\"grouped and category layouts\",\"complete names\",\"no fascia\"],\"modelTier\":\"standard\"}\n```"
     },
@@ -29,5 +29,5 @@
       "description": "**Goal:** Make only the Home Ultima giornata card open Team Formation with its exact latest calculated matchday selected, then complete regression and Android-ready verification.\n\n**Files:** Modify `lib/core/router/app_router.dart`, `lib/features/home/widgets/last_matchday_card.dart`, `lib/features/team/team_page.dart`, `test/team_page_shell_test.dart`; create `test/last_matchday_card_test.dart`.\n\n**Acceptance Criteria:** `/team?giornata=<gid>` selects the valid historical day; Home passes the displayed score gid; normal Team defaults remain; Top Players is unchanged; invalid gid falls back current; full suite and analysis pass.\n\n**Verify:** `flutter test test/last_matchday_card_test.dart test/team_page_shell_test.dart && flutter test && flutter analyze`\n\n```json:metadata\n{\"files\":[\"lib/core/router/app_router.dart\",\"lib/features/home/widgets/last_matchday_card.dart\",\"lib/features/team/team_page.dart\",\"test/last_matchday_card_test.dart\",\"test/team_page_shell_test.dart\"],\"verifyCommand\":\"flutter test test/last_matchday_card_test.dart test/team_page_shell_test.dart && flutter test && flutter analyze\",\"acceptanceCriteria\":[\"valid gid deep link\",\"Home uses displayed score gid\",\"normal defaults retained\",\"invalid gid fallback\",\"full regression green\"],\"modelTier\":\"standard\"}\n```"
     }
   ],
-  "lastUpdated": "2026-07-18T15:00:00+02:00"
+  "lastUpdated": "2026-07-18T16:56:34+02:00"
 }

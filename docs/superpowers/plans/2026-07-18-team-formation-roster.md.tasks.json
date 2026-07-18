@@ -1,0 +1,33 @@
+{
+  "planPath": "docs/superpowers/plans/2026-07-18-team-formation-roster.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Build Team shell and Formation history",
+      "status": "pending",
+      "description": "**Goal:** Replace Pagelle | Rosa with an always-visible Formazione | Rosa shell that selects its initial section from lineup existence and integrates current/history selection.\n\n**Files:** Create `lib/features/team/widgets/team_section_switch.dart`, `lib/features/team/widgets/formation_content_selector.dart`, `test/team_page_shell_test.dart`; modify `lib/features/team/team_page.dart`, `lib/features/team/pagelle_squadra_view.dart`, `lib/features/team/widgets/lineup_summary_view.dart`, `test/lineup_lock_badge_test.dart`.\n\n**Acceptance Criteria:** The switch remains visible in normal states; saved/absent lineup selects Formation/Roster once; current summary has starters and bench only; edit/insert CTA exists only while open; closed state has no lock message; dropdown defaults current and selects calculated snapshots.\n\n**Verify:** `flutter test test/team_page_shell_test.dart test/lineup_lock_badge_test.dart test/lineup_bloc_test.dart test/finestra_builder_test.dart`\n\n```json:metadata\n{\"files\":[\"lib/features/team/widgets/team_section_switch.dart\",\"lib/features/team/widgets/formation_content_selector.dart\",\"lib/features/team/team_page.dart\",\"lib/features/team/pagelle_squadra_view.dart\",\"lib/features/team/widgets/lineup_summary_view.dart\",\"test/team_page_shell_test.dart\",\"test/lineup_lock_badge_test.dart\"],\"verifyCommand\":\"flutter test test/team_page_shell_test.dart test/lineup_lock_badge_test.dart test/lineup_bloc_test.dart test/finestra_builder_test.dart\",\"acceptanceCriteria\":[\"stable Formazione/Rosa shell\",\"state-driven initial section\",\"starter/bench-only summary\",\"open-only actions\",\"current/history dropdown\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Add filtered complete roster",
+      "status": "pending",
+      "blockedBy": [1],
+      "description": "**Goal:** Render the complete roster in grouped and category-specific responsive views with name/category/gender filtering and ascending-rank ordering.\n\n**Files:** Create `lib/features/team/team_roster_section.dart`, `lib/features/team/models/roster_filter.dart`, `test/team_roster_section_test.dart`; modify `lib/features/team/team_page.dart`.\n\n**Acceptance Criteria:** Combined filters and rank ordering work; all view groups categories with requested fields; category view enlarges avatar and adds rank/age; names never ellipsize at narrow/large-text layouts; no fascia appears.\n\n**Verify:** `flutter test test/team_roster_section_test.dart test/team_page_shell_test.dart`\n\n```json:metadata\n{\"files\":[\"lib/features/team/team_roster_section.dart\",\"lib/features/team/models/roster_filter.dart\",\"lib/features/team/team_page.dart\",\"test/team_roster_section_test.dart\"],\"verifyCommand\":\"flutter test test/team_roster_section_test.dart test/team_page_shell_test.dart\",\"acceptanceCriteria\":[\"name/category/gender filters\",\"ascending rank\",\"grouped and category layouts\",\"complete names\",\"no fascia\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Add reusable player details",
+      "status": "pending",
+      "blockedBy": [2],
+      "description": "**Goal:** Open one accessible, scrollable player-detail bottom sheet from Roster, current Formation and historical report cards without exposing fascia or internal fields.\n\n**Files:** Create `lib/features/team/widgets/player_detail_sheet.dart`, `test/player_detail_sheet_test.dart`; modify `lib/features/team/widgets/player_row.dart`, `lib/features/team/widgets/lineup_summary_view.dart`, `lib/features/team/team_roster_section.dart`, `lib/features/team/pagelle_squadra_view.dart`, `lib/features/scores/widgets/pagella_widgets.dart`, `test/pagella_widgets_test.dart`, `test/team_roster_section_test.dart`.\n\n**Acceptance Criteria:** Same sheet opens in all Team contexts; all approved public data appears; narrow/large-text layouts scroll; fascia/internal/WDL data is absent; existing row and breakdown gestures remain.\n\n**Verify:** `flutter test test/player_detail_sheet_test.dart test/team_roster_section_test.dart test/pagella_widgets_test.dart test/team_page_shell_test.dart`\n\n```json:metadata\n{\"files\":[\"lib/features/team/widgets/player_detail_sheet.dart\",\"lib/features/team/widgets/player_row.dart\",\"lib/features/team/widgets/lineup_summary_view.dart\",\"lib/features/team/team_roster_section.dart\",\"lib/features/team/pagelle_squadra_view.dart\",\"lib/features/scores/widgets/pagella_widgets.dart\",\"test/player_detail_sheet_test.dart\",\"test/pagella_widgets_test.dart\",\"test/team_roster_section_test.dart\"],\"verifyCommand\":\"flutter test test/player_detail_sheet_test.dart test/team_roster_section_test.dart test/pagella_widgets_test.dart test/team_page_shell_test.dart\",\"acceptanceCriteria\":[\"shared detail sheet\",\"approved public fields\",\"responsive scroll\",\"no fascia/internal/WDL\",\"gesture regression coverage\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Link Home to latest Team report card",
+      "status": "pending",
+      "blockedBy": [3],
+      "description": "**Goal:** Make only the Home Ultima giornata card open Team Formation with its exact latest calculated matchday selected, then complete regression and Android-ready verification.\n\n**Files:** Modify `lib/core/router/app_router.dart`, `lib/features/home/widgets/last_matchday_card.dart`, `lib/features/team/team_page.dart`, `test/team_page_shell_test.dart`; create `test/last_matchday_card_test.dart`.\n\n**Acceptance Criteria:** `/team?giornata=<gid>` selects the valid historical day; Home passes the displayed score gid; normal Team defaults remain; Top Players is unchanged; invalid gid falls back current; full suite and analysis pass.\n\n**Verify:** `flutter test test/last_matchday_card_test.dart test/team_page_shell_test.dart && flutter test && flutter analyze`\n\n```json:metadata\n{\"files\":[\"lib/core/router/app_router.dart\",\"lib/features/home/widgets/last_matchday_card.dart\",\"lib/features/team/team_page.dart\",\"test/last_matchday_card_test.dart\",\"test/team_page_shell_test.dart\"],\"verifyCommand\":\"flutter test test/last_matchday_card_test.dart test/team_page_shell_test.dart && flutter test && flutter analyze\",\"acceptanceCriteria\":[\"valid gid deep link\",\"Home uses displayed score gid\",\"normal defaults retained\",\"invalid gid fallback\",\"full regression green\"],\"modelTier\":\"standard\"}\n```"
+    }
+  ],
+  "lastUpdated": "2026-07-18T14:00:00+02:00"
+}

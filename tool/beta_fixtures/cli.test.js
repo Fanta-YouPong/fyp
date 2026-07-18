@@ -1,0 +1,210 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+
+const {
+  DRY_RUN_PATH_TEMPLATES,
+  PROJECT_ID,
+  runCli,
+  seedFixtures,
+} = require('./cli');
+
+function syntheticPlayers() {
+  return [[1, 5], [2, 9], [3, 12], [4, 7]].flatMap(([categoria, count]) => (
+    Array.from({length: count}, (_, index) => ({
+      id: `c${categoria}-${String(index).padStart(2, '0')}`,
+      categoria,
+      prezzo: 5 + index,
+      rank: index,
+      isActive: true,
+    }))
+  ));
+}
+
+function fakeAdapter({players = syntheticPlayers()} = {}) {
+  const events = [];
+  const auth = new Map();
+  const documents = new Map();
+  let uidSequence = 0;
+  return {
+    events,
+    auth,
+    documents,
+    adapter: {
+      async runQuery() {
+        events.push('query');
+        return players.map((data) => ({path: `players/${data.id}`, data}));
+      },
+      async findAuthUser(email) {
+        events.push(`find:${email}`);
+        return auth.get(email) ?? null;
+      },
+      async upsertAuthUser({email, password}) {
+        assert.equal(password, 'tester');
+        events.push(`auth:${email}`);
+        const user = auth.get(email) ?? {uid: `fixture-${++uidSequence}`, email};
+        auth.set(email, user);
+        return user;
+      },
+      async backupDocuments(paths) {
+        events.push('backup');
+        return {
+          version: 1,
+          projectId: PROJECT_ID,
+          documents: paths.map((path) => documents.has(path)
+            ? {path, exists: true, fields: documents.get(path)}
+            : {path, exists: false}),
+        };
+      },
+      async setDocument(path, data) {
+        events.push(`write:${path}`);
+        documents.set(path, data);
+      },
+      async deleteDocument(path) {
+        events.push(`delete:${path}`);
+        documents.delete(path);
+      },
+    },
+  };
+}
+
+function memoryStateStore() {
+  let value = null;
+  return {
+    async load() { return value; },
+    async save(next) { value = structuredClone(next); },
+    read() { return value; },
+  };
+}
+
+test('seed --dry-run is offline and lists exactly the eight accounts and allowed path templates', async () => {
+  let adapterCalls = 0;
+  const output = [];
+  const summary = await runCli(['seed', '--dry-run'], {
+    adapterFactory: () => { adapterCalls += 1; throw new Error('must stay offline'); },
+    output: (line) => output.push(line),
+  });
+
+  assert.equal(adapterCalls, 0);
+  assert.deepEqual(summary.accounts.map(({email}) => email),
+    Array.from({length: 8}, (_, index) => `test${index + 1}@test.it`));
+  assert.deepEqual(summary.pathTemplates, DRY_RUN_PATH_TEMPLATES);
+  assert.equal(summary.projectId, PROJECT_ID);
+  assert.equal(summary.dryRunWrites, 0);
+  assert.doesNotMatch(output.join('\n'), /tester|token|password/i);
+});
+
+test('invalid player inventory fails before auth, backup, state, or Firestore writes', async () => {
+  const fake = fakeAdapter({players: syntheticPlayers().filter(({categoria}) => categoria !== 4)});
+  const stateStore = memoryStateStore();
+
+  await assert.rejects(
+    seedFixtures({adapter: fake.adapter, stateStore, clock: () => new Date('2026-07-18T12:00:00Z')}),
+    /cannot satisfy/i,
+  );
+  assert.deepEqual(fake.events, ['query']);
+  assert.equal(stateStore.read(), null);
+});
+
+test('real seed saves a lossless backup before the first Firestore mutation', async () => {
+  const fake = fakeAdapter();
+  const stateStore = memoryStateStore();
+  const summary = await seedFixtures({
+    adapter: fake.adapter,
+    stateStore,
+    clock: () => new Date('2026-07-18T12:00:00Z'),
+  });
+
+  const firstMutation = fake.events.findIndex((event) => event.startsWith('write:') || event.startsWith('delete:'));
+  assert.ok(fake.events.indexOf('backup') >= 0);
+  assert.ok(fake.events.indexOf('backup') < firstMutation);
+  assert.equal(stateStore.read().backup.projectId, PROJECT_ID);
+  assert.equal(stateStore.read().backup.documents.some(({path}) => path === 'config/market'), true);
+  assert.equal(stateStore.read().manifest.createdAuthUsers.length, 8);
+  assert.equal(summary.accounts.length, 8);
+});
+
+test('seed writes the approved account matrix and calculated fixture paths only', async () => {
+  const fake = fakeAdapter();
+  const stateStore = memoryStateStore();
+  await seedFixtures({adapter: fake.adapter, stateStore, clock: () => new Date('2026-07-18T12:00:00Z')});
+
+  const accounts = [...fake.auth.values()];
+  const users = accounts.map(({uid}) => fake.documents.get(`users/${uid}`));
+  assert.equal(users[0].hasSeenOnboarding, false);
+  assert.equal(users[1].roster.length, 0);
+  assert.equal(users[2].roster.length, 5);
+  assert.deepEqual(users.slice(3).map(({roster}) => roster.length), [25, 25, 25, 25, 25]);
+  assert.deepEqual(accounts.map(({uid}) => fake.documents.has(`users/${uid}/lineups/current`)),
+    [false, false, false, false, true, true, false, true]);
+  assert.equal(fake.documents.has(`users/${accounts[5].uid}/lineups/beta-test-history`), true);
+  assert.equal(fake.documents.get(`users/${accounts[5].uid}/scores/beta-test-history`).dettaglio.length, 11);
+  assert.equal(fake.documents.get(`users/${accounts[6].uid}/scores/beta-test-history`).ufficio, true);
+  assert.equal([...fake.documents.keys()].filter((path) => path.startsWith('fantagiornate/beta-test-history/results/')).length, 16);
+  assert.equal(fake.documents.has('config/market'), false);
+  assert.equal(fake.documents.has('fantagiornate/beta-test-history'), false);
+  assert.equal(fake.documents.has('fantagiornate/beta-test-target'), false);
+});
+
+test('rerun reuses UIDs and reconciles only manifest-owned fixture paths', async () => {
+  const fake = fakeAdapter();
+  const stateStore = memoryStateStore();
+  const options = {adapter: fake.adapter, stateStore, clock: () => new Date('2026-07-18T12:00:00Z')};
+  const first = await seedFixtures(options);
+  const unrelatedPath = 'users/personal-user';
+  fake.documents.set(unrelatedPath, {keep: true});
+  fake.events.length = 0;
+  const second = await seedFixtures(options);
+
+  assert.deepEqual(second.accounts.map(({uid}) => uid), first.accounts.map(({uid}) => uid));
+  assert.deepEqual(fake.documents.get(unrelatedPath), {keep: true});
+  assert.equal(fake.events.some((event) => event === `write:${unrelatedPath}` || event === `delete:${unrelatedPath}`), false);
+  assert.deepEqual(stateStore.read().manifest.createdAuthUsers.map(({uid}) => uid),
+    first.accounts.map(({uid}) => uid));
+});
+
+test('project guard fails before touching an injected adapter', async () => {
+  let touched = false;
+  await assert.rejects(seedFixtures({
+    projectId: 'fanta-youpong',
+    adapter: new Proxy({}, {get() { touched = true; }}),
+    stateStore: memoryStateStore(),
+  }), /beta only/i);
+  assert.equal(touched, false);
+});
+
+test('an existing fixture email may never be redirected to a different UID', async () => {
+  const fake = fakeAdapter();
+  fake.auth.set('test1@test.it', {email: 'test1@test.it', uid: 'stable-uid'});
+  const originalUpsert = fake.adapter.upsertAuthUser;
+  fake.adapter.upsertAuthUser = async (input) => {
+    if (input.email === 'test1@test.it') return {email: input.email, uid: 'changed-uid'};
+    return originalUpsert(input);
+  };
+
+  await assert.rejects(
+    seedFixtures({adapter: fake.adapter, stateStore: memoryStateStore()}),
+    /stable UID/i,
+  );
+  assert.equal(fake.events.some((event) => event === 'backup' || event.startsWith('write:')), false);
+});
+
+test('each newly created Auth user is recorded even when a later Auth upsert fails', async () => {
+  const fake = fakeAdapter();
+  const stateStore = memoryStateStore();
+  const originalUpsert = fake.adapter.upsertAuthUser;
+  fake.adapter.upsertAuthUser = async (input) => {
+    if (input.email === 'test2@test.it') throw new Error('injected Auth failure');
+    return originalUpsert(input);
+  };
+
+  await assert.rejects(
+    seedFixtures({adapter: fake.adapter, stateStore}),
+    /injected Auth failure/,
+  );
+  assert.deepEqual(stateStore.read().manifest.createdAuthUsers, [
+    {email: 'test1@test.it', uid: 'fixture-1'},
+  ]);
+  assert.equal(fake.events.some((event) => event === 'backup' || event.startsWith('write:')), false);
+});

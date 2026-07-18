@@ -10,7 +10,7 @@ import '../services/season_service.dart';
 /// il fail-open (aperta), coerente con la logica pura.
 class FinestraBuilder extends StatefulWidget {
   final Widget Function(BuildContext context, FinestraSchieramento finestra)
-      builder;
+  builder;
 
   const FinestraBuilder({super.key, required this.builder});
 

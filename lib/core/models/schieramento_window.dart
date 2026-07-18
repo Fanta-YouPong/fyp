@@ -27,7 +27,12 @@ class FinestraSchieramento extends Equatable {
   });
 
   @override
-  List<Object?> get props => [aperta, giornataTarget, termine, prossimaApertura];
+  List<Object?> get props => [
+    aperta,
+    giornataTarget,
+    termine,
+    prossimaApertura,
+  ];
 }
 
 /// Calcola la finestra di schieramento a partire dal calendario importato.
@@ -38,7 +43,9 @@ class FinestraSchieramento extends Equatable {
 /// giornate future la finestra è aperta — il lock server-side arriverà col
 /// motore di gioco.
 FinestraSchieramento finestraSchieramento(
-    List<FantagiornataModel> giornate, DateTime now) {
+  List<FantagiornataModel> giornate,
+  DateTime now,
+) {
   FantagiornataModel? target;
   for (final g in giornate) {
     final inizio = g.dataInizio;

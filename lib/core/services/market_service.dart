@@ -16,7 +16,11 @@ class MarketService {
   // scrive lei roster/budgetResiduo/rosterCompletato (le rules vietano la
   // scrittura diretta dal client). [uid] resta in firma per compatibilità:
   // il server usa l'utente autenticato.
-  Future<void> saveUserDraft(String uid, MarketDraft draft, bool isComplete) async {
+  Future<void> saveUserDraft(
+    String uid,
+    MarketDraft draft,
+    bool isComplete,
+  ) async {
     final playerIds = draft.players.map((p) => p.id).toList();
     try {
       await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
@@ -25,15 +29,19 @@ class MarketService {
             options: HttpsCallableOptions(timeout: _callableTimeout),
           )
           .call<Map<String, dynamic>>({
-        'playerIds': playerIds,
-        'confirm': isComplete,
-      });
+            'playerIds': playerIds,
+            'confirm': isComplete,
+          });
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'deadline-exceeded' || e.code == 'unavailable') {
-        throw Exception('Server non raggiungibile. Controlla la connessione e riprova.');
+        throw Exception(
+          'Server non raggiungibile. Controlla la connessione e riprova.',
+        );
       }
       // failed-precondition porta il motivo leggibile dal validatore server.
-      throw Exception(e.message ?? 'Salvataggio della rosa non riuscito. Riprova.');
+      throw Exception(
+        e.message ?? 'Salvataggio della rosa non riuscito. Riprova.',
+      );
     }
   }
 
@@ -57,13 +65,18 @@ class MarketService {
   // Recupera tutti i giocatori attivi (catalogo completo necessario al mercato)
   Future<List<PlayerModel>> getAllActivePlayers() async {
     final cachedAt = _catalogCacheAt;
-    if (_catalogCache != null && cachedAt != null &&
+    if (_catalogCache != null &&
+        cachedAt != null &&
         DateTime.now().difference(cachedAt) < _catalogTtl) {
       return _catalogCache!;
     }
-    final playersSnap =
-        await _firestore.collection('players').where('isActive', isEqualTo: true).get();
-    final players = playersSnap.docs.map((d) => PlayerModel.fromFirestore(d)).toList();
+    final playersSnap = await _firestore
+        .collection('players')
+        .where('isActive', isEqualTo: true)
+        .get();
+    final players = playersSnap.docs
+        .map((d) => PlayerModel.fromFirestore(d))
+        .toList();
     _catalogCache = players;
     _catalogCacheAt = DateTime.now();
     return players;
@@ -72,7 +85,9 @@ class MarketService {
   // STREAM PER STATO MERCATO
   // Ascolta in tempo reale se l'admin ha aperto o chiuso il mercato
   Stream<bool> get isMercatoApertoStream {
-    return _firestore.collection('config').doc('market').snapshots().map((snapshot) {
+    return _firestore.collection('config').doc('market').snapshots().map((
+      snapshot,
+    ) {
       if (snapshot.exists && snapshot.data() != null) {
         return snapshot.data()!['isMercatoAperto'] == true;
       }

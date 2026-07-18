@@ -1,5 +1,11 @@
 const List<String> _giorniIt = [
-  'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato', 'Domenica',
+  'Lunedì',
+  'Martedì',
+  'Mercoledì',
+  'Giovedì',
+  'Venerdì',
+  'Sabato',
+  'Domenica',
 ];
 
 /// Countdown compatto `Xg Yh Zm`. Durata negativa trattata come zero.

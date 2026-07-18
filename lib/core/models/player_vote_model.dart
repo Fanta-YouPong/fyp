@@ -38,5 +38,12 @@ class PlayerVoteModel extends Equatable {
   }
 
   @override
-  List<Object?> get props => [playerId, votoBase, bonus, malus, votoFinale, presente];
+  List<Object?> get props => [
+    playerId,
+    votoBase,
+    bonus,
+    malus,
+    votoFinale,
+    presente,
+  ];
 }

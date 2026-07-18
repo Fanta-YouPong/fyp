@@ -60,5 +60,13 @@ class FantagiornataModel extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, numero, tipo, stato, dataInizio, dataFine, deadline];
+  List<Object?> get props => [
+    id,
+    numero,
+    tipo,
+    stato,
+    dataInizio,
+    dataFine,
+    deadline,
+  ];
 }

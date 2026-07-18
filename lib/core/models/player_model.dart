@@ -28,7 +28,7 @@ class PlayerModel {
 
   factory PlayerModel.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>? ?? {};
-    
+
     // SAFE PARSING: Previene i crash se Firestore restituisce tipi inattesi (es. int come double o Timestamp come String)
     return PlayerModel(
       id: doc.id,
@@ -36,11 +36,12 @@ class PlayerModel {
       categoria: int.tryParse(data['categoria']?.toString() ?? '') ?? 1,
       rank: int.tryParse(data['rank']?.toString() ?? '') ?? 999,
       prezzo: int.tryParse(data['prezzo']?.toString() ?? '') ?? 1,
-      punteggioMedio: double.tryParse(data['punteggioMedio']?.toString() ?? '') ?? 0.0,
+      punteggioMedio:
+          double.tryParse(data['punteggioMedio']?.toString() ?? '') ?? 0.0,
       sesso: data['sesso']?.toString() ?? 'M',
       // Gestione sicura del Timestamp
-      dataNascita: data['dataNascita'] is Timestamp 
-          ? (data['dataNascita'] as Timestamp).toDate() 
+      dataNascita: data['dataNascita'] is Timestamp
+          ? (data['dataNascita'] as Timestamp).toDate()
           : DateTime.now(),
       isActive: data['isActive'] ?? true,
       avatarUrl: data['avatarUrl']?.toString() ?? '',
@@ -58,11 +59,16 @@ class PlayerModel {
       categoria: categoria,
       rank: int.tryParse(csvData['Rank'].toString()) ?? 999,
       prezzo: int.tryParse(csvData['Prezzo'].toString()) ?? 1,
-      punteggioMedio: double.tryParse(csvData['Punteggio medio'].toString()) ?? 0.0,
+      punteggioMedio:
+          double.tryParse(csvData['Punteggio medio'].toString()) ?? 0.0,
       sesso: sesso,
       dataNascita: _parseCsvDate(csvData['Data di nascita'].toString().trim()),
       isActive: true,
-      avatarUrl: PlayerAvatar.urlFor(nome: nome, sesso: sesso, categoria: categoria),
+      avatarUrl: PlayerAvatar.urlFor(
+        nome: nome,
+        sesso: sesso,
+        categoria: categoria,
+      ),
     );
   }
 

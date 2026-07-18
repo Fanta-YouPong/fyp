@@ -7,6 +7,7 @@ const {
   accountEmails,
   buildAccountDocuments,
   buildCalculatedFixtures,
+  buildScenario,
   selectLineup,
   selectRoster,
 } = require('./fixture_model');
@@ -59,6 +60,13 @@ function createFileStateStore(statePath = STATE_PATH) {
         mode: 0o600,
       });
       await fs.promises.rename(temporaryPath, statePath);
+    },
+    async clear() {
+      try {
+        await fs.promises.unlink(statePath);
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+      }
     },
   });
 }
@@ -179,6 +187,11 @@ function validateLoadedState(state) {
   );
   const pendingAuthUsers = state.manifest.pendingAuthUsers ?? [];
   validateAccountRecords(pendingAuthUsers, {label: 'pending Auth users'});
+  if (pendingAuthUsers.some(({email}) => (
+    state.manifest.createdAuthUsers.some((created) => created.email === email)
+  ))) {
+    throw new Error('Invalid fixture state Auth ownership records');
+  }
   const desiredUidByEmail = new Map(FIXTURE_AUTH_USERS.map(({email, uid}) => [email, uid]));
   for (const {email, uid} of pendingAuthUsers) {
     if (desiredUidByEmail.get(email) !== uid) {
@@ -224,6 +237,21 @@ function validateLoadedState(state) {
       }
     }
   }
+}
+
+function requireOperationalState(state) {
+  if (state === null) throw new Error('No fixture state; run seed first');
+  validateLoadedState(state);
+  if (state.manifest.accounts?.length !== accountEmails.length) {
+    throw new Error('Fixture state requires a complete eight-account manifest');
+  }
+  if (state.backup === null) throw new Error('Fixture state has no backup; run seed first');
+  const backupPaths = new Set(state.backup.documents.map(({path: documentPath}) => documentPath));
+  const requiredPaths = [...GLOBAL_BACKUP_PATHS, ...state.manifest.fixturePaths];
+  if (requiredPaths.some((documentPath) => !backupPaths.has(documentPath))) {
+    throw new Error('Fixture state backup is incomplete');
+  }
+  return state;
 }
 
 function userDocument(account) {
@@ -424,6 +452,85 @@ async function seedFixtures({
   };
 }
 
+async function applyScenario({adapter, stateStore, name, clock = () => new Date()} = {}) {
+  const state = requireOperationalState(await stateStore.load());
+  const scenario = buildScenario(name, nowFrom(clock));
+  const documents = [
+    ['config/market', scenario.market],
+    ['fantagiornate/beta-test-target', scenario.target],
+    ['fantagiornate/beta-test-history', scenario.history],
+  ];
+  for (const [documentPath, document] of documents) {
+    await adapter.setDocument(documentPath, document);
+  }
+  return {
+    projectId: PROJECT_ID,
+    scenario: scenario.name,
+    accounts: state.manifest.accounts,
+    firestoreWrites: documents.length,
+  };
+}
+
+function effectiveMarketStatus(market, now) {
+  const flag = market?.isMercatoAperto === true;
+  const chiusura = market?.chiusuraAt instanceof Date ? market.chiusuraAt : null;
+  return {
+    flag,
+    chiusura,
+    effective: flag && (chiusura === null || chiusura > now),
+  };
+}
+
+async function readStatus({adapter, stateStore, clock = () => new Date()} = {}) {
+  const state = requireOperationalState(await stateStore.load());
+  const now = nowFrom(clock);
+  const market = await adapter.getDocument('config/market');
+  const target = await adapter.getDocument('fantagiornate/beta-test-target');
+  const history = await adapter.getDocument('fantagiornate/beta-test-history');
+  return {
+    projectId: PROJECT_ID,
+    scenario: 'status',
+    accounts: state.manifest.accounts.map(({email, uid}) => ({email, uid})),
+    market: effectiveMarketStatus(market, now),
+    target: {
+      state: target?.stato ?? null,
+      deadline: target?.deadline instanceof Date ? target.deadline : null,
+    },
+    history: {state: history?.stato ?? null},
+  };
+}
+
+async function restoreFixtures({adapter, stateStore} = {}) {
+  const state = requireOperationalState(await stateStore.load());
+  if (typeof stateStore.clear !== 'function') {
+    throw new Error('Fixture state store cannot clear completed restore state');
+  }
+  const documentCounts = await adapter.restoreDocuments(state.backup);
+  const authRecords = [
+    ...state.manifest.createdAuthUsers,
+    ...(state.manifest.pendingAuthUsers ?? []),
+  ];
+  let deletedAuthUsers = 0;
+  for (const record of authRecords) {
+    const existing = await adapter.findAuthUser(record.email);
+    if (!existing) continue;
+    if (existing.uid !== record.uid) {
+      throw new Error(`Refusing to delete changed Auth UID for ${record.email}`);
+    }
+    await adapter.deleteAuthUser(record);
+    deletedAuthUsers += 1;
+  }
+  await stateStore.clear();
+  return {
+    projectId: PROJECT_ID,
+    scenario: 'restore',
+    accounts: state.manifest.accounts,
+    restoredDocuments: documentCounts.restored,
+    removedDocuments: documentCounts.removed,
+    deletedAuthUsers,
+  };
+}
+
 function printSummary(summary, output) {
   output(`project: ${summary.projectId}`);
   output(`scenario: ${summary.scenario}`);
@@ -434,7 +541,15 @@ function printSummary(summary, output) {
     for (const documentPath of summary.pathTemplates) output(`path: ${documentPath}`);
   }
   if (summary.dryRunWrites === 0) output('writes: 0 (offline dry run)');
-  else output(`counts: roster=${summary.rosterPlayers} starters=${summary.lineupStarters} bench=${summary.lineupBench} results=${summary.calculatedResults}`);
+  else if (summary.scenario === 'status') {
+    output(`market: effective=${summary.market.effective} flag=${summary.market.flag} chiusura=${summary.market.chiusura?.toISOString() ?? 'missing'}`);
+    output(`target: state=${summary.target.state ?? 'missing'} deadline=${summary.target.deadline?.toISOString() ?? 'missing'}`);
+    output(`history: state=${summary.history.state ?? 'missing'}`);
+  } else if (summary.scenario === 'restore') {
+    output(`restore: restored=${summary.restoredDocuments} removed=${summary.removedDocuments} auth=${summary.deletedAuthUsers}`);
+  } else if (summary.rosterPlayers === undefined) {
+    output(`writes: ${summary.firestoreWrites}`);
+  } else output(`counts: roster=${summary.rosterPlayers} starters=${summary.lineupStarters} bench=${summary.lineupBench} results=${summary.calculatedResults}`);
 }
 
 async function runCli(args, {
@@ -443,21 +558,29 @@ async function runCli(args, {
   stateStore = createFileStateStore(),
   output = console.log,
 } = {}) {
-  const validArgs = Array.isArray(args)
+  const scenarios = new Set(['open', 'scheduled', 'deadline-expired', 'closed', 'calculated']);
+  const seed = Array.isArray(args)
     && (args.length === 1 || (args.length === 2 && args[1] === '--dry-run'))
     && args[0] === 'seed';
-  if (!validArgs) {
-    throw new Error('Usage: node tool/beta_fixtures/cli.js seed [--dry-run]');
+  const scenario = Array.isArray(args) && args.length === 2
+    && args[0] === 'scenario' && scenarios.has(args[1]);
+  const status = Array.isArray(args) && args.length === 1 && args[0] === 'status';
+  const restore = Array.isArray(args) && args.length === 1 && args[0] === 'restore';
+  if (!seed && !scenario && !status && !restore) {
+    throw new Error('Usage: node tool/beta_fixtures/cli.js seed [--dry-run] | scenario <open|scheduled|deadline-expired|closed|calculated> | status | restore');
   }
-  const dryRun = args.includes('--dry-run');
-  const summary = dryRun
-    ? await seedFixtures({dryRun: true, projectId: PROJECT_ID})
-    : await seedFixtures({
-      adapter: adapterFactory(),
-      clock,
-      stateStore,
-      projectId: PROJECT_ID,
-    });
+  let summary;
+  if (seed && args.includes('--dry-run')) {
+    summary = await seedFixtures({dryRun: true, projectId: PROJECT_ID});
+  } else if (seed) {
+    summary = await seedFixtures({adapter: adapterFactory(), clock, stateStore, projectId: PROJECT_ID});
+  } else if (scenario) {
+    summary = await applyScenario({adapter: adapterFactory(), stateStore, name: args[1], clock});
+  } else if (status) {
+    summary = await readStatus({adapter: adapterFactory(), stateStore, clock});
+  } else {
+    summary = await restoreFixtures({adapter: adapterFactory(), stateStore});
+  }
   printSummary(summary, output);
   return summary;
 }
@@ -479,7 +602,10 @@ module.exports = {
   DRY_RUN_PATH_TEMPLATES,
   PROJECT_ID,
   createFileStateStore,
+  applyScenario,
   main,
+  readStatus,
+  restoreFixtures,
   runCli,
   seedFixtures,
 };

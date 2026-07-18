@@ -144,14 +144,16 @@ function validateAccountRecords(records, {complete = false, label}) {
   const emails = new Set();
   const uids = new Set();
   for (const record of records) {
+    const expectedUid = FIXTURE_AUTH_USERS.find(({email}) => email === record?.email)?.uid;
     if (
       !isPlainObject(record)
       || !accountEmails.includes(record.email)
       || !isValidPathSegment(record.uid)
+      || record.uid !== expectedUid
       || emails.has(record.email)
       || uids.has(record.uid)
     ) {
-      throw new Error(`Invalid fixture state ${label}`);
+      throw new Error(`Invalid fixture state ${label}: deterministic fixture account UID required`);
     }
     emails.add(record.email);
     uids.add(record.uid);

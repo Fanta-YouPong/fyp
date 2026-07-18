@@ -336,7 +336,7 @@ test('poisoned manifest paths are rejected before any adapter call or mutation',
   const fake = fakeAdapter();
   const recordedAccounts = Array.from({length: 8}, (_, index) => ({
     email: `test${index + 1}@test.it`,
-    uid: `fixture-${index + 1}`,
+    uid: `beta-test-user-${index + 1}`,
   }));
   const stateStore = memoryStateStore({
     version: 1,
@@ -362,7 +362,7 @@ test('created Auth records cannot widen the fixture path allowlist', async () =>
   const fake = fakeAdapter();
   const accounts = Array.from({length: 8}, (_, index) => ({
     email: `test${index + 1}@test.it`,
-    uid: `fixture-${index + 1}`,
+    uid: `beta-test-user-${index + 1}`,
   }));
   const stateStore = memoryStateStore({
     version: 1,
@@ -405,10 +405,10 @@ test('unknown created Auth emails and invalid UIDs are rejected before adapter c
 test('duplicate and unrecorded-UID fixture paths are rejected before adapter calls', async (t) => {
   const accounts = Array.from({length: 8}, (_, index) => ({
     email: `test${index + 1}@test.it`,
-    uid: `fixture-${index + 1}`,
+    uid: `beta-test-user-${index + 1}`,
   }));
   for (const [name, fixturePaths, message] of [
-    ['duplicate', ['users/fixture-1', 'users/fixture-1'], /fixture manifest paths/i],
+    ['duplicate', ['users/beta-test-user-1', 'users/beta-test-user-1'], /fixture manifest paths/i],
     ['unrecorded UID', ['classifiche/generale/entries/personal-user'], /unowned fixture manifest path/i],
   ]) {
     await t.test(name, async () => {
@@ -432,8 +432,8 @@ test('fixture paths require a complete eight-account manifest before adapter cal
     projectId: PROJECT_ID,
     backup: null,
     manifest: {
-      createdAuthUsers: [{email: 'test1@test.it', uid: 'fixture-1'}],
-      fixturePaths: ['users/fixture-1'],
+      createdAuthUsers: [{email: 'test1@test.it', uid: 'beta-test-user-1'}],
+      fixturePaths: ['users/beta-test-user-1'],
     },
   });
 
@@ -460,16 +460,16 @@ test('cross-project loaded state is rejected before the player query', async () 
 test('loaded backup wire fields and exists consistency are validated before adapter calls', async () => {
   const accounts = Array.from({length: 8}, (_, index) => ({
     email: `test${index + 1}@test.it`,
-    uid: `fixture-${index + 1}`,
+    uid: `beta-test-user-${index + 1}`,
   }));
   for (const badDocument of [
     {
-      path: 'users/fixture-1',
+      path: 'users/beta-test-user-1',
       exists: true,
       fields: {updatedAt: {timestampValue: 'not-a-time'}},
     },
     {
-      path: 'users/fixture-1',
+      path: 'users/beta-test-user-1',
       exists: false,
       fields: {},
     },
@@ -489,7 +489,7 @@ test('loaded backup wire fields and exists consistency are validated before adap
       manifest: {
         accounts,
         createdAuthUsers: [],
-        fixturePaths: ['users/fixture-1'],
+        fixturePaths: ['users/beta-test-user-1'],
       },
     });
 
@@ -500,7 +500,7 @@ test('loaded backup wire fields and exists consistency are validated before adap
   }
 });
 
-test('a previous email-to-UID mapping drift is rejected before Firestore mutations', async () => {
+test('a previous non-deterministic email-to-UID mapping is rejected before Firestore mutations', async () => {
   const fake = fakeAdapter();
   const accounts = Array.from({length: 8}, (_, index) => ({
     email: `test${index + 1}@test.it`,
@@ -522,7 +522,7 @@ test('a previous email-to-UID mapping drift is rejected before Firestore mutatio
     },
   });
 
-  await assert.rejects(seedFixtures({adapter: fake.adapter, stateStore}), /previous fixture UID/i);
+  await assert.rejects(seedFixtures({adapter: fake.adapter, stateStore}), /deterministic fixture account UID/i);
   assert.equal(fake.events.some((event) => (
     event === 'backup'
     || event.startsWith('auth:')
@@ -735,4 +735,28 @@ test('restore keeps state after a partial failure and safely resumes with alread
   });
   assert.equal(stateStore.read(), null);
   assert.equal(fake.auth.size, 0);
+});
+
+test('restore rejects a complete manifest that binds a fixture email to a personal UID before adapter calls', async () => {
+  const {fake, stateStore} = await seededFixture();
+  const state = stateStore.read();
+  state.manifest.accounts[0].uid = 'personal-user';
+  state.manifest.createdAuthUsers[0].uid = 'personal-user';
+  state.manifest.fixturePaths = state.manifest.fixturePaths.map((documentPath) => (
+    documentPath.replace('beta-test-user-1', 'personal-user')
+  ));
+  state.backup.documents = state.backup.documents.map((document) => ({
+    ...document,
+    path: document.path.replace('beta-test-user-1', 'personal-user'),
+  }));
+  fake.documents.set('users/personal-user', {keep: true});
+
+  await assert.rejects(runCli(['restore'], {
+    adapterFactory: () => fake.adapter,
+    stateStore,
+    output: () => {},
+  }), /deterministic|fixture account/i);
+  assert.deepEqual(fake.events, []);
+  assert.deepEqual(fake.documents.get('users/personal-user'), {keep: true});
+  assert.notEqual(stateStore.read(), null);
 });

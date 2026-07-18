@@ -49,4 +49,9 @@ key.properties
 *.jks
 *.keystore
 
-errori.txtandroid/build/**
+errori.txt
+android/build/**
+
+# Configurazione locale Claude Code (personale, mai nel repo)
+.claude/settings.local.json
+.claude/worktrees/

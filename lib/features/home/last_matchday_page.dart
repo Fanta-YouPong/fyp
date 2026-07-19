@@ -67,7 +67,7 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
       context: context,
       showDragHandle: true,
       builder: (context) => ListView(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(AppSpacing.md),
         children: [
           Text(
             'Storico giornate',
@@ -102,18 +102,8 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: const Text(
-          'Dettaglio Giornata',
-          style: TextStyle(
-            color: AppColors.electricBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        title: const Text('Dettaglio Giornata'),
         actions: [
           IconButton(
             tooltip: 'Storico giornate',
@@ -126,9 +116,7 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.electricBlue),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
           if (snap.hasError) {
             return _messaggio(
@@ -166,12 +154,12 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   }) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icona, size: 48, color: Colors.grey.shade400),
-            const SizedBox(height: 12),
+            Icon(icona, size: 48, color: AppColors.textDisabled),
+            const SizedBox(height: AppSpacing.md),
             Text(testo, textAlign: TextAlign.center),
             if (azione != null) azione,
           ],
@@ -183,10 +171,10 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   Widget _dettaglio(_DatiGiornata dati) {
     final score = dati.score;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppLayout.pagePadding),
       children: [
         _cardTotale(score),
-        const SizedBox(height: 12),
+        const SizedBox(height: AppSpacing.md),
         if (score.ufficio || score.dettaglio.isEmpty)
           _cardUfficio()
         else
@@ -197,10 +185,10 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
 
   Widget _cardTotale(GiornataScoreModel score) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: AppColors.electricBlue,
-        borderRadius: BorderRadius.circular(16),
+        color: AppColors.brandBlue,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         children: [
@@ -242,15 +230,15 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
 
   Widget _cardUfficio() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.orange.shade50,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.orange.shade200),
+        color: AppColors.warningSoft,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.warning),
       ),
       child: const Row(
         children: [
-          Icon(Icons.gavel, color: Colors.orange),
+          Icon(Icons.gavel, color: AppColors.warning),
           SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -274,21 +262,21 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
+            backgroundColor: AppColors.brandBlueSoft,
             backgroundImage: effettivo != null && effettivo.avatarUrl.isNotEmpty
                 ? NetworkImage(effettivo.avatarUrl)
                 : null,
             child: effettivo == null || effettivo.avatarUrl.isEmpty
-                ? const Icon(Icons.person, color: AppColors.electricBlue)
+                ? const Icon(Icons.person, color: AppColors.brandBlue)
                 : null,
           ),
           const SizedBox(width: 16),
@@ -308,13 +296,15 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
                 if (slot.votoPolitico)
                   _badge(
                     'Voto politico: nessun sostituto idoneo',
-                    Colors.orange,
+                    AppColors.warning,
+                    AppColors.warningSoft,
                   )
                 else if (slot.sostituito)
                   _badge(
                     'Subentrato per '
                     '${titolare?.nome ?? slot.titolareId}',
-                    Colors.blue,
+                    AppColors.info,
+                    AppColors.infoSoft,
                   )
                 else
                   Text(
@@ -322,12 +312,18 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
                         ? '${effettivo.categoria}ª categoria'
                               '${effettivo.fascia != null ? ' · fascia ${effettivo.fascia}' : ''}'
                         : 'Titolare',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 if (slot.overrideVoto)
+                  // Slate e non viola: l'override e' un'annotazione di
+                  // sistema, e resta distinguibile da warning e info senza
+                  // aggiungere un colore alla palette.
                   _badge(
                     'Voto assegnato d\'ufficio dall\'admin',
-                    Colors.purple,
+                    AppColors.silver,
+                    AppColors.silverSoft,
                   ),
               ],
             ),
@@ -352,18 +348,21 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
     );
   }
 
-  Widget _badge(String testo, MaterialColor colore) {
+  /// Coppia esplicita testo/fondo invece di un MaterialColor con shade50 e
+  /// shade800: le sfumature Material non esistono nella palette semantica, e
+  /// prendendole si rientrava dalla finestra nel colore hard-coded.
+  Widget _badge(String testo, Color colore, Color coloreSoft) {
     return Container(
       margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.xs,
+        vertical: 2,
+      ),
       decoration: BoxDecoration(
-        color: colore.shade50,
-        borderRadius: BorderRadius.circular(6),
+        color: coloreSoft,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
-      child: Text(
-        testo,
-        style: TextStyle(fontSize: 11, color: colore.shade800),
-      ),
+      child: Text(testo, style: TextStyle(fontSize: 11, color: colore)),
     );
   }
 }

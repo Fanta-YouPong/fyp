@@ -5,6 +5,7 @@ import '../../core/models/user_model.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/utils/score_format.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/metric_card.dart';
@@ -73,7 +74,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
             }
             if (snapshot.hasError) {
               return ErrorState(
-                message: 'Impossibile caricare il profilo. Controlla la '
+                message:
+                    'Impossibile caricare il profilo. Controlla la '
                     'connessione e riprova.',
                 onRetry: _retryProfilo,
               );
@@ -91,7 +93,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
             }
 
             // Calcolo visibilità Banner e Card
-            final needsMarket = user.hasSeenOnboarding && !user.rosterCompletato;
+            final needsMarket =
+                user.hasSeenOnboarding && !user.rosterCompletato;
 
             return RefreshIndicator(
               onRefresh: _onRefresh,
@@ -109,7 +112,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         const StatusBanner(
                           kind: StatusKind.warning,
                           title: 'Attenzione',
-                          message: 'La tua squadra non è completa. Non '
+                          message:
+                              'La tua squadra non è completa. Non '
                               'riceverai punti finché non finisci il mercato!',
                         ),
                         const SizedBox(height: AppSpacing.lg),
@@ -132,7 +136,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                           kind: StatusKind.info,
                           icon: Icons.storefront_rounded,
                           title: 'Mercato Aperto',
-                          message: 'Devi acquistare ancora dei giocatori per '
+                          message:
+                              'Devi acquistare ancora dei giocatori per '
                               'completare i 25 slot obbligatori della tua '
                               'rosa.',
                           action: SizedBox(
@@ -159,7 +164,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             child: MetricCard(
                               icon: Icons.star_rounded,
                               iconColor: AppColors.gold,
-                              value: '${_formattaPunti(user.punteggioTotale)} PT',
+                              value:
+                                  '${formattaPunti(user.punteggioTotale)} PT',
                               label: 'Punteggio',
                             ),
                           ),
@@ -181,7 +187,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         child: _NavRow(
                           icon: Icons.stars_rounded,
                           title: 'Migliori giocatori',
-                          subtitle: 'Voti di giornata, media, più acquistati '
+                          subtitle:
+                              'Voti di giornata, media, più acquistati '
                               'e schierati',
                           onTap: () => context.push('/top-players'),
                         ),
@@ -204,11 +211,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
     );
   }
-
-  /// Punteggio senza decimale inutile: 125 e non 125.0, ma 125.5 resta tale.
-  /// Stessa convenzione già usata in `last_matchday_page.dart`.
-  String _formattaPunti(double punti) =>
-      punti.toStringAsFixed(punti % 1 == 0 ? 0 : 1);
 }
 
 /// Riga di navigazione verso una pagina secondaria: icona in pastiglia,
@@ -256,10 +258,7 @@ class _NavRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
                     Text(
                       subtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(

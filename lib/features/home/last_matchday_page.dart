@@ -4,8 +4,12 @@ import 'package:flutter/material.dart';
 import '../../core/models/giornata_score_model.dart';
 import '../../core/models/player_model.dart';
 import '../../core/services/players_query.dart';
+import '../../core/services/scores_repository.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/theme/score_colors.dart';
+import '../../core/utils/error_messages.dart';
+import '../../core/utils/score_format.dart';
 
 /// Dettaglio REALE del punteggio di una giornata (piano v3 B13): gli 11
 /// slot titolari con voto, sostituzioni, voto politico e override, dal
@@ -24,6 +28,7 @@ class LastMatchdayPage extends StatefulWidget {
 }
 
 class _LastMatchdayPageState extends State<LastMatchdayPage> {
+  final ScoresRepository _repo = ScoresRepository();
   late Future<_DatiGiornata?> _future;
 
   @override
@@ -33,32 +38,22 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   }
 
   Future<_DatiGiornata?> _carica(String? giornataId) async {
-    final scoresCol = FirebaseFirestore.instance
-        .collection('users')
-        .doc(widget.uid)
-        .collection('scores');
+    // Letture punteggi dalla fonte unica (CLAUDE.md): la pagina non
+    // costruisce query proprie su users/{uid}/scores.
+    final score = giornataId != null
+        ? await _repo.scoreFor(widget.uid, giornataId)
+        : await _repo.latestScore(widget.uid);
+    if (score == null) return null;
 
-    DocumentSnapshot<Map<String, dynamic>>? doc;
-    if (giornataId != null) {
-      final snap = await scoresCol.doc(giornataId).get();
-      if (snap.exists) doc = snap;
-    } else {
-      final snap = await scoresCol
-          .orderBy('calcolatoAt', descending: true)
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty) doc = snap.docs.first;
-    }
-    if (doc == null) return null;
-
-    final score = GiornataScoreModel.fromFirestore(doc);
     final ids = <String>{};
     for (final d in score.dettaglio) {
       ids.add(d.playerId);
       ids.add(d.titolareId);
     }
-    final players =
-        await fetchPlayersByIds(FirebaseFirestore.instance, ids.toList());
+    final players = await fetchPlayersByIds(
+      FirebaseFirestore.instance,
+      ids.toList(),
+    );
     return _DatiGiornata(
       score: score,
       players: {for (final p in players) p.id: p},
@@ -66,12 +61,7 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   }
 
   Future<void> _apriStorico() async {
-    final snap = await FirebaseFirestore.instance
-        .collection('users')
-        .doc(widget.uid)
-        .collection('scores')
-        .orderBy('calcolatoAt', descending: true)
-        .get();
+    final storico = await _repo.allScores(widget.uid);
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
@@ -79,26 +69,29 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
       builder: (context) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          Text('Storico giornate',
-              style: Theme.of(context).textTheme.titleMedium),
-          if (snap.docs.isEmpty)
+          Text(
+            'Storico giornate',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (storico.isEmpty)
             const Padding(
-              padding: EdgeInsets.all(16),
+              padding: EdgeInsets.all(AppSpacing.lg),
               child: Text('Nessuna giornata calcolata finora.'),
             ),
-          for (final d in snap.docs)
+          for (final s in storico)
             ListTile(
-              leading: const Icon(Icons.sports_tennis,
-                  color: AppColors.electricBlue),
-              title: Text('Giornata ${d.id.toUpperCase()}'),
+              leading: const Icon(
+                Icons.sports_tennis,
+                color: AppColors.brandBlue,
+              ),
+              title: Text('Giornata ${s.giornataId.toUpperCase()}'),
               trailing: Text(
-                '${(d.data()['punti'] ?? 0)}',
-                style: const TextStyle(
-                    fontWeight: FontWeight.w900, fontSize: 16),
+                formattaPunti(s.punti),
+                style: Theme.of(context).textTheme.titleMedium,
               ),
               onTap: () {
                 Navigator.pop(context);
-                setState(() => _future = _carica(d.id));
+                setState(() => _future = _carica(s.giornataId));
               },
             ),
         ],
@@ -114,9 +107,13 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
         backgroundColor: Colors.white,
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black87),
-        title: const Text('Dettaglio Giornata',
-            style: TextStyle(
-                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+        title: const Text(
+          'Dettaglio Giornata',
+          style: TextStyle(
+            color: AppColors.electricBlue,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Storico giornate',
@@ -130,16 +127,19 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(
-                child:
-                    CircularProgressIndicator(color: AppColors.electricBlue));
+              child: CircularProgressIndicator(color: AppColors.electricBlue),
+            );
           }
           if (snap.hasError) {
             return _messaggio(
               icona: Icons.wifi_off,
-              testo: 'Impossibile caricare il dettaglio.\n${snap.error}',
+              testo:
+                  'Impossibile caricare il dettaglio.\n'
+                  // hasError garantisce che error non sia null.
+                  '${friendlyError(snap.error!)}',
               azione: TextButton(
-                onPressed: () => setState(
-                    () => _future = _carica(widget.giornataId)),
+                onPressed: () =>
+                    setState(() => _future = _carica(widget.giornataId)),
                 child: const Text('Riprova'),
               ),
             );
@@ -148,7 +148,8 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
           if (dati == null) {
             return _messaggio(
               icona: Icons.hourglass_empty,
-              testo: 'Nessuna giornata calcolata finora.\n'
+              testo:
+                  'Nessuna giornata calcolata finora.\n'
                   'I punteggi compariranno qui dopo la pubblicazione.',
             );
           }
@@ -158,8 +159,11 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
     );
   }
 
-  Widget _messaggio(
-      {required IconData icona, required String testo, Widget? azione}) {
+  Widget _messaggio({
+    required IconData icona,
+    required String testo,
+    Widget? azione,
+  }) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -204,23 +208,32 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('GIORNATA ${score.giornataId.toUpperCase()}',
-                    style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold)),
-                const Text('Punteggio squadra',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900)),
+                Text(
+                  'GIORNATA ${score.giornataId.toUpperCase()}',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Text(
+                  'Punteggio squadra',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ],
             ),
           ),
           Text(
-            score.punti.toStringAsFixed(score.punti % 1 == 0 ? 0 : 1),
+            formattaPunti(score.punti),
             style: const TextStyle(
-                color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ],
       ),
@@ -283,32 +296,39 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(nome,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: Colors.black87)),
+                Text(
+                  nome,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: Colors.black87,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 if (slot.votoPolitico)
-                  _badge('Voto politico: nessun sostituto idoneo',
-                      Colors.orange)
+                  _badge(
+                    'Voto politico: nessun sostituto idoneo',
+                    Colors.orange,
+                  )
                 else if (slot.sostituito)
                   _badge(
-                      'Subentrato per '
-                      '${titolare?.nome ?? slot.titolareId}',
-                      Colors.blue)
+                    'Subentrato per '
+                    '${titolare?.nome ?? slot.titolareId}',
+                    Colors.blue,
+                  )
                 else
                   Text(
                     effettivo != null
                         ? '${effettivo.categoria}ª categoria'
-                            '${effettivo.fascia != null ? ' · fascia ${effettivo.fascia}' : ''}'
+                              '${effettivo.fascia != null ? ' · fascia ${effettivo.fascia}' : ''}'
                         : 'Titolare',
-                    style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                    style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
                   ),
                 if (slot.overrideVoto)
-                  _badge('Voto assegnato d\'ufficio dall\'admin',
-                      Colors.purple),
+                  _badge(
+                    'Voto assegnato d\'ufficio dall\'admin',
+                    Colors.purple,
+                  ),
               ],
             ),
           ),
@@ -319,12 +339,12 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
-              slot.votoFinale
-                  .toStringAsFixed(slot.votoFinale % 1 == 0 ? 0 : 1),
+              slot.votoFinale.toStringAsFixed(slot.votoFinale % 1 == 0 ? 0 : 1),
               style: TextStyle(
-                  color: scoreColor(slot.votoFinale),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 18),
+                color: scoreColor(slot.votoFinale),
+                fontWeight: FontWeight.w900,
+                fontSize: 18,
+              ),
             ),
           ),
         ],
@@ -340,8 +360,10 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
         color: colore.shade50,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(testo,
-          style: TextStyle(fontSize: 11, color: colore.shade800)),
+      child: Text(
+        testo,
+        style: TextStyle(fontSize: 11, color: colore.shade800),
+      ),
     );
   }
 }

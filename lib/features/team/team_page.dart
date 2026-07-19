@@ -223,25 +223,19 @@ class _TeamPageShellState extends State<TeamPageShell> {
         }
         final giornate = snapshot.data!;
         _resolveInitialGiornata(giornate);
-        return Column(
-          children: [
-            FormationContentSelector(
-              selected: _formationContent,
-              giornate: giornate,
-              onSelected: (value) => setState(() => _formationContent = value),
-            ),
-            Expanded(
-              child: switch (_formationContent) {
-                CurrentFormationContent() => widget.currentFormationBuilder(
-                  context,
-                  state,
-                ),
-                MatchdayFormationContent(:final gid) =>
-                  widget.historicalFormationBuilder(context, gid, giornate),
-              },
-            ),
-          ],
-        );
+        // Niente selettore di formazione: la sezione mostra quella
+        // corrente. Le formazioni storiche restano raggiungibili dal
+        // collegamento della Home ("Ultima Giornata"), che arriva qui con
+        // una giornata gia' scelta: quel percorso continua a funzionare,
+        // sparisce solo il menu di scelta.
+        return switch (_formationContent) {
+          CurrentFormationContent() => widget.currentFormationBuilder(
+            context,
+            state,
+          ),
+          MatchdayFormationContent(:final gid) =>
+            widget.historicalFormationBuilder(context, gid, giornate),
+        };
       },
     );
   }

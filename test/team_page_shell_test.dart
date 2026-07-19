@@ -50,10 +50,7 @@ void main() {
       find.byKey(const Key('team-section-roster')),
     );
     expect(formationSemantics.flagsCollection.isButton, isTrue);
-    expect(
-      formationSemantics.flagsCollection.isSelected,
-      Tristate.isFalse,
-    );
+    expect(formationSemantics.flagsCollection.isSelected, Tristate.isFalse);
     expect(rosterSemantics.flagsCollection.isButton, isTrue);
     expect(rosterSemantics.flagsCollection.isSelected, Tristate.isTrue);
 
@@ -122,7 +119,7 @@ void main() {
       bool editorMode = false,
       VoidCallback? onRetryLineup,
       Widget Function(BuildContext, String, List<FantagiornataModel>)?
-          historicalBuilder,
+      historicalBuilder,
     }) {
       return MaterialApp(
         home: Scaffold(
@@ -136,9 +133,8 @@ void main() {
               'Corrente ${active.draft.titolari.map((p) => p.nome).join(',')}'
               '|${active.draft.panchina.map((p) => p.nome).join(',')}',
             ),
-            rosterBuilder: (_, active) => Text(
-              'Rosa ${active.draft.roster.length}',
-            ),
+            rosterBuilder: (_, active) =>
+                Text('Rosa ${active.draft.roster.length}'),
             historicalFormationBuilder:
                 historicalBuilder ?? (_, gid, __) => Text('Storico $gid'),
           ),
@@ -150,10 +146,7 @@ void main() {
       tester,
     ) async {
       await tester.pumpWidget(
-        shell(
-          state: const LineupLoading(),
-          loadGiornate: () async => const [],
-        ),
+        shell(state: const LineupLoading(), loadGiornate: () async => const []),
       );
       expect(find.byKey(const Key('team-section-switch')), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -198,13 +191,13 @@ void main() {
 
       await tester.tap(find.byKey(const Key('team-section-formation')));
       setHarnessState(() {
-        state = LineupActive(
-          draft: LineupDraft(titolari: [_player('saved')]),
-        );
+        state = LineupActive(draft: LineupDraft(titolari: [_player('saved')]));
       });
       await tester.pumpAndSettle();
 
-      expect(find.text('Formazione corrente'), findsOneWidget);
+      // Il selettore non esiste piu': si verifica che sia resa la
+      // formazione corrente, non che ne compaia l'etichetta.
+      expect(find.textContaining('Corrente '), findsOneWidget);
     });
 
     testWidgets('loading taps cannot override absent-lineup initial Roster', (
@@ -259,6 +252,7 @@ void main() {
         loads++;
         return const [];
       }
+
       late StateSetter setHarnessState;
       await tester.pumpWidget(
         StatefulBuilder(
@@ -273,9 +267,7 @@ void main() {
       expect(loads, 0);
 
       setHarnessState(() {
-        state = LineupActive(
-          draft: LineupDraft(titolari: [_player('saved')]),
-        );
+        state = LineupActive(draft: LineupDraft(titolari: [_player('saved')]));
       });
       await tester.pump();
       expect(find.text('Rosa 0'), findsOneWidget);
@@ -287,9 +279,7 @@ void main() {
       expect(loads, 1);
 
       setHarnessState(() {
-        state = LineupActive(
-          draft: LineupDraft(titolari: [_player('newer')]),
-        );
+        state = LineupActive(draft: LineupDraft(titolari: [_player('newer')]));
       });
       await tester.pump();
       expect(loads, 1);
@@ -298,9 +288,7 @@ void main() {
     testWidgets('editor mode hides section switch', (tester) async {
       await tester.pumpWidget(
         shell(
-          state: LineupActive(
-            draft: LineupDraft(titolari: [_player('saved')]),
-          ),
+          state: LineupActive(draft: LineupDraft(titolari: [_player('saved')])),
           editorMode: true,
           loadGiornate: () async => const [],
         ),
@@ -326,9 +314,7 @@ void main() {
 
       await tester.pumpWidget(
         shell(
-          state: LineupActive(
-            draft: LineupDraft(titolari: [_player('saved')]),
-          ),
+          state: LineupActive(draft: LineupDraft(titolari: [_player('saved')])),
           loadGiornate: loader,
         ),
       );
@@ -339,42 +325,64 @@ void main() {
       await tester.tap(find.text('Riprova'));
       await tester.pumpAndSettle();
       expect(loads, 2);
-      expect(find.text('Formazione corrente'), findsOneWidget);
+      expect(find.textContaining('Corrente '), findsOneWidget);
     });
 
-    testWidgets('historical selection renders once and current omits reserves',
-        (
-      tester,
-    ) async {
-      final reserve = _player('reserve');
-      await tester.pumpWidget(
-        shell(
-          state: LineupActive(
-            draft: LineupDraft(
-              roster: [_player('starter'), reserve],
-              titolari: [_player('starter')],
+    testWidgets(
+      'historical selection renders once and current omits reserves',
+      (tester) async {
+        final reserve = _player('reserve');
+        // La formazione corrente non elenca le riserve.
+        await tester.pumpWidget(
+          shell(
+            state: LineupActive(
+              draft: LineupDraft(
+                roster: [_player('starter'), reserve],
+                titolari: [_player('starter')],
+              ),
             ),
+            loadGiornate: () async => const [
+              FantagiornataModel(
+                id: 'g02',
+                numero: 2,
+                stato: StatoGiornata.calcolata,
+              ),
+            ],
           ),
-          loadGiornate: () async => const [
-            FantagiornataModel(
-              id: 'g02',
-              numero: 2,
-              stato: StatoGiornata.calcolata,
-            ),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Preserve'), findsNothing);
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Preserve'), findsNothing);
+        expect(find.textContaining('Corrente '), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('formation-content-selector')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Giornata 2').last);
-      await tester.pumpAndSettle();
-      expect(find.text('Storico g02'), findsOneWidget);
-      expect(
-          find.byKey(const Key('formation-content-selector')), findsOneWidget);
-    });
+        // La giornata storica non si sceglie piu' da un menu nella sezione:
+        // ci si arriva dal collegamento della Home, che entra qui con la
+        // giornata gia' decisa. Resa una volta sola, senza selettore.
+        await tester.pumpWidget(
+          shell(
+            state: LineupActive(
+              draft: LineupDraft(
+                roster: [_player('starter'), reserve],
+                titolari: [_player('starter')],
+              ),
+            ),
+            initialGiornataId: 'g02',
+            loadGiornate: () async => const [
+              FantagiornataModel(
+                id: 'g02',
+                numero: 2,
+                stato: StatoGiornata.calcolata,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Storico g02'), findsOneWidget);
+        expect(
+          find.byKey(const Key('formation-content-selector')),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets('valid deep link opens its exact calculated matchday', (
       tester,
@@ -385,49 +393,62 @@ void main() {
           initialGiornataId: 'g03',
           loadGiornate: () async => const [
             FantagiornataModel(
-              id: 'g02', numero: 2, stato: StatoGiornata.calcolata),
+              id: 'g02',
+              numero: 2,
+              stato: StatoGiornata.calcolata,
+            ),
             FantagiornataModel(
-              id: 'g03', numero: 3, stato: StatoGiornata.calcolata),
+              id: 'g03',
+              numero: 3,
+              stato: StatoGiornata.calcolata,
+            ),
           ],
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Storico g03'), findsOneWidget);
-      expect(find.text('Giornata 3'), findsOneWidget);
+      // 'Giornata 3' era l'etichetta del selettore, che non c'e' piu':
+      // il deep link porta direttamente alla giornata giusta.
+      expect(find.byKey(const Key('formation-content-selector')), findsNothing);
     });
 
-    testWidgets('invalid deep link falls back to current Formation when empty', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        shell(
-          state: const LineupActive(draft: LineupDraft()),
-          initialGiornataId: 'missing',
-          loadGiornate: () async => const [
-            FantagiornataModel(
-              id: 'g03', numero: 3, stato: StatoGiornata.calcolata),
-          ],
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'invalid deep link falls back to current Formation when empty',
+      (tester) async {
+        await tester.pumpWidget(
+          shell(
+            state: const LineupActive(draft: LineupDraft()),
+            initialGiornataId: 'missing',
+            loadGiornate: () async => const [
+              FantagiornataModel(
+                id: 'g03',
+                numero: 3,
+                stato: StatoGiornata.calcolata,
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Corrente |'), findsOneWidget);
-      expect(find.textContaining('Storico'), findsNothing);
-    });
+        expect(find.text('Corrente |'), findsOneWidget);
+        expect(find.textContaining('Storico'), findsNothing);
+      },
+    );
 
     testWidgets('non-calculated deep link falls back to current Formation', (
       tester,
     ) async {
       await tester.pumpWidget(
         shell(
-          state: LineupActive(
-            draft: LineupDraft(titolari: [_player('saved')]),
-          ),
+          state: LineupActive(draft: LineupDraft(titolari: [_player('saved')])),
           initialGiornataId: 'g04',
           loadGiornate: () async => const [
             FantagiornataModel(
-              id: 'g04', numero: 4, stato: StatoGiornata.programmata),
+              id: 'g04',
+              numero: 4,
+              stato: StatoGiornata.programmata,
+            ),
           ],
         ),
       );
@@ -443,9 +464,7 @@ void main() {
       final giornate = Completer<List<FantagiornataModel>>();
       await tester.pumpWidget(
         shell(
-          state: LineupActive(
-            draft: LineupDraft(titolari: [_player('saved')]),
-          ),
+          state: LineupActive(draft: LineupDraft(titolari: [_player('saved')])),
           initialGiornataId: 'g03',
           loadGiornate: () => giornate.future,
         ),
@@ -459,7 +478,10 @@ void main() {
 
       giornate.complete(const [
         FantagiornataModel(
-          id: 'g03', numero: 3, stato: StatoGiornata.calcolata),
+          id: 'g03',
+          numero: 3,
+          stato: StatoGiornata.calcolata,
+        ),
       ]);
       await tester.pumpAndSettle();
 
@@ -470,13 +492,13 @@ void main() {
 }
 
 PlayerModel _player(String id) => PlayerModel(
-      id: id,
-      nome: 'P$id',
-      categoria: 1,
-      rank: 1,
-      prezzo: 1,
-      punteggioMedio: 6,
-      sesso: 'M',
-      dataNascita: DateTime(2000),
-      avatarUrl: '',
-    );
+  id: id,
+  nome: 'P$id',
+  categoria: 1,
+  rank: 1,
+  prezzo: 1,
+  punteggioMedio: 6,
+  sesso: 'M',
+  dataNascita: DateTime(2000),
+  avatarUrl: '',
+);

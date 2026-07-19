@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/giornata_score_model.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/score_colors.dart';
 import 'pagella_widgets.dart';
 
@@ -33,10 +34,10 @@ class VotoDeltaChip extends StatelessWidget {
         ? scoreColor(0)
         : scoreColor(null);
     final foregroundColor = isBonus
-        ? const Color(0xFF14532D)
+        ? AppColors.inkBonus
         : isMalus
-        ? const Color(0xFF881337)
-        : const Color(0xFF334155);
+        ? AppColors.inkMalus
+        : AppColors.inkNeutro;
 
     return Semantics(
       container: true,
@@ -109,7 +110,7 @@ class _VotoBreakdownSheet extends StatelessWidget {
     return FractionallySizedBox(
       heightFactor: 0.9,
       child: Material(
-        color: const Color(0xFFF8FAFC),
+        color: AppColors.background,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -139,17 +140,20 @@ class _VotoBreakdownSheet extends StatelessWidget {
                     if (slot.sostituito)
                       PagellaBadge(
                         'Subentrato per ${slot.titolareId}',
-                        Colors.blue,
+                        AppColors.info,
+                        AppColors.infoSoft,
                       ),
                     if (slot.votoPolitico)
                       const PagellaBadge(
                         'Voto politico: nessun sostituto idoneo',
-                        Colors.orange,
+                        AppColors.warning,
+                        AppColors.warningSoft,
                       ),
                     if (slot.overrideVoto)
                       const PagellaBadge(
                         "Voto assegnato d'ufficio dall'admin",
-                        Colors.purple,
+                        AppColors.silver,
+                        AppColors.silverSoft,
                       ),
                     if (slot.sostituito ||
                         slot.votoPolitico ||
@@ -211,7 +215,7 @@ class _FallbackMessage extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: AppColors.surfaceDim,
         borderRadius: BorderRadius.circular(12),
       ),
       child: const Text(
@@ -282,7 +286,7 @@ class _EventRow extends StatelessWidget {
                   Text(
                     '× ${_formatNumber(evento.moltiplicatore!)}',
                     style: TextStyle(
-                      color: Colors.grey.shade600,
+                      color: AppColors.textSecondary,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),

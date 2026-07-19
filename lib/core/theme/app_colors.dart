@@ -77,6 +77,14 @@ class AppColors {
     0xFF64748B,
   ); //     SV            (slate-500)
 
+  // --- Inchiostri sui chip di voto ---
+  // Testo scuro sopra i fondi tenui prodotti da scoreColor(). I valori sono
+  // quelli gia' in uso: sono accoppiati al fondo per il contrasto AA, quindi
+  // non vanno "semplificati" verso un token esistente senza rimisurarlo.
+  static const Color inkBonus = Color(0xFF14532D); // su verde
+  static const Color inkMalus = Color(0xFF881337); // su rosso
+  static const Color inkNeutro = Color(0xFF334155); // su grigio
+
   // --- Gradienti di stato (superfici piene con testo bianco sopra) ---
   // Nominati per STATO, non per schermata: la card della prossima giornata
   // e' oggi l'unica a usarli, ma la semantica e' quella dei banner.

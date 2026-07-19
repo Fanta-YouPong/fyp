@@ -15,31 +15,35 @@ class CalendarPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
-        title: const Text('Calendario',
-            style: TextStyle(
-                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+        title: const Text(
+          'Calendario',
+          style: TextStyle(
+            color: AppColors.brandBlue,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
       ),
       body: StreamBuilder<List<FantagiornataModel>>(
         stream: SeasonService().giornateStream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             return const Center(
-                child: CircularProgressIndicator(
-                    color: AppColors.electricBlue));
+              child: CircularProgressIndicator(color: AppColors.brandBlue),
+            );
           }
           if (snap.hasError) {
-            return _messaggio(Icons.wifi_off,
-                'Impossibile caricare il calendario.\nRiprova più tardi.');
+            return _messaggio(
+              Icons.wifi_off,
+              'Impossibile caricare il calendario.\nRiprova più tardi.',
+            );
           }
           final giornate = snap.data ?? const [];
           if (giornate.isEmpty) {
-            return _messaggio(Icons.event_busy_rounded,
-                'Nessuna giornata in programma.');
+            return _messaggio(
+              Icons.event_busy_rounded,
+              'Nessuna giornata in programma.',
+            );
           }
           return ListView.builder(
             padding: const EdgeInsets.all(16),
@@ -52,18 +56,18 @@ class CalendarPage extends StatelessWidget {
   }
 
   Widget _messaggio(IconData icona, String testo) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icona, size: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 12),
-              Text(testo, textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icona, size: 48, color: AppColors.textDisabled),
+          const SizedBox(height: 12),
+          Text(testo, textAlign: TextAlign.center),
+        ],
+      ),
+    ),
+  );
 }
 
 class _GiornataCard extends StatelessWidget {
@@ -87,98 +91,117 @@ class _GiornataCard extends StatelessWidget {
         if (g.stato == StatoGiornata.programmata) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-              content: Text('La ${g.numero}ª giornata non è ancora aperta.'),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
-            ));
+            ..showSnackBar(
+              SnackBar(
+                content: Text('La ${g.numero}ª giornata non è ancora aperta.'),
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 2),
+              ),
+            );
           return;
         }
         final uid = FirebaseAuth.instance.currentUser?.uid;
         if (uid == null) return;
-        Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => FormazioneGiornataView(uid: uid, giornata: g),
-        ));
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => FormazioneGiornataView(uid: uid, giornata: g),
+          ),
+        );
       },
       child: Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.electricBlue.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text('${g.numero}',
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.brandBlue.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '${g.numero}',
                     style: const TextStyle(
-                        color: AppColors.electricBlue,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 22,
-                        height: 1)),
-                const Text('GIORN.',
+                      color: AppColors.brandBlue,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 22,
+                      height: 1,
+                    ),
+                  ),
+                  const Text(
+                    'GIORN.',
                     style: TextStyle(
-                        color: AppColors.electricBlue,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 8,
-                        letterSpacing: 0.5)),
-              ],
+                      color: AppColors.brandBlue,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 8,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // La DATA è l'informazione principale (a colpo d'occhio).
-                Text(momento == null ? 'Data da definire' : _data(momento),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // La DATA è l'informazione principale (a colpo d'occhio).
+                  Text(
+                    momento == null ? 'Data da definire' : _data(momento),
                     style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 17,
-                        color: Colors.black87)),
-                const SizedBox(height: 2),
-                Text('Inizio giornata e chiusura formazioni',
-                    style:
-                        TextStyle(color: Colors.grey.shade500, fontSize: 11)),
-              ],
+                      fontWeight: FontWeight.w900,
+                      fontSize: 17,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Inizio giornata e chiusura formazioni',
+                    style: TextStyle(
+                      color: AppColors.textDisabled,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: colore.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(etichetta,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: colore.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                etichetta,
                 style: TextStyle(
-                    color: colore,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11)),
-          ),
-        ],
-      ),
+                  color: colore,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   (String, Color) _stato(StatoGiornata s) => switch (s) {
-        StatoGiornata.programmata => ('In programma', Colors.grey.shade600),
-        StatoGiornata.aperta => ('Schierabile', Colors.green.shade600),
-        StatoGiornata.chiusa => ('In attesa voti', Colors.orange.shade700),
-        StatoGiornata.calcolata => ('Conclusa', AppColors.electricBlue),
-      };
+    StatoGiornata.programmata => ('In programma', AppColors.textSecondary),
+    StatoGiornata.aperta => ('Schierabile', AppColors.success),
+    StatoGiornata.chiusa => ('In attesa voti', AppColors.warning),
+    StatoGiornata.calcolata => ('Conclusa', AppColors.brandBlue),
+  };
 
   String _data(DateTime d) {
     final dd = d.day.toString().padLeft(2, '0');

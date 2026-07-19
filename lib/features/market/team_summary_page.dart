@@ -47,10 +47,10 @@ class TeamSummaryPage extends StatelessWidget {
         body: TabBarView(
           children: [
             _buildAllCategoriesTab(),
-            _buildSingleCategoryTab(1),
-            _buildSingleCategoryTab(2),
-            _buildSingleCategoryTab(3),
-            _buildSingleCategoryTab(4),
+            _buildSingleCategoryTab(context, 1),
+            _buildSingleCategoryTab(context, 2),
+            _buildSingleCategoryTab(context, 3),
+            _buildSingleCategoryTab(context, 4),
           ],
         ),
         // FIX F2: Pulsante floating per la modifica, visibile solo se mercato aperto
@@ -146,7 +146,7 @@ class TeamSummaryPage extends StatelessWidget {
     );
   }
 
-  Widget _buildSingleCategoryTab(int category) {
+  Widget _buildSingleCategoryTab(BuildContext context, int category) {
     final players = draft.getPlayersByCategory(category);
 
     if (players.isEmpty) {
@@ -161,18 +161,25 @@ class TeamSummaryPage extends StatelessWidget {
     return GridView.builder(
       // FIX: Aggiunto bottom: 100 per scavalcare FAB e NavBar inferiore
       padding: const EdgeInsets.only(top: 16, left: 16, right: 16, bottom: 100),
-      // Griglia densa ad ALTEZZA FISSA: mainAxisExtent evita card
-      // "chilometriche" su schermi larghi (l'aspect ratio scala con la
-      // larghezza, l'extent no).
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+      // mainAxisExtent e non aspect ratio: l'aspect ratio scala con la
+      // larghezza della colonna e su schermi larghi produce card
+      // chilometriche. L'extent invece e' un'altezza dichiarata.
+      //
+      // Non e' pero' una costante: cresce con l'ingrandimento del testo.
+      // Con 160 fissi, a testo raddoppiato il nome veniva troncato dai
+      // puntini dentro una card che restava alta uguale. Il valore e' lo
+      // stesso per tutte le card della griglia, quindi la categoria resta
+      // visivamente allineata: variabile fra un ingrandimento e l'altro,
+      // uniforme all'interno della stessa vista.
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 150,
-        mainAxisExtent: 160,
+        mainAxisExtent: _altezzaCard(context),
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),
       itemCount: players.length,
       itemBuilder: (context, index) {
-        return _buildRichCard(players[index]);
+        return _buildRichCard(context, players[index]);
       },
     );
   }
@@ -208,7 +215,7 @@ class TeamSummaryPage extends StatelessWidget {
                 : null,
           ),
           const SizedBox(height: 8),
-          // FIX: Spazio fisso per 2 righe, centrato e ridimensionabile
+          // Spazio fisso per 2 righe, centrato e ridimensionabile.
           SizedBox(
             height: 34,
             child: Center(
@@ -240,7 +247,15 @@ class TeamSummaryPage extends StatelessWidget {
     );
   }
 
-  Widget _buildRichCard(PlayerModel player) {
+  /// Altezza delle card della griglia: proporzionale al testo, identica per
+  /// tutte le card della categoria. Il tetto evita che a ingrandimenti
+  /// estremi una sola card occupi l'intero schermo.
+  static double _altezzaCard(BuildContext context) {
+    final scala = MediaQuery.textScalerOf(context).scale(1);
+    return (160 * scala).clamp(160.0, 420.0);
+  }
+
+  Widget _buildRichCard(BuildContext context, PlayerModel player) {
     // Media VIVA da stats.media (audit M5): null = mai a voto ⇒ grigio.
     // Il legacy punteggioMedio (statico del seed) non si mostra più.
     final pmColor = scoreColor(player.media);
@@ -274,7 +289,10 @@ class TeamSummaryPage extends StatelessWidget {
           const SizedBox(height: 6),
           // Spazio fisso per 2 righe, centrato
           SizedBox(
-            height: 30,
+            // Cresce col testo insieme alla card: un'altezza fissa qui
+            // vanificherebbe l'altezza variabile della griglia e il nome
+            // resterebbe troncato dai puntini.
+            height: 30 * MediaQuery.textScalerOf(context).scale(1),
             child: Center(
               child: Text(
                 player.nome,

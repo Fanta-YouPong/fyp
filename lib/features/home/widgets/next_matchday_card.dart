@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/models/fantagiornata_model.dart';
 import '../../../core/models/schieramento_window.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../../../core/widgets/finestra_builder.dart';
 import '../../calendar/formazione_giornata_view.dart';
@@ -57,28 +58,40 @@ class NextMatchdayCard extends StatelessWidget {
       );
 
   Widget _emptyState(BuildContext context) {
-    return _bounded(GestureDetector(
-      key: const ValueKey('next-matchday-calendar'),
-      onTap: () => context.push('/calendar'),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.event_busy_rounded, color: Colors.grey.shade400, size: 28),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Calendario in arrivo. Tocca per vedere le giornate.',
-                style: TextStyle(color: Colors.grey, fontSize: 14, fontWeight: FontWeight.w600),
+    return _bounded(Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: InkWell(
+        key: const ValueKey('next-matchday-calendar'),
+        onTap: () => context.push('/calendar'),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.event_busy_rounded,
+                color: AppColors.textDisabled,
+                size: 28,
               ),
-            ),
-            Icon(Icons.chevron_right_rounded, color: Colors.grey.shade400),
-          ],
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Text(
+                  'Calendario in arrivo. Tocca per vedere le giornate.',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: AppColors.textSecondary),
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: AppColors.textDisabled,
+              ),
+            ],
+          ),
         ),
       ),
     ));
@@ -422,23 +435,23 @@ class _MatchdayCardState extends State<_MatchdayCard> {
 
   _Tema _tema(_Urgenza u) => switch (u) {
         _Urgenza.lontano => const _Tema(
-            [AppColors.electricBlue, Color(0xFF1E3A8A)],
+            AppColors.gradientInfo,
             Icons.event_available_rounded,
             'IN PROGRAMMA'),
         _Urgenza.vicino => const _Tema(
-            [Color(0xFFD97706), Color(0xFFB45309)],
+            AppColors.gradientWarning,
             Icons.timer_rounded,
             'IN CHIUSURA'),
         _Urgenza.urgente => const _Tema(
-            [Color(0xFFDC2626), Color(0xFF991B1B)],
+            AppColors.gradientError,
             Icons.local_fire_department_rounded,
             'ULTIMI MINUTI'),
         _Urgenza.nonAncoraAperta => const _Tema(
-            [Color(0xFF64748B), Color(0xFF334155)],
+            AppColors.gradientNeutral,
             Icons.event_rounded,
             'DA APRIRE'),
         _Urgenza.bloccata => const _Tema(
-            [Color(0xFF7C3AED), Color(0xFF5B21B6)],
+            AppColors.gradientLocked,
             Icons.lock_rounded,
             'BLOCCATA'),
       };

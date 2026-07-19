@@ -77,6 +77,25 @@ class AppColors {
     0xFF64748B,
   ); //     SV            (slate-500)
 
+  // --- Gradienti di stato (superfici piene con testo bianco sopra) ---
+  // Nominati per STATO, non per schermata: la card della prossima giornata
+  // e' oggi l'unica a usarli, ma la semantica e' quella dei banner.
+  // Prima erano otto valori esadecimali dentro il widget, e le urgenze non
+  // combaciavano con i colori semantici dell'app: il rosso "ultimi minuti"
+  // era 0xFFDC2626 mentre error e' 0xFFE11D48, quindi lo stesso concetto
+  // aveva due colori a seconda di dove lo si guardava.
+  static const List<Color> gradientInfo = [brandBlue, brandDark];
+  static const List<Color> gradientWarning = [Color(0xFFD97706), warning];
+  static const List<Color> gradientError = [error, Color(0xFF9F1239)];
+  static const List<Color> gradientNeutral = [silver, Color(0xFF334155)];
+
+  /// Stato bloccato: distinto da [gradientNeutral], che indica "non ancora
+  /// aperto". Nessun equivalente semantico esistente, quindi resta viola.
+  static const List<Color> gradientLocked = [
+    Color(0xFF7C3AED),
+    Color(0xFF5B21B6),
+  ];
+
   // --- ALIAS LEGACY (palette Tailwind) ---
   // DA MIGRARE verso i token semantici sopra, una schermata alla volta.
   // I valori restano quelli originali: cambiarli qui ridipingerebbe di colpo

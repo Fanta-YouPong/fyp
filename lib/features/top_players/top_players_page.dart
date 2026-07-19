@@ -74,15 +74,15 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.black87),
+        iconTheme: const IconThemeData(color: AppColors.textPrimary),
         title: const Text(
           'Migliori giocatori',
           style: TextStyle(
-            color: AppColors.electricBlue,
+            color: AppColors.brandBlue,
             fontWeight: FontWeight.w900,
           ),
         ),
@@ -92,7 +92,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
           if (state.status == TopStatus.initial ||
               (state.status == TopStatus.loading && state.giornate.isEmpty)) {
             return const Center(
-              child: CircularProgressIndicator(color: AppColors.electricBlue),
+              child: CircularProgressIndicator(color: AppColors.brandBlue),
             );
           }
           if (state.giornate.isEmpty) {
@@ -198,7 +198,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
               child: ChoiceChip(
                 label: Text(label),
                 selected: state.chip == chip,
-                selectedColor: AppColors.electricBlue.withValues(alpha: 0.15),
+                selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
                 onSelected: (_) =>
                     context.read<TopPlayersBloc>().add(ChipChanged(chip)),
               ),
@@ -222,7 +222,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
           fillColor: Colors.white,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: BorderSide(color: Colors.grey.shade200),
+            borderSide: BorderSide(color: AppColors.border),
           ),
           suffixIcon: _searchCtrl.text.isEmpty
               ? null
@@ -323,7 +323,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
   Widget _lista(BuildContext context, TopPlayersState state) {
     if (state.status == TopStatus.loading) {
       return const Center(
-        child: CircularProgressIndicator(color: AppColors.electricBlue),
+        child: CircularProgressIndicator(color: AppColors.brandBlue),
       );
     }
     if (state.status == TopStatus.error && state.rows.isEmpty) {
@@ -335,14 +335,14 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
                 friendlyError(state.errore ?? ''),
-                style: const TextStyle(color: Colors.red),
+                style: const TextStyle(color: AppColors.error),
                 textAlign: TextAlign.center,
               ),
             ),
             const SizedBox(height: 12),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.electricBlue,
+                backgroundColor: AppColors.brandBlue,
               ),
               onPressed: () =>
                   context.read<TopPlayersBloc>().add(TopPlayersRefreshed()),
@@ -370,7 +370,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
     final offsetPodio = podio.length;
     final elementiPrimaDellaLista = mostraPodio ? 1 : 0;
     return RefreshIndicator(
-      color: AppColors.electricBlue,
+      color: AppColors.brandBlue,
       onRefresh: () async =>
           context.read<TopPlayersBloc>().add(TopPlayersRefreshed()),
       child: ListView.builder(
@@ -388,7 +388,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
             return const Padding(
               padding: EdgeInsets.all(16),
               child: Center(
-                child: CircularProgressIndicator(color: AppColors.electricBlue),
+                child: CircularProgressIndicator(color: AppColors.brandBlue),
               ),
             );
           }
@@ -417,7 +417,7 @@ class _SortingCriterion extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: AppColors.electricBlue.withValues(alpha: 0.06),
+        color: AppColors.brandBlue.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -428,7 +428,7 @@ class _SortingCriterion extends StatelessWidget {
             child: Icon(
               Icons.info_outline,
               size: 15,
-              color: AppColors.electricBlue,
+              color: AppColors.brandBlue,
             ),
           ),
           const SizedBox(width: 6),
@@ -436,7 +436,7 @@ class _SortingCriterion extends StatelessWidget {
             child: Text(
               _testo,
               style: TextStyle(
-                color: Colors.grey.shade700,
+                color: AppColors.textSecondary,
                 fontSize: 11,
                 height: 1.25,
               ),
@@ -497,15 +497,15 @@ class _TopThreePodium extends StatelessWidget {
 
   Widget _posto({required TopPlayerRow row, required int posizione}) {
     final coloreDecorativo = posizione == 1
-        ? AppColors.metallicGold
+        ? AppColors.gold
         : posizione == 2
-        ? Colors.blueGrey.shade400
-        : const Color(0xFFB87333);
+        ? AppColors.silver
+        : AppColors.bronze;
     final coloreForeground = posizione == 1
-        ? const Color(0xFF6B5600)
+        ? AppColors.gold
         : posizione == 2
-        ? Colors.blueGrey.shade700
-        : const Color(0xFF7A3E00);
+        ? AppColors.silver
+        : AppColors.bronze;
     return Semantics(
       key: ValueKey('top-player-podium-$posizione'),
       container: true,
@@ -548,14 +548,12 @@ class _TopThreePodium extends StatelessWidget {
                 const SizedBox(height: 5),
                 CircleAvatar(
                   radius: posizione == 1 ? 23 : 20,
-                  backgroundColor: AppColors.electricBlue.withValues(
-                    alpha: 0.08,
-                  ),
+                  backgroundColor: AppColors.brandBlue.withValues(alpha: 0.08),
                   backgroundImage: row.avatarUrl.isNotEmpty
                       ? NetworkImage(row.avatarUrl)
                       : null,
                   child: row.avatarUrl.isEmpty
-                      ? const Icon(Icons.person, color: AppColors.electricBlue)
+                      ? const Icon(Icons.person, color: AppColors.brandBlue)
                       : null,
                 ),
                 const SizedBox(height: 6),
@@ -565,7 +563,7 @@ class _TopThreePodium extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                    color: Colors.black87,
+                    color: AppColors.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
                   ),
@@ -655,16 +653,16 @@ class _SampleSizeBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.12),
+        color: AppColors.warning.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.45)),
+        border: Border.all(color: AppColors.warning.withValues(alpha: 0.45)),
       ),
       child: const Text(
         'Poche presenze',
         maxLines: 2,
         textAlign: TextAlign.center,
         style: TextStyle(
-          color: Color(0xFF9A5B00),
+          color: AppColors.warning,
           fontSize: 9,
           height: 1.1,
           fontWeight: FontWeight.w700,
@@ -696,7 +694,7 @@ class _TopPlayerCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -710,19 +708,19 @@ class _TopPlayerCard extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                   fontSize: 16,
                   color: posizione <= 3
-                      ? AppColors.metallicGold
-                      : Colors.grey.shade600,
+                      ? AppColors.gold
+                      : AppColors.textSecondary,
                 ),
               ),
             ),
           CircleAvatar(
             radius: 22,
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.08),
+            backgroundColor: AppColors.brandBlue.withValues(alpha: 0.08),
             backgroundImage: row.avatarUrl.isNotEmpty
                 ? NetworkImage(row.avatarUrl)
                 : null,
             child: row.avatarUrl.isEmpty
-                ? const Icon(Icons.person, color: AppColors.electricBlue)
+                ? const Icon(Icons.person, color: AppColors.brandBlue)
                 : null,
           ),
           const SizedBox(width: 12),
@@ -737,7 +735,7 @@ class _TopPlayerCard extends StatelessWidget {
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15,
-                    color: Colors.black87,
+                    color: AppColors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -745,12 +743,15 @@ class _TopPlayerCard extends StatelessWidget {
                   '${row.sesso} · ${row.categoria}ª'
                   '${row.fascia != null ? ' · ${row.fascia}' : ''}'
                   ' · ${row.prezzo} FP',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   _rigaSecondaria(),
-                  style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+                  style: TextStyle(color: AppColors.textDisabled, fontSize: 11),
                 ),
                 if (chip == TopChip.media && row.presenzeAVoto < 3) ...[
                   const SizedBox(height: 4),
@@ -796,20 +797,20 @@ class _TopPlayerCard extends StatelessWidget {
         final voto = row.votoGiornata;
         return _badge(
           voto == null ? 'S.V.' : _fmt(voto),
-          voto == null ? Colors.grey : scoreColor(voto),
+          // scoreColor(null) restituisce gia' il grigio S.V.: il ternario
+          // scavalcava la scala unica usando il grigio Material, quindi qui
+          // i chip senza voto erano di una tinta diversa dal resto dell'app.
+          scoreColor(voto),
         );
       case TopChip.media:
         final media = row.media;
-        return _badge(
-          media == null ? '—' : _fmt(media),
-          media == null ? Colors.grey : scoreColor(media),
-        );
+        return _badge(media == null ? '—' : _fmt(media), scoreColor(media));
       case TopChip.acquistati:
-        return _badge('${row.acquisti}', AppColors.electricBlue, sotto: 'rose');
+        return _badge('${row.acquisti}', AppColors.brandBlue, sotto: 'rose');
       case TopChip.schierati:
         return _badge(
           '${row.schierati}',
-          AppColors.electricBlue,
+          AppColors.brandBlue,
           sotto: 'titolare',
         );
     }

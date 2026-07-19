@@ -52,10 +52,8 @@ class TopPlayerRow extends Equatable {
       fascia: m['fascia']?.toString(),
       prezzo: int.tryParse(m['prezzo']?.toString() ?? '') ?? 0,
       avatarUrl: m['avatarUrl']?.toString() ?? '',
-      votoGiornata:
-          presente ? (m['votoFinale'] as num?)?.toDouble() : null,
-      presenzeAVoto:
-          int.tryParse(m['presenzeAVoto']?.toString() ?? '') ?? 0,
+      votoGiornata: presente ? (m['votoFinale'] as num?)?.toDouble() : null,
+      presenzeAVoto: int.tryParse(m['presenzeAVoto']?.toString() ?? '') ?? 0,
     );
   }
 
@@ -75,30 +73,40 @@ class TopPlayerRow extends Equatable {
       presenzeAVoto:
           int.tryParse(stats['presenzeAVoto']?.toString() ?? '') ?? 0,
       acquisti: int.tryParse(stats['acquisti']?.toString() ?? '') ?? 0,
-      schierati:
-          int.tryParse(stats['schieratiUltima']?.toString() ?? '') ?? 0,
+      schierati: int.tryParse(stats['schieratiUltima']?.toString() ?? '') ?? 0,
     );
   }
 
   TopPlayerRow conVariazione(double? v) => TopPlayerRow(
-        id: id,
-        nome: nome,
-        sesso: sesso,
-        categoria: categoria,
-        fascia: fascia,
-        prezzo: prezzo,
-        avatarUrl: avatarUrl,
-        votoGiornata: votoGiornata,
-        variazione: v,
-        media: media,
-        presenzeAVoto: presenzeAVoto,
-        acquisti: acquisti,
-        schierati: schierati,
-      );
+    id: id,
+    nome: nome,
+    sesso: sesso,
+    categoria: categoria,
+    fascia: fascia,
+    prezzo: prezzo,
+    avatarUrl: avatarUrl,
+    votoGiornata: votoGiornata,
+    variazione: v,
+    media: media,
+    presenzeAVoto: presenzeAVoto,
+    acquisti: acquisti,
+    schierati: schierati,
+  );
 
   @override
   List<Object?> get props => [
-        id, nome, sesso, categoria, fascia, prezzo, avatarUrl,
-        votoGiornata, variazione, media, presenzeAVoto, acquisti, schierati,
-      ];
+    id,
+    nome,
+    sesso,
+    categoria,
+    fascia,
+    prezzo,
+    avatarUrl,
+    votoGiornata,
+    variazione,
+    media,
+    presenzeAVoto,
+    acquisti,
+    schierati,
+  ];
 }

@@ -24,8 +24,9 @@ Future<void> showUserDetailSheet(BuildContext context, UserModel user) {
     useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => BlocProvider(
-      create: (_) => UserDetailBloc(UserGiornataRepository(), user.id)
-        ..add(LoadUserDetail(user.id)),
+      create: (_) =>
+          UserDetailBloc(UserGiornataRepository(), user.id)
+            ..add(LoadUserDetail(user.id)),
       child: UserDetailSheet(user: user),
     ),
   );
@@ -46,7 +47,7 @@ class UserDetailSheet extends StatelessWidget {
       builder: (context, scrollController) {
         return Container(
           decoration: const BoxDecoration(
-            color: Color(0xFFF8FAFC),
+            color: AppColors.background,
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: Column(
@@ -56,7 +57,7 @@ class UserDetailSheet extends StatelessWidget {
                 width: 40,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: AppColors.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -66,20 +67,25 @@ class UserDetailSheet extends StatelessWidget {
                   builder: (context, state) {
                     if (state is UserDetailLoading) {
                       return const Center(
-                          child: CircularProgressIndicator(
-                              color: AppColors.electricBlue));
+                        child: CircularProgressIndicator(
+                          color: AppColors.brandBlue,
+                        ),
+                      );
                     }
                     if (state is UserDetailNessunaGiornata) {
                       return _messaggio(
-                          'Nessuna giornata calcolata: i voti compariranno '
-                          'dopo la prima pubblicazione.');
+                        'Nessuna giornata calcolata: i voti compariranno '
+                        'dopo la prima pubblicazione.',
+                      );
                     }
                     if (state is UserDetailError) {
                       return _messaggio(friendlyError(state.message));
                     }
                     if (state is UserDetailLoaded) {
                       return _Contenuto(
-                          state: state, scrollController: scrollController);
+                        state: state,
+                        scrollController: scrollController,
+                      );
                     }
                     return const SizedBox.shrink();
                   },
@@ -93,13 +99,15 @@ class UserDetailSheet extends StatelessWidget {
   }
 
   Widget _messaggio(String testo) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(testo,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600)),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(
+        testo,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.textSecondary),
+      ),
+    ),
+  );
 }
 
 class _Contenuto extends StatelessWidget {
@@ -117,8 +125,8 @@ class _Contenuto extends StatelessWidget {
         Expanded(
           child: state.loadingGiornata
               ? const Center(
-                  child: CircularProgressIndicator(
-                      color: AppColors.electricBlue))
+                  child: CircularProgressIndicator(color: AppColors.brandBlue),
+                )
               : _corpo(detail),
         ),
       ],
@@ -137,19 +145,22 @@ class _Contenuto extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                label: Text(etichettaGiornata(giornate[i].id) +
-                    (i == 0 ? ' · ultima' : '')),
+                label: Text(
+                  etichettaGiornata(giornate[i].id) +
+                      (i == 0 ? ' · ultima' : ''),
+                ),
                 selected: giornate[i].id == state.selectedGid,
-                onSelected: (_) => context
-                    .read<UserDetailBloc>()
-                    .add(ChangeUserGiornata(giornate[i].id)),
-                selectedColor: AppColors.electricBlue.withValues(alpha: 0.15),
+                onSelected: (_) => context.read<UserDetailBloc>().add(
+                  ChangeUserGiornata(giornate[i].id),
+                ),
+                selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
                 labelStyle: TextStyle(
-                    color: giornate[i].id == state.selectedGid
-                        ? AppColors.electricBlue
-                        : Colors.black87,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13),
+                  color: giornate[i].id == state.selectedGid
+                      ? AppColors.brandBlue
+                      : AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
             ),
         ],
@@ -162,9 +173,11 @@ class _Contenuto extends StatelessWidget {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Questo utente non ha partecipato a questa giornata.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade600)),
+          child: Text(
+            'Questo utente non ha partecipato a questa giornata.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
         ),
       );
     }
@@ -186,18 +199,20 @@ class _Contenuto extends StatelessWidget {
         else
           for (final r in detail.titolari)
             PagellaRosterRow(
-                player: r.player,
-                ruolo: RuoloPagella.titolare,
-                voto: r.voto),
+              player: r.player,
+              ruolo: RuoloPagella.titolare,
+              voto: r.voto,
+            ),
         if (detail.panchina.isNotEmpty) ...[
           const SizedBox(height: 8),
           _titolo('Panchina'),
           for (var i = 0; i < detail.panchina.length; i++)
             PagellaRosterRow(
-                player: detail.panchina[i].player,
-                ruolo: RuoloPagella.panchina,
-                voto: detail.panchina[i].voto,
-                order: i + 1),
+              player: detail.panchina[i].player,
+              ruolo: RuoloPagella.panchina,
+              voto: detail.panchina[i].voto,
+              order: i + 1,
+            ),
         ],
       ],
     );
@@ -207,36 +222,45 @@ class _Contenuto extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.electricBlue,
+        color: AppColors.brandBlue,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           Expanded(
-            child: Text(etichettaGiornata(state.selectedGid),
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900)),
-          ),
-          Text(totale.toStringAsFixed(totale % 1 == 0 ? 0 : 1),
+            child: Text(
+              etichettaGiornata(state.selectedGid),
               style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w900)),
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          Text(
+            totale.toStringAsFixed(totale % 1 == 0 ? 0 : 1),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 26,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _titolo(String t) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(t,
-            style: TextStyle(
-                color: Colors.grey.shade700,
-                fontWeight: FontWeight.w900,
-                fontSize: 14)),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Text(
+      t,
+      style: TextStyle(
+        color: AppColors.textSecondary,
+        fontWeight: FontWeight.w900,
+        fontSize: 14,
+      ),
+    ),
+  );
 }
 
 /// Header con i dati già disponibili dalla classifica (nessuna query
@@ -253,39 +277,56 @@ class _SheetHeader extends StatelessWidget {
       padding: const EdgeInsets.all(16.0),
       child: Row(
         children: [
-          const Icon(Icons.account_circle_rounded,
-              size: 48, color: AppColors.electricBlue),
+          const Icon(
+            Icons.account_circle_rounded,
+            size: 48,
+            color: AppColors.brandBlue,
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user.teamName,
-                    style: const TextStyle(
-                        color: Colors.black87,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
+                Text(
+                  user.teamName,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 const SizedBox(height: 2),
-                Text('Mister: ${user.username}',
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                Text(
+                  'Mister: ${user.username}',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(user.punteggioTotale.toStringAsFixed(1),
-                  style: const TextStyle(
-                      color: AppColors.electricBlue,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 20)),
-              Text('PT stagione',
-                  style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold)),
+              Text(
+                user.punteggioTotale.toStringAsFixed(1),
+                style: const TextStyle(
+                  color: AppColors.brandBlue,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                ),
+              ),
+              Text(
+                'PT stagione',
+                style: TextStyle(
+                  color: AppColors.textDisabled,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
         ],

@@ -18,7 +18,9 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
   }
 
   Future<void> _onLoad(
-      LoadLeaderboard event, Emitter<LeaderboardState> emit) async {
+    LoadLeaderboard event,
+    Emitter<LeaderboardState> emit,
+  ) async {
     _currentUserId = event.currentUserId;
     emit(LeaderboardLoading());
     try {
@@ -45,7 +47,9 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
   }
 
   Future<void> _onSelect(
-      SelectClassifica event, Emitter<LeaderboardState> emit) async {
+    SelectClassifica event,
+    Emitter<LeaderboardState> emit,
+  ) async {
     final s = state;
     if (s is! LeaderboardReady) return;
     final selezionato = s.copyWith(selectedTab: event.tabId);
@@ -59,7 +63,9 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
   }
 
   Future<void> _onRefresh(
-      RefreshClassifica event, Emitter<LeaderboardState> emit) async {
+    RefreshClassifica event,
+    Emitter<LeaderboardState> emit,
+  ) async {
     final s = state;
     if (s is! LeaderboardReady) return;
     final tab = s.selectedTab;
@@ -69,13 +75,15 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
     await _caricaTab(ripulito, tab, emit);
   }
 
-  Future<void> _caricaTab(LeaderboardReady base, String tabId,
-      Emitter<LeaderboardState> emit) async {
+  Future<void> _caricaTab(
+    LeaderboardReady base,
+    String tabId,
+    Emitter<LeaderboardState> emit,
+  ) async {
     emit(base.copyWith(loadingTabs: {...base.loadingTabs, tabId}));
     try {
       final classificaId = tabId == 'generale' ? 'generale' : tabId;
-      final result =
-          await _service.getClassifica(classificaId, _currentUserId);
+      final result = await _service.getClassifica(classificaId, _currentUserId);
 
       // In stato Ready c'è almeno una giornata calcolata: la generale è
       // sempre pubblicata. Nessun fallback su dati mock.
@@ -85,21 +93,23 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
       final tab = ClassificaTab(classifica: result);
 
       final corrente = state;
-      final aggiornato =
-          corrente is LeaderboardReady ? corrente : base;
-      emit(aggiornato.copyWith(
-        cache: {...aggiornato.cache, tabId: tab},
-        loadingTabs: {...aggiornato.loadingTabs}..remove(tabId),
-        errori: {...aggiornato.errori}..remove(tabId),
-      ));
+      final aggiornato = corrente is LeaderboardReady ? corrente : base;
+      emit(
+        aggiornato.copyWith(
+          cache: {...aggiornato.cache, tabId: tab},
+          loadingTabs: {...aggiornato.loadingTabs}..remove(tabId),
+          errori: {...aggiornato.errori}..remove(tabId),
+        ),
+      );
     } catch (e) {
       final corrente = state;
-      final aggiornato =
-          corrente is LeaderboardReady ? corrente : base;
-      emit(aggiornato.copyWith(
-        loadingTabs: {...aggiornato.loadingTabs}..remove(tabId),
-        errori: {...aggiornato.errori, tabId: e.toString()},
-      ));
+      final aggiornato = corrente is LeaderboardReady ? corrente : base;
+      emit(
+        aggiornato.copyWith(
+          loadingTabs: {...aggiornato.loadingTabs}..remove(tabId),
+          errori: {...aggiornato.errori, tabId: e.toString()},
+        ),
+      );
     }
   }
 }

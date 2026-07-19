@@ -77,6 +77,11 @@ class AppColors {
     0xFF64748B,
   ); //     SV            (slate-500)
 
+  /// Accento delle classifiche di giornata, per distinguerle a colpo d'occhio
+  /// dalla generale (che usa il blu di brand). Era un Color(0xFF7C3AED)
+  /// dichiarato in cima a leaderboard_page.dart.
+  static const Color accentGiornata = Color(0xFF7C3AED);
+
   // --- Inchiostri sui chip di voto ---
   // Testo scuro sopra i fondi tenui prodotti da scoreColor(). I valori sono
   // quelli gia' in uso: sono accoppiati al fondo per il contrasto AA, quindi

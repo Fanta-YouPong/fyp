@@ -14,10 +14,6 @@ import 'bloc/leaderboard_state.dart';
 import 'services/leaderboard_service.dart';
 import 'user_detail_sheet.dart';
 
-/// Colore d'accento delle classifiche di GIORNATA: distinte a colpo
-/// d'occhio dalla generale (blu) ma coerenti col design system.
-const Color _giornataAccent = Color(0xFF7C3AED);
-
 class LeaderboardPage extends StatelessWidget {
   const LeaderboardPage({super.key});
 
@@ -27,7 +23,8 @@ class LeaderboardPage extends StatelessWidget {
 
     return BlocProvider(
       create: (context) =>
-          LeaderboardBloc(LeaderboardService())..add(LoadLeaderboard(currentUserId)),
+          LeaderboardBloc(LeaderboardService())
+            ..add(LoadLeaderboard(currentUserId)),
       child: const _LeaderboardView(),
     );
   }
@@ -39,18 +36,21 @@ class _LeaderboardView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        title: const Text('Classifica',
-            style: TextStyle(
-                color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+        title: const Text(
+          'Classifica',
+          style: TextStyle(
+            color: AppColors.brandBlue,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
         actions: [
           IconButton(
             tooltip: 'Migliori giocatori',
-            icon: const Icon(Icons.stars_rounded,
-                color: AppColors.electricBlue),
+            icon: const Icon(Icons.stars_rounded, color: AppColors.brandBlue),
             onPressed: () => context.push('/top-players'),
           ),
         ],
@@ -59,8 +59,8 @@ class _LeaderboardView extends StatelessWidget {
         builder: (context, state) {
           if (state is LeaderboardLoading) {
             return const Center(
-                child:
-                    CircularProgressIndicator(color: AppColors.electricBlue));
+              child: CircularProgressIndicator(color: AppColors.brandBlue),
+            );
           }
           if (state is LeaderboardError) {
             final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -68,18 +68,23 @@ class _LeaderboardView extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(friendlyError(state.message),
-                      style: const TextStyle(color: Colors.red),
-                      textAlign: TextAlign.center),
+                  Text(
+                    friendlyError(state.message),
+                    style: const TextStyle(color: AppColors.error),
+                    textAlign: TextAlign.center,
+                  ),
                   const SizedBox(height: 16),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.electricBlue),
-                    onPressed: () => context
-                        .read<LeaderboardBloc>()
-                        .add(LoadLeaderboard(uid)),
-                    child: const Text('Riprova',
-                        style: TextStyle(color: Colors.white)),
+                      backgroundColor: AppColors.brandBlue,
+                    ),
+                    onPressed: () => context.read<LeaderboardBloc>().add(
+                      LoadLeaderboard(uid),
+                    ),
+                    child: const Text(
+                      'Riprova',
+                      style: TextStyle(color: Colors.white),
+                    ),
                   ),
                 ],
               ),
@@ -128,10 +133,10 @@ class _ChipsRow extends StatelessWidget {
             child: ChoiceChip(
               label: const Text('Generale'),
               selected: state.selectedTab == 'generale',
-              selectedColor: AppColors.electricBlue.withValues(alpha: 0.15),
-              onSelected: (_) => context
-                  .read<LeaderboardBloc>()
-                  .add(SelectClassifica('generale')),
+              selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
+              onSelected: (_) => context.read<LeaderboardBloc>().add(
+                SelectClassifica('generale'),
+              ),
             ),
           ),
           // Solo giornate CALCOLATE: le altre restano nascoste.
@@ -141,10 +146,9 @@ class _ChipsRow extends StatelessWidget {
               child: ChoiceChip(
                 label: Text('G${g.numero}${data(g)}'),
                 selected: state.selectedTab == g.id,
-                selectedColor: _giornataAccent.withValues(alpha: 0.15),
-                onSelected: (_) => context
-                    .read<LeaderboardBloc>()
-                    .add(SelectClassifica(g.id)),
+                selectedColor: AppColors.accentGiornata.withValues(alpha: 0.15),
+                onSelected: (_) =>
+                    context.read<LeaderboardBloc>().add(SelectClassifica(g.id)),
               ),
             ),
         ],
@@ -164,7 +168,8 @@ class _TabBody extends StatelessWidget {
 
     if (state.loadingTabs.contains(tabId) && !state.cache.containsKey(tabId)) {
       return const Center(
-          child: CircularProgressIndicator(color: AppColors.electricBlue));
+        child: CircularProgressIndicator(color: AppColors.brandBlue),
+      );
     }
     final errore = state.errori[tabId];
     if (errore != null && !state.cache.containsKey(tabId)) {
@@ -172,18 +177,22 @@ class _TabBody extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('Errore: $errore',
-                style: const TextStyle(color: Colors.red),
-                textAlign: TextAlign.center),
+            Text(
+              friendlyError(errore),
+              style: const TextStyle(color: AppColors.error),
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 16),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.electricBlue),
-              onPressed: () => context
-                  .read<LeaderboardBloc>()
-                  .add(SelectClassifica(tabId)),
-              child:
-                  const Text('Riprova', style: TextStyle(color: Colors.white)),
+                backgroundColor: AppColors.brandBlue,
+              ),
+              onPressed: () =>
+                  context.read<LeaderboardBloc>().add(SelectClassifica(tabId)),
+              child: const Text(
+                'Riprova',
+                style: TextStyle(color: Colors.white),
+              ),
             ),
           ],
         ),
@@ -194,7 +203,7 @@ class _TabBody extends StatelessWidget {
 
     final isGenerale = tabId == 'generale';
     return RefreshIndicator(
-      color: AppColors.electricBlue,
+      color: AppColors.brandBlue,
       onRefresh: () async =>
           context.read<LeaderboardBloc>().add(RefreshClassifica()),
       child: _EntriesList(
@@ -222,25 +231,31 @@ class _ClassificaChiusa extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.electricBlue.withValues(alpha: 0.08),
+                color: AppColors.brandBlue.withValues(alpha: 0.08),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.emoji_events_outlined,
-                  size: 56, color: AppColors.electricBlue),
+              child: const Icon(
+                Icons.emoji_events_outlined,
+                size: 56,
+                color: AppColors.brandBlue,
+              ),
             ),
             const SizedBox(height: 20),
-            const Text('Classifica non ancora disponibile',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.black87)),
+            const Text(
+              'Classifica non ancora disponibile',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: AppColors.textPrimary,
+              ),
+            ),
             const SizedBox(height: 8),
             Text(
               'La classifica sarà disponibile dopo il calcolo della prima '
               'giornata.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -274,8 +289,10 @@ class _EntriesList extends StatelessWidget {
           Container(
             height: MediaQuery.of(context).size.height * 0.6,
             alignment: Alignment.center,
-            child: Text('Nessuna squadra in classifica.',
-                style: TextStyle(color: Colors.grey.shade500)),
+            child: Text(
+              'Nessuna squadra in classifica.',
+              style: TextStyle(color: AppColors.textDisabled),
+            ),
           ),
         ],
       );
@@ -287,8 +304,7 @@ class _EntriesList extends StatelessWidget {
           Container(
             width: double.infinity,
             color: Colors.amber.shade50,
-            padding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Text(
               'Top 50 — la lista non mostra tutti i partecipanti.',
               style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
@@ -315,13 +331,18 @@ class _EntriesList extends StatelessWidget {
               color: Colors.white,
               boxShadow: [
                 BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -4))
+                  color: Colors.black.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, -4),
+                ),
               ],
             ),
             padding: const EdgeInsets.only(
-                top: 16, left: 16, right: 16, bottom: 24),
+              top: 16,
+              left: 16,
+              right: 16,
+              bottom: 24,
+            ),
             child: SafeArea(
               top: false,
               child: _EntryCard(
@@ -352,14 +373,14 @@ class _EntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isGenerale ? AppColors.electricBlue : _giornataAccent;
-    Color positionColor = Colors.grey.shade400;
+    final accent = isGenerale ? AppColors.brandBlue : AppColors.accentGiornata;
+    Color positionColor = AppColors.textDisabled;
     if (entry.rank == 1) {
-      positionColor = AppColors.metallicGold;
+      positionColor = AppColors.gold;
     } else if (entry.rank == 2) {
-      positionColor = const Color(0xFF9A9A9A);
+      positionColor = AppColors.silver;
     } else if (entry.rank == 3) {
-      positionColor = const Color(0xFFCD7F32);
+      positionColor = AppColors.bronze;
     } else if (isCurrentUser) {
       positionColor = accent;
     }
@@ -370,14 +391,16 @@ class _EntryCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: highlight
             ? accent.withValues(alpha: 0.05)
-            : (isGenerale ? Colors.white : _giornataAccent.withValues(alpha: 0.02)),
+            : (isGenerale
+                  ? Colors.white
+                  : AppColors.accentGiornata.withValues(alpha: 0.02)),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: entry.rank <= 3 || highlight
               ? positionColor.withValues(alpha: 0.5)
               : (isGenerale
-                  ? Colors.grey.shade200
-                  : _giornataAccent.withValues(alpha: 0.25)),
+                    ? AppColors.border
+                    : AppColors.accentGiornata.withValues(alpha: 0.25)),
           width: entry.rank <= 3 || highlight ? 2 : 1,
         ),
       ),
@@ -392,11 +415,14 @@ class _EntryCard extends StatelessWidget {
               color: positionColor.withValues(alpha: 0.1),
               border: Border.all(color: positionColor, width: 2),
             ),
-            child: Text('${entry.rank}º',
-                style: TextStyle(
-                    color: positionColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: entry.rank > 99 ? 12 : 16)),
+            child: Text(
+              '${entry.rank}º',
+              style: TextStyle(
+                color: positionColor,
+                fontWeight: FontWeight.bold,
+                fontSize: entry.rank > 99 ? 12 : 16,
+              ),
+            ),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -406,54 +432,72 @@ class _EntryCard extends StatelessWidget {
                 Row(
                   children: [
                     Flexible(
-                      child: Text(entry.teamName,
-                          style: TextStyle(
-                              color: Colors.black87,
-                              fontWeight: highlight
-                                  ? FontWeight.w900
-                                  : FontWeight.bold,
-                              fontSize: 16),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                      child: Text(
+                        entry.teamName,
+                        style: TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: highlight
+                              ? FontWeight.w900
+                              : FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                     if (isCurrentUser) ...[
                       const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: accent,
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Text('TU',
-                            style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold)),
+                        child: const Text(
+                          'TU',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
                     ],
                   ],
                 ),
                 const SizedBox(height: 4),
-                Text('Mister: ${entry.username}',
-                    style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+                Text(
+                  'Mister: ${entry.username}',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text(entry.punti.toStringAsFixed(1),
-                  style: TextStyle(
-                      color: highlight ? accent : Colors.black87,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 20)),
-              Text('PT',
-                  style: TextStyle(
-                      color: Colors.grey.shade500,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold)),
+              Text(
+                entry.punti.toStringAsFixed(1),
+                style: TextStyle(
+                  color: highlight ? accent : AppColors.textPrimary,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 20,
+                ),
+              ),
+              Text(
+                'PT',
+                style: TextStyle(
+                  color: AppColors.textDisabled,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ],
           ),
         ],
@@ -483,4 +527,3 @@ class _EntryCard extends StatelessWidget {
     );
   }
 }
-

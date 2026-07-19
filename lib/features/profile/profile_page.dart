@@ -51,14 +51,22 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       await _authService.sendEmailVerification();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Email di verifica inviata: controlla la casella '
-                '(anche lo spam).')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Email di verifica inviata: controlla la casella '
+              '(anche lo spam).',
+            ),
+          ),
+        );
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text("Invio non riuscito. Riprova tra qualche minuto.")));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Invio non riuscito. Riprova tra qualche minuto."),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _sendingVerifica = false);
@@ -69,10 +77,15 @@ class _ProfilePageState extends State<ProfilePage> {
     final v = await _authService.reloadEmailVerified();
     if (!mounted) return;
     setState(() => _emailVerified = v);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(v
-            ? 'Email verificata, grazie!'
-            : 'Risulta ancora non verificata: apri il link nella mail.')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          v
+              ? 'Email verificata, grazie!'
+              : 'Risulta ancora non verificata: apri il link nella mail.',
+        ),
+      ),
+    );
   }
 
   /// Banner promemoria verifica email: NON blocca nessuna funzione (beta).
@@ -90,14 +103,19 @@ class _ProfilePageState extends State<ProfilePage> {
         children: [
           Row(
             children: [
-              Icon(Icons.mark_email_unread_rounded,
-                  color: Colors.amber.shade800),
+              Icon(
+                Icons.mark_email_unread_rounded,
+                color: Colors.amber.shade800,
+              ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('Email non ancora verificata',
-                    style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: Colors.amber.shade900)),
+                child: Text(
+                  'Email non ancora verificata',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: Colors.amber.shade900,
+                  ),
+                ),
               ),
             ],
           ),
@@ -140,15 +158,28 @@ class _ProfilePageState extends State<ProfilePage> {
         return StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
               title: const Row(
                 children: [
-                  Icon(Icons.warning_amber_rounded, color: Colors.red, size: 28),
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.error,
+                    size: 28,
+                  ),
                   SizedBox(width: 8),
-                  Text('Elimina Account', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+                  Text(
+                    'Elimina Account',
+                    style: TextStyle(
+                      color: AppColors.error,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ],
               ),
-              content: SingleChildScrollView( // FIX: Previene l'overflow all'apertura della tastiera
+              content: SingleChildScrollView(
+                // FIX: Previene l'overflow all'apertura della tastiera
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -160,7 +191,13 @@ class _ProfilePageState extends State<ProfilePage> {
                       style: TextStyle(fontSize: 14),
                     ),
                     const SizedBox(height: 16),
-                    const Text('Inserisci la password per confermare:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const Text(
+                      'Inserisci la password per confermare:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: passwordController,
@@ -168,8 +205,13 @@ class _ProfilePageState extends State<ProfilePage> {
                       decoration: InputDecoration(
                         hintText: 'La tua password',
                         errorText: localError,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                   ],
@@ -184,40 +226,58 @@ class _ProfilePageState extends State<ProfilePage> {
                 else ...[
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Annulla', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Annulla',
+                      style: TextStyle(
+                        color: AppColors.textDisabled,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   ElevatedButton(
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.error,
+                    ),
                     onPressed: () async {
                       if (passwordController.text.isEmpty) {
                         setState(() => localError = 'Inserisci la password');
                         return;
                       }
 
-                      setState(() { isLoading = true; localError = null; });
+                      setState(() {
+                        isLoading = true;
+                        localError = null;
+                      });
 
                       try {
                         // 1. Re-autenticazione silenziosa
-                        await _authService.reauthenticate(passwordController.text);
-                        
+                        await _authService.reauthenticate(
+                          passwordController.text,
+                        );
+
                         // 2. Chiusura preventiva del Dialog prima del cambio di root
                         if (context.mounted) {
                           Navigator.of(context).pop();
                         }
-                        
+
                         // 3. Esecuzione fatale
                         await _authService.deleteAccount();
-                        
                       } catch (e) {
                         setState(() {
-                              isLoading = false;
-                              localError = friendlyError(e);
-                            });
+                          isLoading = false;
+                          localError = friendlyError(e);
+                        });
                       }
                     },
-                    child: const Text('Elimina', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                    child: const Text(
+                      'Elimina',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
-                ]
+                ],
               ],
             );
           },
@@ -242,7 +302,7 @@ class _ProfilePageState extends State<ProfilePage> {
           uiSettings: [
             AndroidUiSettings(
               toolbarTitle: 'Ritaglia Profilo',
-              toolbarColor: AppColors.electricBlue,
+              toolbarColor: AppColors.brandBlue,
               toolbarWidgetColor: Colors.white,
               initAspectRatio: CropAspectRatioPreset.square,
               lockAspectRatio: true,
@@ -251,10 +311,7 @@ class _ProfilePageState extends State<ProfilePage> {
               title: 'Ritaglia Profilo',
               aspectRatioLockEnabled: true,
             ),
-            WebUiSettings(
-              context: context,
-              presentStyle: WebPresentStyle.page,
-            ),
+            WebUiSettings(context: context, presentStyle: WebPresentStyle.page),
           ],
         );
 
@@ -270,7 +327,9 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -284,7 +343,11 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       await _authService.deleteProfileImage();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+      }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
     }
@@ -294,7 +357,9 @@ class _ProfilePageState extends State<ProfilePage> {
   void _showImageOptions(bool hasExistingImage) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -311,8 +376,14 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             if (hasExistingImage)
               ListTile(
-                leading: const Icon(Icons.delete_rounded, color: Colors.red),
-                title: const Text('Rimuovi Foto', style: TextStyle(color: Colors.red)),
+                leading: const Icon(
+                  Icons.delete_rounded,
+                  color: AppColors.error,
+                ),
+                title: const Text(
+                  'Rimuovi Foto',
+                  style: TextStyle(color: AppColors.error),
+                ),
                 onTap: _removeImage,
               ),
           ],
@@ -324,9 +395,15 @@ class _ProfilePageState extends State<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Profilo', style: TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+        title: const Text(
+          'Profilo',
+          style: TextStyle(
+            color: AppColors.brandBlue,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
         backgroundColor: Colors.white,
         elevation: 0,
       ),
@@ -334,12 +411,14 @@ class _ProfilePageState extends State<ProfilePage> {
         stream: _userProfileStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.brandBlue),
+            );
           }
           if (snapshot.hasError) {
             return Center(child: Text(friendlyError(snapshot.error!)));
           }
-          
+
           final user = snapshot.data;
 
           return ListView(
@@ -349,7 +428,9 @@ class _ProfilePageState extends State<ProfilePage> {
                 // MODIFICA: Avatar Dinamico e Interattivo
                 Center(
                   child: GestureDetector(
-                    onTap: _isUploadingImage ? null : () => _showImageOptions(user.profileImageUrl != null),
+                    onTap: _isUploadingImage
+                        ? null
+                        : () => _showImageOptions(user.profileImageUrl != null),
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
@@ -357,30 +438,49 @@ class _ProfilePageState extends State<ProfilePage> {
                           child: Container(
                             width: 100,
                             height: 100,
-                            color: AppColors.electricBlue.withValues(alpha: 0.1),
-                            child: (user.profileImageUrl != null && user.profileImageUrl!.isNotEmpty)
+                            color: AppColors.brandBlue.withValues(alpha: 0.1),
+                            child:
+                                (user.profileImageUrl != null &&
+                                    user.profileImageUrl!.isNotEmpty)
                                 ? Image.network(
                                     user.profileImageUrl!,
                                     fit: BoxFit.cover,
-                                    loadingBuilder: (context, child, loadingProgress) {
-                                      if (loadingProgress == null) return child;
-                                      return const Center(
-                                        child: SizedBox(
-                                          width: 24, height: 24, 
-                                          child: CircularProgressIndicator(color: AppColors.electricBlue, strokeWidth: 2)
-                                        )
-                                      );
-                                    },
+                                    loadingBuilder:
+                                        (context, child, loadingProgress) {
+                                          if (loadingProgress == null) {
+                                            return child;
+                                          }
+                                          return const Center(
+                                            child: SizedBox(
+                                              width: 24,
+                                              height: 24,
+                                              child: CircularProgressIndicator(
+                                                color: AppColors.brandBlue,
+                                                strokeWidth: 2,
+                                              ),
+                                            ),
+                                          );
+                                        },
                                     errorBuilder: (context, error, stackTrace) {
                                       // Se l'immagine fallisce (es. blocco CORS su Web), mostriamo l'icona
-                                      return const Icon(Icons.person, size: 50, color: AppColors.electricBlue);
+                                      return const Icon(
+                                        Icons.person,
+                                        size: 50,
+                                        color: AppColors.brandBlue,
+                                      );
                                     },
                                   )
-                                : const Icon(Icons.person, size: 50, color: AppColors.electricBlue),
+                                : const Icon(
+                                    Icons.person,
+                                    size: 50,
+                                    color: AppColors.brandBlue,
+                                  ),
                           ),
                         ),
                         if (_isUploadingImage)
-                          const CircularProgressIndicator(color: AppColors.metallicGold),
+                          const CircularProgressIndicator(
+                            color: AppColors.gold,
+                          ),
                         Positioned(
                           bottom: 0,
                           right: 0,
@@ -389,9 +489,13 @@ class _ProfilePageState extends State<ProfilePage> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.grey.shade300),
+                              border: Border.all(color: AppColors.border),
                             ),
-                            child: const Icon(Icons.edit_rounded, size: 16, color: AppColors.electricBlue),
+                            child: const Icon(
+                              Icons.edit_rounded,
+                              size: 16,
+                              color: AppColors.brandBlue,
+                            ),
                           ),
                         ),
                       ],
@@ -402,12 +506,18 @@ class _ProfilePageState extends State<ProfilePage> {
                 Text(
                   user.username,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
                 Text(
                   user.teamName,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 16, color: Colors.grey),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    color: AppColors.textDisabled,
+                  ),
                 ),
                 const SizedBox(height: 32),
               ],
@@ -415,41 +525,72 @@ class _ProfilePageState extends State<ProfilePage> {
               // Promemoria verifica email (§5.1) — mai bloccante in beta.
               if (!_emailVerified) _buildVerificaEmailBanner(),
 
-              const Text('Sicurezza', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.electricBlue)),
+              const Text(
+                'Sicurezza',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brandBlue,
+                ),
+              ),
               const SizedBox(height: 8),
-              
+
               // Tasto Reimposta Password
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: Colors.orange.withValues(alpha: 0.1), shape: BoxShape.circle),
-                  child: const Icon(Icons.lock_reset_rounded, color: Colors.orange),
+                  decoration: BoxDecoration(
+                    color: AppColors.warning.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.lock_reset_rounded,
+                    color: AppColors.warning,
+                  ),
                 ),
-                title: const Text('Reimposta Password', style: TextStyle(fontWeight: FontWeight.bold)),
+                title: const Text(
+                  'Reimposta Password',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 subtitle: const Text('Invia una mail di ripristino'),
                 onTap: () async {
                   try {
                     final currentUser = _authService.currentUser;
                     if (currentUser?.email != null) {
-                      await _authService.sendPasswordResetEmail(currentUser!.email!);
+                      await _authService.sendPasswordResetEmail(
+                        currentUser!.email!,
+                      );
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Email di ripristino inviata con successo.')),
+                          const SnackBar(
+                            content: Text(
+                              'Email di ripristino inviata con successo.',
+                            ),
+                          ),
                         );
                       }
                     }
                   } catch (e) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Errore durante l\'invio. Riprova.')),
+                        const SnackBar(
+                          content: Text('Errore durante l\'invio. Riprova.'),
+                        ),
                       );
                     }
                   }
                 },
               ),
-              
+
               const Divider(height: 32),
-              const Text('Account', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.electricBlue)),
+              const Text(
+                'Account',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brandBlue,
+                ),
+              ),
               const SizedBox(height: 8),
 
               // Versione app + ambiente (B2): indispensabile in beta per capire
@@ -472,10 +613,19 @@ class _ProfilePageState extends State<ProfilePage> {
                   return ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.1), shape: BoxShape.circle),
-                      child: const Icon(Icons.info_outline_rounded, color: Colors.grey),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceDim,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.info_outline_rounded,
+                        color: AppColors.textDisabled,
+                      ),
                     ),
-                    title: const Text('Versione', style: TextStyle(fontWeight: FontWeight.bold)),
+                    title: const Text(
+                      'Versione',
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
                     subtitle: Text(
                       '$versione · ambiente $kFypEnv\n'
                       'progetto $projectId · commit $gitShaLabel',
@@ -488,24 +638,47 @@ class _ProfilePageState extends State<ProfilePage> {
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.1), shape: BoxShape.circle),
-                  child: const Icon(Icons.logout_rounded, color: Colors.grey),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceDim,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.logout_rounded,
+                    color: AppColors.textDisabled,
+                  ),
                 ),
-                title: const Text('Logout', style: TextStyle(fontWeight: FontWeight.bold)),
+                title: const Text(
+                  'Logout',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
                 onTap: () => _authService.signOut(),
               ),
-              
+
               ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), shape: BoxShape.circle),
-                  child: const Icon(Icons.delete_forever_rounded, color: Colors.red),
+                  decoration: BoxDecoration(
+                    color: AppColors.error.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.delete_forever_rounded,
+                    color: AppColors.error,
+                  ),
                 ),
-                title: const Text('Elimina Account', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.red)),
+                title: const Text(
+                  'Elimina Account',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.error,
+                  ),
+                ),
                 onTap: () => _showDeleteAccountDialog(context),
               ),
-              
-              const SizedBox(height: 100), // Spazio per scavalcare la bottom navbar
+
+              const SizedBox(
+                height: 100,
+              ), // Spazio per scavalcare la bottom navbar
             ],
           );
         },

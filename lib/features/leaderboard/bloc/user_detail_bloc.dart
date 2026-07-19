@@ -18,7 +18,9 @@ class UserDetailBloc extends Bloc<UserDetailEvent, UserDetailState> {
   final String userId;
 
   Future<void> _onLoad(
-      LoadUserDetail event, Emitter<UserDetailState> emit) async {
+    LoadUserDetail event,
+    Emitter<UserDetailState> emit,
+  ) async {
     emit(UserDetailLoading());
     try {
       final giornate = await _repo.giornateCalcolate();
@@ -28,22 +30,30 @@ class UserDetailBloc extends Bloc<UserDetailEvent, UserDetailState> {
       }
       final gid = giornate.last.id; // default: ultima calcolata
       final detail = await _repo.load(userId, gid);
-      emit(UserDetailLoaded(
-          giornate: giornate, selectedGid: gid, detail: detail));
+      emit(
+        UserDetailLoaded(giornate: giornate, selectedGid: gid, detail: detail),
+      );
     } catch (e) {
       emit(UserDetailError(e.toString()));
     }
   }
 
   Future<void> _onChange(
-      ChangeUserGiornata event, Emitter<UserDetailState> emit) async {
+    ChangeUserGiornata event,
+    Emitter<UserDetailState> emit,
+  ) async {
     final s = state;
     if (s is! UserDetailLoaded || event.gid == s.selectedGid) return;
     emit(s.copyWith(selectedGid: event.gid, loadingGiornata: true));
     try {
       final detail = await _repo.load(userId, event.gid);
-      emit(s.copyWith(
-          selectedGid: event.gid, detail: detail, loadingGiornata: false));
+      emit(
+        s.copyWith(
+          selectedGid: event.gid,
+          detail: detail,
+          loadingGiornata: false,
+        ),
+      );
     } catch (e) {
       emit(UserDetailError(e.toString()));
     }

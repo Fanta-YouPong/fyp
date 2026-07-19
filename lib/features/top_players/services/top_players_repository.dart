@@ -58,7 +58,7 @@ class TopPage {
 /// indici deployata (sortKeys con parità globale nella chiave).
 class TopPlayersRepository {
   TopPlayersRepository({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
@@ -75,7 +75,9 @@ class TopPlayersRepository {
 
   /// Applica alla query il filtro di uguaglianza più specifico.
   Query<Map<String, dynamic>> _applicaFiltri(
-      Query<Map<String, dynamic>> q, TopFilters f) {
+    Query<Map<String, dynamic>> q,
+    TopFilters f,
+  ) {
     if (f.sesso != null && f.fascia != null) {
       return q.where('sf', isEqualTo: '${f.sesso}|${f.fascia}');
     }
@@ -99,10 +101,7 @@ class TopPlayersRepository {
     final bool daResults = chip == TopChip.giornata;
 
     if (daResults) {
-      q = _firestore
-          .collection('fantagiornate')
-          .doc(gid)
-          .collection('results');
+      q = _firestore.collection('fantagiornate').doc(gid).collection('results');
     } else {
       q = _firestore.collection('players');
     }
@@ -139,9 +138,11 @@ class TopPlayersRepository {
 
     final snap = await q.get();
     var rows = snap.docs
-        .map((d) => daResults
-            ? TopPlayerRow.fromResultDoc(d)
-            : TopPlayerRow.fromPlayerDoc(d))
+        .map(
+          (d) => daResults
+              ? TopPlayerRow.fromResultDoc(d)
+              : TopPlayerRow.fromPlayerDoc(d),
+        )
         .toList();
 
     // Variazione rispetto alla giornata precedente: solo per la chip di
@@ -158,18 +159,22 @@ class TopPlayersRepository {
   }
 
   Future<List<TopPlayerRow>> _conVariazioni(
-      String gid, List<TopPlayerRow> rows) async {
+    String gid,
+    List<TopPlayerRow> rows,
+  ) async {
     final giornate = await giornateCalcolate();
     final idx = giornate.indexWhere((g) => g.id == gid);
     if (idx <= 0) return rows; // prima giornata: nessun confronto
 
     final prevGid = giornate[idx - 1].id;
     final refs = rows
-        .map((r) => _firestore
-            .collection('fantagiornate')
-            .doc(prevGid)
-            .collection('results')
-            .doc(r.id))
+        .map(
+          (r) => _firestore
+              .collection('fantagiornate')
+              .doc(prevGid)
+              .collection('results')
+              .doc(r.id),
+        )
         .toList();
     // Nessuna API getAll lato client: letture puntuali della pagina.
     final prevSnaps = await Future.wait(refs.map((r) => r.get()));
@@ -177,8 +182,9 @@ class TopPlayersRepository {
     for (final s in prevSnaps) {
       if (!s.exists) continue;
       final presente = s.get('presente') == true;
-      prevVoti[s.id] =
-          presente ? (s.get('votoFinale') as num?)?.toDouble() : null;
+      prevVoti[s.id] = presente
+          ? (s.get('votoFinale') as num?)?.toDouble()
+          : null;
     }
 
     return [
@@ -186,7 +192,8 @@ class TopPlayersRepository {
         r.conVariazione(
           r.votoGiornata != null && prevVoti[r.id] != null
               ? double.parse(
-                  (r.votoGiornata! - prevVoti[r.id]!).toStringAsFixed(1))
+                  (r.votoGiornata! - prevVoti[r.id]!).toStringAsFixed(1),
+                )
               : null,
         ),
     ];

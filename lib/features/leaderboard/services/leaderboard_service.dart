@@ -43,7 +43,9 @@ class LeaderboardService {
   /// esiste ancora (nessuna pubblicazione). NB: NESSUNA lettura di
   /// formazioni o dettaglio score.
   Future<ClassificaResult?> getClassifica(
-      String classificaId, String currentUserId) async {
+    String classificaId,
+    String currentUserId,
+  ) async {
     final col = _firestore
         .collection('classifiche')
         .doc(classificaId)

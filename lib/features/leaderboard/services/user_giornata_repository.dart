@@ -53,9 +53,9 @@ class UserGiornataRepository {
     FirebaseFirestore? firestore,
     ScoresRepository? scores,
     LineupService? lineup,
-  })  : _firestore = firestore ?? FirebaseFirestore.instance,
-        _scores = scores ?? ScoresRepository(),
-        _lineup = lineup ?? LineupService();
+  }) : _firestore = firestore ?? FirebaseFirestore.instance,
+       _scores = scores ?? ScoresRepository(),
+       _lineup = lineup ?? LineupService();
 
   final FirebaseFirestore _firestore;
   final ScoresRepository _scores;
@@ -73,7 +73,11 @@ class UserGiornataRepository {
         .get();
     if (!entrySnap.exists) {
       return UserGiornataDetail(
-          gid: gid, totale: 0, ufficio: false, assente: true);
+        gid: gid,
+        totale: 0,
+        ufficio: false,
+        assente: true,
+      );
     }
     final entry = entrySnap.data() ?? const {};
     final totale = (entry['punti'] ?? 0).toDouble();

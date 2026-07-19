@@ -92,10 +92,20 @@ class TopPlayersState extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [status, giornate, selectedGid, chip, filters.search,
-        filters.sesso, filters.categoria, filters.fascia,
-        filters.soloConVoto, rows, hasMore, errore];
+  List<Object?> get props => [
+    status,
+    giornate,
+    selectedGid,
+    chip,
+    filters.search,
+    filters.sesso,
+    filters.categoria,
+    filters.fascia,
+    filters.soloConVoto,
+    rows,
+    hasMore,
+    errore,
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -120,29 +130,36 @@ class TopPlayersBloc extends Bloc<TopPlayersEvent, TopPlayersState> {
   dynamic _cursore; // DocumentSnapshot
 
   Future<void> _onStarted(
-      TopPlayersStarted event, Emitter<TopPlayersState> emit) async {
+    TopPlayersStarted event,
+    Emitter<TopPlayersState> emit,
+  ) async {
     emit(state.copyWith(status: TopStatus.loading));
     try {
       final giornate = await _repo.giornateCalcolate();
       if (giornate.isEmpty) {
-        emit(state.copyWith(
-            status: TopStatus.loaded, giornate: giornate, rows: const []));
+        emit(
+          state.copyWith(
+            status: TopStatus.loaded,
+            giornate: giornate,
+            rows: const [],
+          ),
+        );
         return;
       }
-      emit(state.copyWith(
-        giornate: giornate,
-        selectedGid: giornate.last.id, // default: ultima pubblicata
-        chip: TopChip.giornata,
-      ));
+      emit(
+        state.copyWith(
+          giornate: giornate,
+          selectedGid: giornate.last.id, // default: ultima pubblicata
+          chip: TopChip.giornata,
+        ),
+      );
       await _ricarica(emit);
     } catch (e) {
-      emit(state.copyWith(
-          status: TopStatus.error, errore: () => e.toString()));
+      emit(state.copyWith(status: TopStatus.error, errore: () => e.toString()));
     }
   }
 
-  Future<void> _onChip(
-      ChipChanged event, Emitter<TopPlayersState> emit) async {
+  Future<void> _onChip(ChipChanged event, Emitter<TopPlayersState> emit) async {
     if (event.chip == state.chip) return;
     // Le chip diverse da "giornata" valgono solo sull'ultima pubblicata.
     if (event.chip != TopChip.giornata && !state.tutteLeChip) return;
@@ -151,7 +168,9 @@ class TopPlayersBloc extends Bloc<TopPlayersEvent, TopPlayersState> {
   }
 
   Future<void> _onGiornata(
-      GiornataChanged event, Emitter<TopPlayersState> emit) async {
+    GiornataChanged event,
+    Emitter<TopPlayersState> emit,
+  ) async {
     if (event.gid == state.selectedGid) return;
     final nuovaChip = event.gid == state.ultimaGid
         ? state.chip
@@ -161,13 +180,17 @@ class TopPlayersBloc extends Bloc<TopPlayersEvent, TopPlayersState> {
   }
 
   Future<void> _onFilters(
-      FiltersChanged event, Emitter<TopPlayersState> emit) async {
+    FiltersChanged event,
+    Emitter<TopPlayersState> emit,
+  ) async {
     emit(state.copyWith(filters: event.filters));
     await _ricarica(emit);
   }
 
   Future<void> _onNextPage(
-      NextPageRequested event, Emitter<TopPlayersState> emit) async {
+    NextPageRequested event,
+    Emitter<TopPlayersState> emit,
+  ) async {
     // Guardia anti-duplicati: una sola richiesta in volo.
     if (state.status == TopStatus.loadingMore ||
         state.status == TopStatus.loading ||
@@ -186,21 +209,23 @@ class TopPlayersBloc extends Bloc<TopPlayersEvent, TopPlayersState> {
       _cursore = page.cursore;
       // De-dup per id in append (retry/di rete non duplicano righe).
       final visti = state.rows.map((r) => r.id).toSet();
-      final nuove =
-          page.rows.where((r) => !visti.contains(r.id)).toList();
-      emit(state.copyWith(
-        status: TopStatus.loaded,
-        rows: [...state.rows, ...nuove],
-        hasMore: page.hasMore,
-      ));
+      final nuove = page.rows.where((r) => !visti.contains(r.id)).toList();
+      emit(
+        state.copyWith(
+          status: TopStatus.loaded,
+          rows: [...state.rows, ...nuove],
+          hasMore: page.hasMore,
+        ),
+      );
     } catch (e) {
-      emit(state.copyWith(
-          status: TopStatus.error, errore: () => e.toString()));
+      emit(state.copyWith(status: TopStatus.error, errore: () => e.toString()));
     }
   }
 
   Future<void> _onRefresh(
-      TopPlayersRefreshed event, Emitter<TopPlayersState> emit) async {
+    TopPlayersRefreshed event,
+    Emitter<TopPlayersState> emit,
+  ) async {
     await _ricarica(emit);
   }
 
@@ -209,12 +234,14 @@ class TopPlayersBloc extends Bloc<TopPlayersEvent, TopPlayersState> {
   Future<void> _ricarica(Emitter<TopPlayersState> emit) async {
     if (state.selectedGid == null) return;
     _cursore = null;
-    emit(state.copyWith(
-      status: TopStatus.loading,
-      rows: const [],
-      hasMore: true,
-      errore: () => null,
-    ));
+    emit(
+      state.copyWith(
+        status: TopStatus.loading,
+        rows: const [],
+        hasMore: true,
+        errore: () => null,
+      ),
+    );
     try {
       final page = await _repo.fetchPage(
         chip: state.chip,
@@ -222,14 +249,15 @@ class TopPlayersBloc extends Bloc<TopPlayersEvent, TopPlayersState> {
         filters: state.filters,
       );
       _cursore = page.cursore;
-      emit(state.copyWith(
-        status: TopStatus.loaded,
-        rows: page.rows,
-        hasMore: page.hasMore,
-      ));
+      emit(
+        state.copyWith(
+          status: TopStatus.loaded,
+          rows: page.rows,
+          hasMore: page.hasMore,
+        ),
+      );
     } catch (e) {
-      emit(state.copyWith(
-          status: TopStatus.error, errore: () => e.toString()));
+      emit(state.copyWith(status: TopStatus.error, errore: () => e.toString()));
     }
   }
 }

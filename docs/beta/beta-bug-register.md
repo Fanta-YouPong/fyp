@@ -33,6 +33,7 @@ Tutti riprodotti prima del fix e coperti da almeno un test che falliva.
 | BUG-019 | Medium | Script potevano scrivere in produzione per errore | `FYP_PROJECT_ID \|\| "fanta-youpong"` (2 script) e project ID cablato (2 script) | `839ec4e` |
 | BUG-020 | Low | Test nuovi non eseguiti | `functions/package.json` elencava i file a mano | `839ec4e` |
 | BUG-021 | Low | Ambiente dichiarato inaffidabile nel Profilo | Mostrava il define `FYP_ENV`, non il projectId reale | `4a07376` |
+| BUG-022 | Blocker | **Beta debug-signed gia' installata su un telefono reale** | Conferma su hardware di BUG-002: la build del 18/07 sul OnePlus Nord era firmata `CN=Android Debug`, quindi non distribuibile su Play e non aggiornabile da una build firmata. Android ha rifiutato l'upgrade per cambio di firma | `4a07376` (fix); rilevato su device 19/07 |
 
 ---
 

@@ -104,9 +104,19 @@ class LineupService {
   // (11=5+6, panchina 5, tutti in rosa) e scrive lei lineups/current (le
   // rules vietano la scrittura diretta dal client). [uid] resta in firma per
   // compatibilità: il server usa l'utente autenticato.
-  Future<void> saveLineup(String uid, List<String> titolariIds, List<String> panchinaIds) async {
+  /// Restituisce la formazione CONFERMATA dal server (BLK-07).
+  ///
+  /// Prima era `Future<void>` e la risposta della callable veniva scartata:
+  /// il bloc non aveva modo di sapere cosa il server avesse davvero salvato e
+  /// mostrava il proprio draft locale, che nel frattempo poteva essere
+  /// cambiato. Se il server non echeggia il payload (deploy più vecchio) si
+  /// ripiega su ciò che è stato inviato, che è comunque il contenuto scritto.
+  Future<({List<String> titolari, List<String> panchina})> saveLineup(
+      String uid, List<String> titolariIds, List<String> panchinaIds) async {
     try {
-      await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
+      final esito = await FirebaseFunctions.instanceFor(
+        region: kFunctionsRegion,
+      )
           .httpsCallable(
             'saveLineup',
             // Timeout esplicito: un backend irraggiungibile deve fallire in
@@ -117,8 +127,19 @@ class LineupService {
         'titolariIds': titolariIds,
         'panchinaIds': panchinaIds,
       });
+
+      final dati = esito.data;
+      final titolariConfermati = _idsDa(dati['titolari']) ?? titolariIds;
+      final panchinaConfermata = _idsDa(dati['panchina']) ?? panchinaIds;
+      return (titolari: titolariConfermati, panchina: panchinaConfermata);
     } on FirebaseFunctionsException catch (e) {
       throw Exception(lineupSaveErrorMessage(e.code, e.message));
     }
+  }
+
+  /// Converte la lista di id restituita dalla callable, o null se assente.
+  static List<String>? _idsDa(dynamic value) {
+    if (value is! List) return null;
+    return value.whereType<String>().toList();
   }
 }

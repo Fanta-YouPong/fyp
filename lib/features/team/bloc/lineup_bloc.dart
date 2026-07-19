@@ -45,6 +45,12 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
   }
 
   void _onMoveToTitolari(MovePlayerToTitolari event, Emitter<LineupState> emit) {
+    // BLK-07: durante il salvataggio il draft e' congelato. Prima questi
+    // handler giravano su pipeline separate senza guardare saveStatus, quindi
+    // restavano liberi di modificare la formazione mentre la write era in
+    // volo, e il server confermava un payload diverso da quello mostrato.
+    if (_saveInCorso) return;
+
     final s = state;
     if (s is! LineupActive) return;
     if (s.draft.titolari.contains(event.player)) return;
@@ -59,6 +65,12 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
   }
 
   void _onMoveToPanchina(MovePlayerToPanchina event, Emitter<LineupState> emit) {
+    // BLK-07: durante il salvataggio il draft e' congelato. Prima questi
+    // handler giravano su pipeline separate senza guardare saveStatus, quindi
+    // restavano liberi di modificare la formazione mentre la write era in
+    // volo, e il server confermava un payload diverso da quello mostrato.
+    if (_saveInCorso) return;
+
     final s = state;
     if (s is! LineupActive) return;
     if (s.draft.panchina.contains(event.player)) return;
@@ -73,12 +85,24 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
   }
 
   void _onMoveToRiserve(MovePlayerToRiserve event, Emitter<LineupState> emit) {
+    // BLK-07: durante il salvataggio il draft e' congelato. Prima questi
+    // handler giravano su pipeline separate senza guardare saveStatus, quindi
+    // restavano liberi di modificare la formazione mentre la write era in
+    // volo, e il server confermava un payload diverso da quello mostrato.
+    if (_saveInCorso) return;
+
     final s = state;
     if (s is! LineupActive) return;
     emit(LineupActive(draft: _moveTo(s.draft, event.player, _Bucket.riserve)));
   }
 
   void _onReorderPanchina(ReorderPanchina event, Emitter<LineupState> emit) {
+    // BLK-07: durante il salvataggio il draft e' congelato. Prima questi
+    // handler giravano su pipeline separate senza guardare saveStatus, quindi
+    // restavano liberi di modificare la formazione mentre la write era in
+    // volo, e il server confermava un payload diverso da quello mostrato.
+    if (_saveInCorso) return;
+
     final s = state;
     if (s is! LineupActive) return;
 
@@ -111,33 +135,63 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
 
     // Il body resta interattivo: niente LineupLoading (era la causa dello
     // spinner permanente), il bottone Salva mostra lo spinner inline.
+    // BLK-07: il draft è però CONGELATO finché la write è in volo — gli
+    // handler di spostamento rifiutano le modifiche (vedi _saveInCorso).
     emit(LineupActive(draft: draft, saveStatus: LineupSaveStatus.saving));
     try {
-      await _lineupService.saveLineup(
+      final confermata = await _lineupService.saveLineup(
         event.uid,
         draft.titolari.map((p) => p.id).toList(),
         draft.panchina.map((p) => p.id).toList(),
       );
-      // Dopo l'await si riemette il draft CORRENTE: gli handler di
-      // spostamento girano su pipeline separate e possono averlo già
-      // modificato durante la chiamata.
+      // Si mostra ESATTAMENTE ciò che il server dichiara di aver salvato.
+      // Prima veniva riemesso `_draftCorrenteO(draft)`, cioè il draft locale
+      // corrente: con una modifica avvenuta durante la chiamata, la UI
+      // dichiarava salvata una formazione che il server non aveva mai visto.
       emit(LineupActive(
-          draft: _draftCorrenteO(draft), saveStatus: LineupSaveStatus.success));
+        draft: _daIdsConfermati(draft, confermata),
+        saveStatus: LineupSaveStatus.success,
+      ));
     } catch (e) {
       // Errore di salvataggio: NON LineupError (butterebbe via il draft),
       // stessa snackbar rossa degli errori di composizione. Il service
       // rilancia Exception con messaggi già user-friendly.
+      // Il draft resta quello inviato: essendo congelato non può essere
+      // cambiato nel frattempo, quindi l'utente ritrova ciò che ha tentato
+      // di salvare e può riprovare.
       emit(LineupActive(
-        draft: _draftCorrenteO(draft),
+        draft: draft,
         errorMessage: e.toString().replaceFirst('Exception: ', ''),
       ));
     }
   }
 
-  /// Draft dallo stato corrente se ancora attivo, altrimenti quello catturato.
-  LineupDraft _draftCorrenteO(LineupDraft fallback) {
+  /// Vero mentre una write è in volo: il draft non deve cambiare.
+  bool get _saveInCorso {
     final s = state;
-    return s is LineupActive ? s.draft : fallback;
+    return s is LineupActive && s.saveStatus == LineupSaveStatus.saving;
+  }
+
+  /// Ricostruisce il draft dagli id confermati dal server, riusando gli
+  /// oggetti giocatore già in rosa. Un id sconosciuto viene scartato invece
+  /// di far fallire la ricostruzione.
+  LineupDraft _daIdsConfermati(
+    LineupDraft draft,
+    ({List<String> titolari, List<String> panchina}) confermata,
+  ) {
+    final byId = {for (final p in draft.roster) p.id: p};
+    List<PlayerModel> risolvi(List<String> ids) =>
+        ids.map((id) => byId[id]).whereType<PlayerModel>().toList();
+
+    final titolari = risolvi(confermata.titolari);
+    final panchina = risolvi(confermata.panchina);
+    // Se il server ha risposto con qualcosa di irricostruibile si conserva il
+    // draft inviato, che è comunque il payload della write andata a buon fine.
+    if (titolari.length != confermata.titolari.length ||
+        panchina.length != confermata.panchina.length) {
+      return draft;
+    }
+    return draft.copyWith(titolari: titolari, panchina: panchina);
   }
 
   /// Sposta [player] nel bucket [target], rimuovendolo dagli altri.

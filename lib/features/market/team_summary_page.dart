@@ -297,7 +297,7 @@ class TeamSummaryPage extends StatelessWidget {
               _badge('${player.prezzo} CR', AppColors.warning),
               const SizedBox(width: 6),
               // Punteggio medio con la scala colori FYP.
-              _badge(player.media?.toStringAsFixed(1) ?? '—', pmColor),
+              _badge(player.media?.toStringAsFixed(1) ?? 'S.V.', pmColor),
             ],
           ),
           const SizedBox(height: 6),

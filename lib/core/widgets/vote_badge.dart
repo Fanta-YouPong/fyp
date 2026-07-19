@@ -24,7 +24,7 @@ class VoteBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final value = this.value;
     final color = scoreColor(value);
-    final label = value == null ? 'SV' : value.toStringAsFixed(1);
+    final label = value == null ? 'S.V.' : value.toStringAsFixed(1);
     final semantics = StringBuffer(caption ?? 'Voto')
       ..write(' ')
       ..write(value == null ? 'senza voto' : label);

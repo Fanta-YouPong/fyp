@@ -25,7 +25,7 @@ class MediaBadge extends StatelessWidget {
     final media = player.media;
     final colore = scoreColor(media);
     final testo = media == null
-        ? 'media —'
+        ? 'media S.V.'
         : 'media ${media.toStringAsFixed(1)} · ${player.presenzeAVoto} pres.';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),

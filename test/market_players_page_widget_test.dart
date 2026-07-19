@@ -104,7 +104,7 @@ void main() {
     await _showPlayers(tester, catalog: [player]);
 
     expect(find.text('Senza Media'), findsOneWidget);
-    expect(find.text('media —'), findsOneWidget);
+    expect(find.text('media S.V.'), findsOneWidget);
     expect(find.textContaining('pres.'), findsNothing);
     expect(tester.takeException(), isNull);
   });

@@ -605,7 +605,7 @@ class _TopThreePodium extends StatelessWidget {
       case TopChip.giornata:
         return row.votoGiornata == null ? 'S.V.' : _fmt(row.votoGiornata!);
       case TopChip.media:
-        return row.media == null ? '—' : _fmt(row.media!);
+        return row.media == null ? 'S.V.' : _fmt(row.media!);
       case TopChip.acquistati:
         return '${row.acquisti}';
       case TopChip.schierati:
@@ -804,7 +804,7 @@ class _TopPlayerCard extends StatelessWidget {
         );
       case TopChip.media:
         final media = row.media;
-        return _badge(media == null ? '—' : _fmt(media), scoreColor(media));
+        return _badge(media == null ? 'S.V.' : _fmt(media), scoreColor(media));
       case TopChip.acquistati:
         return _badge('${row.acquisti}', AppColors.brandBlue, sotto: 'rose');
       case TopChip.schierati:

@@ -25,7 +25,7 @@ class VotoBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = voto;
     final color = scoreColor(v);
-    final label = v == null ? 'SV' : v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
+    final label = v == null ? 'S.V.' : v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
     return Container(
       constraints: BoxConstraints(minWidth: compatto ? 40 : 56),
       padding: EdgeInsets.symmetric(

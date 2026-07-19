@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../../core/utils/error_messages.dart';
 import '../../core/constants/backend.dart';
 import '../../core/constants/environment.dart';
 import '../../core/services/auth_service.dart';
@@ -208,7 +209,10 @@ class _ProfilePageState extends State<ProfilePage> {
                         await _authService.deleteAccount();
                         
                       } catch (e) {
-                        setState(() { isLoading = false; localError = e.toString(); });
+                        setState(() {
+                              isLoading = false;
+                              localError = friendlyError(e);
+                            });
                       }
                     },
                     child: const Text('Elimina', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -266,7 +270,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Errore: ${e.toString()}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -280,7 +284,7 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       await _authService.deleteProfileImage();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Errore: ${e.toString()}')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyError(e))));
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
     }
@@ -333,7 +337,7 @@ class _ProfilePageState extends State<ProfilePage> {
             return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
           }
           if (snapshot.hasError) {
-            return Center(child: Text('Errore: ${snapshot.error}'));
+            return Center(child: Text(friendlyError(snapshot.error!)));
           }
           
           final user = snapshot.data;

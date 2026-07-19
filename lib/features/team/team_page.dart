@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/utils/error_messages.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/user_model.dart';
@@ -333,7 +334,7 @@ class _TeamPageViewState extends State<_TeamPageView>
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
                 ..showSnackBar(SnackBar(
-                    content: Text(state.errorMessage!),
+                    content: Text(friendlyError(state.errorMessage!)),
                     backgroundColor: AppColors.rubberRed));
               // Errore di composizione ⇒ accendi l'enfasi sulle chip.
               if (!state.draft.isLineupValid) _accendiEvidenza();
@@ -474,7 +475,7 @@ class _TeamPageViewState extends State<_TeamPageView>
               const Icon(Icons.error_outline_rounded,
                   size: 60, color: AppColors.rubberRed),
               const SizedBox(height: 16),
-              Text('Errore nel caricamento.\n${state.message}',
+              Text('Errore nel caricamento.\n${friendlyError(state.message)}',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Colors.grey.shade600)),
               const SizedBox(height: 16),

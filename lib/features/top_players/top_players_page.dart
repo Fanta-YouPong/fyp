@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/utils/error_messages.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/services/fascia_config.dart';
 import '../../core/theme/app_colors.dart';
@@ -333,7 +334,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
-                'Errore: ${state.errore}',
+                friendlyError(state.errore ?? ''),
                 style: const TextStyle(color: Colors.red),
                 textAlign: TextAlign.center,
               ),

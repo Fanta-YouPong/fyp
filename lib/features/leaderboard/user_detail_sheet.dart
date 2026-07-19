@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/utils/error_messages.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../scores/pagelle_logic.dart';
@@ -74,7 +75,7 @@ class UserDetailSheet extends StatelessWidget {
                           'dopo la prima pubblicazione.');
                     }
                     if (state is UserDetailError) {
-                      return _messaggio('Errore: ${state.message}');
+                      return _messaggio(friendlyError(state.message));
                     }
                     if (state is UserDetailLoaded) {
                       return _Contenuto(

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/utils/error_messages.dart';
 import '../../core/models/classifica_entry.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/user_model.dart';
@@ -67,7 +68,7 @@ class _LeaderboardView extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Errore: ${state.message}',
+                  Text(friendlyError(state.message),
                       style: const TextStyle(color: Colors.red),
                       textAlign: TextAlign.center),
                   const SizedBox(height: 16),

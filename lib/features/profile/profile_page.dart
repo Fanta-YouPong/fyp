@@ -8,6 +8,8 @@ import '../../core/constants/backend.dart';
 import '../../core/constants/environment.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/status_banner.dart';
 import '../../core/models/user_model.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -90,58 +92,32 @@ class _ProfilePageState extends State<ProfilePage> {
 
   /// Banner promemoria verifica email: NON blocca nessuna funzione (beta).
   Widget _buildVerificaEmailBanner() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 24),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.amber.shade50,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.amber.shade300),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.mark_email_unread_rounded,
-                color: Colors.amber.shade800,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Email non ancora verificata',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: Colors.amber.shade900,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
+    // Era un Container con shade50/300/800/900 da un MaterialColor: la forma
+    // e' quella di StatusBanner, icona + titolo + messaggio + azioni.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      child: StatusBanner(
+        kind: StatusKind.warning,
+        icon: Icons.mark_email_unread_rounded,
+        title: 'Email non ancora verificata',
+        message:
             'Ti abbiamo inviato un link di verifica alla registrazione. '
             'Verificala per partecipare alla stagione ufficiale.',
-            style: TextStyle(fontSize: 12.5, color: Colors.amber.shade900),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              TextButton.icon(
-                onPressed: _sendingVerifica ? null : _reinviaVerifica,
-                icon: const Icon(Icons.send_rounded, size: 16),
-                label: Text(_sendingVerifica ? 'Invio…' : 'Reinvia email'),
-              ),
-              const SizedBox(width: 4),
-              TextButton.icon(
-                onPressed: _ricontrollaVerifica,
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Ho verificato'),
-              ),
-            ],
-          ),
-        ],
+        action: Row(
+          children: [
+            TextButton.icon(
+              onPressed: _sendingVerifica ? null : _reinviaVerifica,
+              icon: const Icon(Icons.send_rounded, size: 16),
+              label: Text(_sendingVerifica ? 'Invio…' : 'Reinvia email'),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            TextButton.icon(
+              onPressed: _ricontrollaVerifica,
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Ho verificato'),
+            ),
+          ],
+        ),
       ),
     );
   }

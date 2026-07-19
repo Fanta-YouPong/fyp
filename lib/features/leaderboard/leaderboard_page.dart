@@ -303,11 +303,11 @@ class _EntriesList extends StatelessWidget {
         if (top50Pieno)
           Container(
             width: double.infinity,
-            color: Colors.amber.shade50,
+            color: AppColors.warningSoft,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             child: Text(
               'Top 50 — la lista non mostra tutti i partecipanti.',
-              style: TextStyle(fontSize: 12, color: Colors.amber.shade900),
+              style: TextStyle(fontSize: 12, color: AppColors.warning),
             ),
           ),
         Expanded(

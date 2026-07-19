@@ -19,19 +19,22 @@ class TeamSummaryPage extends StatelessWidget {
     return DefaultTabController(
       length: 5,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
         appBar: AppBar(
-          backgroundColor: Colors.white,
-          elevation: 0,
-          title: const Text('Riepilogo Roster', style: TextStyle(color: AppColors.electricBlue, fontWeight: FontWeight.w900)),
+          title: const Text(
+            'Riepilogo Roster',
+            style: TextStyle(
+              color: AppColors.brandBlue,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
           bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            indicatorColor: AppColors.electricBlue,
-            labelColor: AppColors.electricBlue,
-            unselectedLabelColor: Colors.grey.shade500,
+            indicatorColor: AppColors.brandBlue,
+            labelColor: AppColors.brandBlue,
+            unselectedLabelColor: AppColors.textDisabled,
             indicatorWeight: 3,
-            dividerColor: Colors.grey.shade200,
+            dividerColor: AppColors.border,
             tabs: const [
               Tab(text: 'Tutte'),
               Tab(text: '1ª Cat'),
@@ -66,9 +69,12 @@ class TeamSummaryPage extends StatelessWidget {
     if (!isMarketOpen) return const SizedBox.shrink();
     return FloatingActionButton.extended(
       key: const ValueKey('market-edit'),
-      backgroundColor: AppColors.electricBlue,
+      backgroundColor: AppColors.brandBlue,
       icon: const Icon(Icons.edit_rounded, color: Colors.white),
-      label: const Text('Modifica', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      label: const Text(
+        'Modifica',
+        style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+      ),
       onPressed: () => context.read<MarketBloc>().add(EditMarket()),
     );
   }
@@ -86,15 +92,38 @@ class TeamSummaryPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 8.0,
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Categoria $category', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  Text(
+                    'Categoria $category',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: AppColors.electricBlue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
-                    child: Text('${players.length} / $maxPlayers', style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.electricBlue, fontSize: 12)),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.brandBlue.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${players.length} / $maxPlayers',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.brandBlue,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -119,9 +148,14 @@ class TeamSummaryPage extends StatelessWidget {
 
   Widget _buildSingleCategoryTab(int category) {
     final players = draft.getPlayersByCategory(category);
-    
+
     if (players.isEmpty) {
-      return Center(child: Text('Nessun giocatore in questa categoria.', style: TextStyle(color: Colors.grey.shade500)));
+      return Center(
+        child: Text(
+          'Nessun giocatore in questa categoria.',
+          style: TextStyle(color: AppColors.textDisabled),
+        ),
+      );
     }
 
     return GridView.builder(
@@ -149,19 +183,29 @@ class TeamSummaryPage extends StatelessWidget {
       margin: const EdgeInsets.only(right: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 4, offset: const Offset(0, 2))],
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           CircleAvatar(
             radius: 26,
-            backgroundImage: player.avatarUrl.trim().isEmpty ? null : NetworkImage(player.avatarUrl),
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-            child: player.avatarUrl.trim().isEmpty ? const Icon(Icons.person_outline_rounded) : null,
+            backgroundImage: player.avatarUrl.trim().isEmpty
+                ? null
+                : NetworkImage(player.avatarUrl),
+            backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
+            child: player.avatarUrl.trim().isEmpty
+                ? const Icon(Icons.person_outline_rounded)
+                : null,
           ),
           const SizedBox(height: 8),
           // FIX: Spazio fisso per 2 righe, centrato e ridimensionabile
@@ -169,16 +213,28 @@ class TeamSummaryPage extends StatelessWidget {
             height: 34,
             child: Center(
               child: Text(
-                player.nome, 
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.black87, height: 1.1), 
-                maxLines: 2, 
+                player.nome,
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13,
+                  color: AppColors.textPrimary,
+                  height: 1.1,
+                ),
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
               ),
             ),
           ),
           const Spacer(),
-          Text('${player.prezzo} CR • ${player.sesso}', style: TextStyle(color: Colors.grey.shade600, fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(
+            '${player.prezzo} CR • ${player.sesso}',
+            style: TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -191,19 +247,29 @@ class TeamSummaryPage extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 8, offset: const Offset(0, 4))],
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           CircleAvatar(
             radius: 22,
-            backgroundImage: player.avatarUrl.trim().isEmpty ? null : NetworkImage(player.avatarUrl),
-            backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
-            child: player.avatarUrl.trim().isEmpty ? const Icon(Icons.person_outline_rounded) : null,
+            backgroundImage: player.avatarUrl.trim().isEmpty
+                ? null
+                : NetworkImage(player.avatarUrl),
+            backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
+            child: player.avatarUrl.trim().isEmpty
+                ? const Icon(Icons.person_outline_rounded)
+                : null,
           ),
           const SizedBox(height: 6),
           // Spazio fisso per 2 righe, centrato
@@ -212,7 +278,12 @@ class TeamSummaryPage extends StatelessWidget {
             child: Center(
               child: Text(
                 player.nome,
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87, height: 1.1),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                  color: AppColors.textPrimary,
+                  height: 1.1,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
@@ -223,14 +294,21 @@ class TeamSummaryPage extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _badge('${player.prezzo} CR', Colors.orange),
+              _badge('${player.prezzo} CR', AppColors.warning),
               const SizedBox(width: 6),
               // Punteggio medio con la scala colori FYP.
               _badge(player.media?.toStringAsFixed(1) ?? '—', pmColor),
             ],
           ),
           const SizedBox(height: 6),
-          Text('Sesso: ${player.sesso}', style: TextStyle(color: Colors.grey.shade500, fontSize: 11, fontWeight: FontWeight.w600)),
+          Text(
+            'Sesso: ${player.sesso}',
+            style: TextStyle(
+              color: AppColors.textDisabled,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
         ],
       ),
     );
@@ -240,10 +318,17 @@ class TeamSummaryPage extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(8)),
-      child: Text(text,
-          style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
+        color: color.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.bold,
+          fontSize: 12,
+        ),
+      ),
     );
   }
 }

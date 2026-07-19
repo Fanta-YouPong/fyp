@@ -82,6 +82,12 @@ class AppColors {
   /// dichiarato in cima a leaderboard_page.dart.
   static const Color accentGiornata = Color(0xFF7C3AED);
 
+  // --- Genere (la rosa ha vincoli distinti per M e F) ---
+  // Il maschile usa il blu di BRAND e non il blu Material 0xFF2196F3, che
+  // accostato al brandBlue leggeva come un secondo blu incoerente.
+  static const Color genderM = brandBlue;
+  static const Color genderF = Color(0xFFBE185D);
+
   // --- Inchiostri sui chip di voto ---
   // Testo scuro sopra i fondi tenui prodotti da scoreColor(). I valori sono
   // quelli gia' in uso: sono accoppiati al fondo per il contrasto AA, quindi

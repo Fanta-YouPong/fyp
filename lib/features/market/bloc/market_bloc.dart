@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'market_event.dart';
-import 'market_state.dart'; 
+import 'market_state.dart';
 import '../models/market_draft.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/services/market_service.dart';
@@ -21,7 +21,7 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
   MarketDraft? _rosaOriginale;
 
   MarketBloc({required this.marketService, required this.authService})
-      : super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
+    : super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
     on<LoadMarketDraft>(_onLoadMarketDraft);
     on<AddPlayer>(_onAddPlayer);
     on<RemovePlayer>(_onRemovePlayer);
@@ -32,12 +32,17 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     on<CancelEdit>(_onCancelEdit);
     on<PreviousCategory>((event, emit) {
       if (state.currentCategoryIndex > 0) {
-        emit(state.copyWith(currentCategoryIndex: state.currentCategoryIndex - 1));
+        emit(
+          state.copyWith(currentCategoryIndex: state.currentCategoryIndex - 1),
+        );
       }
     });
   }
 
-  Future<void> _onLoadMarketDraft(LoadMarketDraft event, Emitter<MarketState> emit) async {
+  Future<void> _onLoadMarketDraft(
+    LoadMarketDraft event,
+    Emitter<MarketState> emit,
+  ) async {
     emit(state.copyWith(status: MarketStatus.loading));
     try {
       final user = authService.currentUser;
@@ -45,36 +50,51 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
 
       final existingPlayers = await marketService.getUserRoster(user.uid);
       final allPlayers = await marketService.getAllActivePlayers();
-      
+
       final isCompleted = await marketService.isRosterCompleted(user.uid);
-      
-      emit(state.copyWith(
-        draft: MarketDraft(players: existingPlayers),
-        allPlayers: allPlayers,
-        // FIX: Usiamo 'alreadyCompleted' al caricamento iniziale se la rosa è completa
-        status: isCompleted ? MarketStatus.alreadyCompleted : MarketStatus.initial, 
-        isDirty: false, 
-        isEditMode: false, 
-      ));
+
+      emit(
+        state.copyWith(
+          draft: MarketDraft(players: existingPlayers),
+          allPlayers: allPlayers,
+          // FIX: Usiamo 'alreadyCompleted' al caricamento iniziale se la rosa è completa
+          status: isCompleted
+              ? MarketStatus.alreadyCompleted
+              : MarketStatus.initial,
+          isDirty: false,
+          isEditMode: false,
+        ),
+      );
     } catch (e) {
-      emit(state.copyWith(status: MarketStatus.error, errorMessage: e.toString()));
+      emit(
+        state.copyWith(status: MarketStatus.error, errorMessage: e.toString()),
+      );
     }
   }
 
   Future<void> _onAddPlayer(AddPlayer event, Emitter<MarketState> emit) async {
-    final newPlayers = List<PlayerModel>.from(state.draft.players)..add(event.player);
-    emit(state.copyWith(
-      draft: state.draft.copyWith(players: newPlayers),
-      isDirty: true,
-    ));
+    final newPlayers = List<PlayerModel>.from(state.draft.players)
+      ..add(event.player);
+    emit(
+      state.copyWith(
+        draft: state.draft.copyWith(players: newPlayers),
+        isDirty: true,
+      ),
+    );
   }
 
-  Future<void> _onRemovePlayer(RemovePlayer event, Emitter<MarketState> emit) async {
-    final newPlayers = List<PlayerModel>.from(state.draft.players)..remove(event.player);
-    emit(state.copyWith(
-      draft: state.draft.copyWith(players: newPlayers),
-      isDirty: true,
-    ));
+  Future<void> _onRemovePlayer(
+    RemovePlayer event,
+    Emitter<MarketState> emit,
+  ) async {
+    final newPlayers = List<PlayerModel>.from(state.draft.players)
+      ..remove(event.player);
+    emit(
+      state.copyWith(
+        draft: state.draft.copyWith(players: newPlayers),
+        isDirty: true,
+      ),
+    );
   }
 
   Future<void> _onSaveDraft(SaveDraft event, Emitter<MarketState> emit) async {
@@ -86,14 +106,19 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       if (user == null) throw Exception("Utente non autenticato");
 
       await marketService.saveUserDraft(user.uid, state.draft, false);
-      
+
       emit(state.copyWith(status: MarketStatus.saved, isDirty: false));
     } catch (e) {
-      emit(state.copyWith(status: MarketStatus.error, errorMessage: e.toString()));
+      emit(
+        state.copyWith(status: MarketStatus.error, errorMessage: e.toString()),
+      );
     }
   }
 
-  Future<void> _onConfirmCategory(ConfirmCategory event, Emitter<MarketState> emit) async {
+  Future<void> _onConfirmCategory(
+    ConfirmCategory event,
+    Emitter<MarketState> emit,
+  ) async {
     emit(state.copyWith(status: MarketStatus.loading));
     try {
       final user = authService.currentUser;
@@ -102,22 +127,34 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       if (state.isDirty) {
         await marketService.saveUserDraft(user.uid, state.draft, false);
       }
-      
+
       if (state.currentCategoryIndex < 3) {
-        emit(state.copyWith(
-          currentCategoryIndex: state.currentCategoryIndex + 1,
-          status: MarketStatus.initial, 
-          isDirty: false, 
-        ));
+        emit(
+          state.copyWith(
+            currentCategoryIndex: state.currentCategoryIndex + 1,
+            status: MarketStatus.initial,
+            isDirty: false,
+          ),
+        );
       }
     } catch (e) {
-      emit(state.copyWith(status: MarketStatus.error, errorMessage: e.toString()));
+      emit(
+        state.copyWith(status: MarketStatus.error, errorMessage: e.toString()),
+      );
     }
   }
 
-  Future<void> _onConfirmMarket(ConfirmMarket event, Emitter<MarketState> emit) async {
+  Future<void> _onConfirmMarket(
+    ConfirmMarket event,
+    Emitter<MarketState> emit,
+  ) async {
     if (!state.draft.isRosterComplete) {
-      emit(state.copyWith(status: MarketStatus.error, errorMessage: "Roster non valido"));
+      emit(
+        state.copyWith(
+          status: MarketStatus.error,
+          errorMessage: "Roster non valido",
+        ),
+      );
       return;
     }
 
@@ -126,34 +163,45 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       final user = authService.currentUser;
       if (user == null) throw Exception("Utente non autenticato");
 
-      await marketService.saveUserDraft(user.uid, state.draft, true); 
-      
+      await marketService.saveUserDraft(user.uid, state.draft, true);
+
       emit(state.copyWith(status: MarketStatus.completed, isDirty: false));
     } catch (e) {
-      emit(state.copyWith(status: MarketStatus.error, errorMessage: e.toString()));
+      emit(
+        state.copyWith(status: MarketStatus.error, errorMessage: e.toString()),
+      );
     }
   }
+
   void _onEditMarket(EditMarket event, Emitter<MarketState> emit) {
     _rosaOriginale = state.draft; // snapshot della rosa completata
-    emit(state.copyWith(
-      status: MarketStatus.initial,
-      currentCategoryIndex: 0,
-      isDirty: false,
-      isEditMode: true, // FLAG ATTIVATO: L'utente sta modificando
-    ));
+    emit(
+      state.copyWith(
+        status: MarketStatus.initial,
+        currentCategoryIndex: 0,
+        isDirty: false,
+        isEditMode: true, // FLAG ATTIVATO: L'utente sta modificando
+      ),
+    );
   }
 
   /// Annulla la modifica: riconferma la rosa originale e torna al riepilogo.
   /// Nessuna delle modifiche viene mantenuta; la riconferma cancella anche
   /// `rosterBozza` lato server. `rosterCompletatoAt` NON viene risposto
   /// (BLK-04), quindi annullare una modifica non altera l'idoneità.
-  Future<void> _onCancelEdit(CancelEdit event, Emitter<MarketState> emit) async {
+  Future<void> _onCancelEdit(
+    CancelEdit event,
+    Emitter<MarketState> emit,
+  ) async {
     final original = _rosaOriginale;
     if (original == null) {
-      emit(state.copyWith(
+      emit(
+        state.copyWith(
           status: MarketStatus.alreadyCompleted,
           isEditMode: false,
-          isDirty: false));
+          isDirty: false,
+        ),
+      );
       return;
     }
     emit(state.copyWith(status: MarketStatus.loading));
@@ -161,15 +209,18 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       final user = authService.currentUser;
       if (user == null) throw Exception("Utente non autenticato");
       await marketService.saveUserDraft(user.uid, original, true);
-      emit(state.copyWith(
-        draft: original,
-        status: MarketStatus.alreadyCompleted,
-        isDirty: false,
-        isEditMode: false,
-      ));
+      emit(
+        state.copyWith(
+          draft: original,
+          status: MarketStatus.alreadyCompleted,
+          isDirty: false,
+          isEditMode: false,
+        ),
+      );
     } catch (e) {
-      emit(state.copyWith(
-          status: MarketStatus.error, errorMessage: e.toString()));
+      emit(
+        state.copyWith(status: MarketStatus.error, errorMessage: e.toString()),
+      );
     }
   }
 }

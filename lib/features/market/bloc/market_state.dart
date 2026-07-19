@@ -2,7 +2,14 @@ import 'package:equatable/equatable.dart';
 import '../models/market_draft.dart';
 import '../../../core/models/player_model.dart';
 
-enum MarketStatus { initial, loading, saved, completed, alreadyCompleted, error }
+enum MarketStatus {
+  initial,
+  loading,
+  saved,
+  completed,
+  alreadyCompleted,
+  error,
+}
 
 class MarketState extends Equatable {
   final MarketDraft draft;
@@ -76,5 +83,13 @@ class MarketState extends Equatable {
   }
 
   @override
-  List<Object?> get props => [draft, allPlayers, currentCategoryIndex, status, errorMessage, isDirty, isEditMode];
+  List<Object?> get props => [
+    draft,
+    allPlayers,
+    currentCategoryIndex,
+    status,
+    errorMessage,
+    isDirty,
+    isEditMode,
+  ];
 }

@@ -1,0 +1,121 @@
+/// Guardia di ambiente fail-fast (BLK-02).
+///
+/// Il flavor Gradle e il define `FYP_ENV` erano due selettori indipendenti:
+/// `--flavor beta` senza `--dart-define=FYP_ENV=beta` produceva un'app
+/// marchiata "FYP Beta", installata come `com.mav.fyp.beta`, che inizializzava
+/// Firebase **produzione**. Il Profilo mostrava l'ambiente leggendo il define,
+/// quindi confermava "prod" e nemmeno l'ispezione manuale se ne accorgeva.
+///
+/// La fonte canonica non può essere un secondo define, perché sarebbe
+/// altrettanto omissibile. È il `packageName` a runtime: deriva da
+/// `applicationIdSuffix` del flavor, quindi descrive come l'APK è stato
+/// effettivamente costruito e non è falsificabile dal comando di build.
+library;
+
+/// Suffisso applicato dal flavor `beta` in `android/app/build.gradle.kts`.
+const String kBetaPackageSuffix = '.beta';
+
+const String kEnvBeta = 'beta';
+const String kEnvProd = 'prod';
+
+/// Progetto Firebase ammesso per ciascun ambiente. Una build beta può
+/// inizializzare solo `fanta-youpong-beta`, una build prod solo
+/// `fanta-youpong`.
+const Map<String, String> _projectIdPerEnv = {
+  kEnvBeta: 'fanta-youpong-beta',
+  kEnvProd: 'fanta-youpong',
+};
+
+/// Sollevata prima di `Firebase.initializeApp` quando la combinazione
+/// flavor/define/piattaforma non è ammessa. Non va catturata: una build
+/// incoerente deve morire subito, non ripiegare su un ambiente arbitrario.
+class EnvironmentMismatchError extends Error {
+  EnvironmentMismatchError(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'EnvironmentMismatchError: $message';
+}
+
+/// Project ID Firebase ammesso per [env].
+String expectedProjectId(String env) {
+  final id = _projectIdPerEnv[env];
+  if (id == null) {
+    throw EnvironmentMismatchError('Ambiente sconosciuto: "$env".');
+  }
+  return id;
+}
+
+/// Valida la combinazione fra il binario realmente costruito ([packageName]),
+/// l'ambiente dichiarato ([declaredEnv]) e la piattaforma, e restituisce
+/// l'ambiente canonico da usare.
+///
+/// Funzione pura: tutta la logica è qui perché sia testabile senza Firebase,
+/// senza platform channel e senza device.
+String resolveFypEnvironment({
+  required String packageName,
+  required String declaredEnv,
+  required bool isAndroid,
+  required bool useEmulators,
+}) {
+  if (!_projectIdPerEnv.containsKey(declaredEnv)) {
+    throw EnvironmentMismatchError(
+      'FYP_ENV="$declaredEnv" non è un ambiente valido. '
+      'Ammessi: $kEnvBeta, $kEnvProd.',
+    );
+  }
+
+  // REL-04: la beta è Android-only. `firebase_options_beta` lancia comunque
+  // UnsupportedError, ma quel messaggio parla di FlutterFire e non della
+  // decisione di prodotto; meglio fallire prima e dirlo chiaramente.
+  if (declaredEnv == kEnvBeta && !isAndroid) {
+    throw EnvironmentMismatchError(
+      'La beta è Android-only: FYP_ENV=beta non è supportato su questa '
+      'piattaforma. Nessun fallback su produzione.',
+    );
+  }
+
+  // Il confronto col packageName ha senso solo su Android, dove i flavor
+  // esistono e `applicationIdSuffix` distingue beta da prod. Su web/desktop
+  // non c'è flavor da contraddire: lì l'unica regola è quella sopra, che
+  // esclude la beta. Applicare il confronto ovunque romperebbe prod web,
+  // dove package_info_plus non espone un application id equivalente.
+  if (isAndroid) {
+    // Senza packageName non si può sapere quale flavor è stato costruito:
+    // fail-closed invece di dedurre dall'unica fonte omissibile.
+    if (packageName.isEmpty) {
+      throw EnvironmentMismatchError(
+        'packageName non determinabile su Android: impossibile verificare '
+        'che il flavor corrisponda a FYP_ENV="$declaredEnv". '
+        'Build rifiutata.',
+      );
+    }
+
+    final flavorEnv =
+        packageName.endsWith(kBetaPackageSuffix) ? kEnvBeta : kEnvProd;
+
+    if (flavorEnv != declaredEnv) {
+      throw EnvironmentMismatchError(
+        'Ambiente incoerente: il pacchetto "$packageName" è del flavor '
+        '"$flavorEnv" ma FYP_ENV="$declaredEnv" punterebbe a '
+        '"${expectedProjectId(declaredEnv)}". '
+        'Usa: --flavor $flavorEnv --dart-define=FYP_ENV=$flavorEnv',
+      );
+    }
+  }
+
+  // Gli emulatori venivano attivati DOPO aver inizializzato le opzioni
+  // dell'ambiente dichiarato: con FYP_ENV=prod si apriva la connessione a
+  // produzione e solo dopo si rimandava agli emulatori. Se quel redirect
+  // fallisce o è parziale, le write finiscono in produzione.
+  if (useEmulators && declaredEnv != kEnvBeta) {
+    throw EnvironmentMismatchError(
+      'USE_FIREBASE_EMULATORS è ammesso solo con FYP_ENV=beta. '
+      'Con FYP_ENV="$declaredEnv" le opzioni di produzione verrebbero '
+      'inizializzate prima del redirect agli emulatori.',
+    );
+  }
+
+  return declaredEnv;
+}

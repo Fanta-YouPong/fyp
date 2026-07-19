@@ -41,8 +41,12 @@ class FakeLineupService implements LineupService {
       const Stream.empty();
 
   @override
-  Future<void> saveLineup(String uid, List<String> titolariIds, List<String> panchinaIds) async {
+  Future<({List<String> titolari, List<String> panchina})> saveLineup(
+      String uid, List<String> titolariIds, List<String> panchinaIds) async {
     if (saveError != null) throw saveError!;
+    // BLK-07: la callable ora restituisce ciò che il server ha salvato, così
+    // il bloc mostra il payload confermato invece del proprio draft locale.
+    return (titolari: titolariIds, panchina: panchinaIds);
   }
 }
 

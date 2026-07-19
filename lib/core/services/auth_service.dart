@@ -110,6 +110,24 @@ class AuthService {
     return _auth.currentUser?.emailVerified ?? true;
   }
 
+  /// Marca l'onboarding come visto sul profilo utente.
+  ///
+  /// `set(merge: true)` e non `update()`: il documento utente può non esistere
+  /// ancora (registrazione interrotta a metà), e `update()` fallirebbe con
+  /// `not-found` lasciando l'utente bloccato sull'onboarding.
+  ///
+  /// Aggiorna solo la persistenza: il notifier del router va aggiornato a
+  /// parte e in modo sincrono, altrimenti il redirect rivaluta la rotta
+  /// prima che lo stream Firestore abbia propagato il flag e rimanda
+  /// l'utente su /onboarding.
+  Future<void> markOnboardingSeen() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await _firestore.collection('users').doc(user.uid).set({
+      'hasSeenOnboarding': true,
+    }, SetOptions(merge: true));
+  }
+
   Future<void> sendPasswordResetEmail(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email);

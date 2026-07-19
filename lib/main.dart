@@ -1,7 +1,9 @@
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -12,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'firebase_options.dart';
 import 'firebase_options_beta.dart' as beta;
 import 'core/constants/backend.dart';
+import 'core/constants/environment.dart';
 import 'core/router/auth_notifier.dart';
 import 'core/router/app_router.dart';
 import 'core/services/auth_service.dart';
@@ -29,11 +32,39 @@ const String _emulatorHost = String.fromEnvironment(
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // BLK-02: il flavor Gradle e FYP_ENV erano indipendenti, quindi
+  // `--flavor beta` senza define inizializzava PRODUZIONE da un'app marchiata
+  // "FYP Beta". La verifica usa il packageName reale del binario (che deriva
+  // da applicationIdSuffix, quindi non è falsificabile dal comando di build) e
+  // gira PRIMA di Firebase.initializeApp: una combinazione incoerente muore
+  // qui, senza aver aperto alcuna connessione.
+  final packageInfo = await PackageInfo.fromPlatform();
+  final env = resolveFypEnvironment(
+    packageName: packageInfo.packageName,
+    declaredEnv: kFypEnv,
+    isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+    useEmulators: _useEmulators,
+  );
+
   await Firebase.initializeApp(
-    options: kFypEnv == 'beta'
+    options: env == kEnvBeta
         ? beta.DefaultFirebaseOptions.currentPlatform
         : DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Difesa in profondità: se le FirebaseOptions venissero mai riconfigurate
+  // (FlutterFire CLI rigenera questi file) l'app deve accorgersene invece di
+  // parlare col progetto sbagliato in silenzio.
+  final activeProjectId = Firebase.app().options.projectId;
+  if (activeProjectId != expectedProjectId(env)) {
+    throw EnvironmentMismatchError(
+      'Firebase inizializzato su "$activeProjectId" ma l\'ambiente "$env" '
+      'ammette solo "${expectedProjectId(env)}".',
+    );
+  }
+  debugPrint('FYP: ambiente=$env projectId=$activeProjectId');
+
   if (_useEmulators) {
     // Host visibile nel log: su device fisico DEVE essere 0.0.0.0 (via
     // adb reverse), non "localhost" che i plugin rimappano in 10.0.2.2.
@@ -48,7 +79,7 @@ void main() async {
   // Crashlytics (audit A1/D1): raccolta spenta nel manifest; si attiva SOLO
   // nel flavor beta e mai su web (plugin non supportato). In prod resta
   // tutto spento: nessun dato inviato.
-  if (!kIsWeb && kFypEnv == 'beta') {
+  if (!kIsWeb && env == kEnvBeta) {
     await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
     FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
     PlatformDispatcher.instance.onError = (error, stack) {

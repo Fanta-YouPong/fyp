@@ -1,0 +1,193 @@
+# TESTING — FantaYouPong
+
+Comandi copy/paste per verificare il progetto in locale. Tutti sicuri: nessuno tocca produzione.
+
+> **Regola non negoziabile:** il progetto di produzione `fanta-youpong` non si usa per test, **nemmeno con account fittizi**. Ogni comando Firebase porta `--project fanta-youpong-beta` o gira su emulatore.
+
+---
+
+## Toolchain di riferimento
+
+| Strumento | Versione verificata |
+|---|---|
+| Flutter | 3.44.1 (stable) |
+| Dart | 3.12.1 |
+| JDK | 21 (Temurin 21.0.11) |
+| Node | 20.17.0 |
+| npm | 11.8.0 |
+| Firebase CLI | 15.19.0 |
+| Android SDK build-tools | 36.1.0 |
+
+La CI usa la **stessa** versione Flutter fissata: col solo canale `stable` la toolchain si sposta e un fallimento non è più riconducibile al commit.
+
+---
+
+## Client (`fyp`)
+
+```powershell
+flutter pub get
+flutter analyze          # atteso: No issues found!
+flutter test             # atteso: All tests passed! (251)
+```
+
+### Test delle fixture beta
+
+```powershell
+node --test tool/beta_fixtures/     # atteso: 70 pass
+```
+
+Non richiedono rete: verificano le guardie che impediscono al seeder di puntare a un progetto diverso da `fanta-youpong-beta`.
+
+---
+
+## Backend (`gestfyp`)
+
+Dal worktree del backend:
+
+```powershell
+cd functions
+npm ci
+npm run lint             # atteso: nessun output (0 errori)
+npm test                 # atteso: 147 pass
+npm run test:emulator    # atteso: 62 pass — richiede Java 21
+```
+
+`test:emulator` avvia l'emulatore Firestore su `demo-fyp`: un progetto finto, mai uno reale.
+
+> **Se `npm run lint` mostra migliaia di errori `linebreak-style`** il checkout ha materializzato CRLF. Il `.gitattributes` forza `eol=lf`; per riallineare un worktree già esistente:
+> ```powershell
+> git rm --cached -r . ; git reset --hard
+> ```
+> Farlo **solo** con working tree pulito: `reset --hard` scarta le modifiche non committate.
+
+---
+
+## Build Android
+
+### Debug (non richiede keystore)
+
+```powershell
+flutter build apk --debug --flavor beta --dart-define=FYP_ENV=beta
+```
+
+### Release (richiede `android/key.properties`)
+
+```powershell
+$sha = git rev-parse --short HEAD
+flutter build apk --release --flavor beta `
+  --dart-define=FYP_ENV=beta --dart-define=GIT_SHA=$sha
+
+flutter build appbundle --release --flavor beta `
+  --dart-define=FYP_ENV=beta --dart-define=GIT_SHA=$sha
+```
+
+**Non omettere mai né il flavor né il define.** Non è più solo una raccomandazione: una combinazione incoerente fa fallire l'app all'avvio, prima di inizializzare Firebase. Era il difetto BLK-02 — `--flavor beta` da solo produceva un'app marchiata "FYP Beta" che scriveva in **produzione**.
+
+Senza `android/key.properties` la build release **fallisce di proposito**: non esiste più il fallback silenzioso alla firma debug, che produceva un artefatto non distribuibile.
+
+### Verifica della firma
+
+```powershell
+$apksigner = 'C:\Users\gabri\AppData\Local\Android\sdk\build-tools\36.1.0\apksigner.bat'
+& $apksigner verify --print-certs build\app\outputs\flutter-apk\app-beta-release.apk
+```
+
+Atteso: `CN=FantaYouPong, OU=FYP, ...`. Se leggi `CN=Android Debug, O=Android, C=US` l'artefatto **non è distribuibile**: non installarlo e non condividerlo.
+
+### Metadati dell'APK
+
+```powershell
+$aapt = 'C:\Users\gabri\AppData\Local\Android\sdk\build-tools\36.1.0\aapt2.exe'
+& $aapt dump badging build\app\outputs\flutter-apk\app-beta-release.apk |
+  Select-String -Pattern '^package|application-label:'
+```
+
+Atteso: `package: name='com.mav.fyp.beta'`, `application-label:'FYP Beta'`.
+
+---
+
+## Esecuzione su device
+
+```powershell
+$adb = 'C:\Users\gabri\AppData\Local\Android\sdk\platform-tools\adb.exe'
+& $adb devices -l
+flutter devices
+```
+
+`adb` non è nel PATH: usare il percorso completo o aggiungerlo alla sessione.
+
+```powershell
+flutter run -d <seriale> --flavor beta --dart-define=FYP_ENV=beta
+```
+
+**Prima di qualunque login o scrittura**, aprire **Profilo → Versione** e verificare:
+
+- `ambiente beta`;
+- `progetto fanta-youpong-beta`;
+- nome app `FYP Beta`, package `com.mav.fyp.beta`.
+
+Se il progetto non è quello atteso, **fermarsi** e non autenticarsi.
+
+### Contro gli emulatori (preferito per i test distruttivi)
+
+Dal worktree GestFYP:
+
+```powershell
+start-emulators.cmd
+```
+
+Poi, con un device fisico collegato:
+
+```powershell
+& $adb -s <seriale> reverse tcp:9099 tcp:9099
+& $adb -s <seriale> reverse tcp:8080 tcp:8080
+& $adb -s <seriale> reverse tcp:5001 tcp:5001
+& $adb -s <seriale> reverse tcp:9199 tcp:9199
+
+flutter run -d <seriale> --flavor beta `
+  --dart-define=FYP_ENV=beta `
+  --dart-define=USE_FIREBASE_EMULATORS=true `
+  --dart-define=FIREBASE_EMULATOR_HOST=0.0.0.0
+```
+
+Con l'Android Emulator usare `FIREBASE_EMULATOR_HOST=10.0.2.2` e nessun `adb reverse`.
+
+Gli emulatori sono ammessi **solo** con `FYP_ENV=beta`: con `prod` la app si rifiuta di partire, perché inizializzerebbe le opzioni di produzione prima di reindirizzare.
+
+---
+
+## Log
+
+```powershell
+flutter logs -d <seriale>
+
+& $adb -s <seriale> logcat -c
+& $adb -s <seriale> logcat -v time |
+  Select-String -Pattern 'flutter|FYP|Firebase|Firestore|Functions|Crashlytics|AndroidRuntime|FATAL'
+```
+
+All'avvio l'app stampa `FYP: ambiente=<env> projectId=<id>`: è la conferma più rapida di dove sta scrivendo.
+
+---
+
+## Ricompilazione completa
+
+Necessaria dopo modifiche a plugin, Gradle, Manifest, flavor, `google-services.json`, FirebaseOptions o codice nativo:
+
+```powershell
+flutter clean
+flutter pub get
+flutter run -d <seriale> --flavor beta --dart-define=FYP_ENV=beta
+```
+
+---
+
+## Piattaforme non supportate
+
+La beta è **Android-only**. `FYP_ENV=beta` su web, iOS, macOS, Windows o Linux fallisce con un messaggio esplicito invece di ripiegare su produzione.
+
+---
+
+## Deploy
+
+**Non incluso in questi comandi.** Il deploy su Firebase richiede autorizzazione esplicita e passa sempre da `--project fanta-youpong-beta`. `.firebaserc` non ha più un alias `default`: un `firebase deploy` senza `--project` fallisce di proposito.

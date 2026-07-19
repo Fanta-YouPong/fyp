@@ -6,6 +6,8 @@ import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/services/players_query.dart';
 import '../../../core/services/scores_repository.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../scores/pagelle_logic.dart';
 import '../../scores/widgets/pagella_widgets.dart';
 
@@ -63,26 +65,25 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
         if (dati == null) return const SizedBox.shrink();
 
         return Padding(
-          padding: const EdgeInsets.only(bottom: 24),
+          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('I tuoi Top Players',
-                      style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.black87)),
-                  Text(etichettaGiornata(dati.giornata.id),
-                      style: TextStyle(
-                          color: Colors.grey.shade500,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600)),
+                  Text(
+                    'I tuoi Top Players',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  Text(
+                    etichettaGiornata(dati.giornata.id),
+                    style: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(color: AppColors.textSecondary),
+                  ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               SizedBox(
                 height: 152,
                 child: ListView.builder(

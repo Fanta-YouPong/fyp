@@ -42,7 +42,17 @@ class MarketService {
     final userDoc = await _firestore.collection('users').doc(uid).get();
     if (!userDoc.exists) return [];
 
-    final rosterIds = List<String>.from(userDoc.data()?['roster'] ?? []);
+    // BLK-04: modificando una rosa GIA' confermata il server non tocca piu'
+    // `roster`, ma salva la modifica in corso in `rosterBozza`. Prima la
+    // bozza sovrascriveva la rosa confermata e ne azzerava lo stato: se
+    // l'utente chiudeva l'app senza riconfermare, la rosa attiva restava
+    // invalidata. Ora la rosa confermata sopravvive e qui si ripristina la
+    // bozza quando esiste, così la modifica in corso non va persa.
+    final data = userDoc.data();
+    final bozzaIds = List<String>.from(data?['rosterBozza'] ?? const []);
+    final rosterIds = bozzaIds.isNotEmpty
+        ? bozzaIds
+        : List<String>.from(data?['roster'] ?? const []);
     // Lettura mirata per id (no scansione dell'intera collection players).
     return fetchPlayersByIds(_firestore, rosterIds);
   }

@@ -11,8 +11,13 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
   final AuthService authService;
 
   /// Rosa completata PRIMA di entrare in modifica: serve ad "Annulla" per
-  /// ripristinare lo stato originale (annullando anche i salvataggi-bozza
-  /// intermedi, che lato server azzerano rosterCompletato).
+  /// ripristinare lo stato originale.
+  ///
+  /// BLK-04: i salvataggi-bozza NON azzerano più `rosterCompletato` lato
+  /// server. Una bozza su una rosa già confermata finisce in `rosterBozza`
+  /// e la rosa attiva resta valida, quindi "Annulla" non deve più riparare
+  /// uno stato corrotto: si limita a riconfermare la rosa originale, il che
+  /// pulisce anche la bozza.
   MarketDraft? _rosaOriginale;
 
   MarketBloc({required this.marketService, required this.authService})
@@ -138,10 +143,10 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     ));
   }
 
-  /// Annulla la modifica: ripristina la rosa originale come COMPLETATA e
-  /// torna al riepilogo. Nessuna delle modifiche viene mantenuta (incluso il
-  /// ripristino di rosterCompletato=true, che i salvataggi-bozza avevano
-  /// azzerato lato server).
+  /// Annulla la modifica: riconferma la rosa originale e torna al riepilogo.
+  /// Nessuna delle modifiche viene mantenuta; la riconferma cancella anche
+  /// `rosterBozza` lato server. `rosterCompletatoAt` NON viene risposto
+  /// (BLK-04), quindi annullare una modifica non altera l'idoneità.
   Future<void> _onCancelEdit(CancelEdit event, Emitter<MarketState> emit) async {
     final original = _rosaOriginale;
     if (original == null) {

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/constants/backend.dart';
+import '../../core/constants/environment.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/models/user_model.dart';
@@ -448,6 +450,13 @@ class _ProfilePageState extends State<ProfilePage> {
 
               // Versione app + ambiente (B2): indispensabile in beta per capire
               // dai report dei tester quale build e quale backend erano in uso.
+              //
+              // REL-02: mostra il projectId REALE letto da Firebase, non
+              // l'ambiente dichiarato. Prima veniva stampato il define
+              // FYP_ENV, che in caso di build incoerente (BLK-02) dichiarava
+              // "prod" mentre l'app girava sul package .beta: esattamente il
+              // contrario di quello che serve per fidarsi di un report.
+              // Lo SHA rende la segnalazione collegabile a un commit.
               FutureBuilder<PackageInfo>(
                 future: PackageInfo.fromPlatform(),
                 builder: (context, snap) {
@@ -455,6 +464,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   final versione = info == null
                       ? '…'
                       : 'v${info.version} (build ${info.buildNumber})';
+                  final projectId = Firebase.app().options.projectId;
                   return ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
@@ -462,7 +472,11 @@ class _ProfilePageState extends State<ProfilePage> {
                       child: const Icon(Icons.info_outline_rounded, color: Colors.grey),
                     ),
                     title: const Text('Versione', style: TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('$versione · ambiente $kFypEnv'),
+                    subtitle: Text(
+                      '$versione · ambiente $kFypEnv\n'
+                      'progetto $projectId · commit $gitShaLabel',
+                    ),
+                    isThreeLine: true,
                   );
                 },
               ),

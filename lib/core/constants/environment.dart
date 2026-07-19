@@ -18,6 +18,18 @@ const String kBetaPackageSuffix = '.beta';
 const String kEnvBeta = 'beta';
 const String kEnvProd = 'prod';
 
+/// Commit da cui è stata costruita la build, iniettato dalla riga di comando:
+/// `--dart-define=GIT_SHA=$(git rev-parse --short HEAD)`.
+///
+/// REL-02/DAT-02: senza questo, una segnalazione di un tester riportava solo
+/// "v0.1.0 (build 1)" e non era collegabile a un commit immutabile. Vuoto
+/// quando non passato, così le build locali non mentono dichiarando uno SHA
+/// che non hanno.
+const String kGitSha = String.fromEnvironment('GIT_SHA');
+
+/// Etichetta dello SHA per la UI diagnostica.
+String get gitShaLabel => kGitSha.isEmpty ? 'non tracciato' : kGitSha;
+
 /// Progetto Firebase ammesso per ciascun ambiente. Una build beta può
 /// inizializzare solo `fanta-youpong-beta`, una build prod solo
 /// `fanta-youpong`.

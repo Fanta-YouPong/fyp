@@ -45,6 +45,7 @@ class TeamPage extends StatefulWidget {
   @override
   State<TeamPage> createState() => _TeamPageState();
 }
+
 class _TeamPageState extends State<TeamPage> {
   final ScoresRepository _scoresRepo = ScoresRepository();
 
@@ -88,7 +89,7 @@ class TeamPageShell extends StatefulWidget {
   final Widget Function(BuildContext, LineupActive) currentFormationBuilder;
   final Widget Function(BuildContext, LineupActive) rosterBuilder;
   final Widget Function(BuildContext, String, List<FantagiornataModel>)
-      historicalFormationBuilder;
+  historicalFormationBuilder;
 
   @override
   State<TeamPageShell> createState() => _TeamPageShellState();
@@ -98,8 +99,7 @@ class _TeamPageShellState extends State<TeamPageShell> {
   TeamSection? _section;
   FormationContent _formationContent = const CurrentFormationContent();
   bool _initialGiornataResolved = false;
-  late Future<List<FantagiornataModel>> _giornateFuture =
-      widget.loadGiornate();
+  late Future<List<FantagiornataModel>> _giornateFuture = widget.loadGiornate();
 
   @override
   void initState() {
@@ -126,8 +126,8 @@ class _TeamPageShellState extends State<TeamPageShell> {
     if (_section == null && state is LineupActive) {
       _section = resolveTeamSection(
         selected: _section,
-        hasSavedLineup: state.draft.titolari.isNotEmpty ||
-            state.draft.panchina.isNotEmpty,
+        hasSavedLineup:
+            state.draft.titolari.isNotEmpty || state.draft.panchina.isNotEmpty,
       );
     }
 
@@ -149,11 +149,15 @@ class _TeamPageShellState extends State<TeamPageShell> {
     );
   }
 
-  Widget _stateBody(BuildContext context, LineupState state,
-      {required bool formation}) {
+  Widget _stateBody(
+    BuildContext context,
+    LineupState state, {
+    required bool formation,
+  }) {
     if (state is LineupLoading) {
       return const Center(
-          child: CircularProgressIndicator(color: AppColors.electricBlue));
+        child: CircularProgressIndicator(color: AppColors.brandBlue),
+      );
     }
     if (state is LineupError) {
       return Center(
@@ -162,8 +166,10 @@ class _TeamPageShellState extends State<TeamPageShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('Impossibile caricare la squadra. Riprova.',
-                  textAlign: TextAlign.center),
+              const Text(
+                'Impossibile caricare la squadra. Riprova.',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: widget.onRetryLineup,
@@ -191,7 +197,8 @@ class _TeamPageShellState extends State<TeamPageShell> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(
-              child: CircularProgressIndicator(color: AppColors.electricBlue));
+            child: CircularProgressIndicator(color: AppColors.brandBlue),
+          );
         }
         if (snapshot.hasError) {
           return Center(
@@ -221,13 +228,14 @@ class _TeamPageShellState extends State<TeamPageShell> {
             FormationContentSelector(
               selected: _formationContent,
               giornate: giornate,
-              onSelected: (value) =>
-                  setState(() => _formationContent = value),
+              onSelected: (value) => setState(() => _formationContent = value),
             ),
             Expanded(
               child: switch (_formationContent) {
-                CurrentFormationContent() =>
-                  widget.currentFormationBuilder(context, state),
+                CurrentFormationContent() => widget.currentFormationBuilder(
+                  context,
+                  state,
+                ),
                 MatchdayFormationContent(:final gid) =>
                   widget.historicalFormationBuilder(context, gid, giornate),
               },
@@ -243,9 +251,11 @@ class _TeamPageShellState extends State<TeamPageShell> {
     if (_initialGiornataResolved || requestedGid == null) return;
     _initialGiornataResolved = true;
 
-    final valid = giornate.any((giornata) =>
-        giornata.id == requestedGid &&
-        giornata.stato == StatoGiornata.calcolata);
+    final valid = giornate.any(
+      (giornata) =>
+          giornata.id == requestedGid &&
+          giornata.stato == StatoGiornata.calcolata,
+    );
     final nextContent = valid
         ? MatchdayFormationContent(requestedGid)
         : const CurrentFormationContent();
@@ -333,18 +343,24 @@ class _TeamPageViewState extends State<_TeamPageView>
             if (state is LineupActive && state.errorMessage != null) {
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
-                ..showSnackBar(SnackBar(
+                ..showSnackBar(
+                  SnackBar(
                     content: Text(friendlyError(state.errorMessage!)),
-                    backgroundColor: AppColors.rubberRed));
+                    backgroundColor: AppColors.error,
+                  ),
+                );
               // Errore di composizione ⇒ accendi l'enfasi sulle chip.
               if (!state.draft.isLineupValid) _accendiEvidenza();
             } else if (state is LineupActive &&
                 state.saveStatus == LineupSaveStatus.success) {
               ScaffoldMessenger.of(context)
                 ..hideCurrentSnackBar()
-                ..showSnackBar(const SnackBar(
+                ..showSnackBar(
+                  const SnackBar(
                     content: Text('Formazione salvata con successo!'),
-                    backgroundColor: Colors.green));
+                    backgroundColor: AppColors.selected,
+                  ),
+                );
               // Redirect obbligato al riepilogo: SOLO sul successo del
               // salvataggio (l'errore resta in modifica per il retry).
               setState(() => _mode = _TeamViewMode.riepilogo);
@@ -352,39 +368,46 @@ class _TeamPageViewState extends State<_TeamPageView>
           },
           builder: (context, state) {
             final mode = _decidiModalita(state, finestra);
-            final fullScreenFlow = mode == _TeamViewMode.composizione ||
+            final fullScreenFlow =
+                mode == _TeamViewMode.composizione ||
                 mode == _TeamViewMode.modifica;
             return Scaffold(
-              backgroundColor: const Color(0xFFF8FAFC),
+              backgroundColor: AppColors.background,
               appBar: AppBar(
                 backgroundColor: Colors.white,
                 elevation: 0,
                 leading: mode == _TeamViewMode.modifica
                     ? IconButton(
-                        icon: const Icon(Icons.close_rounded,
-                            color: Colors.black87),
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          color: AppColors.textPrimary,
+                        ),
                         tooltip: 'Torna al riepilogo (scarta le modifiche)',
                         onPressed: () => _tornaAlRiepilogo(context),
                       )
                     : null,
                 title: Text(
-                    switch (mode) {
-                      _TeamViewMode.composizione => 'Componi la Squadra',
-                      _TeamViewMode.modifica => 'Modifica Formazione',
-                      _TeamViewMode.riepilogo => 'La Mia Squadra',
-                    },
-                    style: const TextStyle(
-                        color: AppColors.electricBlue,
-                        fontWeight: FontWeight.w900)),
+                  switch (mode) {
+                    _TeamViewMode.composizione => 'Componi la Squadra',
+                    _TeamViewMode.modifica => 'Modifica Formazione',
+                    _TeamViewMode.riepilogo => 'La Mia Squadra',
+                  },
+                  style: const TextStyle(
+                    color: AppColors.brandBlue,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
                 bottom: mode == _TeamViewMode.modifica
                     ? TabBar(
                         controller: _tabController,
-                        indicatorColor: AppColors.electricBlue,
-                        labelColor: AppColors.electricBlue,
-                        unselectedLabelColor: Colors.grey.shade500,
+                        indicatorColor: AppColors.brandBlue,
+                        labelColor: AppColors.brandBlue,
+                        unselectedLabelColor: AppColors.textDisabled,
                         indicatorWeight: 3,
                         labelStyle: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 12.5),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
                         tabs: const [
                           Tab(text: 'TITOLARI'),
                           Tab(text: 'PANCHINA'),
@@ -406,13 +429,13 @@ class _TeamPageViewState extends State<_TeamPageView>
                     _buildRosterBody(context, active),
                 historicalFormationBuilder: (context, gid, giornate) =>
                     PagelleSquadraView(
-                  uid: widget.uid,
-                  giornate: giornate,
-                  selectedGid: gid,
-                  showSelector: false,
-                  onPlayerTap: (player) =>
-                      showPlayerDetailSheet(context, player),
-                ),
+                      uid: widget.uid,
+                      giornate: giornate,
+                      selectedGid: gid,
+                      showSelector: false,
+                      onPlayerTap: (player) =>
+                          showPlayerDetailSheet(context, player),
+                    ),
               ),
             );
           },
@@ -425,7 +448,9 @@ class _TeamPageViewState extends State<_TeamPageView>
   /// a finestra aperta la modalità è decisa al primo caricamento e cambia
   /// solo per azioni esplicite (Modifica / salvataggio riuscito / selettore).
   _TeamViewMode _decidiModalita(
-      LineupState state, FinestraSchieramento finestra) {
+    LineupState state,
+    FinestraSchieramento finestra,
+  ) {
     if (state is! LineupActive) return _mode ?? _TeamViewMode.riepilogo;
     if (!finestra.aperta) return _TeamViewMode.riepilogo;
     _mode ??= _TeamViewMode.riepilogo;
@@ -457,13 +482,18 @@ class _TeamPageViewState extends State<_TeamPageView>
     setState(() => _mode = _TeamViewMode.riepilogo);
   }
 
-  Widget _buildBody(BuildContext context, LineupState state,
-      FinestraSchieramento finestra, _TeamViewMode mode) {
+  Widget _buildBody(
+    BuildContext context,
+    LineupState state,
+    FinestraSchieramento finestra,
+    _TeamViewMode mode,
+  ) {
     // Spinner full-body SOLO per il caricamento iniziale: durante il
     // salvataggio la squadra resta visibile (spinner inline nel bottone).
     if (state is LineupLoading) {
       return const Center(
-          child: CircularProgressIndicator(color: AppColors.electricBlue));
+        child: CircularProgressIndicator(color: AppColors.brandBlue),
+      );
     }
     if (state is LineupError) {
       return Center(
@@ -472,12 +502,17 @@ class _TeamPageViewState extends State<_TeamPageView>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline_rounded,
-                  size: 60, color: AppColors.rubberRed),
+              const Icon(
+                Icons.error_outline_rounded,
+                size: 60,
+                color: AppColors.error,
+              ),
               const SizedBox(height: 16),
-              Text('Errore nel caricamento.\n${friendlyError(state.message)}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade600)),
+              Text(
+                'Errore nel caricamento.\n${friendlyError(state.message)}',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textSecondary),
+              ),
               const SizedBox(height: 16),
               ElevatedButton(
                 onPressed: () =>
@@ -503,8 +538,7 @@ class _TeamPageViewState extends State<_TeamPageView>
         stream: _profileStream,
         builder: (context, snap) {
           final completata = snap.data?.rosterCompletato == true;
-          if (!completata ||
-              draft.roster.length < FypRules.totalRosterSize) {
+          if (!completata || draft.roster.length < FypRules.totalRosterSize) {
             return _RosterIncompletoView(uid: widget.uid);
           }
           return _buildModalita(context, state, finestra, mode, draft);
@@ -514,23 +548,28 @@ class _TeamPageViewState extends State<_TeamPageView>
     return const SizedBox.shrink();
   }
 
-  Widget _buildModalita(BuildContext context, LineupActive state,
-      FinestraSchieramento finestra, _TeamViewMode mode, LineupDraft draft) {
+  Widget _buildModalita(
+    BuildContext context,
+    LineupActive state,
+    FinestraSchieramento finestra,
+    _TeamViewMode mode,
+    LineupDraft draft,
+  ) {
     return switch (mode) {
       _TeamViewMode.riepilogo => LineupSummaryView(
-          draft: draft,
-          finestra: finestra,
-          onModifica: finestra.aperta &&
-                  (draft.titolari.isNotEmpty || draft.panchina.isNotEmpty)
-              ? () => setState(() => _mode = _TeamViewMode.modifica)
-              : null,
-          onInserisci: finestra.aperta &&
-                  draft.titolari.isEmpty &&
-                  draft.panchina.isEmpty
-              ? () => setState(() => _mode = _TeamViewMode.composizione)
-              : null,
-          onPlayerTap: (player) => showPlayerDetailSheet(context, player),
-        ),
+        draft: draft,
+        finestra: finestra,
+        onModifica:
+            finestra.aperta &&
+                (draft.titolari.isNotEmpty || draft.panchina.isNotEmpty)
+            ? () => setState(() => _mode = _TeamViewMode.modifica)
+            : null,
+        onInserisci:
+            finestra.aperta && draft.titolari.isEmpty && draft.panchina.isEmpty
+            ? () => setState(() => _mode = _TeamViewMode.composizione)
+            : null,
+        onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+      ),
       _TeamViewMode.composizione => _buildGuidedFlow(context, state),
       _TeamViewMode.modifica => _buildTabsFlow(context, state),
     };
@@ -550,17 +589,22 @@ class _TeamPageViewState extends State<_TeamPageView>
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              _buildSectionHeader('Titolari',
-                  '${draft.titolari.length}/${FypRules.totalTitolari}'),
+              _buildSectionHeader(
+                'Titolari',
+                '${draft.titolari.length}/${FypRules.totalTitolari}',
+              ),
               for (final player in draft.titolari)
                 PlayerRow(
                   player: player,
                   actions: [
-                    _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                        'Rimuovi',
-                        () => context
-                            .read<LineupBloc>()
-                            .add(MovePlayerToRiserve(player))),
+                    _actionButton(
+                      Icons.close_rounded,
+                      AppColors.error,
+                      'Rimuovi',
+                      () => context.read<LineupBloc>().add(
+                        MovePlayerToRiserve(player),
+                      ),
+                    ),
                   ],
                 ),
               if (!draft.isTitolariCompleti)
@@ -571,8 +615,10 @@ class _TeamPageViewState extends State<_TeamPageView>
                   onTap: () => _openSelector(context, SelectorMode.titolari),
                 ),
               const SizedBox(height: 8),
-              _buildSectionHeader('Panchina',
-                  '${draft.panchina.length}/${FypRules.maxPanchina}'),
+              _buildSectionHeader(
+                'Panchina',
+                '${draft.panchina.length}/${FypRules.maxPanchina}',
+              ),
               if (draft.panchina.isNotEmpty)
                 ReorderableListView.builder(
                   shrinkWrap: true,
@@ -588,15 +634,21 @@ class _TeamPageViewState extends State<_TeamPageView>
                       player: player,
                       orderIndex: index + 1,
                       actions: [
-                        _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                            'Rimuovi',
-                            () => context
-                                .read<LineupBloc>()
-                                .add(MovePlayerToRiserve(player))),
+                        _actionButton(
+                          Icons.close_rounded,
+                          AppColors.error,
+                          'Rimuovi',
+                          () => context.read<LineupBloc>().add(
+                            MovePlayerToRiserve(player),
+                          ),
+                        ),
                         ReorderableDragStartListener(
-                            index: index,
-                            child: const Icon(Icons.drag_handle_rounded,
-                                color: Colors.black26)),
+                          index: index,
+                          child: const Icon(
+                            Icons.drag_handle_rounded,
+                            color: AppColors.textDisabled,
+                          ),
+                        ),
                       ],
                     );
                   },
@@ -622,22 +674,29 @@ class _TeamPageViewState extends State<_TeamPageView>
       padding: const EdgeInsets.only(top: 8, bottom: 8),
       child: Row(
         children: [
-          Text(title,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  color: Colors.black87)),
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
+              color: AppColors.textPrimary,
+            ),
+          ),
           const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-                color: AppColors.electricBlue.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10)),
-            child: Text(count,
-                style: const TextStyle(
-                    color: AppColors.electricBlue,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12)),
+              color: AppColors.brandBlue.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              count,
+              style: const TextStyle(
+                color: AppColors.brandBlue,
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+              ),
+            ),
           ),
         ],
       ),
@@ -646,14 +705,16 @@ class _TeamPageViewState extends State<_TeamPageView>
 
   Future<void> _openSelector(BuildContext context, SelectorMode mode) async {
     final bloc = context.read<LineupBloc>();
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      // Il route ha un context nuovo: senza value il bloc non è raggiungibile.
-      builder: (_) => BlocProvider.value(
-        value: bloc,
-        child: LineupSelectorPage(uid: widget.uid, initialMode: mode),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        // Il route ha un context nuovo: senza value il bloc non è raggiungibile.
+        builder: (_) => BlocProvider.value(
+          value: bloc,
+          child: LineupSelectorPage(uid: widget.uid, initialMode: mode),
+        ),
       ),
-    ));
+    );
     // Composizione conclusa dal selettore: si passa alla modifica a tab per
     // la revisione (il salvataggio dal dialog porta invece al riepilogo via
     // listener del success).
@@ -705,7 +766,11 @@ class _TeamPageViewState extends State<_TeamPageView>
       bloc.add(MovePlayerToTitolari(player));
     } else {
       showSwapSheet(
-          context: context, bloc: bloc, entrante: player, versoTitolari: true);
+        context: context,
+        bloc: bloc,
+        entrante: player,
+        versoTitolari: true,
+      );
     }
   }
 
@@ -716,7 +781,11 @@ class _TeamPageViewState extends State<_TeamPageView>
     if (s is! LineupActive) return;
     if (s.draft.isPanchinaCompleta) {
       showSwapSheet(
-          context: context, bloc: bloc, entrante: player, versoTitolari: false);
+        context: context,
+        bloc: bloc,
+        entrante: player,
+        versoTitolari: false,
+      );
     } else {
       bloc.add(MovePlayerToPanchina(player));
     }
@@ -730,16 +799,17 @@ class _TeamPageViewState extends State<_TeamPageView>
       final completo = fatto == totale;
       final evidenzia = _evidenziaMancanze && !completo;
       final Color base = evidenzia
-          ? AppColors.rubberRed
-          : (completo ? Colors.green.shade600 : AppColors.electricBlue);
+          ? AppColors.error
+          : (completo ? AppColors.success : AppColors.brandBlue);
       return AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
           color: base.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(20),
-          border:
-              Border.all(color: base.withValues(alpha: evidenzia ? 0.8 : 0.35)),
+          border: Border.all(
+            color: base.withValues(alpha: evidenzia ? 0.8 : 0.35),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -748,11 +818,14 @@ class _TeamPageViewState extends State<_TeamPageView>
               Icon(Icons.check_circle_rounded, size: 14, color: base),
               const SizedBox(width: 4),
             ],
-            Text('$label $fatto/$totale',
-                style: TextStyle(
-                    color: base,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5)),
+            Text(
+              '$label $fatto/$totale',
+              style: TextStyle(
+                color: base,
+                fontWeight: FontWeight.w800,
+                fontSize: 12.5,
+              ),
+            ),
           ],
         ),
       );
@@ -774,7 +847,8 @@ class _TeamPageViewState extends State<_TeamPageView>
   Widget _buildTitolariList(BuildContext context, LineupDraft draft) {
     if (draft.titolari.isEmpty) {
       return _emptyHint(
-          'Nessun titolare.\nPromuovi i tuoi 11 dai "Disponibili".');
+        'Nessun titolare.\nPromuovi i tuoi 11 dai "Disponibili".',
+      );
     }
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -784,13 +858,18 @@ class _TeamPageViewState extends State<_TeamPageView>
         return PlayerRow(
           player: player,
           actions: [
-            _actionButton(Icons.event_seat_rounded, AppColors.electricBlue,
-                'In panchina', () => _spostaInPanchina(context, player)),
-            _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                'Tra i disponibili',
-                () => context
-                    .read<LineupBloc>()
-                    .add(MovePlayerToRiserve(player))),
+            _actionButton(
+              Icons.event_seat_rounded,
+              AppColors.brandBlue,
+              'In panchina',
+              () => _spostaInPanchina(context, player),
+            ),
+            _actionButton(
+              Icons.close_rounded,
+              AppColors.error,
+              'Tra i disponibili',
+              () => context.read<LineupBloc>().add(MovePlayerToRiserve(player)),
+            ),
           ],
         );
       },
@@ -800,7 +879,8 @@ class _TeamPageViewState extends State<_TeamPageView>
   Widget _buildPanchinaList(BuildContext context, LineupDraft draft) {
     if (draft.panchina.isEmpty) {
       return _emptyHint(
-          'Panchina vuota.\nAggiungi fino a ${FypRules.maxPanchina} sostituti dai "Disponibili".');
+        'Panchina vuota.\nAggiungi fino a ${FypRules.maxPanchina} sostituti dai "Disponibili".',
+      );
     }
     return ReorderableListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -814,17 +894,25 @@ class _TeamPageViewState extends State<_TeamPageView>
           player: player,
           orderIndex: index + 1,
           actions: [
-            _actionButton(Icons.arrow_upward_rounded, Colors.green, 'Titolare',
-                () => _promuoviATitolare(context, player)),
-            _actionButton(Icons.close_rounded, AppColors.rubberRed,
-                'Tra i disponibili',
-                () => context
-                    .read<LineupBloc>()
-                    .add(MovePlayerToRiserve(player))),
+            _actionButton(
+              Icons.arrow_upward_rounded,
+              AppColors.selected,
+              'Titolare',
+              () => _promuoviATitolare(context, player),
+            ),
+            _actionButton(
+              Icons.close_rounded,
+              AppColors.error,
+              'Tra i disponibili',
+              () => context.read<LineupBloc>().add(MovePlayerToRiserve(player)),
+            ),
             ReorderableDragStartListener(
-                index: index,
-                child: const Icon(Icons.drag_handle_rounded,
-                    color: Colors.black26)),
+              index: index,
+              child: const Icon(
+                Icons.drag_handle_rounded,
+                color: AppColors.textDisabled,
+              ),
+            ),
           ],
         );
       },
@@ -844,10 +932,18 @@ class _TeamPageViewState extends State<_TeamPageView>
         return PlayerRow(
           player: player,
           actions: [
-            _actionButton(Icons.arrow_upward_rounded, Colors.green, 'Titolare',
-                () => _promuoviATitolare(context, player)),
-            _actionButton(Icons.event_seat_rounded, AppColors.electricBlue,
-                'In panchina', () => _spostaInPanchina(context, player)),
+            _actionButton(
+              Icons.arrow_upward_rounded,
+              AppColors.selected,
+              'Titolare',
+              () => _promuoviATitolare(context, player),
+            ),
+            _actionButton(
+              Icons.event_seat_rounded,
+              AppColors.brandBlue,
+              'In panchina',
+              () => _spostaInPanchina(context, player),
+            ),
           ],
         );
       },
@@ -866,39 +962,58 @@ class _TeamPageViewState extends State<_TeamPageView>
             ? null
             : () => context.read<LineupBloc>().add(SaveLineup(widget.uid)),
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.electricBlue,
+          backgroundColor: AppColors.brandBlue,
           // Durante il salvataggio resta blu: rende visibile lo spinner
           // bianco inline.
-          disabledBackgroundColor: AppColors.electricBlue,
+          disabledBackgroundColor: AppColors.brandBlue,
           minimumSize: const Size(double.infinity, 56),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
         ),
         child: isSaving
             ? const SizedBox(
                 height: 20,
                 width: 20,
                 child: CircularProgressIndicator(
-                    color: Colors.white, strokeWidth: 2))
-            : const Text('SALVA FORMAZIONE',
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              )
+            : const Text(
+                'SALVA FORMAZIONE',
                 style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16)),
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                ),
+              ),
       ),
     );
   }
 
   Widget _emptyHint(String text) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(text,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 15)),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.textDisabled, fontSize: 15),
+      ),
+    ),
+  );
 
-  Widget _actionButton(IconData icon, Color color, String tooltip, VoidCallback onTap) {
-    return IconButton(icon: Icon(icon, color: color), tooltip: tooltip, onPressed: onTap);
+  Widget _actionButton(
+    IconData icon,
+    Color color,
+    String tooltip,
+    VoidCallback onTap,
+  ) {
+    return IconButton(
+      icon: Icon(icon, color: color),
+      tooltip: tooltip,
+      onPressed: onTap,
+    );
   }
 }
 
@@ -936,7 +1051,8 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
       stream: _userStream,
       builder: (context, snap) {
         final user = snap.data;
-        final rosaPronta = user != null &&
+        final rosaPronta =
+            user != null &&
             user.rosterCompletato &&
             user.roster.length >= FypRules.totalRosterSize;
         if (rosaPronta && !_reloadInviato) {
@@ -950,8 +1066,8 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
         }
         if (rosaPronta) {
           return const Center(
-              child:
-                  CircularProgressIndicator(color: AppColors.electricBlue));
+            child: CircularProgressIndicator(color: AppColors.brandBlue),
+          );
         }
         final acquistati = user?.roster.length ?? 0;
         return Center(
@@ -961,29 +1077,35 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                    acquistati == 0
-                        ? Icons.warning_amber_rounded
-                        : Icons.storefront_rounded,
-                    size: 60,
-                    color: Colors.orangeAccent),
+                  acquistati == 0
+                      ? Icons.warning_amber_rounded
+                      : Icons.storefront_rounded,
+                  size: 60,
+                  color: AppColors.warning,
+                ),
                 const SizedBox(height: 16),
                 Text(
-                    acquistati == 0
-                        ? 'Roster vuoto.\nVai al Mercato per acquistare i giocatori.'
-                        : 'Mercato in corso: $acquistati/${FypRules.totalRosterSize} giocatori.\n'
+                  acquistati == 0
+                      ? 'Roster vuoto.\nVai al Mercato per acquistare i giocatori.'
+                      : 'Mercato in corso: $acquistati/${FypRules.totalRosterSize} giocatori.\n'
                             'Completa la rosa per schierare la formazione.',
-                    textAlign: TextAlign.center,
-                    style:
-                        TextStyle(color: Colors.grey.shade600, fontSize: 16)),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 16,
+                  ),
+                ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: () => context.go('/market'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.electricBlue,
+                    backgroundColor: AppColors.brandBlue,
                     foregroundColor: Colors.white,
                   ),
-                  child: const Text('VAI AL MERCATO',
-                      style: TextStyle(fontWeight: FontWeight.w900)),
+                  child: const Text(
+                    'VAI AL MERCATO',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
                 ),
               ],
             ),

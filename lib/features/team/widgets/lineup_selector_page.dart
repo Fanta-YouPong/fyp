@@ -19,8 +19,11 @@ class LineupSelectorPage extends StatefulWidget {
   final String uid;
   final SelectorMode initialMode;
 
-  const LineupSelectorPage(
-      {super.key, required this.uid, required this.initialMode});
+  const LineupSelectorPage({
+    super.key,
+    required this.uid,
+    required this.initialMode,
+  });
 
   @override
   State<LineupSelectorPage> createState() => _LineupSelectorPageState();
@@ -88,12 +91,9 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         final p = prev.draft;
         final c = curr.draft;
         if (_isTitolari) {
-          final titolariEdge =
-              !p.isTitolariCompleti && c.isTitolariCompleti;
-          final cat12Edge =
-              p.slotLiberiCat12 > 0 && c.slotLiberiCat12 == 0;
-          final cat34Edge =
-              p.slotLiberiCat34 > 0 && c.slotLiberiCat34 == 0;
+          final titolariEdge = !p.isTitolariCompleti && c.isTitolariCompleti;
+          final cat12Edge = p.slotLiberiCat12 > 0 && c.slotLiberiCat12 == 0;
+          final cat34Edge = p.slotLiberiCat34 > 0 && c.slotLiberiCat34 == 0;
           return titolariEdge || cat12Edge || cat34Edge;
         }
         return !p.isPanchinaCompleta && c.isPanchinaCompleta;
@@ -120,25 +120,25 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         if (state is! LineupActive) return const SizedBox.shrink();
         final draft = state.draft;
         return Scaffold(
-          backgroundColor: const Color(0xFFF8FAFC),
           appBar: AppBar(
-            backgroundColor: Colors.white,
-            elevation: 0,
-            iconTheme: const IconThemeData(color: Colors.black87),
             title: Text(
-                _isTitolari ? 'Scegli i titolari' : 'Componi la panchina',
-                style: const TextStyle(
-                    color: AppColors.electricBlue,
-                    fontWeight: FontWeight.w900)),
+              _isTitolari ? 'Scegli i titolari' : 'Componi la panchina',
+              style: const TextStyle(
+                color: AppColors.brandBlue,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
             actions: [
               TextButton.icon(
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.check_rounded),
-                label: const Text('Fine',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                label: const Text(
+                  'Fine',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
                 style: TextButton.styleFrom(
-                    foregroundColor: AppColors.electricBlue),
+                  foregroundColor: AppColors.brandBlue,
+                ),
               ),
               const SizedBox(width: 8),
             ],
@@ -161,23 +161,23 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
             (
               '1ª/2ª categoria',
               '${draft.titolariCat12} / ${FypRules.titolariCat12}',
-              draft.slotLiberiCat12 == 0
+              draft.slotLiberiCat12 == 0,
             ),
             (
               '3ª/4ª categoria',
               '${draft.titolariCat34} / ${FypRules.titolariCat34}',
-              draft.slotLiberiCat34 == 0
+              draft.slotLiberiCat34 == 0,
             ),
           ]
         : [
             (
               'Panchina',
               '${draft.panchina.length} / ${FypRules.maxPanchina}',
-              draft.isPanchinaCompleta
+              draft.isPanchinaCompleta,
             ),
           ];
     return Container(
-      color: AppColors.electricBlue,
+      color: AppColors.brandBlue,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -185,19 +185,23 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
           for (final (label, value, complete) in items)
             Column(
               children: [
-                Text(label,
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.8),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 4),
-                Text(value,
-                    style: TextStyle(
-                        color: complete
-                            ? AppColors.metallicGold
-                            : Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold)),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: complete ? AppColors.gold : Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
         ],
@@ -228,9 +232,11 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Nessun giocatore disponibile.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.grey.shade500, fontSize: 15)),
+          child: Text(
+            'Nessun giocatore disponibile.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: AppColors.textDisabled, fontSize: 15),
+          ),
         ),
       );
     }
@@ -244,8 +250,12 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     );
   }
 
-  List<Widget> _buildCategorySection(BuildContext context, LineupDraft draft,
-      int cat, List<PlayerModel> candidati) {
+  List<Widget> _buildCategorySection(
+    BuildContext context,
+    LineupDraft draft,
+    int cat,
+    List<PlayerModel> candidati,
+  ) {
     final players = candidati.where((p) => p.categoria == cat).toList();
     if (players.isEmpty) return const [];
     return [
@@ -254,11 +264,14 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         // categoria (inizio sezione in cima al viewport).
         key: _catKeys[cat],
         padding: const EdgeInsets.only(bottom: 8, top: 4),
-        child: Text('$catª categoria',
-            style: TextStyle(
-                color: Colors.grey.shade700,
-                fontWeight: FontWeight.w900,
-                fontSize: 13)),
+        child: Text(
+          '$catª categoria',
+          style: TextStyle(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+          ),
+        ),
       ),
       for (final player in players) _buildToggleRow(context, draft, player),
     ];
@@ -268,13 +281,16 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
   /// al suo posto evidenziato in verde; un secondo tap lo deseleziona.
   /// A slot pieni si disabilitano SOLO i non selezionati.
   Widget _buildToggleRow(
-      BuildContext context, LineupDraft draft, PlayerModel player) {
+    BuildContext context,
+    LineupDraft draft,
+    PlayerModel player,
+  ) {
     final bucket = _isTitolari ? draft.titolari : draft.panchina;
     final selezionato = bucket.any((p) => p.id == player.id);
     final bool aggiungibile = _isTitolari
         ? (player.categoria <= 2
-            ? draft.slotLiberiCat12 > 0
-            : draft.slotLiberiCat34 > 0)
+              ? draft.slotLiberiCat12 > 0
+              : draft.slotLiberiCat34 > 0)
         : !draft.isPanchinaCompleta;
     final abilitato = selezionato || aggiungibile;
 
@@ -283,9 +299,11 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       if (selezionato) {
         bloc.add(MovePlayerToRiserve(player));
       } else {
-        bloc.add(_isTitolari
-            ? MovePlayerToTitolari(player)
-            : MovePlayerToPanchina(player));
+        bloc.add(
+          _isTitolari
+              ? MovePlayerToTitolari(player)
+              : MovePlayerToPanchina(player),
+        );
       }
     }
 
@@ -299,13 +317,22 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
           Padding(
             padding: const EdgeInsets.all(8),
             child: selezionato
-                ? const Icon(Icons.check_circle_rounded,
-                    color: Colors.green, size: 26)
+                ? const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColors.selected,
+                    size: 26,
+                  )
                 : (aggiungibile
-                    ? const Icon(Icons.add_circle_outline_rounded,
-                        color: AppColors.electricBlue, size: 26)
-                    : const Icon(Icons.block_rounded,
-                        color: AppColors.rubberRed, size: 24)),
+                      ? const Icon(
+                          Icons.add_circle_outline_rounded,
+                          color: AppColors.brandBlue,
+                          size: 26,
+                        )
+                      : const Icon(
+                          Icons.block_rounded,
+                          color: AppColors.error,
+                          size: 24,
+                        )),
           ),
         ],
       ),
@@ -318,7 +345,8 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Titolari al completo!'),
         content: const Text(
-            'Hai schierato tutti gli 11 titolari. Vuoi comporre subito la panchina (5 sostituti)?'),
+          'Hai schierato tutti gli 11 titolari. Vuoi comporre subito la panchina (5 sostituti)?',
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -329,7 +357,8 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.electricBlue),
+              backgroundColor: AppColors.brandBlue,
+            ),
             onPressed: () {
               Navigator.pop(dialogContext);
               setState(() => _mode = SelectorMode.panchina);
@@ -337,9 +366,13 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
               // stata ricostruita dal cambio modalità).
               _scrollPanchinaInizio();
             },
-            child: const Text('Componi la panchina',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Componi la panchina',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -353,7 +386,8 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Formazione completa!'),
         content: const Text(
-            'Titolari e panchina sono al completo. Vuoi salvare subito la formazione?'),
+          'Titolari e panchina sono al completo. Vuoi salvare subito la formazione?',
+        ),
         actions: [
           TextButton(
             onPressed: () {
@@ -364,15 +398,20 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.electricBlue),
+              backgroundColor: AppColors.brandBlue,
+            ),
             onPressed: () {
               Navigator.pop(dialogContext);
               Navigator.pop(context);
               bloc.add(SaveLineup(widget.uid));
             },
-            child: const Text('Salva formazione',
-                style: TextStyle(
-                    color: Colors.white, fontWeight: FontWeight.bold)),
+            child: const Text(
+              'Salva formazione',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),

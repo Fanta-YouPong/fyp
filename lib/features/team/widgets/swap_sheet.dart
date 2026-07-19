@@ -26,8 +26,9 @@ Future<void> showSwapSheet({
   final String titolo;
   if (versoTitolari) {
     final gruppo12 = entrante.categoria <= 2;
-    uscenti =
-        draft.titolari.where((p) => (p.categoria <= 2) == gruppo12).toList();
+    uscenti = draft.titolari
+        .where((p) => (p.categoria <= 2) == gruppo12)
+        .toList();
     titolo = 'Titolari al completo: chi esce?';
   } else {
     uscenti = List.of(draft.panchina);
@@ -36,9 +37,10 @@ Future<void> showSwapSheet({
 
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
     builder: (sheetContext) {
       return SafeArea(
         child: Padding(
@@ -47,14 +49,19 @@ Future<void> showSwapSheet({
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(titolo,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 16,
-                      color: Colors.black87)),
+              Text(
+                titolo,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               const SizedBox(height: 4),
-              Text('Entra: ${entrante.nome} (${entrante.categoria}ª)',
-                  style: TextStyle(color: Colors.grey.shade600, fontSize: 13)),
+              Text(
+                'Entra: ${entrante.nome} (${entrante.categoria}ª)',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              ),
               const SizedBox(height: 12),
               Flexible(
                 child: ListView(
@@ -65,16 +72,21 @@ Future<void> showSwapSheet({
                         player: uscente,
                         actions: [
                           IconButton(
-                            icon: const Icon(Icons.swap_horiz_rounded,
-                                color: AppColors.electricBlue, size: 28),
+                            icon: const Icon(
+                              Icons.swap_horiz_rounded,
+                              color: AppColors.brandBlue,
+                              size: 28,
+                            ),
                             tooltip: 'Scambia',
                             onPressed: () {
                               // FIFO: prima l'uscita, poi l'ingresso — la
                               // guardia del bloc trova lo slot già libero.
                               bloc.add(MovePlayerToRiserve(uscente));
-                              bloc.add(versoTitolari
-                                  ? MovePlayerToTitolari(entrante)
-                                  : MovePlayerToPanchina(entrante));
+                              bloc.add(
+                                versoTitolari
+                                    ? MovePlayerToTitolari(entrante)
+                                    : MovePlayerToPanchina(entrante),
+                              );
                               Navigator.pop(sheetContext);
                             },
                           ),

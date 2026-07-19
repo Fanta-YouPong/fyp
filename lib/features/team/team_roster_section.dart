@@ -180,9 +180,9 @@ class _RosterFilters extends StatelessWidget {
       label: Text(label),
       selected: selected,
       onSelected: (_) => onSelected(),
-      selectedColor: AppColors.electricBlue.withValues(alpha: 0.14),
+      selectedColor: AppColors.brandBlue.withValues(alpha: 0.14),
       side: BorderSide(
-        color: selected ? AppColors.electricBlue : Colors.grey.shade300,
+        color: selected ? AppColors.brandBlue : AppColors.border,
       ),
     );
   }
@@ -207,7 +207,7 @@ class _GroupedRoster extends StatelessWidget {
             child: Text(
               '$categoryª Categoria',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppColors.electricBlue,
+                color: AppColors.brandBlue,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -291,7 +291,7 @@ class _RosterCard extends StatelessWidget {
                       player.nome,
                       softWrap: true,
                       style: const TextStyle(
-                        color: Colors.black87,
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -329,14 +329,14 @@ class _RosterCard extends StatelessWidget {
     return CircleAvatar(
       key: Key('roster-avatar-${player.id}'),
       radius: radius,
-      backgroundColor: AppColors.electricBlue.withValues(alpha: 0.1),
+      backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
       backgroundImage: hasAvatar ? NetworkImage(player.avatarUrl) : null,
       child: hasAvatar
           ? null
           : Icon(
               Icons.person_outline_rounded,
               size: radius,
-              color: AppColors.electricBlue,
+              color: AppColors.brandBlue,
             ),
     );
   }

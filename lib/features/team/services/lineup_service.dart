@@ -46,7 +46,9 @@ class LineupService {
   }
 
   // Carica l'ultima formazione salvata (solo gli id), o null se non esiste.
-  Future<({List<String> titolari, List<String> panchina})?> getSavedLineup(String uid) async {
+  Future<({List<String> titolari, List<String> panchina})?> getSavedLineup(
+    String uid,
+  ) async {
     final doc = await _firestore
         .collection('users')
         .doc(uid)
@@ -65,7 +67,9 @@ class LineupService {
   /// (`lineups/{gid}`, congelato alla deadline). Serve al riepilogo Pagelle
   /// per i ruoli reali di quella giornata; null se non esiste.
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
-      String uid, String gid) async {
+    String uid,
+    String gid,
+  ) async {
     final doc = await _firestore
         .collection('users')
         .doc(uid)
@@ -83,7 +87,8 @@ class LineupService {
   /// Stream della formazione salvata (null se non esiste ancora): alimenta
   /// il banner in home e si aggiorna da solo dopo il salvataggio via callable.
   Stream<({List<String> titolari, List<String> panchina})?> savedLineupStream(
-      String uid) {
+    String uid,
+  ) {
     return _firestore
         .collection('users')
         .doc(uid)
@@ -91,13 +96,13 @@ class LineupService {
         .doc('current')
         .snapshots()
         .map((doc) {
-      if (!doc.exists) return null;
-      final data = doc.data()!;
-      return (
-        titolari: List<String>.from(data['titolari'] ?? const []),
-        panchina: List<String>.from(data['panchina'] ?? const []),
-      );
-    });
+          if (!doc.exists) return null;
+          final data = doc.data()!;
+          return (
+            titolari: List<String>.from(data['titolari'] ?? const []),
+            panchina: List<String>.from(data['panchina'] ?? const []),
+          );
+        });
   }
 
   // Salvataggio SERVER-AUTHORITATIVE: la callable valida la composizione
@@ -112,21 +117,25 @@ class LineupService {
   /// cambiato. Se il server non echeggia il payload (deploy più vecchio) si
   /// ripiega su ciò che è stato inviato, che è comunque il contenuto scritto.
   Future<({List<String> titolari, List<String> panchina})> saveLineup(
-      String uid, List<String> titolariIds, List<String> panchinaIds) async {
+    String uid,
+    List<String> titolariIds,
+    List<String> panchinaIds,
+  ) async {
     try {
-      final esito = await FirebaseFunctions.instanceFor(
-        region: kFunctionsRegion,
-      )
-          .httpsCallable(
-            'saveLineup',
-            // Timeout esplicito: un backend irraggiungibile deve fallire in
-            // fretta con un messaggio chiaro, non bloccare la UI ~70s.
-            options: HttpsCallableOptions(timeout: const Duration(seconds: 20)),
-          )
-          .call<Map<String, dynamic>>({
-        'titolariIds': titolariIds,
-        'panchinaIds': panchinaIds,
-      });
+      final esito =
+          await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
+              .httpsCallable(
+                'saveLineup',
+                // Timeout esplicito: un backend irraggiungibile deve fallire in
+                // fretta con un messaggio chiaro, non bloccare la UI ~70s.
+                options: HttpsCallableOptions(
+                  timeout: const Duration(seconds: 20),
+                ),
+              )
+              .call<Map<String, dynamic>>({
+                'titolariIds': titolariIds,
+                'panchinaIds': panchinaIds,
+              });
 
       final dati = esito.data;
       final titolariConfermati = _idsDa(dati['titolari']) ?? titolariIds;

@@ -15,14 +15,14 @@ import 'services/lineup_service.dart';
 abstract interface class PagelleSquadraDataSource {
   Future<GiornataScoreModel?> scoreFor(String uid, String gid);
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
-      String uid, String gid);
+    String uid,
+    String gid,
+  );
   Future<List<PlayerModel>> getPlayersByIds(List<String> playerIds);
-  Future<Map<String, double?>> votiResults(
-      String gid, List<String> playerIds);
+  Future<Map<String, double?>> votiResults(String gid, List<String> playerIds);
 }
 
-class _FirebasePagelleSquadraDataSource
-    implements PagelleSquadraDataSource {
+class _FirebasePagelleSquadraDataSource implements PagelleSquadraDataSource {
   final ScoresRepository _scores = ScoresRepository();
   final LineupService _lineup = LineupService();
 
@@ -36,13 +36,15 @@ class _FirebasePagelleSquadraDataSource
 
   @override
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
-          String uid, String gid) =>
-      _lineup.snapshotLineup(uid, gid);
+    String uid,
+    String gid,
+  ) => _lineup.snapshotLineup(uid, gid);
 
   @override
   Future<Map<String, double?>> votiResults(
-          String gid, List<String> playerIds) =>
-      _scores.votiResults(gid, playerIds);
+    String gid,
+    List<String> playerIds,
+  ) => _scores.votiResults(gid, playerIds);
 }
 
 /// Riepilogo voti della propria squadra per la giornata selezionata
@@ -111,8 +113,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     }
     final snapshotIds = [...snapshot.titolari, ...snapshot.panchina];
     final idsUnici = snapshotIds.toSet();
-    final slotCompleti = snapshot.titolari.every((id) =>
-        score.dettaglio.where((slot) => slot.titolareId == id).length == 1);
+    final slotCompleti = snapshot.titolari.every(
+      (id) =>
+          score.dettaglio.where((slot) => slot.titolareId == id).length == 1,
+    );
     if (idsUnici.length != snapshotIds.length || !slotCompleti) {
       return _Riepilogo.snapshotMancante(score);
     }
@@ -127,8 +131,9 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
 
     // Voti pubblici per chi non ha uno slot titolare (panchina).
     final conSlot = score.dettaglio.map((d) => d.playerId).toSet();
-    final idsInformativi =
-        panchina.where((id) => !conSlot.contains(id)).toList();
+    final idsInformativi = panchina
+        .where((id) => !conSlot.contains(id))
+        .toList();
     final voti = await _dataSource.votiResults(gid, idsInformativi);
 
     return _Riepilogo(
@@ -151,8 +156,8 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(
-                    child: CircularProgressIndicator(
-                        color: AppColors.electricBlue));
+                  child: CircularProgressIndicator(color: AppColors.brandBlue),
+                );
               }
               if (snap.hasError) {
                 return _stato(
@@ -160,8 +165,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                   'Impossibile caricare le pagelle.\n'
                   'Controlla la connessione e riprova.',
                   azione: TextButton.icon(
-                    onPressed: () =>
-                        setState(() => _future = _carica(_gid)),
+                    onPressed: () => setState(() => _future = _carica(_gid)),
                     icon: const Icon(Icons.refresh),
                     label: const Text('Riprova'),
                   ),
@@ -169,12 +173,16 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               }
               final r = snap.data!;
               if (r.vuoto) {
-                return _stato(Icons.hourglass_empty,
-                    'Nessun voto per questa giornata.');
+                return _stato(
+                  Icons.hourglass_empty,
+                  'Nessun voto per questa giornata.',
+                );
               }
               if (r.snapshotMancante) {
-                return _stato(Icons.history_toggle_off_rounded,
-                    'Formazione storica non disponibile.');
+                return _stato(
+                  Icons.history_toggle_off_rounded,
+                  'Formazione storica non disponibile.',
+                );
               }
               if (r.score!.ufficio) {
                 return UfficioView(punteggio: r.score!.punteggioFinale);
@@ -200,17 +208,20 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: ChoiceChip(
-                label: Text(etichettaGiornata(giornate[i].id) +
-                    (i == 0 ? ' · ultima' : '')),
+                label: Text(
+                  etichettaGiornata(giornate[i].id) +
+                      (i == 0 ? ' · ultima' : ''),
+                ),
                 selected: giornate[i].id == _gid,
                 onSelected: (_) => _cambiaGiornata(giornate[i].id),
-                selectedColor: AppColors.electricBlue.withValues(alpha: 0.15),
+                selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
                 labelStyle: TextStyle(
-                    color: giornate[i].id == _gid
-                        ? AppColors.electricBlue
-                        : Colors.black87,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13),
+                  color: giornate[i].id == _gid
+                      ? AppColors.brandBlue
+                      : AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
             ),
         ],
@@ -221,12 +232,12 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   Widget _contenuto(_Riepilogo r) {
     final score = r.score!;
     // Slot titolari nell'ordine dello snapshot.
-    final slotPerTitolare = {
-      for (final d in score.dettaglio) d.titolareId: d,
-    };
+    final slotPerTitolare = {for (final d in score.dettaglio) d.titolareId: d};
     final ordineTitolari = r.titolari;
-    final subentrati =
-        score.dettaglio.where((d) => d.sostituito).map((d) => d.playerId).toSet();
+    final subentrati = score.dettaglio
+        .where((d) => d.sostituito)
+        .map((d) => d.playerId)
+        .toSet();
     final votiSubentrati = {
       for (final d in score.dettaglio.where((d) => d.sostituito))
         d.playerId: d.votoFinale,
@@ -252,7 +263,8 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               PagellaRosterRow(
                 player: r.players[r.panchina[i]]!,
                 ruolo: RuoloPagella.panchina,
-                voto: votiSubentrati[r.panchina[i]] ??
+                voto:
+                    votiSubentrati[r.panchina[i]] ??
                     r.votiInformativi[r.panchina[i]],
                 order: i + 1,
                 nota: subentrati.contains(r.panchina[i]) ? 'Subentrato' : null,
@@ -267,23 +279,30 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.electricBlue,
+        color: AppColors.brandBlue,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
           const Expanded(
-            child: Text('Punteggio squadra',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900)),
+            child: Text(
+              'Punteggio squadra',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
           ),
           Text(
-            score.punteggioFinale
-                .toStringAsFixed(score.punteggioFinale % 1 == 0 ? 0 : 1),
+            score.punteggioFinale.toStringAsFixed(
+              score.punteggioFinale % 1 == 0 ? 0 : 1,
+            ),
             style: const TextStyle(
-                color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900),
+              color: Colors.white,
+              fontSize: 32,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ],
       ),
@@ -291,28 +310,31 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   }
 
   Widget _titoloSezione(String t) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Text(t,
-            style: TextStyle(
-                color: Colors.grey.shade700,
-                fontWeight: FontWeight.w900,
-                fontSize: 14)),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Text(
+      t,
+      style: TextStyle(
+        color: AppColors.textSecondary,
+        fontWeight: FontWeight.w900,
+        fontSize: 14,
+      ),
+    ),
+  );
 
   Widget _stato(IconData icona, String testo, {Widget? azione}) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icona, size: 48, color: Colors.grey.shade400),
-              const SizedBox(height: 12),
-              Text(testo, textAlign: TextAlign.center),
-              if (azione != null) ...[const SizedBox(height: 8), azione],
-            ],
-          ),
-        ),
-      );
+    child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icona, size: 48, color: AppColors.textDisabled),
+          const SizedBox(height: 12),
+          Text(testo, textAlign: TextAlign.center),
+          if (azione != null) ...[const SizedBox(height: 8), azione],
+        ],
+      ),
+    ),
+  );
 }
 
 class _Riepilogo {
@@ -322,35 +344,35 @@ class _Riepilogo {
     required this.titolari,
     required this.panchina,
     required this.votiInformativi,
-  })  : snapshotMancante = false,
-        vuoto = false;
+  }) : snapshotMancante = false,
+       vuoto = false;
 
   const _Riepilogo.vuoto()
-      : score = null,
-        players = const {},
-        titolari = const [],
-        panchina = const [],
-        votiInformativi = const {},
-        snapshotMancante = false,
-        vuoto = true;
+    : score = null,
+      players = const {},
+      titolari = const [],
+      panchina = const [],
+      votiInformativi = const {},
+      snapshotMancante = false,
+      vuoto = true;
 
   _Riepilogo.snapshotMancante(GiornataScoreModel s)
-      : score = s,
-        players = const {},
-        titolari = const [],
-        panchina = const [],
-        votiInformativi = const {},
-        snapshotMancante = true,
-        vuoto = false;
+    : score = s,
+      players = const {},
+      titolari = const [],
+      panchina = const [],
+      votiInformativi = const {},
+      snapshotMancante = true,
+      vuoto = false;
 
   _Riepilogo.ufficio(GiornataScoreModel s)
-      : score = s,
-        players = const {},
-        titolari = const [],
-        panchina = const [],
-        votiInformativi = const {},
-        snapshotMancante = false,
-        vuoto = false;
+    : score = s,
+      players = const {},
+      titolari = const [],
+      panchina = const [],
+      votiInformativi = const {},
+      snapshotMancante = false,
+      vuoto = false;
 
   final GiornataScoreModel? score;
   final Map<String, PlayerModel> players;

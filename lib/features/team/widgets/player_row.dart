@@ -27,17 +27,19 @@ class PlayerRow extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: selected ? Colors.green.withValues(alpha: 0.05) : Colors.white,
+        color: selected ? AppColors.selectedSoft : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-            color: selected
-                ? Colors.green.withValues(alpha: 0.4)
-                : Colors.grey.shade200),
+          color: selected
+              ? AppColors.selected.withValues(alpha: 0.4)
+              : AppColors.border,
+        ),
         boxShadow: [
           BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 5,
-              offset: const Offset(0, 2))
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       child: Material(
@@ -53,38 +55,51 @@ class PlayerRow extends StatelessWidget {
               children: [
                 if (orderIndex != null) ...[
                   SizedBox(
-                      width: 24,
-                      child: Text('$orderIndexº',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                              color: Colors.black54,
-                              fontWeight: FontWeight.bold))),
+                    width: 24,
+                    child: Text(
+                      '$orderIndexº',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
                   const SizedBox(width: 8),
                 ],
                 CircleAvatar(
-                    backgroundImage: player.avatarUrl.trim().isNotEmpty
-                        ? NetworkImage(player.avatarUrl)
-                        : null,
-                    backgroundColor:
-                        AppColors.electricBlue.withValues(alpha: 0.1),
-                    child: player.avatarUrl.trim().isEmpty
-                        ? const Icon(Icons.person_outline_rounded,
-                            color: AppColors.electricBlue)
-                        : null),
+                  backgroundImage: player.avatarUrl.trim().isNotEmpty
+                      ? NetworkImage(player.avatarUrl)
+                      : null,
+                  backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
+                  child: player.avatarUrl.trim().isEmpty
+                      ? const Icon(
+                          Icons.person_outline_rounded,
+                          color: AppColors.brandBlue,
+                        )
+                      : null,
+                ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(player.nome,
-                          softWrap: true,
-                          style: const TextStyle(
-                              color: Colors.black87,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15)),
-                      Text('Cat: ${player.categoria}ª ${player.sesso}',
-                          style: TextStyle(
-                              color: Colors.grey.shade500, fontSize: 12)),
+                      Text(
+                        player.nome,
+                        softWrap: true,
+                        style: const TextStyle(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                      ),
+                      Text(
+                        'Cat: ${player.categoria}ª ${player.sesso}',
+                        style: TextStyle(
+                          color: AppColors.textDisabled,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ),
                 ),

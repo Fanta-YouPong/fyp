@@ -10,8 +10,7 @@ TeamSection initialTeamSection({required bool hasSavedLineup}) =>
 TeamSection resolveTeamSection({
   required TeamSection? selected,
   required bool hasSavedLineup,
-}) =>
-    selected ?? initialTeamSection(hasSavedLineup: hasSavedLineup);
+}) => selected ?? initialTeamSection(hasSavedLineup: hasSavedLineup);
 
 class TeamSectionSwitch extends StatelessWidget {
   const TeamSectionSwitch({
@@ -48,13 +47,13 @@ class TeamSectionSwitch extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 10),
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.electricBlue : Colors.transparent,
+                color: isSelected ? AppColors.brandBlue : Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
                 label,
                 style: TextStyle(
-                  color: isSelected ? Colors.white : AppColors.electricBlue,
+                  color: isSelected ? Colors.white : AppColors.brandBlue,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -70,7 +69,7 @@ class TeamSectionSwitch extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
-          color: AppColors.electricBlue.withValues(alpha: 0.08),
+          color: AppColors.brandBlue.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(

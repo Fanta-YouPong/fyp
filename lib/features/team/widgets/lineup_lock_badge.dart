@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../../../core/models/schieramento_window.dart';
+import '../../../core/widgets/status_banner.dart';
 
 /// Stato informativo a finestra chiusa: sostituisce il bottone di modifica
 /// con il motivo del blocco senza promettere una data di riapertura.
@@ -12,39 +14,13 @@ class LineupLockBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final nonAncoraAperta =
         finestra.motivo == MotivoFinestraSchieramento.nonAncoraAperta;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.orange.shade50,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.orange.shade300),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.lock_rounded, color: Colors.orange.shade700),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Formazione bloccata',
-                    style: TextStyle(
-                        color: Colors.orange.shade900,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15)),
-                const SizedBox(height: 2),
-                Text(
-                  nonAncoraAperta
-                      ? kLineupNotOpenMessage
-                      : kLineupLockedMessage,
-                  style:
-                      TextStyle(color: Colors.orange.shade900, fontSize: 12.5),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+    // Era un Container che leggeva shade300/shade900 da un MaterialColor.
+    // La forma e' quella di StatusBanner: icona, titolo, messaggio.
+    return StatusBanner(
+      kind: StatusKind.warning,
+      icon: Icons.lock_rounded,
+      title: 'Formazione bloccata',
+      message: nonAncoraAperta ? kLineupNotOpenMessage : kLineupLockedMessage,
     );
   }
 }

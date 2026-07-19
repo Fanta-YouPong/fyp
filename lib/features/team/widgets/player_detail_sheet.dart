@@ -73,7 +73,7 @@ class PlayerDetailSheet extends StatelessWidget {
                 width: 44,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: AppColors.border,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -94,7 +94,7 @@ class PlayerDetailSheet extends StatelessWidget {
               softWrap: true,
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w900,
-                color: Colors.black87,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 24),
@@ -137,14 +137,14 @@ class _PlayerAvatar extends StatelessWidget {
     return Center(
       child: CircleAvatar(
         radius: 48,
-        backgroundColor: AppColors.electricBlue.withValues(alpha: .1),
+        backgroundColor: AppColors.brandBlue.withValues(alpha: .1),
         backgroundImage: hasAvatar ? NetworkImage(player.avatarUrl) : null,
         child: hasAvatar
             ? null
             : const Icon(
                 Icons.person_outline_rounded,
                 size: 52,
-                color: AppColors.electricBlue,
+                color: AppColors.brandBlue,
               ),
       ),
     );
@@ -174,7 +174,7 @@ class _DetailValue extends StatelessWidget {
           value,
           softWrap: true,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: valueColor ?? Colors.black87,
+            color: valueColor ?? AppColors.textPrimary,
             fontWeight: FontWeight.w800,
           ),
         ),

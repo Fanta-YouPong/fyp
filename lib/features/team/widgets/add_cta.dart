@@ -20,7 +20,7 @@ class AddCta extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: AppColors.electricBlue.withValues(alpha: 0.06),
+        color: AppColors.brandBlue.withValues(alpha: 0.06),
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
@@ -30,8 +30,9 @@ class AddCta extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                  color: AppColors.electricBlue.withValues(alpha: 0.35),
-                  width: 1.5),
+                color: AppColors.brandBlue.withValues(alpha: 0.35),
+                width: 1.5,
+              ),
             ),
             child: Row(
               children: [
@@ -39,28 +40,42 @@ class AddCta extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: const BoxDecoration(
-                      color: AppColors.electricBlue, shape: BoxShape.circle),
-                  child: const Icon(Icons.add_rounded,
-                      color: Colors.white, size: 26),
+                    color: AppColors.brandBlue,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.add_rounded,
+                    color: Colors.white,
+                    size: 26,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(label,
-                          style: const TextStyle(
-                              color: AppColors.electricBlue,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15)),
-                      Text(sublabel,
-                          style: TextStyle(
-                              color: Colors.grey.shade600, fontSize: 12)),
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: AppColors.brandBlue,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                      Text(
+                        sublabel,
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded,
-                    color: AppColors.electricBlue),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.brandBlue,
+                ),
               ],
             ),
           ),

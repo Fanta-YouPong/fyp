@@ -5,7 +5,7 @@ import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/score_colors.dart';
 import 'models/roster_filter.dart';
-import 'widgets/player_detail_sheet.dart';
+import '../../core/widgets/player_detail_sheet.dart';
 
 class TeamRosterSection extends StatefulWidget {
   const TeamRosterSection({

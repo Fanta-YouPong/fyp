@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/models/player_model.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/score_colors.dart';
+import '../models/player_model.dart';
+import '../theme/app_colors.dart';
+import '../theme/score_colors.dart';
 
 int playerAge(DateTime birthDate, DateTime now) {
   var age = now.year - birthDate.year;

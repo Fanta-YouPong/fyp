@@ -4,7 +4,7 @@ import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/theme/score_colors.dart';
 import 'package:fyp/features/team/models/roster_filter.dart';
 import 'package:fyp/features/team/team_roster_section.dart';
-import 'package:fyp/features/team/widgets/player_detail_sheet.dart';
+import 'package:fyp/core/widgets/player_detail_sheet.dart';
 
 PlayerModel player({
   required String id,

@@ -46,7 +46,9 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
     final slots = topPlayers(score); // voto > 6, altrimenti i primi 3
     if (slots.isEmpty) return null; // nessun voto reale
     final players = await fetchPlayersByIds(
-        FirebaseFirestore.instance, slots.map((s) => s.playerId).toList());
+      FirebaseFirestore.instance,
+      slots.map((s) => s.playerId).toList(),
+    );
     return _HomePagelle(
       giornata: ultima,
       slots: slots,
@@ -78,8 +80,9 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
                   ),
                   Text(
                     etichettaGiornata(dati.giornata.id),
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(color: AppColors.textSecondary),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
                   ),
                 ],
               ),
@@ -92,7 +95,9 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
                   itemBuilder: (context, i) {
                     final slot = dati.slots[i];
                     return PagellaCompactCard(
-                        slot: slot, player: dati.players[slot.playerId]);
+                      slot: slot,
+                      player: dati.players[slot.playerId],
+                    );
                   },
                 ),
               ),

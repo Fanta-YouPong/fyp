@@ -25,7 +25,7 @@ import 'widgets/formation_content_selector.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
 import 'widgets/player_row.dart';
-import 'widgets/player_detail_sheet.dart';
+import '../../core/widgets/player_detail_sheet.dart';
 import 'widgets/swap_sheet.dart';
 import 'widgets/team_section_switch.dart';
 

@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
 import '../../core/services/fascia_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/player_detail_sheet.dart';
 import '../../core/theme/score_colors.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
@@ -357,10 +358,11 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                       horizontal: 16,
                                       vertical: 4,
                                     ),
+                                    // Il colore sta sul Material e non qui:
+                                    // rendendo tappabile il ListTile, l'ink
+                                    // splash dipinge sul Material piu' vicino,
+                                    // e uno sfondo sul Container lo coprirebbe.
                                     decoration: BoxDecoration(
-                                      color: isAlreadySelected
-                                          ? AppColors.selectedSoft
-                                          : Colors.white,
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
                                         color: isAlreadySelected
@@ -370,69 +372,82 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                             : AppColors.border,
                                       ),
                                     ),
-                                    child: ListTile(
-                                      leading: CircleAvatar(
-                                        backgroundImage:
-                                            player.avatarUrl.trim().isEmpty
-                                            ? null
-                                            : NetworkImage(player.avatarUrl),
-                                        child: player.avatarUrl.trim().isEmpty
-                                            ? const Icon(
-                                                Icons.person_outline_rounded,
-                                              )
-                                            : null,
-                                      ),
-                                      title: Text(
-                                        player.nome,
-                                        style: TextStyle(
-                                          color: isSelectable
-                                              ? AppColors.textPrimary
-                                              : AppColors.textSecondary,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      // Gerarchia (audit M1): categoria/sesso/
-                                      // fascia, poi prezzo + media viva.
-                                      isThreeLine: true,
-                                      subtitle: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '${player.categoria}ª ${player.sesso}'
-                                            '${player.fascia != null ? ' · fascia ${player.fascia}' : ''}',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: isSelectable
-                                                  ? AppColors.textSecondary
-                                                  : AppColors.textSecondary,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          Row(
-                                            children: [
-                                              Text(
-                                                '${player.prezzo} CR',
-                                                style: const TextStyle(
-                                                  color: AppColors.warning,
-                                                  fontWeight: FontWeight.w900,
-                                                  fontSize: 13,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              MediaBadge(player: player),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                      trailing: AbsorbPointer(
-                                        absorbing: !isCardActive,
-                                        child: _buildTrailingAction(
+                                    clipBehavior: Clip.antiAlias,
+                                    child: Material(
+                                      color: isAlreadySelected
+                                          ? AppColors.selectedSoft
+                                          : AppColors.surface,
+                                      child: ListTile(
+                                        // Il tap apre la scheda: l'azione di
+                                        // acquisto vive nel trailing e ha il suo
+                                        // onPressed, quindi non si sovrappongono.
+                                        onTap: () => showPlayerDetailSheet(
                                           context,
                                           player,
-                                          isAlreadySelected,
-                                          isCategoryFull,
-                                          isBudgetInsufficient,
+                                        ),
+                                        leading: CircleAvatar(
+                                          backgroundImage:
+                                              player.avatarUrl.trim().isEmpty
+                                              ? null
+                                              : NetworkImage(player.avatarUrl),
+                                          child: player.avatarUrl.trim().isEmpty
+                                              ? const Icon(
+                                                  Icons.person_outline_rounded,
+                                                )
+                                              : null,
+                                        ),
+                                        title: Text(
+                                          player.nome,
+                                          style: TextStyle(
+                                            color: isSelectable
+                                                ? AppColors.textPrimary
+                                                : AppColors.textSecondary,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        // Gerarchia (audit M1): categoria/sesso/
+                                        // fascia, poi prezzo + media viva.
+                                        isThreeLine: true,
+                                        subtitle: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              '${player.categoria}ª ${player.sesso}'
+                                              '${player.fascia != null ? ' · fascia ${player.fascia}' : ''}',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: isSelectable
+                                                    ? AppColors.textSecondary
+                                                    : AppColors.textSecondary,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  '${player.prezzo} CR',
+                                                  style: const TextStyle(
+                                                    color: AppColors.warning,
+                                                    fontWeight: FontWeight.w900,
+                                                    fontSize: 13,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                MediaBadge(player: player),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                        trailing: AbsorbPointer(
+                                          absorbing: !isCardActive,
+                                          child: _buildTrailingAction(
+                                            context,
+                                            player,
+                                            isAlreadySelected,
+                                            isCategoryFull,
+                                            isBudgetInsufficient,
+                                          ),
                                         ),
                                       ),
                                     ),

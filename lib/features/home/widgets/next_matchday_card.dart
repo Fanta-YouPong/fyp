@@ -34,67 +34,70 @@ class NextMatchdayCard extends StatelessWidget {
     if (injectedWindow != null) {
       return _buildForWindow(context, injectedWindow);
     }
-    return FinestraBuilder(
-      builder: _buildForWindow,
-    );
+    return FinestraBuilder(builder: _buildForWindow);
   }
 
   Widget _buildForWindow(BuildContext context, FinestraSchieramento window) {
     if (window.giornataTarget == null) return _emptyState(context);
-    return _bounded(_MatchdayCard(
-      finestra: window,
-      now: now,
-      tickerStream: tickerStream,
-      onViewLineup: onViewLineup,
-    ));
+    return _bounded(
+      _MatchdayCard(
+        finestra: window,
+        now: now,
+        tickerStream: tickerStream,
+        onViewLineup: onViewLineup,
+      ),
+    );
   }
 
   Widget _bounded(Widget child) => Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: child,
-        ),
-      );
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 720),
+      child: child,
+    ),
+  );
 
   Widget _emptyState(BuildContext context) {
-    return _bounded(Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-      child: InkWell(
-        key: const ValueKey('next-matchday-calendar'),
-        onTap: () => context.push('/calendar'),
+    return _bounded(
+      Material(
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(AppRadius.xl),
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.event_busy_rounded,
-                color: AppColors.textDisabled,
-                size: 28,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Text(
-                  'Calendario in arrivo. Tocca per vedere le giornate.',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AppColors.textSecondary),
+        child: InkWell(
+          key: const ValueKey('next-matchday-calendar'),
+          onTap: () => context.push('/calendar'),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          child: Container(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.event_busy_rounded,
+                  color: AppColors.textDisabled,
+                  size: 28,
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: AppColors.textDisabled,
-              ),
-            ],
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: Text(
+                    'Calendario in arrivo. Tocca per vedere le giornate.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textDisabled,
+                ),
+              ],
+            ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -169,13 +172,13 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     final giornata = f.giornataTarget!;
     final termine = f.termine;
     final currentTime = widget.now();
-    final deadlinePassed =
-        termine != null && !currentTime.isBefore(termine);
+    final deadlinePassed = termine != null && !currentTime.isBefore(termine);
     final effectivelyOpen = f.aperta && !deadlinePassed;
     final nonAncoraAperta =
         f.motivo == MotivoFinestraSchieramento.nonAncoraAperta ||
-            giornata.stato == StatoGiornata.programmata;
-    final bloccata = !nonAncoraAperta &&
+        giornata.stato == StatoGiornata.programmata;
+    final bloccata =
+        !nonAncoraAperta &&
         (!effectivelyOpen ||
             giornata.stato == StatoGiornata.chiusa ||
             giornata.stato == StatoGiornata.calcolata);
@@ -185,20 +188,19 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     final urgenza = nonAncoraAperta
         ? _Urgenza.nonAncoraAperta
         : bloccata
-            ? _Urgenza.bloccata
-            : _urgenza(resto);
+        ? _Urgenza.bloccata
+        : _urgenza(resto);
     final tema = _tema(urgenza);
     final isClosed = bloccata;
-    final isOpen =
-        effectivelyOpen && giornata.stato == StatoGiornata.aperta;
+    final isOpen = effectivelyOpen && giornata.stato == StatoGiornata.aperta;
 
     final sottotitolo = nonAncoraAperta
         ? kLineupNotOpenMessage
         : bloccata
-            ? kLineupLockedMessage
-            : termine == null
-                ? 'Scadenza da definire'
-                : 'Chiusura formazioni: ${formatScadenzaIt(termine)}';
+        ? kLineupLockedMessage
+        : termine == null
+        ? 'Scadenza da definire'
+        : 'Chiusura formazioni: ${formatScadenzaIt(termine)}';
 
     return GestureDetector(
       onTap: () => context.push('/calendar'),
@@ -213,9 +215,10 @@ class _MatchdayCardState extends State<_MatchdayCard> {
           borderRadius: BorderRadius.circular(20),
           boxShadow: [
             BoxShadow(
-                color: tema.gradiente.last.withValues(alpha: 0.35),
-                blurRadius: 14,
-                offset: const Offset(0, 6))
+              color: tema.gradiente.last.withValues(alpha: 0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
           ],
         ),
         child: Column(
@@ -236,14 +239,18 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold),
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 6),
-                          const Icon(Icons.calendar_month_rounded,
-                              color: Colors.white70, size: 18),
+                          const Icon(
+                            Icons.calendar_month_rounded,
+                            color: Colors.white70,
+                            size: 18,
+                          ),
                         ],
                       ),
                     ),
@@ -262,8 +269,10 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             else
               _countdown(resto),
             const SizedBox(height: 16),
-            Text(sottotitolo,
-                style: const TextStyle(color: Colors.white70, fontSize: 13)),
+            Text(
+              sottotitolo,
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
@@ -271,28 +280,32 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                 key: isClosed
                     ? const ValueKey('next-matchday-view-lineup')
                     : isOpen
-                        ? const ValueKey('next-matchday-open-team')
-                        : const ValueKey('next-matchday-calendar'),
+                    ? const ValueKey('next-matchday-open-team')
+                    : const ValueKey('next-matchday-calendar'),
                 onPressed: isClosed
                     ? () => _viewLineup(context, giornata)
                     : isOpen
-                        ? () => context.go('/team')
-                        : () => context.push('/calendar'),
+                    ? () => context.go('/team')
+                    : () => context.push('/calendar'),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: tema.gradiente.last,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 child: Text(
-                    isClosed
-                        ? 'VEDI LA TUA FORMAZIONE'
-                        : isOpen
-                            ? 'SCHIERA FORMAZIONE'
-                            : 'VEDI CALENDARIO',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 16)),
+                  isClosed
+                      ? 'VEDI LA TUA FORMAZIONE'
+                      : isOpen
+                      ? 'SCHIERA FORMAZIONE'
+                      : 'VEDI CALENDARIO',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                  ),
+                ),
               ),
             ),
           ],
@@ -303,20 +316,24 @@ class _MatchdayCardState extends State<_MatchdayCard> {
 
   Widget _statoPill(_Tema tema, {required bool compact}) {
     return Container(
-      padding: EdgeInsets.symmetric(
-          horizontal: compact ? 6 : 10, vertical: 4),
+      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10, vertical: 4),
       decoration: BoxDecoration(
-          color: Colors.white24, borderRadius: BorderRadius.circular(20)),
+        color: Colors.white24,
+        borderRadius: BorderRadius.circular(20),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(tema.icona, color: Colors.white, size: compact ? 12 : 14),
           SizedBox(width: compact ? 3 : 4),
-          Text(tema.etichetta,
-              style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: compact ? 9 : 11)),
+          Text(
+            tema.etichetta,
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: compact ? 9 : 11,
+            ),
+          ),
         ],
       ),
     );
@@ -340,12 +357,15 @@ class _MatchdayCardState extends State<_MatchdayCard> {
               if (i > 0)
                 SizedBox(
                   width: compact ? 10 : 18,
-                  child: Text(':',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w900,
-                          fontSize: compact ? 22 : 30)),
+                  child: Text(
+                    ':',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w900,
+                      fontSize: compact ? 22 : 30,
+                    ),
+                  ),
                 ),
               Expanded(
                 child: Column(
@@ -353,27 +373,35 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                     Container(
                       width: double.infinity,
                       padding: EdgeInsets.symmetric(
-                          horizontal: compact ? 4 : 10, vertical: 8),
+                        horizontal: compact ? 4 : 10,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(blocchi[i].$1,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontSize: compact ? 26 : 34,
-                              fontWeight: FontWeight.w900,
-                              height: 1,
-                              fontFeatures: const [FontFeature.tabularFigures()])),
+                      child: Text(
+                        blocchi[i].$1,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: compact ? 26 : 34,
+                          fontWeight: FontWeight.w900,
+                          height: 1,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 4),
-                    Text(blocchi[i].$2,
-                        style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5)),
+                    Text(
+                      blocchi[i].$2,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -394,14 +422,17 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             Icon(icon, color: Colors.white, size: compact ? 26 : 30),
             SizedBox(width: compact ? 8 : 10),
             Flexible(
-              child: Text(label,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: compact ? 18 : 22,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.5)),
+              child: Text(
+                label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: compact ? 18 : 22,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.5,
+                ),
+              ),
             ),
           ],
         );
@@ -412,9 +443,11 @@ class _MatchdayCardState extends State<_MatchdayCard> {
   void _vediFormazione(BuildContext context, FantagiornataModel giornata) {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => FormazioneGiornataView(uid: uid, giornata: giornata),
-    ));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FormazioneGiornataView(uid: uid, giornata: giornata),
+      ),
+    );
   }
 
   void _viewLineup(BuildContext context, FantagiornataModel giornata) {
@@ -434,27 +467,32 @@ class _MatchdayCardState extends State<_MatchdayCard> {
   }
 
   _Tema _tema(_Urgenza u) => switch (u) {
-        _Urgenza.lontano => const _Tema(
-            AppColors.gradientInfo,
-            Icons.event_available_rounded,
-            'IN PROGRAMMA'),
-        _Urgenza.vicino => const _Tema(
-            AppColors.gradientWarning,
-            Icons.timer_rounded,
-            'IN CHIUSURA'),
-        _Urgenza.urgente => const _Tema(
-            AppColors.gradientError,
-            Icons.local_fire_department_rounded,
-            'ULTIMI MINUTI'),
-        _Urgenza.nonAncoraAperta => const _Tema(
-            AppColors.gradientNeutral,
-            Icons.event_rounded,
-            'DA APRIRE'),
-        _Urgenza.bloccata => const _Tema(
-            AppColors.gradientLocked,
-            Icons.lock_rounded,
-            'BLOCCATA'),
-      };
+    _Urgenza.lontano => const _Tema(
+      AppColors.gradientInfo,
+      Icons.event_available_rounded,
+      'IN PROGRAMMA',
+    ),
+    _Urgenza.vicino => const _Tema(
+      AppColors.gradientWarning,
+      Icons.timer_rounded,
+      'IN CHIUSURA',
+    ),
+    _Urgenza.urgente => const _Tema(
+      AppColors.gradientError,
+      Icons.local_fire_department_rounded,
+      'ULTIMI MINUTI',
+    ),
+    _Urgenza.nonAncoraAperta => const _Tema(
+      AppColors.gradientNeutral,
+      Icons.event_rounded,
+      'DA APRIRE',
+    ),
+    _Urgenza.bloccata => const _Tema(
+      AppColors.gradientLocked,
+      Icons.lock_rounded,
+      'BLOCCATA',
+    ),
+  };
 }
 
 class _Tema {

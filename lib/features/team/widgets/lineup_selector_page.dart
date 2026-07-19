@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/fyp_rules.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/player_detail_sheet.dart';
 import '../bloc/lineup_bloc.dart';
 import '../bloc/lineup_event.dart';
 import '../bloc/lineup_state.dart';
@@ -312,7 +313,11 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       child: PlayerRow(
         player: player,
         selected: selezionato,
+        showMedia: true,
         onTap: abilitato ? toggle : null,
+        // Il tap schiera/toglie, quindi la scheda sta sul long-press:
+        // consultabile anche per un giocatore non selezionabile.
+        onLongPress: () => showPlayerDetailSheet(context, player),
         actions: [
           Padding(
             padding: const EdgeInsets.all(8),

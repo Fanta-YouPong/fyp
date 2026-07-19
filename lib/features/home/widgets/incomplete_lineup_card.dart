@@ -23,7 +23,7 @@ class IncompleteLineupCard extends StatefulWidget {
 class _IncompleteLineupCardState extends State<IncompleteLineupCard> {
   // Stream creato una sola volta (pattern anti-risottoscrizione della home).
   late final Stream<({List<String> titolari, List<String> panchina})?>
-      _lineupStream = LineupService().savedLineupStream(widget.uid);
+  _lineupStream = LineupService().savedLineupStream(widget.uid);
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +41,8 @@ class _IncompleteLineupCardState extends State<IncompleteLineupCard> {
               return const SizedBox.shrink();
             }
             final lineup = snap.data;
-            final completa = lineup != null &&
+            final completa =
+                lineup != null &&
                 lineup.titolari.length == FypRules.totalTitolari &&
                 lineup.panchina.length == FypRules.maxPanchina;
             if (completa) return const SizedBox.shrink();

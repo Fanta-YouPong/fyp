@@ -4,7 +4,7 @@ import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/features/team/models/lineup_draft.dart';
 import 'package:fyp/features/team/widgets/lineup_summary_view.dart';
-import 'package:fyp/features/team/widgets/player_detail_sheet.dart';
+import 'package:fyp/core/widgets/player_detail_sheet.dart';
 
 final _player = PlayerModel(
   id: 'public-player',

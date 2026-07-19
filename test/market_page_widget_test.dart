@@ -308,7 +308,8 @@ void main() {
       );
 
       expect(result.bloc.state.draft.isRosterComplete, isTrue);
-      expect(find.text('Riepilogo Roster'), findsOneWidget);
+      // La sezione Mercato e' il listino anche a rosa completata.
+      expect(find.text('Listino'), findsOneWidget);
       expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
       expect(find.text('Consultazione listino'), findsNothing);
     });
@@ -327,7 +328,8 @@ void main() {
           marketOpenStream: marketOpen.stream,
         );
 
-        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        // La sezione Mercato e' il listino anche a rosa completata.
+        expect(find.text('Listino'), findsOneWidget);
         expect(find.byKey(const ValueKey('market-edit')), findsNothing);
         expect(find.text('Consultazione listino'), findsNothing);
 
@@ -337,7 +339,8 @@ void main() {
           () => find.byKey(const ValueKey('market-edit')).evaluate().isNotEmpty,
         );
 
-        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        // La sezione Mercato e' il listino anche a rosa completata.
+        expect(find.text('Listino'), findsOneWidget);
         expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
       },
     );
@@ -378,13 +381,15 @@ void main() {
         );
         await tester.pump();
 
-        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        // La sezione Mercato e' il listino anche a rosa completata.
+        expect(find.text('Listino'), findsOneWidget);
         expect(find.byKey(const ValueKey('market-edit')), findsNothing);
         expect(find.text('Consultazione listino'), findsNothing);
 
         oldMarketOpen.add(false);
         await tester.pump();
-        expect(find.text('Riepilogo Roster'), findsOneWidget);
+        // La sezione Mercato e' il listino anche a rosa completata.
+        expect(find.text('Listino'), findsOneWidget);
         expect(find.byKey(const ValueKey('market-edit')), findsNothing);
         expect(find.text('Consultazione listino'), findsNothing);
 
@@ -433,11 +438,11 @@ void main() {
     await _pumpUntil(
       tester,
       () =>
-          !bloc.state.isEditMode &&
-          find.text('Riepilogo Roster').evaluate().isNotEmpty,
+          !bloc.state.isEditMode && find.text('Listino').evaluate().isNotEmpty,
     );
 
-    expect(find.text('Riepilogo Roster'), findsOneWidget);
+    // La sezione Mercato e' il listino anche a rosa completata.
+    expect(find.text('Listino'), findsOneWidget);
     expect(bloc.state.draft.players, [_originalPlayer]);
     expect(bloc.state.isDirty, isFalse);
     expect(service.savedDrafts.last.complete, isTrue);
@@ -463,11 +468,11 @@ void main() {
     await _pumpUntil(
       tester,
       () =>
-          !bloc.state.isEditMode &&
-          find.text('Riepilogo Roster').evaluate().isNotEmpty,
+          !bloc.state.isEditMode && find.text('Listino').evaluate().isNotEmpty,
     );
 
-    expect(find.text('Riepilogo Roster'), findsOneWidget);
+    // La sezione Mercato e' il listino anche a rosa completata.
+    expect(find.text('Listino'), findsOneWidget);
     expect(bloc.state.draft.players, [_originalPlayer]);
     expect(service.savedDrafts.last.complete, isTrue);
   });

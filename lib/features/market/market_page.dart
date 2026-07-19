@@ -15,7 +15,6 @@ import 'models/market_draft.dart';
 import 'services/market_closed_notice_service.dart';
 import 'market_players_page.dart';
 import 'market_regulation_page.dart';
-import 'team_summary_page.dart';
 
 class MarketPage extends StatefulWidget {
   const MarketPage({
@@ -267,18 +266,17 @@ class _MarketPageState extends State<MarketPage> {
             state.status == MarketStatus.completed ||
             state.status == MarketStatus.alreadyCompleted;
         if (completata) {
-          // Rosa completata: mercato aperto ⇒ riepilogo (modificabile);
-          // mercato CHIUSO ⇒ sola consultazione del listino (E2).
-          if (_aperto == false) {
-            return _ConsultazioneListino(
-              players: state.allPlayers,
-              uid: AuthServiceScope.of(context).currentUser?.uid,
-              noticeStore: widget.closedNoticeStore,
-            );
-          }
-          return TeamSummaryPage(
-            draft: state.draft,
-            marketOpen: _aperto ?? false,
+          // Rosa completata: la sezione Mercato e' il LISTINO, aperto o
+          // chiuso che sia. Prima a mercato aperto mostrava il riepilogo
+          // della rosa, che pero' e' gia' la sezione Squadra: due schermate
+          // per lo stesso contenuto, e nessuna che desse accesso al listino
+          // senza prima entrare in modifica.
+          // Il pulsante di modifica compare solo a mercato aperto.
+          return _ConsultazioneListino(
+            players: state.allPlayers,
+            uid: AuthServiceScope.of(context).currentUser?.uid,
+            noticeStore: widget.closedNoticeStore,
+            mercatoAperto: _aperto,
           );
         }
         // Da qui: rosa NON completata ⇒ procedura di creazione, consentita
@@ -724,11 +722,19 @@ class _ConsultazioneListino extends StatefulWidget {
     required this.players,
     required this.uid,
     required this.noticeStore,
+    required this.mercatoAperto,
   });
 
   final List<PlayerModel> players;
   final String? uid;
   final MarketClosedNoticeStore? noticeStore;
+
+  /// Tri-stato e non `bool`: `null` significa "non ancora saputo".
+  /// Collassarlo a false farebbe dichiarare il mercato chiuso prima che lo
+  /// stream abbia risposto, cioe' affermare una cosa che non si sa ancora.
+  /// A mercato aperto compare il pulsante di modifica; a mercato chiuso il
+  /// listino resta consultabile ma non modificabile.
+  final bool? mercatoAperto;
 
   @override
   State<_ConsultazioneListino> createState() => _ConsultazioneListinoState();
@@ -740,13 +746,33 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
   String _query = '';
   PlayerSort _sort = PlayerSort.prezzoDesc;
 
+  /// L'avviso si reclama una volta sola per montaggio, anche se lo stato del
+  /// mercato cambia piu' volte.
+  bool _noticeRichiesto = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _claimAndShowNotice());
   }
 
+  @override
+  void didUpdateWidget(covariant _ConsultazioneListino oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Al primo frame lo stato del mercato puo' essere ancora sconosciuto:
+    // senza questo, l'avviso non comparirebbe mai perche' il tentativo
+    // iniziale trova `null` e si ferma.
+    if (oldWidget.mercatoAperto != widget.mercatoAperto) {
+      _claimAndShowNotice();
+    }
+  }
+
   Future<void> _claimAndShowNotice() async {
+    // L'avviso spiega che la rosa non e' piu' modificabile: a mercato
+    // aperto, o prima di saperlo, direbbe il falso.
+    if (widget.mercatoAperto != false) return;
+    if (_noticeRichiesto) return;
+    _noticeRichiesto = true;
     final uid = widget.uid;
     if (uid == null) return;
 
@@ -814,14 +840,22 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'Consultazione listino',
-          style: TextStyle(
+        title: Text(
+          widget.mercatoAperto == false ? 'Consultazione listino' : 'Listino',
+          style: const TextStyle(
             color: AppColors.brandBlue,
             fontWeight: FontWeight.w900,
           ),
         ),
       ),
+      floatingActionButton: widget.mercatoAperto == true
+          ? FloatingActionButton.extended(
+              key: const ValueKey('market-edit'),
+              icon: const Icon(Icons.edit_rounded),
+              label: const Text('Modifica rosa'),
+              onPressed: () => context.read<MarketBloc>().add(EditMarket()),
+            )
+          : null,
       body: Column(
         children: [
           // Reminder sempre visibile.

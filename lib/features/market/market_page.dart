@@ -21,10 +21,16 @@ class MarketPage extends StatefulWidget {
     super.key,
     this.marketOpenStream,
     this.closedNoticeStore,
+    this.onExit,
   });
 
   final Stream<bool>? marketOpenStream;
   final MarketClosedNoticeStore? closedNoticeStore;
+
+  /// Uscita dal Mercato verso la Home. Iniettabile per i test, che non
+  /// hanno un GoRouter nell'albero: rende osservabile SE l'uscita avviene,
+  /// che è esattamente il punto del difetto FUN-02.
+  final VoidCallback? onExit;
 
   @override
   State<MarketPage> createState() => _MarketPageState();
@@ -70,32 +76,62 @@ class _MarketPageState extends State<MarketPage> {
     super.dispose();
   }
 
-  Future<bool?> _showExitWarning(BuildContext context) {
-    return showDialog<bool>(
+  Future<_SceltaUscita?> _showExitWarning(BuildContext context) {
+    return showDialog<_SceltaUscita>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Attenzione'),
         content: const Text('Hai modifiche in corso. Vuoi salvare la bozza prima di uscire?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_SceltaUscita.annulla),
             child: const Text('Annulla'),
           ),
           TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+            onPressed: () => Navigator.of(dialogContext)
+                .pop(_SceltaUscita.esciSenzaSalvare),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Esci senza salvare'),
           ),
           ElevatedButton(
-            onPressed: () {
-              context.read<MarketBloc>().add(SaveDraft());
-              Navigator.of(dialogContext).pop(true);
-            },
+            // FUN-02: il dialogo ora si limita a riportare la SCELTA. Prima
+            // faceva `add(SaveDraft())` e `pop(true)` nello stesso frame, e
+            // il chiamante navigava via distruggendo il BlocProvider mentre
+            // la callable era ancora in volo: l'errore veniva emesso su un
+            // bloc chiuso e non raggiungeva mai l'utente.
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_SceltaUscita.salvaEdEsci),
             child: const Text('Salva ed esci'),
           ),
         ],
       ),
     );
+  }
+
+  /// Salva la bozza e ATTENDE l'esito del server.
+  ///
+  /// Ritorna true solo se il bloc ha raggiunto lo stato `saved`. La
+  /// sottoscrizione allo stream è aperta PRIMA di inviare l'evento, altrimenti
+  /// un salvataggio molto rapido emetterebbe l'esito prima che qualcuno stia
+  /// ascoltando e l'attesa non terminerebbe mai.
+  Future<bool> _salvaBozzaEAttendi(MarketBloc bloc) async {
+    final esito = bloc.stream.firstWhere(
+      (s) =>
+          s.status == MarketStatus.saved || s.status == MarketStatus.error,
+    );
+    bloc.add(SaveDraft());
+    final stato = await esito;
+    return stato.status == MarketStatus.saved;
+  }
+
+  void _esci(BuildContext context) {
+    final onExit = widget.onExit;
+    if (onExit != null) {
+      onExit();
+      return;
+    }
+    context.go('/home');
   }
 
   /// Conferma DEFINITIVA della prima rosa a mercato chiuso: intenzionale
@@ -258,10 +294,23 @@ class _MarketPageState extends State<MarketPage> {
               await _annullaModifica(context, state);
               return;
             }
-            final shouldPop = await _showExitWarning(context);
-            if (shouldPop == true && context.mounted) {
-              context.go('/home');
+            final bloc = context.read<MarketBloc>();
+            final scelta = await _showExitWarning(context);
+            if (scelta == null || scelta == _SceltaUscita.annulla) return;
+
+            if (scelta == _SceltaUscita.esciSenzaSalvare) {
+              if (context.mounted) _esci(context);
+              return;
             }
+
+            // FUN-02: si esce SOLO dopo l'acknowledgement del server. Se il
+            // salvataggio fallisce si resta sul Mercato: la bozza è ancora in
+            // memoria, lo snackbar di errore spiega il motivo e l'utente può
+            // riprovare. Prima si navigava via comunque e la bozza spariva
+            // senza che nulla lo segnalasse.
+            final salvata = await _salvaBozzaEAttendi(bloc);
+            if (!context.mounted) return;
+            if (salvata) _esci(context);
           },
           child: Scaffold(
                 backgroundColor: Theme.of(context).colorScheme.surface,
@@ -810,3 +859,11 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
     );
   }
 }
+
+/// Esito del dialogo di uscita dal Mercato (FUN-02).
+///
+/// Prima il dialogo restituiva un `bool?` che significava "puoi uscire", e
+/// il salvataggio partiva dentro il dialogo stesso senza essere atteso.
+/// Distinguere le tre scelte permette al chiamante di attendere il server
+/// prima di decidere se uscire davvero.
+enum _SceltaUscita { annulla, esciSenzaSalvare, salvaEdEsci }

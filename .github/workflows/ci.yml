@@ -1,8 +1,10 @@
 name: CI
 
+# TST-02: prima girava solo su main, quindi nessun branch di lavoro era
+# coperto e i difetti arrivavano fino alla PR. Ora gira su ogni push e su
+# ogni PR verso main.
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
 
@@ -15,7 +17,75 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Versione FISSA: con il solo canale `stable` la toolchain si
+          # sposta sotto i piedi e un fallimento non e' piu' riconducibile
+          # al commit. Allineata alla versione usata in locale.
+          flutter-version: 3.44.1
           cache: true
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
+
+  fixtures:
+    name: Test delle fixture beta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # Questi test esistevano gia' in tool/beta_fixtures ma NESSUN workflow
+      # li eseguiva: il sistema che protegge il progetto beta non era
+      # verificato in pipeline.
+      - run: node --test tool/beta_fixtures/
+
+  build-beta:
+    name: Build beta release (dry-run firma)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+      - run: flutter pub get
+
+      # BLK-01: non esisteva alcun job di build, quindi ne' il conflitto
+      # Google Services/Crashlytics ne' il fallback silenzioso alla debug key
+      # potevano essere intercettati dalla CI. Qui il keystore NON c'e', e
+      # proprio per questo il build release DEVE fallire: e' la verifica del
+      # comportamento fail-closed.
+      - name: La release senza keystore deve fallire (fail-closed)
+        run: |
+          if flutter build apk --release --flavor beta \
+              --dart-define=FYP_ENV=beta > build.log 2>&1; then
+            echo "::error::La build release e' riuscita SENZA keystore."
+            echo "Il fallback alla firma debug e' tornato: vedi BLK-01."
+            exit 1
+          fi
+          if ! grep -q "key.properties non trovato" build.log; then
+            echo "::error::Build fallita per un motivo diverso dal keystore."
+            tail -50 build.log
+            exit 1
+          fi
+          echo "OK: build release rifiutata senza keystore, come previsto."
+
+      # La compilazione vera si verifica in debug, che non richiede segreti.
+      - name: Build debug beta
+        run: |
+          flutter build apk --debug --flavor beta --dart-define=FYP_ENV=beta
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 14
+
+# Nessun deploy automatico: la pubblicazione su Firebase e la distribuzione
+# restano operazioni manuali e approvate (REL-01).

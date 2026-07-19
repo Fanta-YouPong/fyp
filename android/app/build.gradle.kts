@@ -13,13 +13,30 @@ plugins {
 }
 
 // Firma release: credenziali in android/key.properties (GITIGNORATO) che punta
-// al keystore FUORI dal repo. Senza il file si ripiega sulla firma debug, così
-// i build di sviluppo funzionano anche su macchine senza keystore.
+// al keystore FUORI dal repo.
+//
+// BLK-01: prima, senza key.properties, la variante release ripiegava in
+// SILENZIO sulla firma debug. Il risultato era un APK "release" non
+// distribuibile (Play lo rifiuta) e non aggiornabile sopra un'installazione
+// firmata correttamente, senza un solo warning. Ora il fallback non esiste:
+// una release senza keystore fallisce esplicitamente (vedi il controllo
+// fail-closed in fondo al file). Debug e profile restano costruibili ovunque.
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
-if (keystorePropertiesFile.exists()) {
+val hasReleaseKeystore = keystorePropertiesFile.exists()
+if (hasReleaseKeystore) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
+
+/// Chiavi obbligatorie: un key.properties incompleto deve fallire come un
+/// key.properties assente, non produrre una configurazione di firma a metà.
+val requiredKeystoreKeys = listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
+val missingKeystoreKeys =
+    if (hasReleaseKeystore) {
+        requiredKeystoreKeys.filter { keystoreProperties[it] == null }
+    } else {
+        emptyList()
+    }
 
 android {
     namespace = "com.mav.fyp"
@@ -67,7 +84,7 @@ android {
 
     signingConfigs {
         create("release") {
-            if (keystorePropertiesFile.exists()) {
+            if (hasReleaseKeystore && missingKeystoreKeys.isEmpty()) {
                 keyAlias = keystoreProperties["keyAlias"] as String
                 keyPassword = keystoreProperties["keyPassword"] as String
                 storeFile = file(keystoreProperties["storeFile"] as String)
@@ -78,12 +95,47 @@ android {
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            // Nessun fallback sulla debug key: se il keystore manca la
+            // variante resta NON firmata e il controllo fail-closed sotto
+            // interrompe la build. Un artefatto non firmato e' comunque
+            // preferibile a uno firmato in debug, perche' non e'
+            // installabile per errore al posto di una release vera.
+            signingConfig =
+                if (hasReleaseKeystore && missingKeystoreKeys.isEmpty()) {
+                    signingConfigs.getByName("release")
+                } else {
+                    null
+                }
         }
+    }
+}
+
+// Fail-closed (BLK-01): interrompe solo quando si sta davvero costruendo un
+// artefatto release, così `flutter build apk --debug` e `--profile` continuano
+// a funzionare su macchine senza keystore. Il messaggio non stampa mai valori
+// del keystore: solo quali chiavi mancano.
+gradle.taskGraph.whenReady {
+    val buildingRelease = allTasks.any { task ->
+        task.name.contains("Release") &&
+            listOf("assemble", "bundle", "package", "sign").any { task.name.startsWith(it) }
+    }
+    if (!buildingRelease) return@whenReady
+
+    if (!hasReleaseKeystore) {
+        throw GradleException(
+            "Build release rifiutata: android/key.properties non trovato.\n" +
+                "La firma debug NON e' un fallback valido per una release: " +
+                "l'artefatto non sarebbe distribuibile ne' installabile sopra " +
+                "una build firmata correttamente.\n" +
+                "Crea android/key.properties (gitignorato) con keyAlias, " +
+                "keyPassword, storeFile, storePassword."
+        )
+    }
+    if (missingKeystoreKeys.isNotEmpty()) {
+        throw GradleException(
+            "Build release rifiutata: android/key.properties e' incompleto.\n" +
+                "Chiavi mancanti: ${missingKeystoreKeys.joinToString(", ")}."
+        )
     }
 }
 

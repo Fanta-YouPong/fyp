@@ -21,7 +21,10 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "8.9.1" apply false
     // START: FlutterFire Configuration
-    id("com.google.gms.google-services") version("4.3.15") apply false
+    // BLK-01: il plugin Crashlytics 3.x richiede google-services >= 4.4.1.
+    // Con 4.3.15 il task :app:uploadCrashlyticsMappingFile*Release non era
+    // nemmeno creabile e la build release falliva in configurazione.
+    id("com.google.gms.google-services") version("4.4.2") apply false
     // Crashlytics (A1): upload dei mapping in build; la RACCOLTA runtime è
     // disattivata nel manifest e attivata solo nel flavor beta (main.dart).
     id("com.google.firebase.crashlytics") version("3.0.2") apply false

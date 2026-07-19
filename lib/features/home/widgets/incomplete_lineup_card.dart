@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/constants/fyp_rules.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/finestra_builder.dart';
+import '../../../core/widgets/status_banner.dart';
 import '../../team/services/lineup_service.dart';
 
 /// CTA "hai un'azione da fare": visibile finché la formazione salvata non è
@@ -46,60 +47,21 @@ class _IncompleteLineupCardState extends State<IncompleteLineupCard> {
             if (completa) return const SizedBox.shrink();
 
             return Padding(
-              padding: const EdgeInsets.only(bottom: 24),
-              child: Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: AppColors.electricBlue.withValues(alpha: 0.3),
-                      width: 2),
-                  boxShadow: [
-                    BoxShadow(
-                        color: AppColors.electricBlue.withValues(alpha: 0.1),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4))
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.groups_rounded, color: AppColors.electricBlue),
-                        SizedBox(width: 8),
-                        Text('Formazione da schierare',
-                            style: TextStyle(
-                                color: AppColors.electricBlue,
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'La tua rosa è pronta: schiera ${FypRules.totalTitolari} titolari '
-                      'e ${FypRules.maxPanchina} panchinari prima del blocco.',
-                      style: TextStyle(color: Colors.grey.shade700, fontSize: 14),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: () => context.go('/team'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.electricBlue,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                        ),
-                        child: const Text('SCHIERA LA FORMAZIONE',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w900, fontSize: 16)),
-                      ),
-                    ),
-                  ],
+              padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+              child: StatusBanner(
+                kind: StatusKind.info,
+                icon: Icons.groups_rounded,
+                title: 'Formazione da schierare',
+                message:
+                    'La tua rosa è pronta: schiera ${FypRules.totalTitolari} '
+                    'titolari e ${FypRules.maxPanchina} panchinari prima del '
+                    'blocco.',
+                action: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => context.go('/team'),
+                    child: const Text('SCHIERA LA FORMAZIONE'),
+                  ),
                 ),
               ),
             );

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/metric_card.dart';
 import '../../leaderboard/services/leaderboard_service.dart';
 
 /// Card "Posizione": mostra la posizione REALE dell'utente dalla classifica
@@ -38,28 +38,22 @@ class _RankInfoCardState extends State<RankInfoCard> {
     return FutureBuilder<int?>(
       future: _rankFuture,
       builder: (context, snapshot) {
-        // Nessuna classifica ancora / utente non presente ⇒ "-".
-        final rank = snapshot.data;
-        final value = rank == null ? '-' : '$rank°';
-        return GestureDetector(
+        // Attesa e "nessuna posizione" sono stati diversi e vanno distinti:
+        // prima erano entrambi "-", quindi durante il caricamento la card
+        // affermava che l'utente non era in classifica.
+        final String value;
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          value = '…';
+        } else {
+          // Nessuna classifica ancora / utente non presente ⇒ "-".
+          final rank = snapshot.data;
+          value = rank == null ? '-' : '$rank°';
+        }
+        return MetricCard(
+          icon: Icons.leaderboard_rounded,
+          value: value,
+          label: 'Posizione',
           onTap: () => context.go('/leaderboard'),
-          child: Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 10, offset: const Offset(0, 4))],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.leaderboard_rounded, color: AppColors.electricBlue, size: 28),
-                const SizedBox(height: 12),
-                Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
-                Text('Posizione', style: TextStyle(fontSize: 14, color: Colors.grey.shade600)),
-              ],
-            ),
-          ),
         );
       },
     );

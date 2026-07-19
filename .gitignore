@@ -54,3 +54,15 @@ android/build/**
 
 # Local beta fixture backups (may contain existing Firestore data)
 tool/beta_fixtures/.state/
+
+# Credenziali: MAI nel repository (REL-01).
+# La procedura documentata prevede di tenere la service account key fuori dal
+# repo e puntarla con GOOGLE_APPLICATION_CREDENTIALS, ma nulla lo imponeva:
+# un `git add .` dopo averla appoggiata qui accanto l'avrebbe messa in stage
+# senza un solo avviso.
+*service-account*.json
+*serviceAccount*.json
+.env
+.env.*
+*.pem
+*.p12

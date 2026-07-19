@@ -97,8 +97,20 @@ Letture dei punteggi: UNICA fonte in `lib/core/services/scores_repository.dart`
 Il redesign UI/UX 2026 è documentato in `docs/ui-ux-redesign/`
 (baseline, mappa applicazione, audit, design system, report finale).
 
-Attenzione: quel redesign è stato sviluppato su una base precedente e **non è
-stato applicato alle pagine** di questo branch. I documenti valgono come analisi
-e direzione; i 14 componenti condivisi e `friendlyError()` che descrivono NON
-sono presenti qui e restano disponibili nel branch
-`feature/claude-professional-ui-ux-redesign`.
+Il redesign è nato su una base precedente, priva di `top_players`, `scores`,
+`calendar` e di quattro servizi core: **quel branch non è mergiabile**, un merge
+cancellerebbe lavoro funzionale. La migrazione procede portando i file uno a uno.
+
+Stato della migrazione:
+
+- **Fatto** — i componenti condivisi sono in `lib/core/widgets/` e
+  `friendlyError()` in `lib/core/utils/error_messages.dart`.
+- **Da fare** — le pagine in `lib/features/` usano ancora gli alias legacy
+  (`electricBlue`, `rubberRed`, `metallicGold`), `TextStyle` inline e spaziature
+  hardcoded. Migrare una schermata alla volta verso token, `textTheme` e i
+  componenti condivisi.
+
+Regola per le schermate migrate: niente `Colors.*` né `Color(0x…)` diretti,
+niente `TextStyle` inline, spaziature da `AppSpacing`, stati vuoto/errore/
+caricamento dai componenti condivisi, errori all'utente sempre via
+`friendlyError()`.

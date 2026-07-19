@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+
 import '../theme/app_colors.dart';
 
+/// Campo di testo condiviso dei form: stile dal tema (InputDecorationTheme),
+/// toggle visibilità per le password, helper text opzionale per i requisiti.
 class CustomTextField extends StatefulWidget {
   final TextEditingController controller;
   final String label;
   final IconData icon;
   final bool isPassword;
   final TextInputType keyboardType;
+  final String? helperText;
 
   const CustomTextField({
     super.key,
@@ -15,6 +19,7 @@ class CustomTextField extends StatefulWidget {
     required this.icon,
     this.isPassword = false,
     this.keyboardType = TextInputType.text,
+    this.helperText,
   });
 
   @override
@@ -27,7 +32,6 @@ class _CustomTextFieldState extends State<CustomTextField> {
   @override
   void initState() {
     super.initState();
-    // Inizializza lo stato di oscuramento in base al parametro passato
     _obscureText = widget.isPassword;
   }
 
@@ -35,39 +39,27 @@ class _CustomTextFieldState extends State<CustomTextField> {
   Widget build(BuildContext context) {
     return TextField(
       controller: widget.controller,
-      style: const TextStyle(color: Colors.black87), // Testo scuro
       obscureText: _obscureText,
       keyboardType: widget.keyboardType,
       decoration: InputDecoration(
         labelText: widget.label,
-        labelStyle: TextStyle(color: Colors.grey.shade500),
-        prefixIcon: Icon(widget.icon, color: Colors.grey.shade400),
-        
-        // Aggiunge l'icona "Mostra/Nascondi" solo se è un campo password
+        helperText: widget.helperText,
+        prefixIcon: Icon(widget.icon, color: AppColors.textSecondary),
+        // Toggle "mostra/nascondi" solo per i campi password.
         suffixIcon: widget.isPassword
             ? IconButton(
                 icon: Icon(
-                  _obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
-                  color: Colors.grey.shade400,
+                  _obscureText
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: AppColors.textSecondary,
                 ),
+                tooltip: _obscureText ? 'Mostra password' : 'Nascondi password',
                 onPressed: () {
-                  setState(() {
-                    _obscureText = !_obscureText; // Inverte lo stato
-                  });
+                  setState(() => _obscureText = !_obscureText);
                 },
               )
             : null,
-            
-        filled: true,
-        fillColor: Colors.white,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade200), // Bordo neutro a riposo
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.electricBlue, width: 2),
-        ),
       ),
     );
   }

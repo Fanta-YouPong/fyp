@@ -1,0 +1,131 @@
+{
+  "$comment": [
+    "Manifest della release candidate beta (DAT-02).",
+    "Lega artefatto, commit client, commit backend, Rules e indici in un solo",
+    "documento verificabile. L'audit segnalava che l'hash di deploy delle",
+    "Functions live non era mappato ad alcun commit Git: questo file esiste",
+    "per chiudere quella lacuna.",
+    "Gli artefatti sono stati ricostruiti al commit finale indicato: i",
+    "digest si riferiscono a quella build, non a una precedente."
+  ],
+
+  "generatoIl": "2026-07-20",
+  "tipoBeta": "tecnica-interna",
+  "environment": "beta",
+  "projectId": "fanta-youpong-beta",
+  "piattaforma": "android",
+  "piattaformeEscluse": ["ios", "web", "macos", "windows", "linux"],
+
+  "tipoScoring": "simulato",
+  "scoringNote": "Voti pseudocasuali generati da votes_gen.js (SHA-256 su generationId|giornataId|playerId). Nessun risultato reale viene importato. La classifica non ha valore sportivo ed e' dichiarata tale in app e nella guida tester.",
+
+  "app": {
+    "packageId": "com.mav.fyp.beta",
+    "versionName": "0.1.0-beta",
+    "versionCode": 2,
+    "applicationLabel": "FYP Beta",
+    "minSdk": "da flutter.minSdkVersion",
+    "compileSdk": 36
+  },
+
+  "commit": {
+    "fyp": {
+      "repo": "https://github.com/Giovanni0797/fyp.git",
+      "branch": "claude/beta-readiness-2026-07-20",
+      "sha": "53be20a1a5870b60e9af7b01242a53c3bfc44316",
+      "shaBreve": "53be20a",
+      "base": "consolidation/design-ready @ be3e059",
+      "pubblicato": false
+    },
+    "gestfyp": {
+      "repo": "https://github.com/Giovanni0797/gestfyp.git",
+      "branch": "claude/backend-beta-readiness-2026-07-20",
+      "sha": "a9b8b391d79c8b8442aae681010bc1188754f32d",
+      "shaBreve": "a9b8b39",
+      "base": "consolidation/design-ready @ 6c033a0",
+      "pubblicato": false
+    }
+  },
+
+  "artefatti": [
+    {
+      "tipo": "apk",
+      "percorso": "build/app/outputs/flutter-apk/app-beta-release.apk",
+      "dimensioneMB": 56.6,
+      "sha256": "6b827aa3db5dd2762d70b5ce33775288d5de69e486e1bc6a337aca79728bf312"
+    },
+    {
+      "tipo": "aab",
+      "percorso": "build/app/outputs/bundle/betaRelease/app-beta-release.aab",
+      "dimensioneMB": 57.3,
+      "sha256": "e43e33ce22b309ac15bd1e0ecdca7f52eaba237d3b9b95ab22518fa947ac2b48"
+    }
+  ],
+
+  "firma": {
+    "verificata": true,
+    "strumento": "apksigner verify --print-certs",
+    "certificatoDN": "CN=FantaYouPong, OU=FYP, O=FantaYouPong, L=Italia, C=IT",
+    "sha256": "aae032e5893531c092375a5d5165b2b4b5cc69e4a7401ff3a502ea4befa1aaf7",
+    "sha1": "8057f4ded47b58128643a3dbabb62903df6be8c5",
+    "eDebug": false,
+    "note": "Il fallback silenzioso alla debug key e' stato rimosso: senza key.properties la build release fallisce. Verificato anche come job di CI."
+  },
+
+  "backend": {
+    "rulesHash": "7d62d3d917f11a19251e68f531ce77c8ac95187145900be67bb24b515b7aa83b",
+    "rulesFile": "firestore.rules",
+    "indexesHash": "cdb0a05a384bc9324b83add710e0934a26c36f80afbeddb04b56fadfa7901686",
+    "indexesFile": "firestore.indexes.json",
+    "functionsVersion": null,
+    "functionsVersionNote": "Non determinata: nessun deploy e' stato eseguito in questo ciclo. Va popolata al primo deploy autorizzato confrontandola con lo stato live.",
+    "deployEseguito": false
+  },
+
+  "buildTool": {
+    "flutter": "3.44.1",
+    "dart": "3.12.1",
+    "jdk": "21.0.11 (Temurin)",
+    "agp": "8.9.1",
+    "kotlin": "2.1.0",
+    "googleServicesPlugin": "4.4.2",
+    "crashlyticsPlugin": "3.0.2",
+    "node": "20.17.0",
+    "firebaseCli": "15.19.0",
+    "androidBuildTools": "36.1.0"
+  },
+
+  "testSummary": {
+    "clientAnalyze": "0 issue",
+    "clientTest": "251/251",
+    "backendLint": "0 errori",
+    "backendTest": "147/147",
+    "backendEmulator": "62/62",
+    "fixtureBeta": "70/70",
+    "totale": 530,
+    "falliti": 0,
+    "flaky": 0,
+    "androidDevice": "NON ESEGUITO"
+  },
+
+  "blockerResidui": [
+    {
+      "id": "BLK-08",
+      "gravita": "blocker",
+      "descrizione": "Nessun collaudo su dispositivo Android reale: smoke P0 ed E2E core non eseguiti.",
+      "impatto": "La distribuzione non e' autorizzabile.",
+      "azione": "Collegare un Android fisico, installare l'APK firmato, verificare ambiente e projectId PRIMA di ogni login, poi eseguire SMK-01..10."
+    }
+  ],
+
+  "verdetto": "NO-GO",
+  "verdettoNota": "Tutti i gate della beta tecnica interna sono chiusi e dimostrati TRANNE BLK-08, che richiede hardware reale e non e' surrogabile ne' per analisi statica ne' per emulatore.",
+
+  "distribuzione": {
+    "canale": "non deciso",
+    "deployFirebase": "non eseguito",
+    "playConsole": "non usata",
+    "testerInvitati": 0,
+    "testerPrevisti": "massimo 10, interni e fidati"
+  }
+}

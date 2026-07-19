@@ -24,13 +24,36 @@ Totale: **530 test automatici, 0 fallimenti, 0 flaky.**
 
 ---
 
-## Parte B — Smoke P0 su device · NON ESEGUITI
+## Parte B — Smoke P0 su device · PARZIALE
 
-`adb devices -l` non ha restituito alcun dispositivo durante l'esecuzione. **Nessuno di questi casi può essere dichiarato superato per analisi statica o su emulatore.**
+**Device:** OnePlus Nord AC2003 · Android 12 (SDK 31) · 1080×2400 @ 450dpi · seriale `014c10de`
+**Build installata:** `0.1.0-beta` versionCode **2**, release firmata
+**Data:** 2026-07-19
+
+### B.0 — Installazione e ambiente · ESEGUITI
+
+| ID | Verifica | Risultato | Esito |
+|---|---|---|---|
+| B0-1 | Firma della build già presente sul device | `CN=Android Debug` — **debug-signed** | **BUG-022 confermato** |
+| B0-2 | Upgrade da versionCode 1 a 2 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | **Atteso** (vedi sotto) |
+| B0-3 | Installazione pulita della release firmata | `Success` | **PASS** |
+| B0-4 | Versione installata | `versionName=0.1.0-beta`, `versionCode=2` | **PASS** |
+| B0-5 | Produzione `com.mav.fyp` non toccata | ancora installata, invariata | **PASS** |
+| B0-6 | Avvio senza crash | `ResumedActivity: com.mav.fyp.beta/com.mav.fyp.MainActivity` | **PASS** |
+| B0-7 | **Ambiente e projectId prima di ogni login** | `FYP: ambiente=beta projectId=fanta-youpong-beta` | **PASS** |
+| B0-8 | Nessun errore Flutter/permission-denied all'avvio | logcat pulito | **PASS** |
+
+**B0-1 e B0-2 sono la prova su hardware di BLK-01.** La beta installata il 18 luglio era firmata con la **debug key**: non era distribuibile su Play e non era aggiornabile da una build firmata correttamente. Android ha rifiutato l'upgrade proprio per il cambio di firma. Il difetto non era teorico — era già su un telefono reale.
+
+**B0-7 è il gate che l'audit richiede prima di qualunque scrittura:** l'app dichiara a runtime di parlare con `fanta-youpong-beta`, non con la produzione.
+
+### B.1 — Smoke interattivi · NON ESEGUITI
+
+Bloccati dal lockscreen del dispositivo: `screencap` restituisce un'immagine nera e l'input non raggiunge l'app finché il telefono non viene sbloccato a mano. **Nessuno di questi casi può essere dichiarato superato per analisi statica o su emulatore.**
 
 | ID | Titolo | Precondizioni | Risultato | Esito |
 |---|---|---|---|---|
-| SMK-01 | Installazione e bootstrap beta | APK firmato, device autorizzato | Da compilare | **Non eseguito** |
+| SMK-01b | Splash e schermata di login | device sbloccato | Da compilare | **Non eseguito** |
 | SMK-02 | Registrazione minima | email di test nuova | Da compilare | **Non eseguito** |
 | SMK-03 | Onboarding e Home | SMK-02 completato | Da compilare | **Non eseguito** |
 | SMK-04 | Navigazione principale | autenticato | Da compilare | **Non eseguito** |
@@ -99,6 +122,10 @@ Poi eseguire SMK-01..10 e REG-A..G, compilando "Risultato" ed "Esito" per ciascu
 
 ## Esito complessivo
 
-**Parte A: superata.** **Parte B: non eseguita.**
+**Parte A: superata** (530 test automatici).
+**Parte B.0: superata** — installazione pulita, firma verificata, ambiente confermato `fanta-youpong-beta` su hardware reale.
+**Parte B.1: non eseguita** — smoke interattivi bloccati dal lockscreen.
 
-`BLK-08` resta **aperto**. Il verdetto sulla distribuzione è **NO-GO** finché la Parte B non è eseguita su hardware reale: nessuna quantità di test automatici la sostituisce.
+`BLK-08` resta **parzialmente aperto**: il gate di ambiente e installazione è chiuso, i flussi funzionali no.
+
+Il verdetto sulla distribuzione è **NO-GO** finché SMK-01b..10 e REG-A..G non sono eseguiti: nessuna quantità di test automatici li sostituisce, e l'installazione riuscita non dice nulla su registrazione, Mercato e Formazione.

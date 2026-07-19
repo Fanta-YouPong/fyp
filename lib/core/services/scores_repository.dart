@@ -9,7 +9,7 @@ import '../models/giornata_score_model.dart';
 /// (refactor) pagina Dettaglio Giornata, per non duplicare le stesse query.
 class ScoresRepository {
   ScoresRepository({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _firestore;
 
@@ -30,12 +30,23 @@ class ScoresRepository {
 
   /// Ultimo score calcolato dell'utente (default di Home e Squadra).
   Future<GiornataScoreModel?> latestScore(String uid) async {
-    final snap = await _scores(uid)
-        .orderBy('calcolatoAt', descending: true)
-        .limit(1)
-        .get();
+    final snap = await _scores(
+      uid,
+    ).orderBy('calcolatoAt', descending: true).limit(1).get();
     if (snap.docs.isEmpty) return null;
     return GiornataScoreModel.fromFirestore(snap.docs.first);
+  }
+
+  /// Tutti gli score dell'utente, dal più recente. Alimenta lo storico
+  /// giornate: passa dal modello e non dai campi grezzi, così il fallback
+  /// `punti ?? punteggioFinale` vale anche qui. Il backend scrive oggi
+  /// entrambi i campi, ma `punti` è dichiarato come compatibilità: leggerlo
+  /// da solo significa mostrare 0 in silenzio il giorno in cui sparisce.
+  Future<List<GiornataScoreModel>> allScores(String uid) async {
+    final snap = await _scores(
+      uid,
+    ).orderBy('calcolatoAt', descending: true).get();
+    return snap.docs.map(GiornataScoreModel.fromFirestore).toList();
   }
 
   /// Score dell'utente per una specifica giornata (null se assente).
@@ -50,8 +61,7 @@ class ScoresRepository {
   /// (chunk di 30) invece di N letture puntuali: molte meno connessioni
   /// concorrenti → più robusto su device via adb reverse (evita i
   /// `unavailable` da saturazione del canale USB).
-  Future<Map<String, double?>> votiResults(
-      String gid, List<String> ids) async {
+  Future<Map<String, double?>> votiResults(String gid, List<String> ids) async {
     if (ids.isEmpty) return {};
     final col = _firestore
         .collection('fantagiornate')

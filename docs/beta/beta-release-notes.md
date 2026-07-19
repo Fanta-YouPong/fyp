@@ -1,7 +1,7 @@
 # Note di rilascio — FYP Beta 0.1.0-beta (build 2)
 
 **Data:** 2026-07-20 · **Tipo:** beta tecnica interna · **Piattaforma:** Android
-**Commit:** FYP `53be20a` · GestFYP `a9b8b39`
+**Commit:** FYP `f111360` · GestFYP `fe6de15`
 
 ---
 

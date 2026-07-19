@@ -72,7 +72,7 @@ Apri **Profilo → Versione**. Trovi due righe, tipo:
 
 ```
 v0.1.0 (build 2) · ambiente beta
-progetto fanta-youpong-beta · commit 53be20a
+progetto fanta-youpong-beta · commit f111360
 ```
 
 **Copia entrambe le righe in ogni segnalazione.** Senza di queste non si sa quale versione stavi usando e la segnalazione diventa quasi inutile.

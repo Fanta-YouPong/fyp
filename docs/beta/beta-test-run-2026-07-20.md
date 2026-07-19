@@ -1,6 +1,6 @@
 # Test run — beta tecnica interna
 
-**Build:** `0.1.0-beta` (versionCode 2) · **Commit FYP:** `53be20a` · **Commit GestFYP:** `a9b8b39`
+**Build:** `0.1.0-beta` (versionCode 2) · **Commit FYP:** `f111360` · **Commit GestFYP:** `fe6de15`
 **Project ID atteso:** `fanta-youpong-beta` · **Ambiente:** beta
 
 ---
@@ -70,7 +70,7 @@ Da eseguire sullo stesso device, dopo gli smoke.
 
 | ID | Verifica | Difetto coperto |
 |---|---|---|
-| REG-A | Profilo → Versione mostra `ambiente beta`, `progetto fanta-youpong-beta`, commit `53be20a` | BUG-003, BUG-021 |
+| REG-A | Profilo → Versione mostra `ambiente beta`, `progetto fanta-youpong-beta`, commit `f111360` | BUG-003, BUG-021 |
 | REG-B | Completa la rosa, riapri il Mercato, salva una bozza, **chiudi l'app di forza**, riapri: la rosa deve risultare ancora completata | BUG-005, BUG-008 |
 | REG-C | Modifica la rosa e conferma di nuovo: l'idoneità non deve cambiare | BUG-005 |
 | REG-D | Con rete disattivata usa "Salva ed esci": **non** deve uscire, deve mostrare l'errore | BUG-007 |
@@ -91,7 +91,7 @@ Risoluzione:
 Seriale (parziale):
 Modalità: release firmata
 Build: 0.1.0-beta (versionCode 2)
-Commit: 53be20a
+Commit: f111360
 Project ID confermato a schermo:
 Data/ora:
 Account alias usati:

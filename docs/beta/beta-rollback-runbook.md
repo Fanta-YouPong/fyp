@@ -52,9 +52,9 @@ git -C ...\fyp-main\fyp-main checkout consolidation/design-ready
 git -C ...\gestfyp checkout consolidation/design-ready
 ```
 
-I branch `claude/beta-readiness-2026-07-20` e `claude/backend-beta-readiness-2026-07-20` restano intatti: nessun commit va perso.
+I branch `beta/readiness-2026-07-20` e `beta/backend-readiness-2026-07-20` restano intatti: nessun commit va perso.
 
-**Da non fare:** `git reset --hard` su branch condivisi, `push --force`, o eliminare worktree altrui. Il worktree del redesign UI/UX (`C:\Users\gabri\FYPUSer\fyp-claude-ui`) è fuori da questo perimetro.
+**Da non fare:** `git reset --hard` su branch condivisi, `push --force`, o eliminare worktree altrui. Il worktree del redesign UI/UX (`C:\Users\gabri\FYPUSer\fyp-ui-redesign`) è fuori da questo perimetro.
 
 ---
 

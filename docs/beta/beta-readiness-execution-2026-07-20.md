@@ -8,7 +8,7 @@
 
 ## 1. Basi Git canoniche — verificate, non assunte
 
-L'audit citava `beta-prep` (`094474e`) e `claude/fantayoupong-audit-e31716` (`271a1be`). Entrambi erano avanzati. La verifica ha trovato una trappola.
+L'audit citava `beta-prep` (`094474e`) e il branch di audit (`271a1be`). Entrambi erano avanzati. La verifica ha trovato una trappola.
 
 | Repo | Base scelta | HEAD di partenza | Perché |
 |---|---|---|---|
@@ -19,10 +19,10 @@ L'audit citava `beta-prep` (`094474e`) e `claude/fantayoupong-audit-e31716` (`27
 
 Branch di lavoro creati (nessun rebase, reset o sovrascrittura di worktree esistenti):
 
-- fyp → `claude/beta-readiness-2026-07-20`
-- gestfyp → `claude/backend-beta-readiness-2026-07-20` (nuovo worktree dedicato)
+- fyp → `beta/readiness-2026-07-20`
+- gestfyp → `beta/backend-readiness-2026-07-20` (nuovo worktree dedicato)
 
-Intoccati: `fyp-claude-ui` (redesign UI/UX), `C:\Users\gabri\FYPUSer\fyp`, tutti gli altri worktree gestfyp.
+Intoccati: `fyp-ui-redesign` (redesign UI/UX), `C:\Users\gabri\FYPUSer\fyp`, tutti gli altri worktree gestfyp.
 
 ---
 
@@ -47,21 +47,21 @@ Il fallimento lint era **solo su Windows**: `.gitattributes` diceva `* text=auto
 
 | ID | Stato iniziale verificato | Intervento | Test | Esito | Commit |
 |---|---|---|---|---|---|
-| BLK-01 | Release non costruibile; fallback silenzioso a debug key | google-services 4.4.2; firma fail-closed; GIT_SHA; versionCode 2 | build reale + `apksigner` | **Chiuso** | `4a07376` |
-| BLK-02 | Flavor e `FYP_ENV` indipendenti | Guardia su `packageName` reale, pre-`initializeApp` | 11 | **Chiuso** | `3a84e11` |
-| BLK-03 | Pannello su produzione; 2 write dirette non protette | Guardia progetto + banner + `.firebaserc` + script fail-closed | 15 | **Chiuso** (vedi §6) | `839ec4e` |
-| BLK-04 | Bozza azzerava la rosa; `rosterCompletatoAt` risposto | Bozza separata + transazione + timestamp congelato | 8 | **Chiuso** | `d11531a`, `2151cde` |
-| BLK-05 | Denylist di 6 campi; `rosterCompletatoAt` scrivibile | Allowlist + validazione tipi/lunghezze | 10 | **Chiuso** | `ceda474` |
-| BLK-05b | `denseRank` esplodeva su record corrotto | Normalizzazione username e punti | 4 | **Chiuso** | `085f7fd` |
-| BLK-06 | Server più permissivo del client; deadline spegnibile | Stessa semantica + `config` chiuso + enforcement non opzionale | 13 | **Chiuso** | `ec793b0` |
-| BLK-07 | Draft modificabile durante la write; UI mostrava il locale | Congelamento + payload confermato dal server | 4 | **Chiuso** | `25e7cde`, `7d6ba91` |
+| BLK-01 | Release non costruibile; fallback silenzioso a debug key | google-services 4.4.2; firma fail-closed; GIT_SHA; versionCode 2 | build reale + `apksigner` | **Chiuso** | `0ab2083` |
+| BLK-02 | Flavor e `FYP_ENV` indipendenti | Guardia su `packageName` reale, pre-`initializeApp` | 11 | **Chiuso** | `1fde7e8` |
+| BLK-03 | Pannello su produzione; 2 write dirette non protette | Guardia progetto + banner + `.firebaserc` + script fail-closed | 15 | **Chiuso** (vedi §6) | `bc63bd0` |
+| BLK-04 | Bozza azzerava la rosa; `rosterCompletatoAt` risposto | Bozza separata + transazione + timestamp congelato | 8 | **Chiuso** | `be64351`, `5e7f652` |
+| BLK-05 | Denylist di 6 campi; `rosterCompletatoAt` scrivibile | Allowlist + validazione tipi/lunghezze | 10 | **Chiuso** | `ed02a67` |
+| BLK-05b | `denseRank` esplodeva su record corrotto | Normalizzazione username e punti | 4 | **Chiuso** | `7b976ab` |
+| BLK-06 | Server più permissivo del client; deadline spegnibile | Stessa semantica + `config` chiuso + enforcement non opzionale | 13 | **Chiuso** | `87e709c` |
+| BLK-07 | Draft modificabile durante la write; UI mostrava il locale | Congelamento + payload confermato dal server | 4 | **Chiuso** | `ff20489`, `6f4458e` |
 | BLK-08 | Nessun test su device | — | — | **APERTO** | — |
-| FUN-02 | "Salva ed esci" non attendeva l'ack | Attesa esito prima di navigare | 4 | **Chiuso** | `0c09453` |
-| DAT-04 | Lease 4min < timeout 5min; nessun CAS | Lease > runtime, rinnovo, CAS su `executionId` | 11 | **Chiuso** | `246f84c` |
-| SEC-01 | `lineups/current` altrui leggibile | `current` solo proprietario; snapshot pubblici | 4 | **Chiuso** | `fc5def7` |
-| SEC-05 | Entry classifica sopravvivevano alla cancellazione | Rimozione idempotente + log | 5 | **Chiuso** | `20667b8` |
-| TST-02 | CI solo su `main`, nessun job di build | Trigger estesi, fixture, build fail-closed | — | **Chiuso** | `53be20a`, `a9b8b39` |
-| REL-01 | Nessun pattern credenziali in `.gitignore` | Pattern aggiunti + secret scan | — | **Chiuso** | `53be20a`, `a9b8b39` |
+| FUN-02 | "Salva ed esci" non attendeva l'ack | Attesa esito prima di navigare | 4 | **Chiuso** | `0aa2665` |
+| DAT-04 | Lease 4min < timeout 5min; nessun CAS | Lease > runtime, rinnovo, CAS su `executionId` | 11 | **Chiuso** | `a88c347` |
+| SEC-01 | `lineups/current` altrui leggibile | `current` solo proprietario; snapshot pubblici | 4 | **Chiuso** | `1408048` |
+| SEC-05 | Entry classifica sopravvivevano alla cancellazione | Rimozione idempotente + log | 5 | **Chiuso** | `2376d79` |
+| TST-02 | CI solo su `main`, nessun job di build | Trigger estesi, fixture, build fail-closed | — | **Chiuso** | `f111360`, `fe6de15` |
+| REL-01 | Nessun pattern credenziali in `.gitignore` | Pattern aggiunti + secret scan | — | **Chiuso** | `f111360`, `fe6de15` |
 | REG-01..04 | Regolamento non approvato/assente | — | — | **Fuori scope** (§7) | — |
 | DAT-01 | Publish non atomica né versionata | — | — | **Fuori scope** (§7) | — |
 | SEC-04 | Audit non atomico | Chiusa la parte di bypass write dirette | vedi BLK-05/06 | **Parziale** (§7) | — |

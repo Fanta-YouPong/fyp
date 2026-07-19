@@ -31,17 +31,17 @@
   "commit": {
     "fyp": {
       "repo": "https://github.com/Giovanni0797/fyp.git",
-      "branch": "claude/beta-readiness-2026-07-20",
-      "sha": "53be20a1a5870b60e9af7b01242a53c3bfc44316",
-      "shaBreve": "53be20a",
+      "branch": "beta/readiness-2026-07-20",
+      "sha": "f111360acf296f0f02676d381269871d1c0cdc66",
+      "shaBreve": "f111360",
       "base": "consolidation/design-ready @ be3e059",
       "pubblicato": false
     },
     "gestfyp": {
       "repo": "https://github.com/Giovanni0797/gestfyp.git",
-      "branch": "claude/backend-beta-readiness-2026-07-20",
-      "sha": "a9b8b391d79c8b8442aae681010bc1188754f32d",
-      "shaBreve": "a9b8b39",
+      "branch": "beta/backend-readiness-2026-07-20",
+      "sha": "fe6de15f052adf6f8a4ed6c4498d09299b45a8fb",
+      "shaBreve": "fe6de15",
       "base": "consolidation/design-ready @ 6c033a0",
       "pubblicato": false
     }

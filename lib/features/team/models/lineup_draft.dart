@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import '../../../core/constants/fyp_rules.dart';
 import '../../../core/models/player_model.dart';
+import 'lineup_validation.dart';
 
 /// Modello della formazione a 3 "bucket":
 /// - [titolari]  : esattamente 11 (5 di 1ª/2ª + 6 di 3ª/4ª)
@@ -56,15 +57,71 @@ class LineupDraft extends Equatable {
 
   bool get isPanchinaCompleta => panchina.length == FypRules.maxPanchina;
 
-  /// Validazione conforme al regolamento:
-  /// 11 titolari (5 di 1ª/2ª + 6 di 3ª/4ª) e panchina completa.
-  bool get isLineupValid {
-    if (titolari.length != FypRules.totalTitolari) return false;
-    if (panchina.length != FypRules.maxPanchina) return false;
-    if (titolariCat12 != FypRules.titolariCat12) return false;
-    if (titolariCat34 != FypRules.titolariCat34) return false;
-    return true;
+  /// Conteggi grezzi per i messaggi di validazione.
+  LineupConteggi get conteggi => LineupConteggi(
+    titolari: titolari.length,
+    titolariCat12: titolariCat12,
+    titolariCat34: titolariCat34,
+    panchina: panchina.length,
+  );
+
+  /// Validazione conforme al regolamento: 11 titolari (5 di 1ª/2ª + 6 di
+  /// 3ª/4ª), panchina completa, nessun duplicato, tutti in rosa.
+  ///
+  /// Unica fonte di verità: banner, dialog, pulsante di salvataggio e guardia
+  /// del bloc leggono da qui. Prima ciascuno controllava il pezzo di regola
+  /// che gli serviva — il selettore in modalità panchina guardava solo
+  /// `isPanchinaCompleta` — e i tre potevano contraddirsi.
+  ///
+  /// L'ordine dei problemi segue il flusso guidato: chi deve indicare "cosa
+  /// manca" prende il primo e ha già quello giusto.
+  LineupValidation get validazione {
+    final problemi = <LineupProblema>[];
+
+    if (titolari.length < FypRules.totalTitolari) {
+      problemi.add(LineupProblema.titolariIncompleti);
+    } else if (titolari.length > FypRules.totalTitolari) {
+      problemi.add(LineupProblema.titolariEccedenti);
+    }
+    // I vincoli di categoria si segnalano solo quando il numero di titolari è
+    // quello giusto: con la lista a metà sono ovviamente non rispettati, e
+    // dirlo aggiungerebbe rumore a un passo che l'utente sta già facendo.
+    if (titolari.length == FypRules.totalTitolari) {
+      if (titolariCat12 != FypRules.titolariCat12) {
+        problemi.add(LineupProblema.cat12NonRispettata);
+      }
+      if (titolariCat34 != FypRules.titolariCat34) {
+        problemi.add(LineupProblema.cat34NonRispettata);
+      }
+    }
+
+    if (panchina.length < FypRules.maxPanchina) {
+      problemi.add(LineupProblema.panchinaIncompleta);
+    } else if (panchina.length > FypRules.maxPanchina) {
+      problemi.add(LineupProblema.panchinaEccedente);
+    }
+
+    // Incoerenze dei dati: non nascono dall'uso normale (il bloc rimuove il
+    // giocatore dagli altri bucket prima di aggiungerlo), ma possono arrivare
+    // da una formazione salvata quando la rosa cambia sotto, o da una
+    // risposta del server malformata. Meglio rifiutarle che salvarle.
+    final schierati = [...titolari, ...panchina];
+    final idsSchierati = schierati.map((p) => p.id).toList();
+    if (idsSchierati.toSet().length != idsSchierati.length) {
+      problemi.add(LineupProblema.duplicati);
+    }
+    final idsRoster = roster.map((p) => p.id).toSet();
+    if (idsRoster.isNotEmpty &&
+        idsSchierati.any((id) => !idsRoster.contains(id))) {
+      problemi.add(LineupProblema.fuoriRosa);
+    }
+
+    return LineupValidation(List.unmodifiable(problemi));
   }
+
+  /// Scorciatoia storica, ora derivata da [validazione] per non avere due
+  /// definizioni di "valida" che possono divergere.
+  bool get isLineupValid => validazione.isValida;
 
   @override
   List<Object?> get props => [roster, titolari, panchina];

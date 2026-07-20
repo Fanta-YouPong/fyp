@@ -8,6 +8,7 @@ import '../bloc/lineup_bloc.dart';
 import '../bloc/lineup_event.dart';
 import '../bloc/lineup_state.dart';
 import '../models/lineup_draft.dart';
+import '../models/lineup_validation.dart';
 import 'player_row.dart';
 
 enum SelectorMode { titolari, panchina }
@@ -68,10 +69,10 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     });
   }
 
-  /// Dopo il passaggio a modalità Panchina (via modal), attende il render
-  /// della NUOVA lista e scorre al suo inizio — senza riusare la posizione
-  /// della lista titolari. Una sola animazione per passaggio.
-  void _scrollPanchinaInizio() {
+  /// Dopo un cambio di modalità (via modal), attende il render della NUOVA
+  /// lista e scorre al suo inizio — senza riusare la posizione della lista
+  /// precedente. Una sola animazione per passaggio.
+  void _scrollInizioNuovaLista() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
       _scroll.animateTo(
@@ -103,7 +104,16 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         if (state is! LineupActive) return;
         final d = state.draft;
         if (!_isTitolari) {
-          _showFormazioneCompletaDialog(context);
+          // La panchina piena NON significa formazione valida: se l'utente
+          // compone la panchina prima dei titolari, qui si apriva il dialog
+          // "Titolari e panchina sono al completo" — falso — e il pulsante
+          // "Salva formazione" finiva nella guardia del bloc, che rifiutava.
+          // Invito e rifiuto si contraddicevano nel giro di un tap.
+          if (d.isLineupValid) {
+            _showFormazioneCompletaDialog(context);
+          } else {
+            _showCosaMancaDialog(context, d);
+          }
           return;
         }
         // Priorità: 1) titolari completi → dialog panchina (la lista panchina
@@ -369,7 +379,7 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
               setState(() => _mode = SelectorMode.panchina);
               // Nuovo posizionamento all'inizio della Panchina (la lista è
               // stata ricostruita dal cambio modalità).
-              _scrollPanchinaInizio();
+              _scrollInizioNuovaLista();
             },
             child: const Text(
               'Componi la panchina',
@@ -379,6 +389,52 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  /// Panchina completata ma formazione non ancora valida.
+  ///
+  /// Non invita a salvare (il salvataggio verrebbe rifiutato) e non toglie
+  /// nulla di ciò che l'utente ha già scelto: dice cosa manca e offre di
+  /// andarci. "Resta qui" è la prima azione perché l'utente potrebbe voler
+  /// ancora riordinare la panchina appena composta.
+  void _showCosaMancaDialog(BuildContext context, LineupDraft draft) {
+    final validazione = draft.validazione;
+    final manca = validazione.riepilogo(draft.conteggi);
+    if (manca == null) return;
+    final vaiAiTitolari =
+        validazione.sezioneDaCompletare == LineupSezione.titolari;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Panchina completa'),
+        content: Text('$manca\n\nLa formazione non si può ancora salvare.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Resta qui'),
+          ),
+          if (vaiAiTitolari)
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.brandBlue,
+              ),
+              onPressed: () {
+                Navigator.pop(dialogContext);
+                setState(() => _mode = SelectorMode.titolari);
+                _scrollInizioNuovaLista();
+              },
+              child: const Text(
+                'Completa i titolari',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
         ],
       ),
     );

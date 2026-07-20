@@ -151,14 +151,18 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
     if (s is! LineupActive) return;
     final draft = s.draft;
 
-    if (!draft.isLineupValid) {
+    // Guardia finale: il salvataggio resta bloccato anche se un pulsante
+    // venisse abilitato per errore o un dialog invitasse a salvare quando non
+    // si può — è successo davvero, vedi LineupValidation. Il messaggio dice
+    // cosa manca DAVVERO invece di ripetere l'intero regolamento: ricitarlo
+    // per intero lasciava all'utente il compito di capire quale pezzo
+    // violasse.
+    final validazione = draft.validazione;
+    if (!validazione.isValida) {
       emit(
         LineupActive(
           draft: draft,
-          errorMessage:
-              'Formazione non valida: ${FypRules.totalTitolari} titolari '
-              '(${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª) '
-              'e ${FypRules.maxPanchina} in panchina.',
+          errorMessage: validazione.riepilogo(draft.conteggi),
         ),
       );
       return;

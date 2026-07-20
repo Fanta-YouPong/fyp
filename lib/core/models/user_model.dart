@@ -15,6 +15,15 @@ class UserModel extends Equatable {
   final bool hasSeenOnboarding;
   final String? profileImageUrl;
 
+  /// Preferenza generale notifiche (toggle nel Profilo). Non presente sui
+  /// documenti pre-esistenti ⇒ default false (nessuna notifica finché l'utente
+  /// non attiva col consenso di sistema).
+  final bool notificationsEnabled;
+
+  /// Preferenze per categoria (`market`/`formation`/…), grezze come sul
+  /// documento. Vuoto ⇒ tutte attive di default (vedi NotificationPreferences).
+  final Map<String, bool> notificationPrefs;
+
   const UserModel({
     required this.id,
     required this.email,
@@ -26,6 +35,8 @@ class UserModel extends Equatable {
     this.rosterCompletato = false,
     this.hasSeenOnboarding = false, // Default a false per i nuovi utenti
     this.profileImageUrl,
+    this.notificationsEnabled = false,
+    this.notificationPrefs = const {},
   });
 
   UserModel copyWith({
@@ -39,6 +50,8 @@ class UserModel extends Equatable {
     bool? rosterCompletato,
     bool? hasSeenOnboarding,
     String? profileImageUrl,
+    bool? notificationsEnabled,
+    Map<String, bool>? notificationPrefs,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -51,6 +64,8 @@ class UserModel extends Equatable {
       rosterCompletato: rosterCompletato ?? this.rosterCompletato,
       hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      notificationPrefs: notificationPrefs ?? this.notificationPrefs,
     );
   }
 
@@ -67,7 +82,17 @@ class UserModel extends Equatable {
       rosterCompletato: map['rosterCompletato'] ?? false,
       hasSeenOnboarding: map['hasSeenOnboarding'] ?? false,
       profileImageUrl: map['profileImageUrl']?.toString(),
+      notificationsEnabled: map['notificationsEnabled'] == true,
+      notificationPrefs: _boolMap(map['notificationPrefs']),
     );
+  }
+
+  static Map<String, bool> _boolMap(dynamic raw) {
+    if (raw is! Map) return const {};
+    return {
+      for (final e in raw.entries)
+        if (e.value is bool) e.key.toString(): e.value as bool,
+    };
   }
 
   /// Factory per istanziare un utente pubblico (es. per la classifica o avversari).
@@ -100,5 +125,7 @@ class UserModel extends Equatable {
     rosterCompletato,
     hasSeenOnboarding, // Aggiunto a Equatable
     profileImageUrl,
+    notificationsEnabled,
+    notificationPrefs,
   ];
 }

@@ -10,6 +10,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/metric_card.dart';
 import '../../core/widgets/status_banner.dart';
+import '../notifications/widgets/notification_bell.dart';
 import 'widgets/last_matchday_card.dart';
 import 'widgets/next_matchday_card.dart';
 import 'widgets/pagelle_home_section.dart';
@@ -119,15 +120,31 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         const SizedBox(height: AppSpacing.lg),
                       ],
 
-                      Text(
-                        'Ciao, ${user.username} 👋',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        user.teamName,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(color: AppColors.textSecondary),
+                      // La Home non ha AppBar: la campanella vive qui, accanto
+                      // al saluto, allineata in alto (il nome può andare a capo).
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Ciao, ${user.username} 👋',
+                                  style:
+                                      Theme.of(context).textTheme.headlineMedium,
+                                ),
+                                const SizedBox(height: AppSpacing.xs),
+                                Text(
+                                  user.teamName,
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(color: AppColors.textSecondary),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const NotificationBell(),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.xl),
 

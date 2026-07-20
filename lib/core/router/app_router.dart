@@ -22,6 +22,7 @@ import '../../features/market/bloc/market_bloc.dart';
 import '../../features/market/bloc/market_event.dart';
 import '../../features/top_players/top_players_page.dart';
 import '../../features/calendar/calendar_page.dart';
+import '../../features/notifications/notification_center_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
@@ -118,6 +119,13 @@ GoRouter createRouter(AuthNotifier auth) {
       GoRoute(
         path: '/calendar',
         builder: (context, state) => const CalendarPage(),
+      ),
+
+      // Centro notifiche: schermo intero, raggiungibile dalla campanella nelle
+      // AppBar (Home, Classifica, Profilo).
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationCenterPage(),
       ),
 
       StatefulShellRoute.indexedStack(

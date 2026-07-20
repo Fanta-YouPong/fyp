@@ -24,3 +24,18 @@ String formatScadenzaIt(DateTime d) {
   final mm = d.minute.toString().padLeft(2, '0');
   return '$giorno, ore $hh:$mm';
 }
+
+/// Data relativa compatta per una notifica: `adesso`, `5 min fa`, `3 h fa`,
+/// `ieri`, `gg/mm` o `gg/mm/aaaa` per anni diversi. [now] iniettabile per i test.
+String formatNotificaData(DateTime d, {DateTime? now}) {
+  final riferimento = now ?? DateTime.now();
+  final diff = riferimento.difference(d);
+  if (diff.isNegative || diff.inMinutes < 1) return 'adesso';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min fa';
+  if (diff.inHours < 24) return '${diff.inHours} h fa';
+  if (diff.inDays == 1) return 'ieri';
+  final gg = d.day.toString().padLeft(2, '0');
+  final mm = d.month.toString().padLeft(2, '0');
+  if (d.year == riferimento.year) return '$gg/$mm';
+  return '$gg/$mm/${d.year}';
+}

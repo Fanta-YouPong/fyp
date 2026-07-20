@@ -166,28 +166,31 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
       service: _authService,
       child: NotificationsScope(
         coordinator: _notifications,
-        child: AuthScope(
-          notifier: _authNotifier,
-          child: MaterialApp.router(
-            title: 'FantaYouPong',
-            debugShowCheckedModeBanner: false,
-            // Tema centralizzato: unica fonte di verità per colori, tipografia
-            // e stile dei componenti (lib/core/theme/app_theme.dart).
-            theme: buildAppTheme(),
-            // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
-            // sopra ogni rotta invece che schermata per schermata: la regola
-            // vale sempre, e ripeterla a mano è il modo in cui una schermata
-            // nuova se ne dimentica.
-            // Il gate offline sta SOPRA il router e sotto di sé non tocca
-            // nulla: rotta corrente, stato dei bloc e sessione restano dove
-            // sono, e al ritorno della linea l'utente si ritrova dov'era.
-            builder: (context, child) => DismissKeyboard(
-              child: ConnectionGate(
-                notifier: _connectivity,
-                child: child ?? const SizedBox.shrink(),
+        child: NotificationNavigationScope(
+          service: _notificationNavigation,
+          child: AuthScope(
+            notifier: _authNotifier,
+            child: MaterialApp.router(
+              title: 'FantaYouPong',
+              debugShowCheckedModeBanner: false,
+              // Tema centralizzato: unica fonte di verità per colori, tipografia
+              // e stile dei componenti (lib/core/theme/app_theme.dart).
+              theme: buildAppTheme(),
+              // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
+              // sopra ogni rotta invece che schermata per schermata: la regola
+              // vale sempre, e ripeterla a mano è il modo in cui una schermata
+              // nuova se ne dimentica.
+              // Il gate offline sta SOPRA il router e sotto di sé non tocca
+              // nulla: rotta corrente, stato dei bloc e sessione restano dove
+              // sono, e al ritorno della linea l'utente si ritrova dov'era.
+              builder: (context, child) => DismissKeyboard(
+                child: ConnectionGate(
+                  notifier: _connectivity,
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
+              routerConfig: _router,
             ),
-            routerConfig: _router,
           ),
         ),
       ),

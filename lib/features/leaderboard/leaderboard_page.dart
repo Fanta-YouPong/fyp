@@ -8,6 +8,7 @@ import '../../core/models/classifica_entry.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../notifications/widgets/notification_bell.dart';
 import 'bloc/leaderboard_bloc.dart';
 import 'bloc/leaderboard_event.dart';
 import 'bloc/leaderboard_state.dart';
@@ -53,6 +54,8 @@ class _LeaderboardView extends StatelessWidget {
             icon: const Icon(Icons.stars_rounded, color: AppColors.brandBlue),
             onPressed: () => context.push('/top-players'),
           ),
+          const NotificationBell(),
+          const SizedBox(width: 4),
         ],
       ),
       body: BlocBuilder<LeaderboardBloc, LeaderboardState>(

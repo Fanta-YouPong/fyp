@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../core/models/user_model.dart';
+import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_profile_section.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -437,6 +438,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         backgroundColor: Colors.white,
         elevation: 0,
+        actions: const [NotificationBell(), SizedBox(width: 4)],
       ),
       body: StreamBuilder<UserModel?>(
         stream: _userProfileStream,

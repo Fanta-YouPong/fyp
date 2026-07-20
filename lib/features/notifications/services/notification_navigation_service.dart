@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/router/auth_notifier.dart';
@@ -161,4 +161,27 @@ class NotificationNavigationService {
   void dispose() {
     _auth.removeListener(_flushPending);
   }
+}
+
+/// Espone il [NotificationNavigationService] all'albero, così il centro notifiche
+/// usa la STESSA logica di routing del tap sulle push (un solo punto di verità).
+class NotificationNavigationScope extends InheritedWidget {
+  const NotificationNavigationScope({
+    super.key,
+    required this.service,
+    required super.child,
+  });
+
+  final NotificationNavigationService service;
+
+  static NotificationNavigationService of(BuildContext context) {
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<NotificationNavigationScope>();
+    assert(scope != null, 'NotificationNavigationScope non trovato');
+    return scope!.service;
+  }
+
+  @override
+  bool updateShouldNotify(NotificationNavigationScope oldWidget) =>
+      service != oldWidget.service;
 }

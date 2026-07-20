@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../core/models/user_model.dart';
+import '../notifications/widgets/notifications_profile_section.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -611,6 +612,14 @@ class _ProfilePageState extends State<ProfilePage> {
                   }
                 },
               ),
+
+              // Sezione Notifiche: mostrata solo a utente caricato (serve uid e
+              // preferenza). Unico toggle generale, coerente con le altre
+              // sezioni; le impostazioni di dettaglio non vivono qui.
+              if (user != null) ...[
+                const Divider(height: 32),
+                NotificationsProfileSection(user: user),
+              ],
 
               const Divider(height: 32),
               const Text(

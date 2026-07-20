@@ -14,6 +14,12 @@ class AuthService {
   Stream<User?> get authStateChanges => _auth.authStateChanges();
   User? get currentUser => _auth.currentUser;
 
+  /// Hook eseguito PRIMA del signOut, mentre l'utente è ancora autenticato
+  /// (serve alle scritture protette dalle regole, es. disattivazione del device
+  /// notifiche). Impostato una volta all'avvio (main.dart). Best-effort: un suo
+  /// errore non deve impedire il logout.
+  Future<void> Function(String uid)? onBeforeSignOut;
+
   Future<String> _uploadProfileImage(String uid, Uint8List imageBytes) async {
     try {
       final ref = _storage.ref().child('profile_images').child('$uid.jpg');
@@ -84,6 +90,19 @@ class AuthService {
   }
 
   Future<void> signOut() async {
+    // Ordine (requisito notifiche): tenta la pulizia pre-logout mentre siamo
+    // ancora autenticati, registra l'eventuale errore, ma completa COMUNQUE il
+    // logout. Un fallimento della scrittura del device (offline/permessi) non
+    // deve lasciare l'utente bloccato nell'app.
+    final uid = _auth.currentUser?.uid;
+    final hook = onBeforeSignOut;
+    if (uid != null && hook != null) {
+      try {
+        await hook(uid);
+      } catch (e) {
+        debugPrint('FYP: pulizia pre-logout fallita (ignorata): $e');
+      }
+    }
     await _auth.signOut();
   }
 

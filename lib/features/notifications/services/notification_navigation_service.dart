@@ -85,6 +85,11 @@ class NotificationNavigationService {
     final loc = _pendingLocation;
     final at = _pendingSetAt;
     if (loc == null || at == null) return;
+    // Logout: la destinazione non deve sopravvivere alla sessione.
+    if (_auth.initialized && !_auth.isLoggedIn) {
+      _clearPending();
+      return;
+    }
     // Scaduta ⇒ scarta (una notifica vecchia non deve aprire schermate dopo).
     if (DateTime.now().difference(at) > _pendingTtl) {
       _clearPending();

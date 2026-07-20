@@ -143,6 +143,12 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
       auth: _authNotifier,
     );
     _notifications.onTapMessage = _notificationNavigation.handleTapData;
+    // Al logout: disattiva il device (mentre ancora autenticati, best-effort) e
+    // scarta la destinazione pendente. Non blocca il logout se fallisce.
+    _authService.onBeforeSignOut = (uid) async {
+      await _notifications.disattivaDeviceAlLogout(uid);
+      _notificationNavigation.cancellaPending();
+    };
     // Non blocca l'avvio: la ricezione si attiva in background.
     _notifications.init();
   }

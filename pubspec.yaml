@@ -24,6 +24,18 @@ dependencies:
   package_info_plus: ^9.0.0
   firebase_crashlytics: ^5.2.6
   connectivity_plus: ^7.3.0
+  # Notifiche (giustificazione, regola CLAUDE.md "niente dipendenze senza motivo"):
+  # - firebase_messaging: ricezione push FCM (foreground/background/terminated),
+  #   token e refresh. Nessun pacchetto esistente copre FCM.
+  # - flutter_local_notifications: unico canale di visualizzazione in foreground
+  #   (evita il doppio avviso di sistema) e creazione del notification channel.
+  # - shared_preferences: deviceId stabile (UUID generato una volta), NON derivato
+  #   da token/hardware. Deliberatamente NON aggiunti timezone/flutter_timezone:
+  #   lo scheduling dei promemoria è lato server (Cloud Functions), le local
+  #   notifications qui servono solo a mostrare i messaggi FCM in foreground.
+  firebase_messaging: ^16.0.0
+  flutter_local_notifications: ^19.0.0
+  shared_preferences: ^2.3.0
 
 dev_dependencies:
   flutter_test:

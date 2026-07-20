@@ -3,6 +3,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart'
     show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -32,6 +33,13 @@ const String _emulatorHost = String.fromEnvironment(
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Solo verticale. Il blocco vero è nativo (android:screenOrientation e
+  // UISupportedInterfaceOrientations), perché questo agisce solo dopo l'avvio
+  // del motore Flutter e da solo lascerebbe ruotare splash e primo frame.
+  // Sta PRIMA della guardia d'ambiente e di Firebase: anche la schermata di
+  // errore di una build incoerente deve restare in verticale.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
   // BLK-02: il flavor Gradle e FYP_ENV erano indipendenti, quindi
   // `--flavor beta` senza define inizializzava PRODUZIONE da un'app marchiata

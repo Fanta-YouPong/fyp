@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -63,8 +62,8 @@ class NotificationCenterCubit extends Cubit<NotificationCenterState> {
 
   List<AppNotification> _firstPage = const [];
   List<AppNotification> _more = const [];
-  DocumentSnapshot? _firstPageLast;
-  DocumentSnapshot? _moreLast;
+  Object? _firstPageLast;
+  Object? _moreLast;
   bool _firstHasMore = false;
   bool _moreHasMore = false;
 

@@ -3,14 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/router/auth_notifier.dart';
 import '../models/app_notification.dart';
-import '../models/notification_type.dart';
-
-/// Destinazione derivata da una notifica: una location go_router già validata.
-@immutable
-class _Destinazione {
-  const _Destinazione(this.location);
-  final String location;
-}
+import 'notification_route.dart';
 
 /// Centralizza la navigazione al tap di una notifica (da push di sistema o dal
 /// centro notifiche interno). Un solo punto decide la destinazione, così le due
@@ -36,42 +29,31 @@ class NotificationNavigationService {
   final AuthNotifier _auth;
   final Duration _pendingTtl;
 
-  /// Sola location autorizzate come destinazione di una notifica: mai navigare
-  /// verso un percorso arbitrario ricevuto nel payload. Le tab passano da go().
-  static const _tabRoutes = {
-    '/home',
-    '/team',
-    '/market',
-    '/leaderboard',
-    '/profile',
-  };
-  static const _rootRoutes = {'/top-players', '/calendar', '/notifications'};
-
   String? _pendingLocation;
   DateTime? _pendingSetAt;
 
   /// Entry point dal push (riceve i `data` grezzi del messaggio).
   void handleTapData(Map<String, dynamic> data) {
-    final dest = _destinazioneDaData(data);
+    final dest = NotificationRoute.daData(data);
     if (dest == null) return; // payload non mappabile: non navighiamo
     _vaiOppureRinvia(dest);
   }
 
   /// Entry point dal centro notifiche interno (modello già tipizzato).
   void handleTapNotification(AppNotification n) {
-    final dest = _destinazioneDaNotifica(n);
+    final dest = NotificationRoute.daNotifica(n);
     if (dest == null) return;
     _vaiOppureRinvia(dest);
   }
 
-  void _vaiOppureRinvia(_Destinazione dest) {
+  void _vaiOppureRinvia(String location) {
     // Firebase/auth non pronti o utente non loggato ⇒ conserva e rimanda.
     if (!_auth.initialized || !_auth.isLoggedIn) {
-      _pendingLocation = dest.location;
+      _pendingLocation = location;
       _pendingSetAt = DateTime.now();
       return;
     }
-    _naviga(dest.location);
+    _naviga(location);
   }
 
   void _naviga(String location) {
@@ -109,59 +91,6 @@ class NotificationNavigationService {
   /// Da annullare quando l'utente esce (la destinazione pendente non deve
   /// sopravvivere al logout).
   void cancellaPending() => _clearPending();
-
-  _Destinazione? _destinazioneDaData(Map<String, dynamic> data) {
-    // targetRoute esplicito dal backend ha priorità, ma solo se è una rotta
-    // reale e consentita (mai un percorso arbitrario).
-    final esplicita = data['targetRoute']?.toString();
-    if (esplicita != null && _consentita(esplicita)) {
-      return _Destinazione(esplicita);
-    }
-    final type = NotificationType.fromId(data['type']?.toString());
-    return _perTipo(type, data['matchdayId']?.toString());
-  }
-
-  _Destinazione? _destinazioneDaNotifica(AppNotification n) {
-    if (n.targetRoute != null && _consentita(n.targetRoute!)) {
-      return _Destinazione(n.targetRoute!);
-    }
-    return _perTipo(n.type, n.matchdayId);
-  }
-
-  _Destinazione _perTipo(NotificationType type, String? matchdayId) {
-    switch (type) {
-      case NotificationType.mercatoAperto:
-      case NotificationType.mercatoInChiusura:
-      case NotificationType.mercatoChiuso:
-      case NotificationType.rosaIncompleta:
-        return const _Destinazione('/market');
-      case NotificationType.formazioneAperta:
-      case NotificationType.formazioneMancante:
-      case NotificationType.formazioneScadenza:
-      case NotificationType.formazioneSalvata:
-      case NotificationType.formazioneChiusa:
-        return const _Destinazione('/team');
-      case NotificationType.punteggiPubblicati:
-      case NotificationType.giornataCalcolata:
-        // Dettaglio della giornata: la vista squadra accetta ?giornata=.
-        // Senza id, il calendario è la destinazione reale più vicina.
-        return matchdayId != null && matchdayId.isNotEmpty
-            ? _Destinazione('/team?giornata=$matchdayId')
-            : const _Destinazione('/calendar');
-      case NotificationType.classificaAggiornata:
-        return const _Destinazione('/leaderboard');
-      case NotificationType.comunicazioneAdmin:
-      case NotificationType.promemoria:
-      case NotificationType.generico:
-        // Nessuna schermata di dettaglio dedicata: l'apertura dell'app basta.
-        return const _Destinazione('/home');
-    }
-  }
-
-  bool _consentita(String location) {
-    final path = Uri.tryParse(location)?.path ?? location;
-    return _tabRoutes.contains(path) || _rootRoutes.contains(path);
-  }
 
   void dispose() {
     _auth.removeListener(_flushPending);

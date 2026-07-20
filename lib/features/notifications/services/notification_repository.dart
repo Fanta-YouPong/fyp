@@ -3,6 +3,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/app_notification.dart';
 
 /// Una pagina di notifiche + il cursore per la successiva.
+///
+/// Il cursore è tipizzato `Object?` (opaco): a runtime è un `DocumentSnapshot`,
+/// ma non esporlo tiene il tipo Firestore fuori dal cubit e lo rende testabile
+/// con un sentinella qualsiasi.
 class NotificationPage {
   const NotificationPage({
     required this.items,
@@ -11,7 +15,7 @@ class NotificationPage {
   });
 
   final List<AppNotification> items;
-  final DocumentSnapshot? lastDoc;
+  final Object? lastDoc;
   final bool hasMore;
 }
 
@@ -27,9 +31,14 @@ class NotificationPage {
 /// né doppioni.
 class NotificationRepository {
   NotificationRepository({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance;
+    : _firestoreOverride = firestore;
 
-  final FirebaseFirestore _firestore;
+  // Lazy: non tocca FirebaseFirestore.instance nel costruttore, così un fake di
+  // test può estendere questa classe e sovrascrivere i metodi pubblici senza
+  // richiedere l'inizializzazione di Firebase.
+  final FirebaseFirestore? _firestoreOverride;
+  FirebaseFirestore get _firestore =>
+      _firestoreOverride ?? FirebaseFirestore.instance;
 
   static const int pageSize = 20;
 
@@ -57,14 +66,15 @@ class NotificationRepository {
         });
   }
 
-  /// Pagina successiva a partire dal cursore [dopo].
+  /// Pagina successiva a partire dal cursore [dopo] (un DocumentSnapshot opaco
+  /// restituito da una pagina precedente).
   Future<NotificationPage> caricaPaginaSuccessiva(
     String uid,
-    DocumentSnapshot dopo,
+    Object dopo,
   ) async {
     final snap = await _col(uid)
         .orderBy('createdAt', descending: true)
-        .startAfterDocument(dopo)
+        .startAfterDocument(dopo as DocumentSnapshot)
         .limit(pageSize)
         .get();
     return NotificationPage(

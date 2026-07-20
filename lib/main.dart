@@ -20,6 +20,7 @@ import 'core/router/auth_notifier.dart';
 import 'core/router/app_router.dart';
 import 'core/services/auth_service.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/dismiss_keyboard.dart';
 
 /// Con `--dart-define=USE_FIREBASE_EMULATORS=true` l'app punta agli emulatori
 /// locali invece che alla produzione (gli emulatori si avviano dal repo
@@ -140,6 +141,12 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
           // Tema centralizzato: unica fonte di verità per colori, tipografia
           // e stile dei componenti (lib/core/theme/app_theme.dart).
           theme: buildAppTheme(),
+          // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
+          // sopra ogni rotta invece che schermata per schermata: la regola
+          // vale sempre, e ripeterla a mano è il modo in cui una schermata
+          // nuova se ne dimentica.
+          builder: (context, child) =>
+              DismissKeyboard(child: child ?? const SizedBox.shrink()),
           routerConfig: _router,
         ),
       ),

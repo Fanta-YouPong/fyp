@@ -229,6 +229,9 @@ class _RegisterPageState extends State<RegisterPage> {
           label: 'Conferma password',
           icon: Icons.lock_outline,
           isPassword: true,
+          // Ultimo campo del form: "Fatto" chiude la tastiera e registra.
+          textInputAction: TextInputAction.done,
+          onSubmitted: _isLoading ? null : _register,
         ),
         const SizedBox(height: AppSpacing.xl),
         FilledButton(

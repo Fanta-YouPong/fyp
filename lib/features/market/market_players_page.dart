@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
 import '../../core/services/fascia_config.dart';
+import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/player_detail_sheet.dart';
 import '../../core/theme/score_colors.dart';
@@ -165,6 +166,11 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                     Expanded(
                       child: TextField(
                         controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        // La ricerca filtra già a ogni carattere: "Cerca" non
+                        // ha altro da fare che togliersi di mezzo e mostrare i
+                        // risultati.
+                        onSubmitted: (_) => chiudiTastiera(),
                         decoration: InputDecoration(
                           hintText: 'Cerca per nome...',
                           prefixIcon: const Icon(

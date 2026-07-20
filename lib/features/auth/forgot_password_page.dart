@@ -87,6 +87,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           label: 'Email',
           icon: Icons.email_outlined,
           keyboardType: TextInputType.emailAddress,
+          // Campo unico del form: "Fatto" invia direttamente.
+          textInputAction: TextInputAction.done,
+          onSubmitted: _isLoading ? null : _resetPassword,
         ),
         const SizedBox(height: AppSpacing.xl),
         FilledButton(

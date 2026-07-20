@@ -85,6 +85,10 @@ class _LoginPageState extends State<LoginPage> {
           label: 'Password',
           icon: Icons.lock_outline,
           isPassword: true,
+          // Ultimo campo: "Fatto" chiude la tastiera e accede, invece di
+          // lasciare l'utente davanti a un form apparentemente inerte.
+          textInputAction: TextInputAction.done,
+          onSubmitted: _isLoading ? null : _login,
         ),
         Align(
           alignment: Alignment.centerRight,

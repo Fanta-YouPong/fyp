@@ -7,6 +7,7 @@ import 'scaffold_with_nav_bar.dart';
 
 import '../services/auth_service.dart';
 import '../services/market_service.dart';
+import '../widgets/dismiss_keyboard.dart';
 
 import '../../features/auth/login_page.dart';
 import '../../features/auth/register_page.dart';
@@ -72,6 +73,10 @@ GoRouter createRouter(AuthNotifier auth) {
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: auth,
+    // Il focus appartiene all'app, non alla pagina: navigando via da una
+    // schermata con un campo attivo la tastiera restava aperta sopra quella
+    // nuova, che spesso non ha nemmeno campi.
+    observers: [KeyboardDismissOnRouteChange()],
     redirect: (context, state) => resolveRedirect(
       initialized: auth.initialized,
       isLoggedIn: auth.isLoggedIn,

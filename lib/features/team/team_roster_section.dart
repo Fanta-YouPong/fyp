@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/theme/score_colors.dart';
 import 'models/roster_filter.dart';
 import '../../core/widgets/player_detail_sheet.dart';
@@ -103,6 +104,9 @@ class _RosterFilters extends StatelessWidget {
               ],
               onChanged: queryChanged,
               textInputAction: TextInputAction.search,
+              // La ricerca filtra già a ogni carattere: "Cerca" non ha altro
+              // da fare che togliersi di mezzo e mostrare i risultati.
+              onSubmitted: (_) => chiudiTastiera(),
               decoration: const InputDecoration(
                 hintText: 'Cerca per nome completo',
                 prefixIcon: Icon(Icons.search_rounded),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
@@ -329,6 +330,59 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  /// Dettagli tecnici della build, per le segnalazioni dei tester.
+  ///
+  /// [projectId] è quello REALE letto da Firebase, non l'ambiente dichiarato:
+  /// in caso di build incoerente (BLK-02) il define diceva "prod" mentre l'app
+  /// girava sul package `.beta`, cioè l'opposto di ciò che serve per fidarsi
+  /// di un report.
+  ///
+  /// Il pulsante di copia non è un vezzo: uno SHA trascritto a mano da uno
+  /// schermo è il modo più semplice per rendere inutile l'informazione.
+  void _mostraDettagliTecnici(BuildContext context, PackageInfo info) {
+    final projectId = Firebase.app().options.projectId;
+    final dettagli =
+        'Versione ${info.version} (build ${info.buildNumber})\n'
+        'Ambiente: $kFypEnv\n'
+        'Progetto: $projectId\n'
+        'Commit: $gitShaLabel';
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Dettagli tecnici'),
+        content: SelectableText(
+          dettagli,
+          style: const TextStyle(fontSize: 14, height: 1.5),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Chiudi'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.brandBlue,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: dettagli));
+              if (!dialogContext.mounted) return;
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Dettagli copiati.')),
+                );
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('Copia'),
+          ),
+        ],
+      ),
+    );
+  }
+
   // NUOVO: BottomSheet per le scelte
   void _showImageOptions(bool hasExistingImage) {
     showModalBottomSheet(
@@ -569,23 +623,22 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
               const SizedBox(height: 8),
 
-              // Versione app + ambiente (B2): indispensabile in beta per capire
-              // dai report dei tester quale build e quale backend erano in uso.
+              // Versione: all'utente la sola versione, pulita. Numero di build,
+              // ambiente, projectId e commit sono diagnostica — non dicono
+              // nulla a chi gioca e rendevano la riga un blocco tecnico di due
+              // righe.
               //
-              // REL-02: mostra il projectId REALE letto da Firebase, non
-              // l'ambiente dichiarato. Prima veniva stampato il define
-              // FYP_ENV, che in caso di build incoerente (BLK-02) dichiarava
-              // "prod" mentre l'app girava sul package .beta: esattamente il
-              // contrario di quello che serve per fidarsi di un report.
-              // Lo SHA rende la segnalazione collegabile a un commit.
+              // Restano però raggiungibili con un tap, e non per scrupolo:
+              // senza commit una segnalazione di un tester non è collegabile a
+              // un codice preciso (REL-02/DAT-02), ed è stato proprio uno SHA
+              // discordante a rivelare che le build beta impacchettavano
+              // codice vecchio. Toglierlo del tutto avrebbe spento l'unico
+              // segnale che quel difetto emetteva.
               FutureBuilder<PackageInfo>(
                 future: PackageInfo.fromPlatform(),
                 builder: (context, snap) {
                   final info = snap.data;
-                  final versione = info == null
-                      ? '…'
-                      : 'v${info.version} (build ${info.buildNumber})';
-                  final projectId = Firebase.app().options.projectId;
+                  final versione = info == null ? '…' : info.version;
                   return ListTile(
                     leading: Container(
                       padding: const EdgeInsets.all(8),
@@ -602,11 +655,14 @@ class _ProfilePageState extends State<ProfilePage> {
                       'Versione',
                       style: TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    subtitle: Text(
-                      '$versione · ambiente $kFypEnv\n'
-                      'progetto $projectId · commit $gitShaLabel',
+                    subtitle: Text('Versione $versione'),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textDisabled,
                     ),
-                    isThreeLine: true,
+                    onTap: info == null
+                        ? null
+                        : () => _mostraDettagliTecnici(context, info),
                   );
                 },
               ),

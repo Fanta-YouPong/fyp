@@ -6,9 +6,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/utils/error_messages.dart';
 import '../../core/models/fantagiornata_model.dart';
+import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/services/fascia_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/theme/score_colors.dart';
 import 'bloc/top_players_bloc.dart';
 import 'models/top_player_row.dart';
@@ -127,7 +129,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
                             hasSearch: state.filters.hasSearch,
                           ),
                           _ricerca(),
-                          _filtri(context, state),
+                          _barraFiltri(context, state),
                         ],
                       ),
                     ),
@@ -244,85 +246,119 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
     );
   }
 
-  Widget _filtri(BuildContext context, TopPlayersState state) {
+  /// Barra filtri: un pulsante col conteggio degli attivi, e accanto i filtri
+  /// applicati come chip rimovibili.
+  ///
+  /// Prima i filtri erano una riga di FilterChip che scorreva orizzontalmente
+  /// — M/F, quattro categorie, fino a nove-undici fasce, "solo con voto" — e
+  /// stava dentro un blocco alto fino al 60% dello schermo. Con tante voci
+  /// interdipendenti (le fasce dipendono dal sesso) l'utente non vedeva a
+  /// colpo d'occhio cosa fosse attivo ne' quante voci. Spostarli in un
+  /// foglietto lascia la lista in primo piano e rende il conteggio esplicito.
+  Widget _barraFiltri(BuildContext context, TopPlayersState state) {
     final bloc = context.read<TopPlayersBloc>();
-    final f = state.filters;
-    final fasce = f.sesso == null
-        ? const <FasciaDef>[]
-        : fasceUfficiali.tabellaFor(f.sesso!);
+    final attivi = _filtriAttivi(state.filters, state.chip);
 
-    void applica(TopFilters nuovi) => bloc.add(FiltersChanged(nuovi));
-
-    return SizedBox(
-      height: 44,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      child: Row(
         children: [
-          FilterChip(
-            label: const Text('M'),
-            selected: f.sesso == 'M',
-            onSelected: (_) => applica(
-              f.copyWith(
-                sesso: () => f.sesso == 'M' ? null : 'M',
-                categoria: () => null,
-                fascia: () => null,
+          OutlinedButton.icon(
+            key: const Key('top-filters-button'),
+            onPressed: () => _apriFogliettoFiltri(context),
+            icon: const Icon(Icons.tune_rounded, size: 18),
+            label: Text(
+              attivi.isEmpty ? 'Filtri' : 'Filtri · ${attivi.length}',
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: attivi.isEmpty
+                  ? AppColors.textSecondary
+                  : AppColors.brandBlue,
+              side: BorderSide(
+                color: attivi.isEmpty ? AppColors.border : AppColors.brandBlue,
+                width: attivi.isEmpty ? 1 : 1.6,
               ),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
           ),
-          const SizedBox(width: 4),
-          FilterChip(
-            label: const Text('F'),
-            selected: f.sesso == 'F',
-            onSelected: (_) => applica(
-              f.copyWith(
-                sesso: () => f.sesso == 'F' ? null : 'F',
-                categoria: () => null,
-                fascia: () => null,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          for (var c = 1; c <= 4; c++) ...[
-            FilterChip(
-              label: Text('$cª'),
-              selected: f.categoria == c && f.fascia == null,
-              onSelected: f.sesso == null
-                  ? null
-                  : (_) => applica(
-                      f.copyWith(
-                        categoria: () => f.categoria == c ? null : c,
-                        fascia: () => null,
-                      ),
+          const SizedBox(width: 8),
+          // I filtri applicati restano visibili e rimovibili con un tap, senza
+          // riaprire il foglietto: risponde a "quali filtri sono applicati" e
+          // "come tornare al default".
+          Expanded(
+            child: attivi.isEmpty
+                ? Text(
+                    'Nessun filtro',
+                    style: TextStyle(
+                      color: AppColors.textDisabled,
+                      fontSize: 13,
                     ),
-            ),
-            const SizedBox(width: 4),
-          ],
-          const SizedBox(width: 6),
-          for (final fa in fasce) ...[
-            FilterChip(
-              label: Text(fa.label),
-              selected: f.fascia == fa.label,
-              onSelected: (_) => applica(
-                f.copyWith(
-                  fascia: () => f.fascia == fa.label ? null : fa.label,
-                  categoria: () => null,
-                ),
-              ),
-            ),
-            const SizedBox(width: 4),
-          ],
-          const SizedBox(width: 6),
-          if (state.chip == TopChip.giornata)
-            FilterChip(
-              label: const Text('Solo con voto'),
-              selected: f.soloConVoto,
-              onSelected: (_) =>
-                  applica(f.copyWith(soloConVoto: !f.soloConVoto)),
-            ),
+                  )
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final a in attivi) ...[
+                          _ChipAttiva(
+                            key: Key('top-active-filter-${a.label}'),
+                            label: a.label,
+                            onRemove: () =>
+                                bloc.add(FiltersChanged(a.rimuovi())),
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ),
+          ),
         ],
       ),
     );
+  }
+
+  void _apriFogliettoFiltri(BuildContext context) {
+    final bloc = context.read<TopPlayersBloc>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      // Il foglietto è un'altra rotta: il provider del bloc della pagina non
+      // lo raggiunge da solo, va ripassato.
+      builder: (_) =>
+          BlocProvider.value(value: bloc, child: const _FiltriSheet()),
+    );
+  }
+
+  /// Filtri attivi in ordine di comparsa, ciascuno con come rimuoverlo.
+  /// La ricerca non c'è: ha un campo dedicato, non è un "filtro" del foglietto.
+  List<_FiltroAttivo> _filtriAttivi(TopFilters f, TopChip chip) {
+    return [
+      if (f.sesso != null)
+        _FiltroAttivo(
+          f.sesso!,
+          // Rimuovere il sesso azzera anche categoria e fascia, che senza
+          // sesso non hanno significato.
+          () => f.copyWith(
+            sesso: () => null,
+            categoria: () => null,
+            fascia: () => null,
+          ),
+        ),
+      if (f.categoria != null)
+        _FiltroAttivo(
+          '${f.categoria}ª',
+          () => f.copyWith(categoria: () => null),
+        ),
+      if (f.fascia != null)
+        _FiltroAttivo(f.fascia!, () => f.copyWith(fascia: () => null)),
+      if (f.soloConVoto && chip == TopChip.giornata)
+        _FiltroAttivo('Solo con voto', () => f.copyWith(soloConVoto: false)),
+    ];
   }
 
   Widget _lista(BuildContext context, TopPlayersState state) {
@@ -404,6 +440,288 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
             inRicerca: state.filters.hasSearch,
           );
         },
+      ),
+    );
+  }
+}
+
+/// Un filtro applicato e il modo di rimuoverlo, senza dover ricalcolare la
+/// logica di dipendenza (sesso ⇒ categoria/fascia) in due punti.
+class _FiltroAttivo {
+  const _FiltroAttivo(this.label, this.rimuovi);
+
+  final String label;
+  final TopFilters Function() rimuovi;
+}
+
+/// Chip di un filtro applicato, con la "x" per toglierlo al volo.
+class _ChipAttiva extends StatelessWidget {
+  const _ChipAttiva({super.key, required this.label, required this.onRemove});
+
+  final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.brandBlueSoft,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onRemove,
+        borderRadius: BorderRadius.circular(999),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 7, 8, 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  color: AppColors.brandBlue,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(
+                Icons.close_rounded,
+                size: 15,
+                color: AppColors.brandBlue,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Foglietto dei filtri secondari (sesso, categoria, fascia, solo con voto).
+///
+/// Applica le scelte in tempo reale sul bloc: la lista sotto si aggiorna
+/// mentre si tocca, senza un passaggio "Applica" che nasconderebbe l'effetto
+/// di ogni filtro. "Azzera" e "Mostra risultati" danno comunque le due uscite
+/// esplicite che il tocco singolo non offre.
+class _FiltriSheet extends StatelessWidget {
+  const _FiltriSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocBuilder<TopPlayersBloc, TopPlayersState>(
+      builder: (context, state) {
+        final bloc = context.read<TopPlayersBloc>();
+        final f = state.filters;
+        final fasce = f.sesso == null
+            ? const <FasciaDef>[]
+            : fasceUfficiali.tabellaFor(f.sesso!);
+        final haFiltri =
+            f.sesso != null ||
+            f.categoria != null ||
+            f.fascia != null ||
+            f.soloConVoto;
+
+        void applica(TopFilters nuovi) => bloc.add(FiltersChanged(nuovi));
+
+        return SafeArea(
+          // Con il sesso F la tabella fasce ha undici voci: su schermi piccoli
+          // il foglietto supererebbe l'altezza disponibile. Scorre invece di
+          // troncare, e non passa mai l'85% dello schermo per lasciare intuire
+          // che sotto c'è ancora la pagina.
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.85,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.md,
+                AppSpacing.lg,
+                AppSpacing.lg,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      const Text(
+                        'Filtri',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (haFiltri)
+                        TextButton(
+                          key: const Key('top-filters-reset'),
+                          // Azzera i filtri ma NON la ricerca: ha un campo suo,
+                          // fuori dal foglietto.
+                          onPressed: () =>
+                              applica(TopFilters(search: f.search)),
+                          child: const Text('Azzera'),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+
+                  _titoloSezione('Sesso'),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final s in const ['M', 'F'])
+                        AppFilterChip(
+                          key: Key('top-filter-sesso-$s'),
+                          label: s,
+                          selected: f.sesso == s,
+                          onTap: () => applica(
+                            f.copyWith(
+                              sesso: () => f.sesso == s ? null : s,
+                              categoria: () => null,
+                              fascia: () => null,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+
+                  _titoloSezione(
+                    'Categoria',
+                    hint: f.sesso == null ? 'scegli prima il sesso' : null,
+                  ),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (var c = 1; c <= 4; c++)
+                        AppFilterChip(
+                          key: Key('top-filter-cat-$c'),
+                          label: '$cª',
+                          selected: f.categoria == c && f.fascia == null,
+                          // Disabilitata finché non c'è il sesso: la matrice di
+                          // indici non ha una query "categoria senza sesso".
+                          onTap: f.sesso == null
+                              ? null
+                              : () => applica(
+                                  f.copyWith(
+                                    categoria: () =>
+                                        f.categoria == c ? null : c,
+                                    fascia: () => null,
+                                  ),
+                                ),
+                        ),
+                    ],
+                  ),
+
+                  if (fasce.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    _titoloSezione('Fascia'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final fa in fasce)
+                          AppFilterChip(
+                            key: Key('top-filter-fascia-${fa.label}'),
+                            label: fa.label,
+                            selected: f.fascia == fa.label,
+                            onTap: () => applica(
+                              f.copyWith(
+                                fascia: () =>
+                                    f.fascia == fa.label ? null : fa.label,
+                                categoria: () => null,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+
+                  if (state.chip == TopChip.giornata) ...[
+                    const SizedBox(height: AppSpacing.lg),
+                    _titoloSezione('Presenze'),
+                    Wrap(
+                      children: [
+                        AppFilterChip(
+                          key: const Key('top-filter-solo-voto'),
+                          label: 'Solo con voto',
+                          selected: f.soloConVoto,
+                          onTap: () =>
+                              applica(f.copyWith(soloConVoto: !f.soloConVoto)),
+                        ),
+                      ],
+                    ),
+                  ],
+
+                  const SizedBox(height: AppSpacing.xl),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.brandBlue,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(
+                          AppLayout.minTouchTarget,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                      ),
+                      child: const Text(
+                        'Mostra risultati',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _titoloSezione(String testo, {String? hint}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Row(
+        children: [
+          Text(
+            testo,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          if (hint != null) ...[
+            const SizedBox(width: 8),
+            Text(
+              hint,
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textDisabled,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

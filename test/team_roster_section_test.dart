@@ -241,6 +241,48 @@ void main() {
     expect(find.byKey(const Key('roster-gender-filter')), findsOneWidget);
   });
 
+  testWidgets('reset appears only with active filters and clears them all', (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(TeamRosterSection(players: roster)));
+
+    // A filtri spenti "Azzera" non c'è: sarebbe un pulsante inerte.
+    expect(find.byKey(const Key('roster-filters-reset')), findsNothing);
+
+    await tester.enterText(
+      find.byKey(const Key('roster-name-filter')),
+      'rossi',
+    );
+    await tester.tap(find.byKey(const Key('roster-category-2')));
+    await tester.tap(find.byKey(const Key('roster-gender-f')));
+    await tester.pump();
+
+    expect(find.text('Zeno Rossi'), findsNothing); // filtri attivi
+    expect(find.byKey(const Key('roster-filters-reset')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('roster-filters-reset')));
+    await tester.pump();
+
+    // Tutti i filtri spenti: torna l'intera rosa e il reset sparisce.
+    expect(find.text('Zeno Rossi'), findsOneWidget);
+    expect(find.text('Alberto Bianchi'), findsOneWidget);
+    expect(find.byKey(const Key('roster-filters-reset')), findsNothing);
+  });
+
+  testWidgets('tapping the active category toggles it off', (tester) async {
+    await tester.pumpWidget(app(TeamRosterSection(players: roster)));
+
+    // Prima categoria: resta solo la 1ª.
+    await tester.tap(find.byKey(const Key('roster-category-1')));
+    await tester.pump();
+    expect(find.text('Anna Maria Rossi'), findsNothing); // è di 2ª
+
+    // Ritocco la stessa chip: si deseleziona, senza bisogno di una "Tutte".
+    await tester.tap(find.byKey(const Key('roster-category-1')));
+    await tester.pump();
+    expect(find.text('Anna Maria Rossi'), findsOneWidget);
+  });
+
   testWidgets('long names wrap at 320 px and text scale 2 without overflow', (
     tester,
   ) async {

@@ -488,7 +488,10 @@ void main() {
     dayCompleter.complete(_page([_row('f', 'Franca')]));
     await _pumpUntilFound(tester, find.text('Franca'));
 
-    await tester.tap(find.widgetWithText(FilterChip, 'F'));
+    // Il filtro sesso è ora nel foglietto: si apre, si tocca F, si chiude.
+    await tester.tap(find.byKey(const Key('top-filters-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('top-filter-sesso-F')));
     await tester.pump();
     expect(find.text('Franca'), findsNothing);
     filterCompleter.complete(_page([_row('g', 'Giulia')]));
@@ -559,7 +562,10 @@ void main() {
           widget is ListView && widget.scrollDirection == Axis.horizontal,
       description: 'horizontal chip ListViews',
     );
-    expect(horizontalLists, findsNWidgets(3));
+    // Restano il selettore giornata e le chip del criterio: i filtri
+    // secondari sono passati nel foglietto (pulsante "Filtri"), quindi non
+    // sono più una terza striscia orizzontale sempre a schermo.
+    expect(horizontalLists, findsNWidgets(2));
     for (
       var i = 0;
       i < 5 && find.text('Migliore media totale').evaluate().isEmpty;
@@ -669,5 +675,74 @@ void main() {
       findsNothing,
       reason: 'sentinel sparisce quando hasMore=false',
     );
+  });
+
+  testWidgets('il foglietto filtri conta gli attivi e li azzera', (
+    tester,
+  ) async {
+    final repository = _FakeTopPlayersRepository(
+      onFetch: (_) async => _page(rows),
+    );
+    await _showPage(tester, repository, 'Alice');
+
+    // Nessun filtro: il pulsante non mostra conteggio.
+    expect(find.text('Filtri'), findsOneWidget);
+    expect(find.textContaining('Filtri · '), findsNothing);
+
+    // Apre il foglietto e sceglie M, poi 2ª categoria.
+    await tester.tap(find.byKey(const Key('top-filters-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('top-filter-sesso-M')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('top-filter-cat-2')));
+    await tester.pump();
+    // Chiude il foglietto.
+    await tester.tap(find.text('Mostra risultati'));
+    await tester.pumpAndSettle();
+
+    // Il conteggio è esplicito e i filtri applicati sono nel bloc.
+    expect(find.text('Filtri · 2'), findsOneWidget);
+    expect(repository.calls.last.filters.sesso, 'M');
+    expect(repository.calls.last.filters.categoria, 2);
+
+    // Azzera dal foglietto: torna al default e il conteggio sparisce.
+    await tester.tap(find.byKey(const Key('top-filters-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('top-filters-reset')));
+    await tester.pump();
+    await tester.tap(find.text('Mostra risultati'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Filtri'), findsOneWidget);
+    expect(find.textContaining('Filtri · '), findsNothing);
+    expect(repository.calls.last.filters.sesso, isNull);
+    expect(repository.calls.last.filters.categoria, isNull);
+  });
+
+  testWidgets('un filtro applicato si toglie dalla chip senza riaprire', (
+    tester,
+  ) async {
+    final repository = _FakeTopPlayersRepository(
+      onFetch: (_) async => _page(rows),
+    );
+    await _showPage(tester, repository, 'Alice');
+
+    await tester.tap(find.byKey(const Key('top-filters-button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('top-filter-sesso-F')));
+    await tester.pump();
+    await tester.tap(find.text('Mostra risultati'));
+    await tester.pumpAndSettle();
+
+    // La chip riassuntiva "F" è nella barra; toccarla rimuove il filtro
+    // senza dover riaprire il foglietto.
+    expect(find.text('Filtri · 1'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('top-active-filter-F')));
+    await tester.pumpAndSettle();
+
+    // Il conteggio sparisce e la chip riassuntiva non c'è più.
+    expect(find.text('Filtri · 1'), findsNothing);
+    expect(find.byKey(const Key('top-active-filter-F')), findsNothing);
+    expect(repository.calls.last.filters.sesso, isNull);
   });
 }

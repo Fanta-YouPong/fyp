@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/theme/score_colors.dart';
 import 'models/roster_filter.dart';
@@ -32,17 +34,30 @@ class _TeamRosterSectionState extends State<TeamRosterSection> {
   RosterFilter get _filter =>
       RosterFilter(query: _query, category: _category, gender: _gender);
 
+  void _azzera() => setState(() {
+    _query = '';
+    _category = null;
+    _gender = null;
+  });
+
   @override
   Widget build(BuildContext context) {
     final players = filterRoster(widget.players, _filter);
     return Column(
       children: [
         _RosterFilters(
+          query: _query,
           queryChanged: (value) => setState(() => _query = value),
           category: _category,
-          categoryChanged: (value) => setState(() => _category = value),
+          // Toggle: ritoccare la categoria attiva la deseleziona. Fa a meno
+          // della chip "Tutte", che ripeteva lo stato di default gia' leggibile
+          // dall'assenza di selezione.
+          categoryChanged: (value) =>
+              setState(() => _category = _category == value ? null : value),
           gender: _gender,
-          genderChanged: (value) => setState(() => _gender = value),
+          genderChanged: (value) =>
+              setState(() => _gender = _gender == value ? null : value),
+          onReset: _azzera,
         ),
         Expanded(
           child: players.isEmpty
@@ -73,26 +88,39 @@ class _TeamRosterSectionState extends State<TeamRosterSection> {
 
 class _RosterFilters extends StatelessWidget {
   const _RosterFilters({
+    required this.query,
     required this.queryChanged,
     required this.category,
     required this.categoryChanged,
     required this.gender,
     required this.genderChanged,
+    required this.onReset,
   });
 
+  final String query;
   final ValueChanged<String> queryChanged;
   final int? category;
-  final ValueChanged<int?> categoryChanged;
+  final ValueChanged<int> categoryChanged;
   final String? gender;
-  final ValueChanged<String?> genderChanged;
+  final ValueChanged<String> genderChanged;
+  final VoidCallback onReset;
+
+  bool get _hasFilters =>
+      query.trim().isNotEmpty || category != null || gender != null;
 
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: AppColors.surface,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.md,
+          AppSpacing.lg,
+          AppSpacing.sm,
+        ),
         child: Column(
+          key: const Key('roster-filters'),
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             TextField(
@@ -114,79 +142,68 @@ class _RosterFilters extends StatelessWidget {
                 isDense: true,
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: AppSpacing.sm),
+            // Categoria e genere in un'unica riga scorrevole invece di due
+            // righe impilate: meno ingombro verticale, piu' spazio ai
+            // giocatori. Un separatore verticale sottile tiene i due gruppi
+            // distinti senza le etichette "Tutte"/"Tutti".
             SingleChildScrollView(
               key: const Key('roster-category-filter'),
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  _filterChip(
-                    key: const Key('roster-category-all'),
-                    label: 'Tutte',
-                    selected: category == null,
-                    onSelected: () => categoryChanged(null),
-                  ),
                   for (var value = 1; value <= 4; value++) ...[
-                    const SizedBox(width: 6),
-                    _filterChip(
+                    if (value > 1) const SizedBox(width: 6),
+                    AppFilterChip(
                       key: Key('roster-category-$value'),
                       label: '$valueª',
                       selected: category == value,
-                      onSelected: () => categoryChanged(value),
+                      onTap: () => categoryChanged(value),
                     ),
                   ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 6),
-            SingleChildScrollView(
-              key: const Key('roster-gender-filter'),
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _filterChip(
-                    key: const Key('roster-gender-all'),
-                    label: 'Tutti',
-                    selected: gender == null,
-                    onSelected: () => genderChanged(null),
+                  Container(
+                    key: const Key('roster-gender-filter'),
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    width: 1,
+                    height: 24,
+                    color: AppColors.border,
                   ),
-                  const SizedBox(width: 6),
-                  _filterChip(
+                  AppFilterChip(
                     key: const Key('roster-gender-m'),
                     label: 'M',
                     selected: gender == 'M',
-                    onSelected: () => genderChanged('M'),
+                    onTap: () => genderChanged('M'),
                   ),
                   const SizedBox(width: 6),
-                  _filterChip(
+                  AppFilterChip(
                     key: const Key('roster-gender-f'),
                     label: 'F',
                     selected: gender == 'F',
-                    onSelected: () => genderChanged('F'),
+                    onTap: () => genderChanged('F'),
                   ),
                 ],
               ),
             ),
+            // "Azzera" appare solo quando c'e' qualcosa da azzerare: a filtri
+            // spenti sarebbe un pulsante inerte che aggiunge rumore.
+            if (_hasFilters)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  key: const Key('roster-filters-reset'),
+                  onPressed: onReset,
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  label: const Text('Azzera filtri'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.textSecondary,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                ),
+              ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _filterChip({
-    required Key key,
-    required String label,
-    required bool selected,
-    required VoidCallback onSelected,
-  }) {
-    return ChoiceChip(
-      key: key,
-      label: Text(label),
-      selected: selected,
-      onSelected: (_) => onSelected(),
-      selectedColor: AppColors.brandBlue.withValues(alpha: 0.14),
-      side: BorderSide(
-        color: selected ? AppColors.brandBlue : AppColors.border,
       ),
     );
   }

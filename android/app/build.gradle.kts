@@ -44,6 +44,10 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Core library desugaring: richiesto da flutter_local_notifications per
+        // usare le API java.time su minSdk bassi. Senza, la build fallisce con
+        // "requires core library desugaring to be enabled".
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
@@ -141,4 +145,9 @@ gradle.taskGraph.whenReady {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // Libreria di desugaring per le API java.time (vedi isCoreLibraryDesugaringEnabled).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

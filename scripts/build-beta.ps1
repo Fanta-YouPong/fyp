@@ -3,30 +3,48 @@
     Costruisce la beta Android incidendo una targa di commit che non può mentire.
 
 .DESCRIPTION
-    La procedura manuale calcolava lo SHA in un comando e costruiva in un altro:
+    Esiste per un difetto scoperto il 20/07/2026: gli APK beta contenevano
+    codice Dart del 19 luglio, qualunque cosa venisse compilata.
 
-        $sha = git rev-parse --short HEAD
-        flutter build apk ... --dart-define=GIT_SHA=$sha
+    La compilazione Dart funzionava — produceva un `app.so` fresco in
+    `.dart_tool/flutter_build/<hash>/` — ma la up-to-date check di Gradle
+    considerava aggiornati i task di merge/strip delle librerie native e non
+    ricopiava mai quel file: nell'APK finiva un `libapp.so` fermo al 19 luglio.
+    L'artefatto era nuovo (zip di oggi, firma valida, versionCode giusto) con
+    dentro codice vecchio. Nessun controllo su firma, package o versione lo
+    rilevava, perché tutti quei metadati erano effettivamente aggiornati.
 
-    Fra i due passi non esisteva alcun legame. Bastava riusare una shell in cui
-    `$sha` era stato impostato giorni prima — o incollare il secondo comando
-    senza il primo — perché l'APK dichiarasse un commit che non conteneva.
-    È successo davvero: una build post-migrazione dichiarava `3a84e11`, hash
-    pre-riscrittura del 19 luglio. Il risultato è stato mezz'ora di indagine su
-    un difetto ("0.0 PT") che nel codice a HEAD non esisteva più: la targa
-    falsa indicava un commit dove quel difetto c'era ancora.
+    Il sintomo è stato un "0.0 PT" in home, corretto a HEAD da 00d87ce ma
+    ancora presente nel payload impacchettato, e uno GIT_SHA che dichiarava
+    3a84e11 — hash pre-riscrittura del 19 luglio. Lo SHA non era "derivato"
+    dal binario: era vecchio esattamente quanto il resto del payload, ed è
+    stato l'unico indizio visibile del problema.
+
+    Da qui le due misure, che rispondono a due bugie diverse:
+
+    1. `flutter clean` prima di ogni release. Empiricamente non costa nulla
+       (149s puliti contro 157s "incrementali"): quella cache non faceva
+       risparmiare tempo, produceva solo artefatti sbagliati.
+
+    2. Lettura e uso di GIT_SHA in un'operazione sola, e rifiuto di costruire
+       su albero sporco. La procedura manuale li teneva in due comandi separati
+       (`$sha = git rev-parse ...` e poi `flutter build ... GIT_SHA=$sha`),
+       quindi una shell riusata poteva incidere una targa altrui. Non è stata
+       la causa di questo incidente, ma è una seconda strada verso lo stesso
+       esito: un binario che dichiara un commit che non contiene.
 
     Una targa che mente è peggio di nessuna targa. Senza, sai di non sapere;
-    con una falsa, credi di sapere e cerchi nel posto sbagliato.
-
-    Qui lettura e uso dello SHA sono un'operazione sola, quindi non possono
-    divergere, e la build si rifiuta di partire su un albero sporco: con
-    modifiche non committate la targa direbbe "commit X" mentre il binario
-    è X + le modifiche, che è la stessa bugia per un'altra strada.
+    con una falsa, credi di sapere e cerchi nel posto sbagliato — qui è
+    costato un'indagine su un difetto che nel codice non esisteva più.
 
     Stesso spirito fail-closed di `lib/core/constants/environment.dart`: là si
     è scelto di derivare l'ambiente dal `packageName` invece che da un secondo
     define, perché un define è omissibile. GIT_SHA era rimasto omissibile.
+
+.PARAMETER SkipClean
+    Salta `flutter clean`. Solo per iterazioni locali rapide: reintroduce il
+    rischio di impacchettare un `libapp.so` stantio. Mai per un artefatto
+    destinato ai tester.
 
 .PARAMETER Bundle
     Costruisce anche l'App Bundle (.aab) oltre all'APK, con la stessa targa.
@@ -44,7 +62,8 @@
 [CmdletBinding()]
 param(
     [switch]$Bundle,
-    [switch]$AllowDirty
+    [switch]$AllowDirty,
+    [switch]$SkipClean
 )
 
 $ErrorActionPreference = 'Stop'
@@ -106,6 +125,18 @@ locale marcata '-dirty' (NON distribuibile ai tester).
         '--dart-define=FYP_ENV=beta'
         "--dart-define=GIT_SHA=$sha"
     )
+
+    # Senza questo, Gradle riusa un libapp.so gia' presente e l'APK esce nuovo
+    # ma con dentro codice Dart vecchio. Vedi .DESCRIPTION: non e' un'ipotesi,
+    # e' il difetto che ha reso necessario questo script.
+    if (-not $SkipClean) {
+        Write-Host 'Pulizia (impedisce di impacchettare un libapp.so stantio)...' -ForegroundColor Green
+        flutter clean | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "flutter clean fallito (exit $LASTEXITCODE)." }
+    }
+    else {
+        Write-Host '  -SkipClean: possibile payload Dart stantio. Non distribuire.' -ForegroundColor Yellow
+    }
 
     Write-Host 'APK release...' -ForegroundColor Green
     flutter build apk --release --flavor beta @defines

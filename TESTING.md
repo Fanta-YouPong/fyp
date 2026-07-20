@@ -77,16 +77,34 @@ flutter build apk --debug --flavor beta --dart-define=FYP_ENV=beta
 .\scripts\build-beta.ps1 -Bundle   # APK + App Bundle
 ```
 
-**Non costruire la release a mano.** La procedura precedente leggeva lo SHA in un comando e costruiva in un altro:
+**Non costruire la release a mano**, e in particolare non lanciare `flutter build apk` senza `flutter clean`.
+
+Il 20/07/2026 si è scoperto che gli APK beta contenevano codice Dart del **19 luglio**, qualunque cosa venisse compilata. La compilazione Dart era corretta e produceva un `app.so` fresco, ma la up-to-date check di Gradle considerava aggiornati i task sulle librerie native e non lo ricopiava: nell'APK finiva un `libapp.so` fermo al 19 luglio. L'artefatto risultava nuovo sotto ogni aspetto controllato — zip del giorno, firma valida, `versionCode` giusto — perché quei metadati erano davvero aggiornati. Solo il payload non lo era.
+
+Il sintomo osservato era un `0.0 PT` in home, corretto a HEAD da `00d87ce`, e uno `GIT_SHA` che dichiarava `3a84e11`. Quello SHA non era "derivato": era vecchio quanto il resto del payload, ed è stato l'unico indizio visibile.
+
+Lo script quindi:
+
+1. esegue `flutter clean` prima di ogni release — non costa nulla in pratica (149s puliti contro 157s "incrementali": quella cache non faceva risparmiare tempo, produceva artefatti sbagliati);
+2. legge e incide `GIT_SHA` in un'operazione sola, e rifiuta di costruire con modifiche non committate. La vecchia procedura teneva i due passi separati (`$sha = git rev-parse ...` e poi `flutter build ... GIT_SHA=$sha`), quindi una shell riusata poteva incidere la targa di un altro commit. Non è stata la causa dell'incidente, ma porta allo stesso esito.
+
+Per provare in locale una modifica non committata: `-AllowDirty`, che marca la targa `<sha>-dirty`. Quell'artefatto **non va dato ai tester**.
+
+### Verifica del payload (non saltarla)
+
+Firma e package non dicono nulla sull'età del codice Dart. L'unico controllo che l'avrebbe intercettato è cercare la targa dentro il binario:
 
 ```powershell
-$sha = git rev-parse --short HEAD          # NON PIÙ IN USO
-flutter build apk ... --dart-define=GIT_SHA=$sha
+$apk = 'build\app\outputs\flutter-apk\app-beta-release.apk'
+$sha = git rev-parse --short HEAD
+if (Select-String -Path $apk -Pattern $sha -Quiet) {
+  "OK: il payload contiene $sha"
+} else {
+  "STOP: l'APK non contiene $sha. Payload stantio, non distribuire."
+}
 ```
 
-Fra i due passi non c'era alcun legame: bastava una shell in cui `$sha` era stato impostato giorni prima perché l'APK dichiarasse un commit che non conteneva. È accaduto — una build post-migrazione dichiarava `3a84e11`, hash pre-riscrittura del 19 luglio — e ha portato a indagare un difetto già corretto, perché la targa puntava a un commit dove quel difetto esisteva ancora. **Una targa falsa è peggio di nessuna targa:** senza, sai di non sapere.
-
-Lo script legge e incide lo SHA in un'operazione sola, e si rifiuta di partire con modifiche non committate (che darebbero la stessa bugia per un'altra strada). Per provare in locale una modifica non committata: `-AllowDirty`, che marca la targa `<sha>-dirty` — quell'artefatto **non va dato ai tester**.
+La ricerca funziona perché `libapp.so` è memorizzato non compresso dentro l'APK, quindi la targa è leggibile come testo. Se un domani cambiasse la compressione delle librerie native, questo controllo darebbe un falso "STOP": in quel caso estrarre `lib/arm64-v8a/libapp.so` e cercare lì.
 
 **Non omettere mai né il flavor né il define.** Non è più solo una raccomandazione: una combinazione incoerente fa fallire l'app all'avvio, prima di inizializzare Firebase. Era il difetto BLK-02 — `--flavor beta` da solo produceva un'app marchiata "FYP Beta" che scriveva in **produzione**.
 

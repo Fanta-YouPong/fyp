@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 13+ (API 33): la ricezione notifiche richiede il permesso
+         runtime. Su versioni precedenti e' concesso di default. La richiesta
+         avviene solo quando l'utente attiva il toggle, mai all'avvio. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
@@ -44,6 +48,20 @@
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
+        <!-- FCM: canale, icona e colore di default per le notifiche mostrate
+             dal sistema (app in background/terminata). L'icona e' monocromatica
+             dedicata (NON ic_launcher, che apparirebbe come quadrato bianco).
+             Il canale e' creato anche a runtime da LocalNotificationService con
+             la stessa id, per le notifiche foreground. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="fyp_generale" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_stat_notify" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

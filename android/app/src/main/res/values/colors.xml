@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Accent delle notifiche = brandBlue del design system (AppColors.brandBlue
+         0xFF0F64A6). Usato dal sistema per colorare l'icona di stato. -->
+    <color name="notification_accent">#0F64A6</color>
+</resources>

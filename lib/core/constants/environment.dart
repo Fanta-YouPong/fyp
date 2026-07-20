@@ -104,8 +104,9 @@ String resolveFypEnvironment({
       );
     }
 
-    final flavorEnv =
-        packageName.endsWith(kBetaPackageSuffix) ? kEnvBeta : kEnvProd;
+    final flavorEnv = packageName.endsWith(kBetaPackageSuffix)
+        ? kEnvBeta
+        : kEnvProd;
 
     if (flavorEnv != declaredEnv) {
       throw EnvironmentMismatchError(

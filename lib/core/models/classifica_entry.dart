@@ -34,6 +34,12 @@ class ClassificaEntry extends Equatable {
   }
 
   @override
-  List<Object?> get props =>
-      [uid, rank, punti, username, teamName, profileImageUrl];
+  List<Object?> get props => [
+    uid,
+    rank,
+    punti,
+    username,
+    teamName,
+    profileImageUrl,
+  ];
 }

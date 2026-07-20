@@ -11,8 +11,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 /// dell'onboarding che stava dentro `MainShell`.
 class AuthNotifier extends ChangeNotifier {
   AuthNotifier({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance {
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance {
     _sub = _auth.authStateChanges().listen(_onAuthChanged);
   }
 
@@ -93,5 +93,6 @@ class AuthScope extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(AuthScope oldWidget) => notifier != oldWidget.notifier;
+  bool updateShouldNotify(AuthScope oldWidget) =>
+      notifier != oldWidget.notifier;
 }

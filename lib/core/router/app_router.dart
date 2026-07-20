@@ -87,13 +87,24 @@ GoRouter createRouter(AuthNotifier auth) {
       GoRoute(
         path: '/splash',
         builder: (context, state) => const Scaffold(
-          body: Center(child: CircularProgressIndicator(color: Color(0xFF1D4ED8))),
+          body: Center(
+            child: CircularProgressIndicator(color: Color(0xFF1D4ED8)),
+          ),
         ),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
-      GoRoute(path: '/register', builder: (context, state) => const RegisterPage()),
-      GoRoute(path: '/forgot-password', builder: (context, state) => const ForgotPasswordPage()),
-      GoRoute(path: '/onboarding', builder: (context, state) => const OnboardingPage()),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterPage(),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) => const ForgotPasswordPage(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingPage(),
+      ),
 
       // Migliori giocatori: schermo intero (root-level, fuori dalla shell),
       // raggiungibile da Home e Classifica.
@@ -115,16 +126,18 @@ GoRouter createRouter(AuthNotifier auth) {
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/home', builder: (context, state) => const HomeDashboard()),
+              GoRoute(
+                path: '/home',
+                builder: (context, state) => const HomeDashboard(),
+              ),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/team',
-                builder: (context, state) => TeamPage(
-                  initialGiornataId: teamGiornataFromUri(state.uri),
-                ),
+                builder: (context, state) =>
+                    TeamPage(initialGiornataId: teamGiornataFromUri(state.uri)),
               ),
             ],
           ),
@@ -144,12 +157,18 @@ GoRouter createRouter(AuthNotifier auth) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/leaderboard', builder: (context, state) => const LeaderboardPage()),
+              GoRoute(
+                path: '/leaderboard',
+                builder: (context, state) => const LeaderboardPage(),
+              ),
             ],
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/profile', builder: (context, state) => const ProfilePage()),
+              GoRoute(
+                path: '/profile',
+                builder: (context, state) => const ProfilePage(),
+              ),
             ],
           ),
         ],

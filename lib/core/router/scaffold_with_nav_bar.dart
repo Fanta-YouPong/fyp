@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../layout/responsive.dart';
 import '../theme/app_colors.dart';
-import '../widgets/offline_banner.dart';
 
 List<({int index, bool initialLocation})> bottomNavigationActions({
   required int currentIndex,
@@ -116,13 +115,12 @@ class ScaffoldWithNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isCompact = context.isCompact;
-    // Banner offline globale sopra il contenuto di tutti i tab (A4).
-    final content = Column(
-      children: [
-        const OfflineBanner(),
-        Expanded(child: navigationShell),
-      ],
-    );
+    // L'assenza di connessione non è più un banner qui dentro (A4) ma un
+    // blocco a schermo intero montato sopra il router (ConnectionGate in
+    // main.dart): con la persistenza offline di Firestore le pagine si
+    // popolano dalla cache e sembrano funzionanti, quindi una striscia
+    // discreta sopra una schermata viva non bastava.
+    final content = navigationShell;
 
     return PopScope(
       canPop: false,

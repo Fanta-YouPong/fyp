@@ -25,22 +25,40 @@ class PlayerAvatar {
 
   /// Acconciature femminili "normali": niente stili stravaganti né copricapi.
   static const List<String> femaleHair = [
-    'long', 'bobCut', 'curly', 'curlyBun', 'bobBangs', 'straightBun',
+    'long',
+    'bobCut',
+    'curly',
+    'curlyBun',
+    'bobBangs',
+    'straightBun',
     'extraLong',
   ];
 
   /// Acconciature maschili "normali": niente stili stravaganti né copricapi.
   static const List<String> maleHair = [
-    'shortCombover', 'buzzcut', 'fade', 'balding', 'bald',
+    'shortCombover',
+    'buzzcut',
+    'fade',
+    'balding',
+    'bald',
   ];
 
-  static const List<String> femaleClothingColor = ['be185d', '7c3aed', 'ea580c'];
+  static const List<String> femaleClothingColor = [
+    'be185d',
+    '7c3aed',
+    'ea580c',
+  ];
   static const List<String> maleClothingColor = ['1d4ed8', '334155', '0f766e'];
 
   /// Occhi: sempre aperti; `glasses` (occhiali normali, mai da sole) compare
   /// una sola volta su un pool di 6 → ~17% dei giocatori li porta.
   static const List<String> eyes = [
-    'open', 'open', 'open', 'open', 'open', 'glasses',
+    'open',
+    'open',
+    'open',
+    'open',
+    'open',
+    'glasses',
   ];
 
   /// Bocca: solo espressioni serene/sorridenti (niente ciuccio, imbronciato
@@ -53,7 +71,10 @@ class PlayerAvatar {
   /// Barba/baffi (si applica solo agli uomini, 30% di probabilità): solo
   /// stili normali, niente barbe caricaturali (piramide, tricheco).
   static const List<String> facialHair = [
-    'beardMustache', 'goatee', 'shadow', 'soulPatch',
+    'beardMustache',
+    'goatee',
+    'shadow',
+    'soulPatch',
   ];
 
   /// Costruisce l'URL avatar per [nome]/[sesso]/[categoria].

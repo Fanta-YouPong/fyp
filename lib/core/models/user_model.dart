@@ -53,6 +53,7 @@ class UserModel extends Equatable {
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
     );
   }
+
   factory UserModel.fromFirestore(DocumentSnapshot doc) {
     final map = doc.data() as Map<String, dynamic>? ?? {};
     return UserModel(
@@ -64,7 +65,7 @@ class UserModel extends Equatable {
       role: map['role'] ?? 'user',
       roster: List<String>.from(map['roster'] ?? []),
       rosterCompletato: map['rosterCompletato'] ?? false,
-      hasSeenOnboarding: map['hasSeenOnboarding'] ?? false, 
+      hasSeenOnboarding: map['hasSeenOnboarding'] ?? false,
       profileImageUrl: map['profileImageUrl']?.toString(),
     );
   }
@@ -82,22 +83,22 @@ class UserModel extends Equatable {
       role: map['role'] ?? 'user',
       roster: List<String>.from(map['roster'] ?? []),
       rosterCompletato: map['rosterCompletato'] ?? false,
-      hasSeenOnboarding: false, 
+      hasSeenOnboarding: false,
       profileImageUrl: map['profileImageUrl']?.toString(),
     );
   }
 
   @override
   List<Object?> get props => [
-    id, 
-    email, 
-    username, 
-    teamName, 
-    punteggioTotale, 
-    role, 
-    roster, 
-    rosterCompletato, 
+    id,
+    email,
+    username,
+    teamName,
+    punteggioTotale,
+    role,
+    roster,
+    rosterCompletato,
     hasSeenOnboarding, // Aggiunto a Equatable
-    profileImageUrl
+    profileImageUrl,
   ];
 }

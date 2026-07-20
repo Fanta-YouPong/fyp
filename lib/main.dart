@@ -19,7 +19,9 @@ import 'core/constants/environment.dart';
 import 'core/router/auth_notifier.dart';
 import 'core/router/app_router.dart';
 import 'core/services/auth_service.dart';
+import 'core/services/connectivity_notifier.dart';
 import 'core/theme/app_theme.dart';
+import 'core/widgets/connection_gate.dart';
 import 'core/widgets/dismiss_keyboard.dart';
 
 /// Con `--dart-define=USE_FIREBASE_EMULATORS=true` l'app punta agli emulatori
@@ -110,6 +112,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
   late final AuthNotifier _authNotifier;
   late final AuthService _authService;
   late final GoRouter _router;
+  late final ConnectivityNotifier _connectivity;
 
   @override
   void initState() {
@@ -117,10 +120,12 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
     _authNotifier = AuthNotifier();
     _authService = AuthService();
     _router = createRouter(_authNotifier);
+    _connectivity = ConnectivityNotifier()..avvia();
   }
 
   @override
   void dispose() {
+    _connectivity.dispose();
     _router.dispose();
     _authNotifier.dispose();
     super.dispose();
@@ -145,8 +150,15 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
           // sopra ogni rotta invece che schermata per schermata: la regola
           // vale sempre, e ripeterla a mano è il modo in cui una schermata
           // nuova se ne dimentica.
-          builder: (context, child) =>
-              DismissKeyboard(child: child ?? const SizedBox.shrink()),
+          // Il gate offline sta SOPRA il router e sotto di sé non tocca
+          // nulla: rotta corrente, stato dei bloc e sessione restano dove
+          // sono, e al ritorno della linea l'utente si ritrova dov'era.
+          builder: (context, child) => DismissKeyboard(
+            child: ConnectionGate(
+              notifier: _connectivity,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
           routerConfig: _router,
         ),
       ),

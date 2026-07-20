@@ -8,8 +8,8 @@ import '../models/user_model.dart';
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  
-  final FirebaseStorage _storage = FirebaseStorage.instance; 
+
+  final FirebaseStorage _storage = FirebaseStorage.instance;
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
   User? get currentUser => _auth.currentUser;
@@ -36,10 +36,8 @@ class AuthService {
     Uint8List? profileImage,
   }) async {
     try {
-      UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+      UserCredential userCredential = await _auth
+          .createUserWithEmailAndPassword(email: email, password: password);
 
       final uid = userCredential.user!.uid;
       String? imageUrl;
@@ -71,9 +69,15 @@ class AuthService {
     }
   }
 
-  Future<UserCredential> signInWithEmailAndPassword(String email, String password) async {
+  Future<UserCredential> signInWithEmailAndPassword(
+    String email,
+    String password,
+  ) async {
     try {
-      return await _auth.signInWithEmailAndPassword(email: email, password: password);
+      return await _auth.signInWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
     } catch (e) {
       throw _handleAuthException(e);
     }
@@ -152,8 +156,9 @@ class AuthService {
   Future<void> reauthenticate(String password) async {
     try {
       final user = _auth.currentUser;
-      if (user == null || user.email == null) throw Exception("Utente non valido.");
-      
+      if (user == null || user.email == null)
+        throw Exception("Utente non valido.");
+
       AuthCredential credential = EmailAuthProvider.credential(
         email: user.email!,
         password: password,
@@ -189,7 +194,10 @@ class AuthService {
 
       // 1. Elimina fisicamente dallo Storage (se esiste)
       try {
-        final ref = _storage.ref().child('profile_images').child('${user.uid}.jpg');
+        final ref = _storage
+            .ref()
+            .child('profile_images')
+            .child('${user.uid}.jpg');
         await ref.delete();
       } catch (_) {
         // Ignoriamo l'errore se il file non esiste già (es. object-not-found)
@@ -212,8 +220,13 @@ class AuthService {
     // Trasformazione pura: nessun side-effect (es. signOut) dentro .map().
     // Il caso "doc mancante" è gestito a livello di UI (mostra stato vuoto + Esci);
     // se l'utente Auth viene eliminato, authStateChanges porta automaticamente al Login.
-    return _firestore.collection('users').doc(user.uid).snapshots().map(
-          (snapshot) => snapshot.exists ? UserModel.fromFirestore(snapshot) : null,
+    return _firestore
+        .collection('users')
+        .doc(user.uid)
+        .snapshots()
+        .map(
+          (snapshot) =>
+              snapshot.exists ? UserModel.fromFirestore(snapshot) : null,
         );
   }
 
@@ -245,16 +258,22 @@ class AuthService {
 /// Espone una singola istanza condivisa di [AuthService] all'albero dei widget,
 /// nello stesso stile di [AuthScope] (nessun singleton globale mutabile).
 class AuthServiceScope extends InheritedWidget {
-  const AuthServiceScope({super.key, required this.service, required super.child});
+  const AuthServiceScope({
+    super.key,
+    required this.service,
+    required super.child,
+  });
 
   final AuthService service;
 
   static AuthService of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<AuthServiceScope>();
+    final scope = context
+        .dependOnInheritedWidgetOfExactType<AuthServiceScope>();
     assert(scope != null, 'AuthServiceScope non trovato nel widget tree');
     return scope!.service;
   }
 
   @override
-  bool updateShouldNotify(AuthServiceScope oldWidget) => service != oldWidget.service;
+  bool updateShouldNotify(AuthServiceScope oldWidget) =>
+      service != oldWidget.service;
 }

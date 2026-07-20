@@ -10,7 +10,7 @@ import '../services/season_service.dart';
 /// solo uno snapshot vuoto ricevuto con successo applica il fail-open.
 class FinestraBuilder extends StatefulWidget {
   final Widget Function(BuildContext context, FinestraSchieramento finestra)
-      builder;
+  builder;
   final Stream<List<FantagiornataModel>>? giornateStream;
   final DateTime Function() now;
 

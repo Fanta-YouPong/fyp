@@ -156,8 +156,9 @@ class AuthService {
   Future<void> reauthenticate(String password) async {
     try {
       final user = _auth.currentUser;
-      if (user == null || user.email == null)
+      if (user == null || user.email == null) {
         throw Exception("Utente non valido.");
+      }
 
       AuthCredential credential = EmailAuthProvider.credential(
         email: user.email!,

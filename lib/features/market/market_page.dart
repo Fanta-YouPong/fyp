@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
+import 'widgets/roster_slot_placeholder.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/market_service.dart';
@@ -616,51 +617,67 @@ class _MarketPageState extends State<MarketPage> {
           ),
         ),
         Expanded(
-          child: selectedPlayers.isEmpty
-              ? Center(
-                  child: Text(
-                    'Nessun giocatore di $categoryª Categoria',
-                    style: TextStyle(color: AppColors.textDisabled),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: selectedPlayers.length,
-                  itemBuilder: (context, index) {
-                    final player = selectedPlayers[index];
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: ListTile(
-                        leading: CircleAvatar(
-                          backgroundImage: NetworkImage(player.avatarUrl),
-                          backgroundColor: AppColors.brandBlueSoft,
-                        ),
-                        title: Text(
-                          player.nome,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          '${player.prezzo} CR • ${player.sesso}',
-                          style: TextStyle(color: AppColors.textSecondary),
-                        ),
-                        trailing: IconButton(
-                          icon: const Icon(
-                            Icons.remove_circle_outline,
-                            color: AppColors.error,
-                          ),
-                          onPressed: () => context.read<MarketBloc>().add(
-                            RemovePlayer(player),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+          // Giocatori acquistati seguiti dai posti ancora liberi. Con la
+          // categoria vuota restava una scritta grigia in mezzo allo schermo,
+          // che non diceva quanti giocatori servissero: i placeholder danno
+          // alla rosa una forma fin dall'inizio. Spariscono da soli man mano
+          // che gli acquisti li sostituiscono, e riappaiono a una rimozione,
+          // perché il loro numero è derivato dal conteggio.
+          child: ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: maxPlayers,
+            itemBuilder: (context, index) {
+              if (index >= selectedPlayers.length) {
+                return RosterSlotPlaceholder(
+                  categoria: category,
+                  numero: index - selectedPlayers.length + 1,
+                );
+              }
+              final player = selectedPlayers[index];
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
                 ),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    // Guardia sull'url vuoto, come in ogni altra schermata:
+                    // NetworkImage('') solleva NetworkImageLoadException
+                    // invece di degradare. Qui era l'unico punto che ne
+                    // faceva a meno.
+                    backgroundImage: player.avatarUrl.isNotEmpty
+                        ? NetworkImage(player.avatarUrl)
+                        : null,
+                    backgroundColor: AppColors.brandBlueSoft,
+                    child: player.avatarUrl.isEmpty
+                        ? const Icon(
+                            Icons.person_rounded,
+                            color: AppColors.brandBlue,
+                          )
+                        : null,
+                  ),
+                  title: Text(
+                    player.nome,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text(
+                    '${player.prezzo} CR • ${player.sesso}',
+                    style: TextStyle(color: AppColors.textSecondary),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(
+                      Icons.remove_circle_outline,
+                      color: AppColors.error,
+                    ),
+                    onPressed: () =>
+                        context.read<MarketBloc>().add(RemovePlayer(player)),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ],
     );

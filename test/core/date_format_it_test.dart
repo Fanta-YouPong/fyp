@@ -3,8 +3,10 @@ import 'package:fyp/core/utils/date_format_it.dart';
 
 void main() {
   test('countdown giorni/ore/minuti', () {
-    expect(formatCountdown(const Duration(days: 2, hours: 14, minutes: 30)),
-        '2g 14h 30m');
+    expect(
+      formatCountdown(const Duration(days: 2, hours: 14, minutes: 30)),
+      '2g 14h 30m',
+    );
   });
 
   test('countdown sotto il giorno', () {

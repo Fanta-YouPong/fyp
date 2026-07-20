@@ -7,11 +7,11 @@ import 'package:fyp/features/leaderboard/bloc/leaderboard_state.dart';
 import 'package:fyp/features/leaderboard/services/leaderboard_service.dart';
 
 FantagiornataModel _g(String id, int numero) => FantagiornataModel(
-      id: id,
-      numero: numero,
-      stato: StatoGiornata.calcolata,
-      dataInizio: DateTime(2026, 7, numero),
-    );
+  id: id,
+  numero: numero,
+  stato: StatoGiornata.calcolata,
+  dataInizio: DateTime(2026, 7, numero),
+);
 
 const _e1 = ClassificaEntry(uid: 'u1', rank: 1, punti: 80, username: 'Alice');
 const _e2 = ClassificaEntry(uid: 'u2', rank: 2, punti: 70, username: 'Bob');
@@ -37,7 +37,9 @@ class FakeLeaderboardService implements LeaderboardService {
 
   @override
   Future<ClassificaResult?> getClassifica(
-      String classificaId, String currentUserId) async {
+    String classificaId,
+    String currentUserId,
+  ) async {
     chiamate[classificaId] = (chiamate[classificaId] ?? 0) + 1;
     return classifiche[classificaId];
   }
@@ -55,23 +57,25 @@ Future<void> _settle() async {
 /// Attende lo stato Ready in cui [tabId] è caricata (in cache o in errore)
 /// e non più in caricamento.
 Future<LeaderboardReady> _readyCon(LeaderboardBloc bloc, String tabId) async {
-  final s = await bloc.stream.firstWhere((s) =>
-      s is LeaderboardReady &&
-      !s.loadingTabs.contains(tabId) &&
-      (s.cache.containsKey(tabId) || s.errori.containsKey(tabId)));
+  final s = await bloc.stream.firstWhere(
+    (s) =>
+        s is LeaderboardReady &&
+        !s.loadingTabs.contains(tabId) &&
+        (s.cache.containsKey(tabId) || s.errori.containsKey(tabId)),
+  );
   return s as LeaderboardReady;
 }
 
 void main() {
   final giornate = [_g('g1', 1), _g('g2', 2)];
-  const generale =
-      ClassificaResult(entries: [_e1, _e2], top50Pieno: false);
-  const giornaliera =
-      ClassificaResult(entries: [_e2, _e1], top50Pieno: false);
+  const generale = ClassificaResult(entries: [_e1, _e2], top50Pieno: false);
+  const giornaliera = ClassificaResult(entries: [_e2, _e1], top50Pieno: false);
 
   test('Load: chip dalle giornate calcolate, generale dalle entries', () async {
     final service = FakeLeaderboardService(
-        giornate: giornate, classifiche: const {'generale': generale});
+      giornate: giornate,
+      classifiche: const {'generale': generale},
+    );
     final bloc = LeaderboardBloc(service);
     bloc.add(LoadLeaderboard('u1'));
 
@@ -83,41 +87,53 @@ void main() {
     await bloc.close();
   });
 
-  test('nessuna giornata calcolata ⇒ Classifica CHIUSA (niente mock)',
-      () async {
-    final service = FakeLeaderboardService(giornate: const []);
-    final bloc = LeaderboardBloc(service);
-    bloc.add(LoadLeaderboard('u1'));
+  test(
+    'nessuna giornata calcolata ⇒ Classifica CHIUSA (niente mock)',
+    () async {
+      final service = FakeLeaderboardService(giornate: const []);
+      final bloc = LeaderboardBloc(service);
+      bloc.add(LoadLeaderboard('u1'));
 
-    final s = await bloc.stream.firstWhere((s) => s is! LeaderboardLoading);
-    expect(s, isA<LeaderboardChiusa>());
-    expect(service.chiamate, isEmpty, reason: 'nessuna lettura classifica');
-    await bloc.close();
-  });
+      final s = await bloc.stream.firstWhere((s) => s is! LeaderboardLoading);
+      expect(s, isA<LeaderboardChiusa>());
+      expect(service.chiamate, isEmpty, reason: 'nessuna lettura classifica');
+      await bloc.close();
+    },
+  );
 
-  test('cache per chip: tornare su una chip NON richiama il servizio', () async {
-    final service = FakeLeaderboardService(giornate: giornate,
-        classifiche: const {'generale': generale, 'g1': giornaliera});
-    final bloc = LeaderboardBloc(service);
-    bloc.add(LoadLeaderboard('u1'));
-    await _readyCon(bloc, 'generale');
+  test(
+    'cache per chip: tornare su una chip NON richiama il servizio',
+    () async {
+      final service = FakeLeaderboardService(
+        giornate: giornate,
+        classifiche: const {'generale': generale, 'g1': giornaliera},
+      );
+      final bloc = LeaderboardBloc(service);
+      bloc.add(LoadLeaderboard('u1'));
+      await _readyCon(bloc, 'generale');
 
-    bloc.add(SelectClassifica('g1'));
-    final s = await _readyCon(bloc, 'g1');
-    expect(s.selectedTab, 'g1');
-    expect(s.cache['g1']!.classifica.entries.first.uid, 'u2');
+      bloc.add(SelectClassifica('g1'));
+      final s = await _readyCon(bloc, 'g1');
+      expect(s.selectedTab, 'g1');
+      expect(s.cache['g1']!.classifica.entries.first.uid, 'u2');
 
-    bloc.add(SelectClassifica('generale'));
-    await _settle();
-    expect((bloc.state as LeaderboardReady).selectedTab, 'generale');
-    expect(service.chiamate['generale'], 1,
-        reason: 'cache hit: nessuna seconda chiamata');
-    await bloc.close();
-  });
+      bloc.add(SelectClassifica('generale'));
+      await _settle();
+      expect((bloc.state as LeaderboardReady).selectedTab, 'generale');
+      expect(
+        service.chiamate['generale'],
+        1,
+        reason: 'cache hit: nessuna seconda chiamata',
+      );
+      await bloc.close();
+    },
+  );
 
   test('giornata non ancora disponibile: errore SOLO su quella chip', () async {
     final service = FakeLeaderboardService(
-        giornate: giornate, classifiche: const {'generale': generale});
+      giornate: giornate,
+      classifiche: const {'generale': generale},
+    );
     final bloc = LeaderboardBloc(service);
     bloc.add(LoadLeaderboard('u1'));
     await _readyCon(bloc, 'generale');
@@ -125,14 +141,19 @@ void main() {
     bloc.add(SelectClassifica('g1'));
     final s = await _readyCon(bloc, 'g1');
     expect(s.errori['g1'], contains('non ancora disponibile'));
-    expect(s.cache.containsKey('generale'), isTrue,
-        reason: 'la generale già caricata resta intatta');
+    expect(
+      s.cache.containsKey('generale'),
+      isTrue,
+      reason: 'la generale già caricata resta intatta',
+    );
     await bloc.close();
   });
 
   test('Refresh: svuota la cache della chip corrente e ricarica', () async {
     final service = FakeLeaderboardService(
-        giornate: giornate, classifiche: const {'generale': generale});
+      giornate: giornate,
+      classifiche: const {'generale': generale},
+    );
     final bloc = LeaderboardBloc(service);
     bloc.add(LoadLeaderboard('u1'));
     await _readyCon(bloc, 'generale');

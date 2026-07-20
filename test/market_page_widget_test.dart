@@ -476,4 +476,43 @@ void main() {
     expect(bloc.state.draft.players, [_originalPlayer]);
     expect(service.savedDrafts.last.complete, isTrue);
   });
+
+  group('posti liberi della rosa', () {
+    testWidgets('a rosa vuota mostra un posto per ogni slot di categoria', (
+      tester,
+    ) async {
+      // Prima restava una scritta grigia al centro dello schermo, che non
+      // diceva quanti giocatori servissero.
+      await _showMarket(tester, open: true, completed: false);
+      await tester.pump();
+
+      // La vista si apre sulla 1ª categoria, che ne richiede 3.
+      expect(
+        find.textContaining('Posto libero · 1ª categoria'),
+        findsNWidgets(MarketDraft.categoryLimits[1]!),
+      );
+      expect(find.textContaining('Nessun giocatore di'), findsNothing);
+    });
+
+    testWidgets('un giocatore acquistato consuma un posto libero', (
+      tester,
+    ) async {
+      // Il numero di posti è DERIVATO dal conteggio, non tenuto a parte:
+      // è ciò che li fa sparire agli acquisti e riapparire alle rimozioni
+      // senza doverlo gestire a mano.
+      await _showMarket(
+        tester,
+        open: true,
+        completed: false,
+        roster: [_originalPlayer],
+      );
+      await tester.pump();
+
+      expect(
+        find.textContaining('Posto libero · 1ª categoria'),
+        findsNWidgets(MarketDraft.categoryLimits[1]! - 1),
+      );
+      expect(find.text('Giocatrice Originale'), findsOneWidget);
+    });
+  });
 }

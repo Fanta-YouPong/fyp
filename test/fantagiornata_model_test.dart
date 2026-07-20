@@ -4,10 +4,16 @@ import 'package:fyp/core/models/fantagiornata_model.dart';
 void main() {
   group('FantagiornataModel.tipoFromString', () {
     test('riconosce i valori validi', () {
-      expect(FantagiornataModel.tipoFromString('campionato'), TipoGiornata.campionato);
+      expect(
+        FantagiornataModel.tipoFromString('campionato'),
+        TipoGiornata.campionato,
+      );
       expect(FantagiornataModel.tipoFromString('torneo'), TipoGiornata.torneo);
       expect(FantagiornataModel.tipoFromString('ci'), TipoGiornata.ci);
-      expect(FantagiornataModel.tipoFromString('giovanile'), TipoGiornata.giovanile);
+      expect(
+        FantagiornataModel.tipoFromString('giovanile'),
+        TipoGiornata.giovanile,
+      );
     });
 
     test('valore sconosciuto o null ⇒ campionato (default)', () {
@@ -18,14 +24,29 @@ void main() {
 
   group('FantagiornataModel.statoFromString', () {
     test('riconosce i valori validi', () {
-      expect(FantagiornataModel.statoFromString('aperta'), StatoGiornata.aperta);
-      expect(FantagiornataModel.statoFromString('chiusa'), StatoGiornata.chiusa);
-      expect(FantagiornataModel.statoFromString('calcolata'), StatoGiornata.calcolata);
+      expect(
+        FantagiornataModel.statoFromString('aperta'),
+        StatoGiornata.aperta,
+      );
+      expect(
+        FantagiornataModel.statoFromString('chiusa'),
+        StatoGiornata.chiusa,
+      );
+      expect(
+        FantagiornataModel.statoFromString('calcolata'),
+        StatoGiornata.calcolata,
+      );
     });
 
     test('valore sconosciuto o null ⇒ programmata (default)', () {
-      expect(FantagiornataModel.statoFromString('xxx'), StatoGiornata.programmata);
-      expect(FantagiornataModel.statoFromString(null), StatoGiornata.programmata);
+      expect(
+        FantagiornataModel.statoFromString('xxx'),
+        StatoGiornata.programmata,
+      );
+      expect(
+        FantagiornataModel.statoFromString(null),
+        StatoGiornata.programmata,
+      );
     });
   });
 
@@ -34,11 +55,19 @@ void main() {
       const base = FantagiornataModel(id: 'g1', numero: 1);
       expect(base.isSchierabile, isFalse); // default programmata
       expect(
-        FantagiornataModel(id: 'g1', numero: 1, stato: StatoGiornata.aperta).isSchierabile,
+        FantagiornataModel(
+          id: 'g1',
+          numero: 1,
+          stato: StatoGiornata.aperta,
+        ).isSchierabile,
         isTrue,
       );
       expect(
-        FantagiornataModel(id: 'g1', numero: 1, stato: StatoGiornata.chiusa).isSchierabile,
+        FantagiornataModel(
+          id: 'g1',
+          numero: 1,
+          stato: StatoGiornata.chiusa,
+        ).isSchierabile,
         isFalse,
       );
     });

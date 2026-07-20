@@ -83,7 +83,9 @@ void main() {
     expect(find.byType(PagellaRosterRow), findsNothing);
   });
 
-  testWidgets('historical report loads players by snapshot ids', (tester) async {
+  testWidgets('historical report loads players by snapshot ids', (
+    tester,
+  ) async {
     final titolari = List.generate(11, (i) => 't$i');
     final panchina = List.generate(5, (i) => 'b$i');
     final snapshotIds = [...titolari, ...panchina];
@@ -101,57 +103,82 @@ void main() {
     expect(find.text('Formazione storica non disponibile.'), findsNothing);
   });
 
-  testWidgets('missing referenced player rejects the historical report', (tester) async {
+  testWidgets('missing referenced player rejects the historical report', (
+    tester,
+  ) async {
     final titolari = List.generate(11, (i) => 't$i');
     final panchina = List.generate(5, (i) => 'b$i');
     final ids = [...titolari, ...panchina];
-    await tester.pumpWidget(_view(_FakeSource(
-      score: _completeScore(titolari),
-      snapshot: (titolari: titolari, panchina: panchina),
-      players: [for (final id in ids.skip(1)) _player(id)],
-    )));
+    await tester.pumpWidget(
+      _view(
+        _FakeSource(
+          score: _completeScore(titolari),
+          snapshot: (titolari: titolari, panchina: panchina),
+          players: [for (final id in ids.skip(1)) _player(id)],
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Formazione storica non disponibile.'), findsOneWidget);
     expect(find.byType(PagellaSlotCard), findsNothing);
   });
 
-  testWidgets('substituted bench row uses authoritative score vote', (tester) async {
+  testWidgets('substituted bench row uses authoritative score vote', (
+    tester,
+  ) async {
     final titolari = List.generate(11, (i) => 't$i');
     final panchina = List.generate(5, (i) => 'b$i');
-    await tester.pumpWidget(_view(_FakeSource(
-      score: _completeScore(titolari, replacementId: 'b0', replacementVote: 7.5),
-      snapshot: (titolari: titolari, panchina: panchina),
-      players: [for (final id in [...titolari, ...panchina]) _player(id)],
-      publicVotes: const {'b0': null},
-    )));
+    await tester.pumpWidget(
+      _view(
+        _FakeSource(
+          score: _completeScore(
+            titolari,
+            replacementId: 'b0',
+            replacementVote: 7.5,
+          ),
+          snapshot: (titolari: titolari, panchina: panchina),
+          players: [
+            for (final id in [...titolari, ...panchina]) _player(id),
+          ],
+          publicVotes: const {'b0': null},
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.fling(find.byType(ListView).last, const Offset(0, -2000), 1000);
+    await tester.fling(
+      find.byType(ListView).last,
+      const Offset(0, -2000),
+      1000,
+    );
     await tester.pumpAndSettle();
 
     final row = find.byKey(const Key('pagella-roster-player-b0'));
-    expect(find.descendant(of: row, matching: find.text('7.5')), findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('7.5')),
+      findsOneWidget,
+    );
     expect(find.descendant(of: row, matching: find.text('SV')), findsNothing);
   });
 }
 
 Widget _view(PagelleSquadraDataSource source) => MaterialApp(
-      home: Scaffold(
-        body: PagelleSquadraView(
-          uid: 'u1',
-          giornate: const [
-            FantagiornataModel(
-              id: 'g01',
-              numero: 1,
-              stato: StatoGiornata.calcolata,
-            ),
-          ],
-          selectedGid: 'g01',
-          showSelector: false,
-          dataSource: source,
+  home: Scaffold(
+    body: PagelleSquadraView(
+      uid: 'u1',
+      giornate: const [
+        FantagiornataModel(
+          id: 'g01',
+          numero: 1,
+          stato: StatoGiornata.calcolata,
         ),
-      ),
-    );
+      ],
+      selectedGid: 'g01',
+      showSelector: false,
+      dataSource: source,
+    ),
+  ),
+);
 
 class _FakeSource implements PagelleSquadraDataSource {
   _FakeSource({
@@ -178,59 +205,60 @@ class _FakeSource implements PagelleSquadraDataSource {
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
     String uid,
     String gid,
-  ) async =>
-      snapshot;
+  ) async => snapshot;
 
   @override
   Future<List<PlayerModel>> getPlayersByIds(List<String> playerIds) async {
     requestedPlayerIds = List.of(playerIds);
-    return players ?? [
-        PlayerModel(
-          id: 'p1',
-          nome: 'Player one',
-          categoria: 1,
-          rank: 1,
-          prezzo: 1,
-          punteggioMedio: 6,
-          sesso: 'M',
-          dataNascita: DateTime(2000),
-          avatarUrl: '',
-        ),
-      ];
+    return players ??
+        [
+          PlayerModel(
+            id: 'p1',
+            nome: 'Player one',
+            categoria: 1,
+            rank: 1,
+            prezzo: 1,
+            punteggioMedio: 6,
+            sesso: 'M',
+            dataNascita: DateTime(2000),
+            avatarUrl: '',
+          ),
+        ];
   }
 
   @override
   Future<Map<String, double?>> votiResults(
     String gid,
     List<String> playerIds,
-  ) async =>
-      publicVotes;
+  ) async => publicVotes;
 }
 
-GiornataScoreModel _completeScore(List<String> titolari,
-    {String? replacementId, double replacementVote = 6}) =>
-    GiornataScoreModel(
-      giornataId: 'g01',
-      punti: 66,
-      dettaglio: [
-        for (var i = 0; i < titolari.length; i++)
-          ScoreDetail(
-            playerId: i == 0 && replacementId != null ? replacementId : titolari[i],
-            titolareId: titolari[i],
-            votoFinale: i == 0 && replacementId != null ? replacementVote : 6,
-            sostituito: i == 0 && replacementId != null,
-          ),
-      ],
-    );
+GiornataScoreModel _completeScore(
+  List<String> titolari, {
+  String? replacementId,
+  double replacementVote = 6,
+}) => GiornataScoreModel(
+  giornataId: 'g01',
+  punti: 66,
+  dettaglio: [
+    for (var i = 0; i < titolari.length; i++)
+      ScoreDetail(
+        playerId: i == 0 && replacementId != null ? replacementId : titolari[i],
+        titolareId: titolari[i],
+        votoFinale: i == 0 && replacementId != null ? replacementVote : 6,
+        sostituito: i == 0 && replacementId != null,
+      ),
+  ],
+);
 
 PlayerModel _player(String id) => PlayerModel(
-      id: id,
-      nome: id,
-      categoria: 1,
-      rank: 1,
-      prezzo: 1,
-      punteggioMedio: 6,
-      sesso: 'M',
-      dataNascita: DateTime(2000),
-      avatarUrl: '',
-    );
+  id: id,
+  nome: id,
+  categoria: 1,
+  rank: 1,
+  prezzo: 1,
+  punteggioMedio: 6,
+  sesso: 'M',
+  dataNascita: DateTime(2000),
+  avatarUrl: '',
+);

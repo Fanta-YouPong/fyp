@@ -5,28 +5,25 @@ import 'package:go_router/go_router.dart';
 
 void main() {
   test('leaving Team resets its deep link before opening another branch', () {
-    expect(
-      bottomNavigationActions(currentIndex: 1, targetIndex: 0),
-      [(index: 1, initialLocation: true), (index: 0, initialLocation: false)],
-    );
+    expect(bottomNavigationActions(currentIndex: 1, targetIndex: 0), [
+      (index: 1, initialLocation: true),
+      (index: 0, initialLocation: false),
+    ]);
   });
 
   test('normal Team tab always opens its initial /team location', () {
-    expect(
-      bottomNavigationActions(currentIndex: 0, targetIndex: 1),
-      [(index: 1, initialLocation: true)],
-    );
+    expect(bottomNavigationActions(currentIndex: 0, targetIndex: 1), [
+      (index: 1, initialLocation: true),
+    ]);
   });
 
   test('other branches keep restore-on-switch and reset-on-retap behavior', () {
-    expect(
-      bottomNavigationActions(currentIndex: 2, targetIndex: 3),
-      [(index: 3, initialLocation: false)],
-    );
-    expect(
-      bottomNavigationActions(currentIndex: 2, targetIndex: 2),
-      [(index: 2, initialLocation: true)],
-    );
+    expect(bottomNavigationActions(currentIndex: 2, targetIndex: 3), [
+      (index: 3, initialLocation: false),
+    ]);
+    expect(bottomNavigationActions(currentIndex: 2, targetIndex: 2), [
+      (index: 2, initialLocation: true),
+    ]);
   });
 
   testWidgets('Team tab resets query and the same deep link can open again', (
@@ -36,8 +33,7 @@ void main() {
       initialLocation: '/home',
       routes: [
         StatefulShellRoute.indexedStack(
-          builder: (_, __, shell) =>
-              ScaffoldWithNavBar(navigationShell: shell),
+          builder: (_, __, shell) => ScaffoldWithNavBar(navigationShell: shell),
           branches: [
             _branch('/home', 'Home page'),
             StatefulShellBranch(
@@ -80,5 +76,5 @@ void main() {
 }
 
 StatefulShellBranch _branch(String path, String label) => StatefulShellBranch(
-      routes: [GoRoute(path: path, builder: (_, __) => Text(label))],
-    );
+  routes: [GoRoute(path: path, builder: (_, __) => Text(label))],
+);

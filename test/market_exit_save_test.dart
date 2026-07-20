@@ -34,81 +34,75 @@ void main() {
   setUpAll(() => HttpOverrides.global = _NoNetworkImages());
   tearDownAll(() => HttpOverrides.global = null);
 
-  testWidgets(
-    'FUN-02: se il salvataggio fallisce NON si esce dal Mercato',
-    (tester) async {
-      final harness = await _mostraMercatoSporco(
-        tester,
-        erroreSalvataggio: Exception('rete non disponibile'),
-      );
+  testWidgets('FUN-02: se il salvataggio fallisce NON si esce dal Mercato', (
+    tester,
+  ) async {
+    final harness = await _mostraMercatoSporco(
+      tester,
+      erroreSalvataggio: Exception('rete non disponibile'),
+    );
 
-      await _tornaIndietro(tester);
-      await tester.tap(find.text('Salva ed esci'));
-      await tester.pump();
-      await _pumpFinche(
-        tester,
-        () => harness.bloc.state.status == MarketStatus.error,
-        motivo: 'il bloc non ha registrato il fallimento',
-      );
+    await _tornaIndietro(tester);
+    await tester.tap(find.text('Salva ed esci'));
+    await tester.pump();
+    await _pumpFinche(
+      tester,
+      () => harness.bloc.state.status == MarketStatus.error,
+      motivo: 'il bloc non ha registrato il fallimento',
+    );
 
-      // Il tentativo di salvataggio c'e' stato...
-      expect(harness.service.tentativi, 1);
-      // ...ma l'uscita NON deve essere avvenuta: la bozza e' ancora in RAM e
-      // l'utente deve poter riprovare.
-      expect(
-        harness.uscito,
-        isFalse,
-        reason: 'con il salvataggio fallito l\'utente non deve uscire',
-      );
-    },
-  );
+    // Il tentativo di salvataggio c'e' stato...
+    expect(harness.service.tentativi, 1);
+    // ...ma l'uscita NON deve essere avvenuta: la bozza e' ancora in RAM e
+    // l'utente deve poter riprovare.
+    expect(
+      harness.uscito,
+      isFalse,
+      reason: 'con il salvataggio fallito l\'utente non deve uscire',
+    );
+  });
 
-  testWidgets(
-    'FUN-02: si esce solo dopo la conferma del server',
-    (tester) async {
-      final harness = await _mostraMercatoSporco(tester);
+  testWidgets('FUN-02: si esce solo dopo la conferma del server', (
+    tester,
+  ) async {
+    final harness = await _mostraMercatoSporco(tester);
 
-      await _tornaIndietro(tester);
-      await tester.tap(find.text('Salva ed esci'));
-      await tester.pump();
-      await _pumpFinche(
-        tester,
-        () => harness.uscito,
-        motivo: 'con il salvataggio riuscito l\'utente deve uscire',
-      );
+    await _tornaIndietro(tester);
+    await tester.tap(find.text('Salva ed esci'));
+    await tester.pump();
+    await _pumpFinche(
+      tester,
+      () => harness.uscito,
+      motivo: 'con il salvataggio riuscito l\'utente deve uscire',
+    );
 
-      expect(harness.service.tentativi, 1);
-      expect(harness.uscito, isTrue);
-    },
-  );
+    expect(harness.service.tentativi, 1);
+    expect(harness.uscito, isTrue);
+  });
 
-  testWidgets(
-    '"Esci senza salvare" non tenta alcun salvataggio',
-    (tester) async {
-      final harness = await _mostraMercatoSporco(tester);
+  testWidgets('"Esci senza salvare" non tenta alcun salvataggio', (
+    tester,
+  ) async {
+    final harness = await _mostraMercatoSporco(tester);
 
-      await _tornaIndietro(tester);
-      await tester.tap(find.text('Esci senza salvare'));
-      await _pumpFinche(tester, () => harness.uscito);
+    await _tornaIndietro(tester);
+    await tester.tap(find.text('Esci senza salvare'));
+    await _pumpFinche(tester, () => harness.uscito);
 
-      expect(harness.service.tentativi, 0);
-      expect(harness.uscito, isTrue);
-    },
-  );
+    expect(harness.service.tentativi, 0);
+    expect(harness.uscito, isTrue);
+  });
 
-  testWidgets(
-    '"Annulla" resta sul Mercato senza salvare',
-    (tester) async {
-      final harness = await _mostraMercatoSporco(tester);
+  testWidgets('"Annulla" resta sul Mercato senza salvare', (tester) async {
+    final harness = await _mostraMercatoSporco(tester);
 
-      await _tornaIndietro(tester);
-      await tester.tap(find.text('Annulla'));
-      await tester.pumpAndSettle();
+    await _tornaIndietro(tester);
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
 
-      expect(harness.service.tentativi, 0);
-      expect(harness.uscito, isFalse);
-    },
-  );
+    expect(harness.service.tentativi, 0);
+    expect(harness.uscito, isFalse);
+  });
 }
 
 // --- harness ---
@@ -116,8 +110,7 @@ void main() {
 /// Restituisce sempre un PNG 1x1 trasparente invece di uscire in rete.
 class _NoNetworkImages extends HttpOverrides {
   @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      _FakeHttpClient();
+  HttpClient createHttpClient(SecurityContext? context) => _FakeHttpClient();
 }
 
 const _pngTrasparente = <int>[

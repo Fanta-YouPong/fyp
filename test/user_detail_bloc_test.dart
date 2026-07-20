@@ -6,11 +6,11 @@ import 'package:fyp/features/leaderboard/bloc/user_detail_state.dart';
 import 'package:fyp/features/leaderboard/services/user_giornata_repository.dart';
 
 FantagiornataModel _g(String id, int n) => FantagiornataModel(
-      id: id,
-      numero: n,
-      stato: StatoGiornata.calcolata,
-      dataInizio: DateTime(2026, 7, n),
-    );
+  id: id,
+  numero: n,
+  stato: StatoGiornata.calcolata,
+  dataInizio: DateTime(2026, 7, n),
+);
 
 /// Fake che non tocca Firestore: giornate fisse e un dettaglio per gid.
 class FakeUserGiornataRepository implements UserGiornataRepository {
@@ -42,8 +42,7 @@ void main() {
   test('nessuna giornata calcolata ⇒ stato dedicato, nessun load', () async {
     final repo = FakeUserGiornataRepository();
     final bloc = UserDetailBloc(repo, 'u1')..add(LoadUserDetail('u1'));
-    final s = await bloc.stream
-        .firstWhere((s) => s is! UserDetailLoading);
+    final s = await bloc.stream.firstWhere((s) => s is! UserDetailLoading);
     expect(s, isA<UserDetailNessunaGiornata>());
     expect(repo.caricate, isEmpty);
     await bloc.close();
@@ -53,13 +52,13 @@ void main() {
     final repo = FakeUserGiornataRepository(
       giornate: [_g('g1', 1), _g('g2', 2)],
       perGiornata: {
-        'g2': const UserGiornataDetail(
-            gid: 'g2', totale: 70.5, ufficio: false),
+        'g2': const UserGiornataDetail(gid: 'g2', totale: 70.5, ufficio: false),
       },
     );
     final bloc = UserDetailBloc(repo, 'u1')..add(LoadUserDetail('u1'));
-    final s = await bloc.stream.firstWhere((s) => s is UserDetailLoaded)
-        as UserDetailLoaded;
+    final s =
+        await bloc.stream.firstWhere((s) => s is UserDetailLoaded)
+            as UserDetailLoaded;
     expect(s.selectedGid, 'g2');
     expect(s.detail.totale, 70.5);
     expect(s.detail.ufficio, isFalse);
@@ -70,13 +69,13 @@ void main() {
     final repo = FakeUserGiornataRepository(
       giornate: [_g('g1', 1)],
       perGiornata: {
-        'g1': const UserGiornataDetail(
-            gid: 'g1', totale: 44, ufficio: true),
+        'g1': const UserGiornataDetail(gid: 'g1', totale: 44, ufficio: true),
       },
     );
     final bloc = UserDetailBloc(repo, 'u1')..add(LoadUserDetail('u1'));
-    final s = await bloc.stream.firstWhere((s) => s is UserDetailLoaded)
-        as UserDetailLoaded;
+    final s =
+        await bloc.stream.firstWhere((s) => s is UserDetailLoaded)
+            as UserDetailLoaded;
     expect(s.detail.ufficio, isTrue);
     expect(s.detail.totale, 44);
     await bloc.close();
@@ -96,10 +95,14 @@ void main() {
     bloc.add(ChangeUserGiornata('g1'));
     // Si attende lo stato FINALE (non l'intermedio con loadingGiornata=true,
     // che porta ancora il dettaglio della giornata precedente).
-    final s = await bloc.stream.firstWhere((s) =>
-            s is UserDetailLoaded &&
-            s.selectedGid == 'g1' &&
-            !s.loadingGiornata) as UserDetailLoaded;
+    final s =
+        await bloc.stream.firstWhere(
+              (s) =>
+                  s is UserDetailLoaded &&
+                  s.selectedGid == 'g1' &&
+                  !s.loadingGiornata,
+            )
+            as UserDetailLoaded;
     expect(s.detail.totale, 60);
     expect(s.loadingGiornata, isFalse);
     await bloc.close();
@@ -111,8 +114,9 @@ void main() {
       errore: Exception('rete'),
     );
     final bloc = UserDetailBloc(repo, 'u1')..add(LoadUserDetail('u1'));
-    final s = await bloc.stream.firstWhere((s) => s is UserDetailError)
-        as UserDetailError;
+    final s =
+        await bloc.stream.firstWhere((s) => s is UserDetailError)
+            as UserDetailError;
     expect(s.message, contains('rete'));
     await bloc.close();
   });

@@ -23,59 +23,68 @@ import 'package:fyp/features/team/services/lineup_service.dart';
 /// visto, e la divergenza restava finche' la pagina non veniva ricaricata.
 void main() {
   group('BLK-07 — congelamento del draft durante il salvataggio', () {
-    test('gli spostamenti sono ignorati mentre il salvataggio e\' in corso',
-        () async {
-      final gate = Completer<void>();
-      final service = _FakeLineupService(_roster, attesa: gate.future);
-      final bloc = LineupBloc(service);
+    test(
+      'gli spostamenti sono ignorati mentre il salvataggio e\' in corso',
+      () async {
+        final gate = Completer<void>();
+        final service = _FakeLineupService(_roster, attesa: gate.future);
+        final bloc = LineupBloc(service);
 
-      await _componiFormazioneValida(bloc);
-      final primaDelSalvataggio = _attivo(bloc).draft;
+        await _componiFormazioneValida(bloc);
+        final primaDelSalvataggio = _attivo(bloc).draft;
 
-      bloc.add(SaveLineup('u1'));
-      await _finche(() => _attivo(bloc).saveStatus == LineupSaveStatus.saving);
+        bloc.add(SaveLineup('u1'));
+        await _finche(
+          () => _attivo(bloc).saveStatus == LineupSaveStatus.saving,
+        );
 
-      // Tentativo di modifica DURANTE la write: prima veniva accettato.
-      bloc.add(MovePlayerToRiserve(primaDelSalvataggio.titolari.first));
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+        // Tentativo di modifica DURANTE la write: prima veniva accettato.
+        bloc.add(MovePlayerToRiserve(primaDelSalvataggio.titolari.first));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
-      expect(
-        _attivo(bloc).draft.titolari,
-        primaDelSalvataggio.titolari,
-        reason: 'il draft non deve cambiare mentre il server sta scrivendo',
-      );
+        expect(
+          _attivo(bloc).draft.titolari,
+          primaDelSalvataggio.titolari,
+          reason: 'il draft non deve cambiare mentre il server sta scrivendo',
+        );
 
-      gate.complete();
-      await _finche(
-          () => _attivo(bloc).saveStatus == LineupSaveStatus.success);
-      await bloc.close();
-    });
+        gate.complete();
+        await _finche(
+          () => _attivo(bloc).saveStatus == LineupSaveStatus.success,
+        );
+        await bloc.close();
+      },
+    );
 
-    test('lo stato di successo mostra il payload confermato dal server',
-        () async {
-      // Il server conferma un ordine di panchina DIVERSO da quello locale:
-      // la UI deve mostrare quello del server, non il proprio.
-      final service = _FakeLineupService(
-        _roster,
-        rispostaServer: (
-          titolari: _idsTitolari,
-          panchina: _idsPanchinaInvertita,
-        ),
-      );
-      final bloc = LineupBloc(service);
+    test(
+      'lo stato di successo mostra il payload confermato dal server',
+      () async {
+        // Il server conferma un ordine di panchina DIVERSO da quello locale:
+        // la UI deve mostrare quello del server, non il proprio.
+        final service = _FakeLineupService(
+          _roster,
+          rispostaServer: (
+            titolari: _idsTitolari,
+            panchina: _idsPanchinaInvertita,
+          ),
+        );
+        final bloc = LineupBloc(service);
 
-      await _componiFormazioneValida(bloc);
-      bloc.add(SaveLineup('u1'));
-      await _finche(
-          () => _attivo(bloc).saveStatus == LineupSaveStatus.success);
+        await _componiFormazioneValida(bloc);
+        bloc.add(SaveLineup('u1'));
+        await _finche(
+          () => _attivo(bloc).saveStatus == LineupSaveStatus.success,
+        );
 
-      expect(
-        _attivo(bloc).draft.panchina.map((p) => p.id).toList(),
-        _idsPanchinaInvertita,
-        reason: 'la UI deve riflettere cio\' che il server ha davvero salvato',
-      );
-      await bloc.close();
-    });
+        expect(
+          _attivo(bloc).draft.panchina.map((p) => p.id).toList(),
+          _idsPanchinaInvertita,
+          reason:
+              'la UI deve riflettere cio\' che il server ha davvero salvato',
+        );
+        await bloc.close();
+      },
+    );
 
     test('dopo il salvataggio gli spostamenti tornano possibili', () async {
       final service = _FakeLineupService(_roster);
@@ -83,20 +92,17 @@ void main() {
 
       await _componiFormazioneValida(bloc);
       bloc.add(SaveLineup('u1'));
-      await _finche(
-          () => _attivo(bloc).saveStatus == LineupSaveStatus.success);
+      await _finche(() => _attivo(bloc).saveStatus == LineupSaveStatus.success);
 
       final titolare = _attivo(bloc).draft.titolari.first;
       bloc.add(MovePlayerToRiserve(titolare));
-      await _finche(
-          () => !_attivo(bloc).draft.titolari.contains(titolare));
+      await _finche(() => !_attivo(bloc).draft.titolari.contains(titolare));
 
       expect(_attivo(bloc).draft.titolari.contains(titolare), isFalse);
       await bloc.close();
     });
 
-    test('un salvataggio fallito non blocca le modifiche successive',
-        () async {
+    test('un salvataggio fallito non blocca le modifiche successive', () async {
       final service = _FakeLineupService(_roster, errore: Exception('rete ko'));
       final bloc = LineupBloc(service);
 
@@ -106,8 +112,7 @@ void main() {
 
       final titolare = _attivo(bloc).draft.titolari.first;
       bloc.add(MovePlayerToRiserve(titolare));
-      await _finche(
-          () => !_attivo(bloc).draft.titolari.contains(titolare));
+      await _finche(() => !_attivo(bloc).draft.titolari.contains(titolare));
 
       expect(_attivo(bloc).draft.titolari.contains(titolare), isFalse);
       await bloc.close();
@@ -118,16 +123,16 @@ void main() {
 // --- harness ---
 
 PlayerModel _p(String id, int cat) => PlayerModel(
-      id: id,
-      nome: 'P$id',
-      categoria: cat,
-      rank: 1,
-      prezzo: 10,
-      punteggioMedio: 6.0,
-      sesso: 'M',
-      dataNascita: DateTime(2000, 1, 1),
-      avatarUrl: '',
-    );
+  id: id,
+  nome: 'P$id',
+  categoria: cat,
+  rank: 1,
+  prezzo: 10,
+  punteggioMedio: 6.0,
+  sesso: 'M',
+  dataNascita: DateTime(2000, 1, 1),
+  avatarUrl: '',
+);
 
 // 5 titolari di 1ª/2ª + 6 di 3ª/4ª + 5 di panchina + riserve.
 final _roster = <PlayerModel>[
@@ -191,18 +196,19 @@ class _FakeLineupService implements LineupService {
 
   @override
   Future<({List<String> titolari, List<String> panchina})?> getSavedLineup(
-          String uid) async =>
-      null;
+    String uid,
+  ) async => null;
 
   @override
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(
-          String uid, String gid) async =>
-      null;
+    String uid,
+    String gid,
+  ) async => null;
 
   @override
   Stream<({List<String> titolari, List<String> panchina})?> savedLineupStream(
-          String uid) =>
-      const Stream.empty();
+    String uid,
+  ) => const Stream.empty();
 
   @override
   Future<({List<String> titolari, List<String> panchina})> saveLineup(

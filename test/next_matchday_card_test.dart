@@ -104,10 +104,7 @@ void main() {
     final programmata = _giornata(StatoGiornata.programmata);
     final finestra = finestraSchieramento([programmata], _now);
 
-    await _showRoutedCard(
-      tester,
-      finestra,
-    );
+    await _showRoutedCard(tester, finestra);
 
     const key = ValueKey('next-matchday-calendar');
     expect(find.byKey(key), findsOneWidget);

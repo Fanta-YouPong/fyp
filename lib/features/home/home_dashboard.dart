@@ -131,14 +131,17 @@ class _HomeDashboardState extends State<HomeDashboard> {
                               children: [
                                 Text(
                                   'Ciao, ${user.username} 👋',
-                                  style:
-                                      Theme.of(context).textTheme.headlineMedium,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.headlineMedium,
                                 ),
                                 const SizedBox(height: AppSpacing.xs),
                                 Text(
                                   user.teamName,
                                   style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(color: AppColors.textSecondary),
+                                      ?.copyWith(
+                                        color: AppColors.textSecondary,
+                                      ),
                                 ),
                               ],
                             ),

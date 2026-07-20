@@ -73,13 +73,20 @@ flutter build apk --debug --flavor beta --dart-define=FYP_ENV=beta
 ### Release (richiede `android/key.properties`)
 
 ```powershell
-$sha = git rev-parse --short HEAD
-flutter build apk --release --flavor beta `
-  --dart-define=FYP_ENV=beta --dart-define=GIT_SHA=$sha
-
-flutter build appbundle --release --flavor beta `
-  --dart-define=FYP_ENV=beta --dart-define=GIT_SHA=$sha
+.\scripts\build-beta.ps1           # APK
+.\scripts\build-beta.ps1 -Bundle   # APK + App Bundle
 ```
+
+**Non costruire la release a mano.** La procedura precedente leggeva lo SHA in un comando e costruiva in un altro:
+
+```powershell
+$sha = git rev-parse --short HEAD          # NON PIÙ IN USO
+flutter build apk ... --dart-define=GIT_SHA=$sha
+```
+
+Fra i due passi non c'era alcun legame: bastava una shell in cui `$sha` era stato impostato giorni prima perché l'APK dichiarasse un commit che non conteneva. È accaduto — una build post-migrazione dichiarava `3a84e11`, hash pre-riscrittura del 19 luglio — e ha portato a indagare un difetto già corretto, perché la targa puntava a un commit dove quel difetto esisteva ancora. **Una targa falsa è peggio di nessuna targa:** senza, sai di non sapere.
+
+Lo script legge e incide lo SHA in un'operazione sola, e si rifiuta di partire con modifiche non committate (che darebbero la stessa bugia per un'altra strada). Per provare in locale una modifica non committata: `-AllowDirty`, che marca la targa `<sha>-dirty` — quell'artefatto **non va dato ai tester**.
 
 **Non omettere mai né il flavor né il define.** Non è più solo una raccomandazione: una combinazione incoerente fa fallire l'app all'avvio, prima di inizializzare Firebase. Era il difetto BLK-02 — `--flavor beta` da solo produceva un'app marchiata "FYP Beta" che scriveva in **produzione**.
 

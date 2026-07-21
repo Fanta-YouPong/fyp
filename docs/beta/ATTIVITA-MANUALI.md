@@ -147,15 +147,15 @@ l'attestazione sulle callable.
 
 ## 9. 🟠 Distribuzione: cosa manca
 
-| # | Attività | Perché serve |
-| - | -------- | ------------ |
-| 9a | **Scegliere il canale** (APK diretto o Play Console test interno) | Senza, non c'è modo di consegnare l'app |
-| 9b | **Mettere al sicuro il keystore** e verificarne il backup | Perderlo significa non poter più aggiornare l'app |
-| 9c | **Privacy policy raggiungibile dall'app** | Obbligatoria se passi dal Play Store; comunque dovuta visto che raccogli email |
-| 9d | **Istruzioni per i tester** | Installazione, limiti noti (§4), come segnalare |
-| 9e | **Changelog** della `0.1.0-beta` | I tester devono sapere cosa provare |
-| 9f | **Canale di feedback** | Altrimenti le segnalazioni si perdono |
-| 9g | **Politica di `versionCode`** | Ogni APK distribuito deve avere un numero diverso |
+| # | Attività | Stato | Perché serve |
+| - | -------- | ----- | ------------ |
+| 9a | **Scegliere il canale** (APK diretto o Play Console test interno) | ❌ da fare | Senza, non c'è modo di consegnare l'app |
+| 9b | **Mettere al sicuro il keystore** e verificarne il backup | ❌ da fare | Perderlo significa non poter più aggiornare l'app |
+| 9c | **Privacy policy raggiungibile dall'app** | ❌ assente | Nel client non c'è alcun riferimento. Obbligatoria col Play Store, e comunque dovuta visto che raccogli email |
+| 9d | **Aggiornare `beta-tester-guide.md`** | ⚠️ esiste, da integrare | La guida c'è già ed è buona. Va aggiunta la riga sulle notifiche automatiche (§4) e sui limiti noti di questo collaudo |
+| 9e | **Aggiornare `beta-release-notes.md`** | ⚠️ **obsolete** | Dichiarano commit FYP `f111360` e GestFYP `fe6de15`, data 20/07: non corrispondono più alla build attuale (`eff4540`). Note di rilascio che citano un commit sbagliato sono peggio di nessuna nota |
+| 9f | **Canale di feedback** | ❌ da fare | Altrimenti le segnalazioni si perdono |
+| 9g | **Politica di `versionCode`** | ❌ da decidere | Ogni APK distribuito deve avere un numero diverso; ora è fermo a 2 |
 
 ---
 

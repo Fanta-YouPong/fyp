@@ -1,0 +1,392 @@
+00:00 +0: loading C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart
+00:00 +0: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectivityNotifier nessuna interfaccia => offline, senza nemmeno sondare
+00:00 +1: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectivityNotifier interfaccia attiva ma Internet irraggiungibile => offline
+00:00 +2: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectivityNotifier interfaccia attiva e Internet raggiungibile => online
+00:00 +3: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectivityNotifier prima della verifica non blocca nulla
+00:00 +4: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectionGate online: il contenuto resta visibile e usabile
+00:00 +5: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectionGate online: il contenuto resta visibile e usabile
+00:00 +6: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectionGate online: il contenuto resta visibile e usabile
+00:00 +7: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectionGate online: il contenuto resta visibile e usabile
+00:00 +8: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectionGate online: il contenuto resta visibile e usabile
+00:00 +9: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/connection_gate_test.dart: ConnectionGate online: il contenuto resta visibile e usabile
+00:00 +10: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +11: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +12: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +13: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +14: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +15: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +16: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +17: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +18: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +19: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +20: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +21: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +22: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:00 +23: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:01 +24: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:01 +25: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:01 +26: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:01 +27: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:01 +28: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: un tap fuori dal campo toglie il focus
+00:01 +29: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: i tap sui pulsanti continuano ad arrivare
+00:01 +30: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/dismiss_keyboard_test.dart: cambiando rotta il focus non resta appeso
+00:01 +31: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +32: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +33: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +34: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +35: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +36: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +37: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +38: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:01 +39: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: prima del primo snapshot non espone azioni di modifica
+00:02 +40: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: errore calendario resta chiuso
+00:02 +41: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/finestra_builder_test.dart: si chiude esattamente alla deadline senza attendere un minuto
+00:02 +42: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/last_matchday_card_test.dart: team route reads the decoded giornata query parameter
+00:02 +43: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/last_matchday_card_test.dart: opens the exact giornata shown by the card
+00:02 +44: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/last_matchday_card_test.dart: opens the exact giornata shown by the card
+00:02 +45: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/last_matchday_card_test.dart: opens the exact giornata shown by the card
+00:02 +46: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/last_matchday_card_test.dart: opens the exact giornata shown by the card
+00:02 +47: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/last_matchday_card_test.dart: opens the exact giornata shown by the card
+00:02 +48: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/last_matchday_card_test.dart: opens the exact giornata shown by the card
+00:03 +49: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_bloc_test.dart: LoadLineup mette tutti i giocatori tra le riserve
+00:03 +50: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_bloc_test.dart: il 12° titolare viene rifiutato
+00:03 +51: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_bloc_test.dart: save valido: saving -> success con draft preservato, mai LineupLoading
+00:03 +52: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_bloc_test.dart: save fallito: errorMessage su LineupActive e draft preservato
+00:03 +53: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_bloc_test.dart: save di formazione incompleta => errore
+00:03 +54: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft formazione valida: 5 (1ª/2ª) + 6 (3ª/4ª) + 5 panchina
+00:03 +55: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft la 4ª categoria conta nei 6 di 3ª/4ª
+00:03 +56: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft regressione B1: vecchia regola 6+5 (cat4 ignorata) NON valida
+00:03 +57: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft panchina diversa da 5 => non valida
+00:03 +58: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft titolari diversi da 11 => non valida
+00:03 +59: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft getter di completamento: slot liberi e flag
+00:03 +60: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft slot liberi parziali coerenti coi conteggi
+00:03 +61: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft slot liberi mai negativi oltre il limite di categoria
+00:03 +62: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_draft_test.dart: LineupDraft riserve = rosa - titolari - panchina
+00:03 +63: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: giornata programmata spiega che le formazioni apriranno
+00:04 +64: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: giornata programmata spiega che le formazioni apriranno
+00:04 +65: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: giornata programmata spiega che le formazioni apriranno
+00:04 +66: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: giornata programmata spiega che le formazioni apriranno
+00:04 +67: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: giornata programmata spiega che le formazioni apriranno
+00:04 +68: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: giornata bloccata non promette una riapertura a dataFine
+00:04 +69: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: closed current formation is actionless and has no lock notice
+00:04 +70: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: closed current formation is actionless and has no lock notice
+00:04 +71: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: closed current formation is actionless and has no lock notice
+00:04 +72: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: closed current formation is actionless and has no lock notice
+00:04 +73: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: closed current formation is actionless and has no lock notice
+00:04 +74: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: closed current formation is actionless and has no lock notice
+00:04 +75: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: empty current formation offers Insert only while open
+00:04 +76: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_lock_badge_test.dart: current formation never renders roster reserves
+00:04 +77: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation scenario 1: titolari incompleti e panchina completa NON è valida
+00:04 +78: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation scenario 2: titolari completi e panchina incompleta NON è valida
+00:04 +79: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation scenario 3: formazione completa e conforme è valida
+00:04 +80: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation scenario 4: 11 titolari ma ripartizione di categoria sbagliata
+00:04 +81: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation scenario 5: una formazione valida che perde un titolare torna invalida
+00:04 +82: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation un giocatore schierato due volte invalida la formazione
+00:04 +83: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation un giocatore non più in rosa invalida la formazione
+00:04 +84: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/lineup_validation_test.dart: LineupValidation i vincoli di categoria non fanno rumore mentre i titolari sono a metà
+00:05 +85: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_draft_test.dart: MarketDraft rosa valida 3/7/10/5 entro budget => completa
+00:05 +86: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_draft_test.dart: MarketDraft categoria incompleta => non completa
+00:05 +87: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_draft_test.dart: MarketDraft oltre budget => non completa
+00:05 +88: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_draft_test.dart: MarketDraft isCategoryComplete per ogni categoria
+00:05 +89: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_exit_save_test.dart: (setUpAll)
+00:05 +89: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_exit_save_test.dart: FUN-02: se il salvataggio fallisce NON si esce dal Mercato
+00:06 +90: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:06 +91: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:06 +92: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:06 +93: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:07 +94: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:07 +95: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:07 +96: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:07 +97: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso il primo claim riuscito mostra il dialogo senza checkbox
+00:07 +98: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: card giocatore mostra media viva e presenze a voto
+00:07 +99: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: card giocatore mostra media viva e presenze a voto
+00:07 +100: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: card giocatore mostra media viva e presenze a voto
+00:07 +101: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: card giocatore mostra media viva e presenze a voto
+00:07 +102: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: card giocatore mostra media viva e presenze a voto
+00:07 +103: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: giornata programmata propone il calendario
+00:07 +104: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso un account già registrato non vede il dialogo al rebuild
+00:07 +105: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso un account già registrato non vede il dialogo al rebuild
+00:07 +106: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso un account già registrato non vede il dialogo al rebuild
+00:07 +107: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso un account già registrato non vede il dialogo al rebuild
+00:07 +108: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: giocatore già in rosa espone rimuovi e aggiorna il BLoC
+00:07 +109: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: giocatore già in rosa espone rimuovi e aggiorna il BLoC
+00:07 +110: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_players_page_widget_test.dart: giocatore già in rosa espone rimuovi e aggiorna il BLoC
+00:08 +111: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso un errore nel claim lascia il listino consultabile
+00:08 +112: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: avviso mercato chiuso un errore nel claim lascia il listino consultabile
+00:08 +113: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: alla deadline rimuove lo schieramento anche con finestra stale
+00:08 +114: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: alla deadline rimuove lo schieramento anche con finestra stale
+00:08 +115: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: alla deadline rimuove lo schieramento anche con finestra stale
+00:08 +116: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: alla deadline rimuove lo schieramento anche con finestra stale
+00:08 +117: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: alla deadline rimuove lo schieramento anche con finestra stale
+00:08 +118: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: alla deadline rimuove lo schieramento anche con finestra stale
+00:08 +119: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa assente mostra la creazione senza avviso
+00:08 +120: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa assente mostra la creazione senza avviso
+00:08 +121: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa assente mostra la creazione senza avviso
+00:08 +122: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa assente mostra la creazione senza avviso
+00:08 +123: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa assente mostra la creazione senza avviso
+00:08 +124: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa assente mostra la creazione senza avviso
+00:08 +125: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa assente mostra la creazione senza avviso
+00:08 +126: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: countdown resta leggibile nel viewport 320
+00:08 +127: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/next_matchday_card_test.dart: countdown resta leggibile nel viewport 320
+00:08 +128: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa completata mostra riepilogo modificabile
+00:08 +129: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa completata mostra riepilogo modificabile
+00:08 +130: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa completata mostra riepilogo modificabile
+00:08 +131: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa completata mostra riepilogo modificabile
+00:08 +132: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa completata mostra riepilogo modificabile
+00:08 +133: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato aperto e rosa completata mostra riepilogo modificabile
+00:08 +134: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato rosa completata attende il primo stato mercato prima di mostrare edit
+00:08 +135: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato rosa completata attende il primo stato mercato prima di mostrare edit
+00:08 +136: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato rosa completata attende il primo stato mercato prima di mostrare edit
+00:08 +137: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato rosa completata attende il primo stato mercato prima di mostrare edit
+00:08 +138: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato rosa completata attende il primo stato mercato prima di mostrare edit
+00:08 +139: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato rosa completata attende il primo stato mercato prima di mostrare edit
+00:08 +140: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato al repump ascolta il nuovo stato mercato e ignora quello precedente
+00:08 +141: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/market_page_widget_test.dart: matrice mercato chiuso e rosa completata mostra il listino in sola lettura
+00:08 +142: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +143: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +144: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +145: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +146: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +147: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +148: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +149: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +150: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +151: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +152: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +153: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +154: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +155: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +156: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +157: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +158: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +159: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:09 +160: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard legacy non mostra il delta e il tap apre il fallback
+00:10 +161: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +162: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +163: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +164: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +165: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +166: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +167: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +168: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +169: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +170: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +171: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +172: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +173: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +174: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +175: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +176: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +177: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +178: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: missing historical snapshot never falls back to score detail
+00:10 +179: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard a scala 2 non riduce voto e delta con una trasformazione
+00:10 +180: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard a scala 2 non riduce voto e delta con una trasformazione
+00:10 +181: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagella_widgets_test.dart: PagellaCompactCard a scala 2 non riduce voto e delta con una trasformazione
+00:10 +182: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/pagelle_squadra_view_test.dart: incomplete historical snapshot renders no player cards
+00:10 +183: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +184: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +185: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +186: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +187: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +188: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +189: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +190: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +191: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +192: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +193: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +194: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +195: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +196: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +197: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +198: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +199: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +200: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +201: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +202: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:10 +203: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +204: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +205: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +206: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +207: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +208: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +209: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +210: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +211: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +212: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +213: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +214: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/player_detail_sheet_test.dart: sheet shows approved public data and hides internal fields
+00:11 +215: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:11 +216: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:11 +217: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:11 +218: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:11 +219: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:11 +220: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:11 +221: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +222: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +223: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +224: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +225: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +226: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +227: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +228: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +229: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +230: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +231: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +232: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +233: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/scaffold_with_nav_bar_test.dart: Team tab resets query and the same deep link can open again
+00:12 +234: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:12 +235: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:12 +236: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:13 +237: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:13 +238: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:13 +239: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:13 +240: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:13 +241: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_page_shell_test.dart: section switch exposes Formation and Roster at all times
+00:13 +242: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:13 +243: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:13 +244: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:13 +245: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:13 +246: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:13 +247: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:13 +248: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:13 +249: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/team_roster_section_test.dart: Tutte groups compact rows and shows only public roster data
+00:14 +250: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +251: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +252: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +253: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +254: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +255: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +256: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +257: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +258: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +259: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +260: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +261: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +262: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +263: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +264: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +265: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +266: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +267: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:14 +268: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:15 +269: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: con almeno tre risultati mostra il podio 2-1-3 accessibile e la lista parte da 4
+00:15 +270: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/voto_breakdown_widgets_test.dart: VotoDeltaChip mostra segno testuale e semantica per bonus, malus e zero
+00:15 +271: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/voto_breakdown_widgets_test.dart: VotoDeltaChip mostra segno testuale e semantica per bonus, malus e zero
+00:15 +272: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +273: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +274: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +275: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +276: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +277: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +278: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +279: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/content_width_layout_test.dart: ContentWidth in contesti ad altezza loose nel bottomNavigationBar avvolge il contenuto, non lo schermo
+00:15 +280: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:15 +281: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:15 +282: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:15 +283: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:15 +284: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:16 +285: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:16 +286: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:16 +287: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:16 +288: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:16 +289: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/widgets/responsive_test.dart: AppSizeContext classi di larghezza dai breakpoint semantici
+00:16 +290: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: solo la media segnala meno di tre presenze anche nel podio
+00:16 +291: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: solo la media segnala meno di tre presenze anche nel podio
+00:16 +292: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: solo la media segnala meno di tre presenze anche nel podio
+00:16 +293: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: solo la media segnala meno di tre presenze anche nel podio
+00:16 +294: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: la semantica del podio media aggrega presenze e warning senza duplicati
+00:16 +295: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: mostra il criterio server esatto e lo aggiorna per tutte le chip
+00:16 +296: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: cambio chip, giornata e filtro non conserva un podio stale
+00:17 +297: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: mantiene gli stati loading, empty ed error con retry
+00:17 +298: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: a 320 px non va in overflow e le chip restano orizzontali
+00:17 +299: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: a 320 px e TextScaler 2 i valori del podio non sono clippati
+00:17 +300: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: la paginazione mantiene offset globale e sentinel load-more
+00:17 +301: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: il foglietto filtri conta gli attivi e li azzera
+
+Warning: A call to tap() with finder "Found 1 widget with text "Mostra risultati": [
+  Text("Mostra risultati", inherit: true, weight: 900, dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(400.0, 1138.4)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+Indeed, Offset(400.0, 1138.4) is outside the bounds of the root of the render tree, Size(800.0, 600.0).
+The finder corresponds to this RenderBox: RenderParagraph#34b4d relayoutBoundary=up33
+The hit test result at that offset is: HitTestResult(HitTestEntry<HitTestTarget>#98046(_ReusableRenderView#fb6d9), HitTestEntry<HitTestTarget>#a2ad6(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart:700:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1952:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+
+Warning: A call to tap() with finder "Found 1 widget with key [<'top-filters-button'>]: [
+  OutlinedButton-[<'top-filters-button'>](style: ButtonStyle#3d4a5(foregroundColor: WidgetStateMapper<Color?>({WidgetState.disabled: null, WidgetState.any: Color(alpha: 1.0000, red: 0.0588, green: 0.3922, blue: 0.6510, colorSpace: ColorSpace.sRGB)}), overlayColor: WidgetStateMapper<Color?>({WidgetState.pressed: Color(alpha: 0.1020, red: 0.0588, green: 0.3922, blue: 0.6510, colorSpace: ColorSpace.sRGB), WidgetState.hovered: Color(alpha: 0.0784, red: 0.0588, green: 0.3922, blue: 0.6510, colorSpace: ColorSpace.sRGB), WidgetState.focused: Color(alpha: 0.1020, red: 0.0588, green: 0.3922, blue: 0.6510, colorSpace: ColorSpace.sRGB)}), padding: WidgetStatePropertyAll(EdgeInsets(14.0, 0.0, 14.0, 0.0)), minimumSize: WidgetStatePropertyAll(Size(0.0, 36.0)), side: WidgetStatePropertyAll(BorderSide(color: Color(alpha: 1.0000, red: 0.0588, green: 0.3922, blue: 0.6510, colorSpace: ColorSpace.sRGB), width: 1.6)), mouseCursor: WidgetStateMapper<MouseCursor?>({WidgetState.disabled: null, WidgetState.any: null}), tapTargetSize: shrinkWrap), dependencies: [IconTheme, InheritedCupertinoTheme, MediaQuery, _InheritedTheme, _LocalizationsScope-[GlobalKey#d6363]], state: _ButtonStyleState#9c1a8),
+]" derived an Offset (Offset(109.5, 274.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderSemanticsAnnotations#b570a relayoutBoundary=up16
+The hit test result at that offset is: HitTestResult(RenderDecoratedBox#b4a13@Offset(13.5, 28.8), RenderConstrainedBox#23815@Offset(13.5, 28.8), RenderPointerListener#fb41e@Offset(13.5, 28.8), RenderSemanticsAnnotations#08a94@Offset(13.5, 28.8), RenderMouseRegion#7b2fa@Offset(13.5, 28.8), RenderSemanticsAnnotations#a0cda@Offset(13.5, 28.8), _RenderInkFeatures#d46a4@Offset(13.5, 28.8), RenderCustomPaint#79c07@Offset(13.5, 28.8), RenderPhysicalShape#ae723@Offset(13.5, 28.8), RenderSemanticsAnnotations#1364e@Offset(13.5, 28.8), RenderWrap#3daf4@Offset(13.5, 73.0), RenderFlex#4a8b1@Offset(13.5, 172.0), RenderPadding#a0030@Offset(29.5, 184.0), _RenderSingleChildViewport#1d997@Offset(29.5, 184.0), RenderIgnorePointer#3111d@Offset(29.5, 184.0), RenderSemanticsAnnotations#2cf08@Offset(29.5, 184.0), RenderPointerListener#8af96@Offset(29.5, 184.0), RenderSemanticsGestureHandler#39fe8@Offset(29.5, 184.0), RenderPointerListener#592d5@Offset(29.5, 184.0), _RenderScrollSemantics#c0eae@Offset(29.5, 184.0), RenderClipRect#541f6@Offset(29.5, 184.0), RenderConstrainedBox#298e4@Offset(29.5, 184.0), RenderPadding#20691@Offset(29.5, 184.0), _RenderInkFeatures#57242@Offset(29.5, 184.0), RenderCustomPaint#aa7ae@Offset(29.5, 184.0), RenderPhysicalShape#e9b8d@Offset(29.5, 184.0), RenderConstrainedBox#0ed2b@Offset(29.5, 184.0), RenderPositionedBox#df48b@Offset(109.5, 184.0), RenderPointerListener#842d7@Offset(109.5, 184.0), _RenderBottomSheetLayoutWithSizeListener#89a4b@Offset(109.5, 274.0), RenderClipRect#aabdd@Offset(109.5, 274.0), RenderSemanticsAnnotations#4b9c3@Offset(109.5, 274.0), RenderPadding#35322@Offset(109.5, 274.0), RenderSemanticsAnnotations#9eb5c@Offset(109.5, 274.0), RenderRepaintBoundary#f81f2@Offset(109.5, 274.0), RenderIgnorePointer#fd462@Offset(109.5, 274.0), RenderRepaintBoundary#83d7d@Offset(109.5, 274.0), RenderSemanticsAnnotations#72170@Offset(109.5, 274.0), RenderOffstage#d9072@Offset(109.5, 274.0), RenderSemanticsAnnotations#6695f@Offset(109.5, 274.0), _RenderTheater#81b80@Offset(109.5, 274.0), RenderAbsorbPointer#cf1fd@Offset(109.5, 274.0), RenderPointerListener#0838c@Offset(109.5, 274.0), RenderSemanticsAnnotations#82753@Offset(109.5, 274.0), RenderCustomPaint#c5aae@Offset(109.5, 274.0), RenderSemanticsAnnotations#97d72@Offset(109.5, 274.0), RenderSemanticsAnnotations#e682c@Offset(109.5, 274.0), RenderSemanticsAnnotations#3b8a1@Offset(109.5, 274.0), RenderTapRegionSurface#c7807@Offset(109.5, 274.0), RenderSemanticsAnnotations#322ee@Offset(109.5, 274.0), RenderSemanticsAnnotations#784eb@Offset(109.5, 274.0), HitTestEntry<HitTestTarget>#999d0(_ReusableRenderView#fb6d9), HitTestEntry<HitTestTarget>#81d8f(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart:709:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1952:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+00:17 +302: C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart: un filtro applicato si toglie dalla chip senza riaprire
+
+Warning: A call to tap() with finder "Found 1 widget with text "Mostra risultati": [
+  Text("Mostra risultati", inherit: true, weight: 900, dependencies: [DefaultSelectionStyle, DefaultTextStyle, MediaQuery]),
+]" derived an Offset (Offset(400.0, 1050.2)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+Indeed, Offset(400.0, 1050.2) is outside the bounds of the root of the render tree, Size(800.0, 600.0).
+The finder corresponds to this RenderBox: RenderParagraph#1e502 relayoutBoundary=up33
+The hit test result at that offset is: HitTestResult(HitTestEntry<HitTestTarget>#7b750(_ReusableRenderView#fb6d9), HitTestEntry<HitTestTarget>#a5619(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart:734:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1952:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+
+Warning: A call to tap() with finder "Found 1 widget with key [<'top-active-filter-F'>]: [
+  _ChipAttiva-[<'top-active-filter-F'>],
+]" derived an Offset (Offset(241.1, 274.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderPhysicalShape#74671 relayoutBoundary=up26
+The hit test result at that offset is: HitTestResult(RenderDecoratedBox#8e7b4@Offset(145.1, 29.0), RenderConstrainedBox#20511@Offset(145.1, 29.0), RenderPointerListener#0d84c@Offset(145.1, 29.0), RenderSemanticsAnnotations#f06fe@Offset(145.1, 29.0), RenderMouseRegion#32c29@Offset(145.1, 29.0), RenderSemanticsAnnotations#05a33@Offset(145.1, 29.0), _RenderInkFeatures#4d18f@Offset(145.1, 29.0), RenderCustomPaint#bac3a@Offset(145.1, 29.0), RenderPhysicalShape#49a26@Offset(145.1, 29.0), RenderSemanticsAnnotations#b6940@Offset(145.1, 29.0), RenderWrap#027be@Offset(145.1, 73.0), RenderFlex#f7334@Offset(145.1, 172.0), RenderPadding#22107@Offset(161.1, 184.0), _RenderSingleChildViewport#7fbfb@Offset(161.1, 184.0), RenderIgnorePointer#2f29f@Offset(161.1, 184.0), RenderSemanticsAnnotations#dba2b@Offset(161.1, 184.0), RenderPointerListener#4a1e1@Offset(161.1, 184.0), RenderSemanticsGestureHandler#7e1ce@Offset(161.1, 184.0), RenderPointerListener#cb4c4@Offset(161.1, 184.0), _RenderScrollSemantics#c817b@Offset(161.1, 184.0), RenderClipRect#1fd04@Offset(161.1, 184.0), RenderConstrainedBox#da80e@Offset(161.1, 184.0), RenderPadding#c6743@Offset(161.1, 184.0), _RenderInkFeatures#6a89d@Offset(161.1, 184.0), RenderCustomPaint#0603a@Offset(161.1, 184.0), RenderPhysicalShape#cd167@Offset(161.1, 184.0), RenderConstrainedBox#630db@Offset(161.1, 184.0), RenderPositionedBox#d264f@Offset(241.1, 184.0), RenderPointerListener#6dcad@Offset(241.1, 184.0), _RenderBottomSheetLayoutWithSizeListener#54a2e@Offset(241.1, 274.0), RenderClipRect#15919@Offset(241.1, 274.0), RenderSemanticsAnnotations#faca0@Offset(241.1, 274.0), RenderPadding#0d3a2@Offset(241.1, 274.0), RenderSemanticsAnnotations#eb1e6@Offset(241.1, 274.0), RenderRepaintBoundary#af9b7@Offset(241.1, 274.0), RenderIgnorePointer#77e94@Offset(241.1, 274.0), RenderRepaintBoundary#54d81@Offset(241.1, 274.0), RenderSemanticsAnnotations#b6d89@Offset(241.1, 274.0), RenderOffstage#4e2b0@Offset(241.1, 274.0), RenderSemanticsAnnotations#61173@Offset(241.1, 274.0), _RenderTheater#b5a49@Offset(241.1, 274.0), RenderAbsorbPointer#ad4ce@Offset(241.1, 274.0), RenderPointerListener#71135@Offset(241.1, 274.0), RenderSemanticsAnnotations#a3ac5@Offset(241.1, 274.0), RenderCustomPaint#39976@Offset(241.1, 274.0), RenderSemanticsAnnotations#805f4@Offset(241.1, 274.0), RenderSemanticsAnnotations#c1120@Offset(241.1, 274.0), RenderSemanticsAnnotations#4d29a@Offset(241.1, 274.0), RenderTapRegionSurface#56e0e@Offset(241.1, 274.0), RenderSemanticsAnnotations#d7117@Offset(241.1, 274.0), RenderSemanticsAnnotations#99596@Offset(241.1, 274.0), HitTestEntry<HitTestTarget>#25a15(_ReusableRenderView#fb6d9), HitTestEntry<HitTestTarget>#3bd3f(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2165:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1947:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1080:7)
+#3      main.<anonymous closure> (file:///C:/Users/gabri/FYPUSer/fyp-main/fyp-main/.claude/worktrees/fantayoupong-beta-readiness-bbd824/test/top_players_page_test.dart:740:18)
+<asynchronous suspension>
+#4      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#5      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1952:5)
+<asynchronous suspension>
+#6      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+00:18 +303: All tests passed!

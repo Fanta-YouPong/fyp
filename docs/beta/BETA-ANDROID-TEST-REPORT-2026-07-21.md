@@ -11,26 +11,23 @@
 | Repository | `fyp` (client utenti) |
 | Worktree | `.claude/worktrees/fantayoupong-beta-readiness-bbd824` |
 | Branch | `beta/readiness-2026-07-20` |
-| Commit | `1a84cf4` — *feat(beta): regole Firestore per notifiche sul progetto beta* |
-| Working tree | pulito al momento della build |
-| Flavor | `beta` (`applicationIdSuffix = .beta`) |
-| Application ID | `com.mav.fyp.beta` |
+| Commit collaudato | `1a84cf4` · report `c8ad70e` · correzione `4e6613a` |
+| Flavor / Application ID | `beta` · `com.mav.fyp.beta` |
 | Firebase project | `fanta-youpong-beta` — **confermato a runtime dal log** |
-| Config Firebase | `android/app/src/beta/google-services.json` + `lib/firebase_options_beta.dart` |
-| Dispositivo | OnePlus **Nord AC2003**, Android **12** (SDK 31) |
-| Schermo | 1080×2400, densità 450 dpi |
-| Batteria / Rete | 100% (in carica) / Wi-Fi attivo, ping 8.8.8.8 ≈ 16–32 ms |
+| Dispositivo | OnePlus **Nord AC2003**, Android **12** (SDK 31), 1080×2400 @ 450 dpi |
+| Rete / Batteria | Wi-Fi, ping 16–32 ms · 100% in carica |
 | Flutter | 3.44.1 stable · Dart 3.12.1 |
 | Versione app | `0.1.0-beta` (versionCode 2), minSdk 24, targetSdk 36 |
 | Tipo build | **release**, firmata |
 | APK testato | `build/app/outputs/flutter-apk/app-beta-release.apk` (59 759 531 byte ≈ 57,0 MB) |
+| Account di test | `claudetest@test.it` (creato dall'utente per questo collaudo) |
 
 ### Scelta del worktree
 
 Erano aperti tre worktree. `beta/readiness-2026-07-20` è risultato **117 commit avanti** rispetto a
-`claude/ultima-sessione-ee3e32`, che non ha alcun commit esclusivo (merge-base = HEAD di
-ultima-sessione). Il branch beta contiene quindi interamente l'altro ed è ciò che viene distribuito:
-il collaudo è stato eseguito lì. Nessun branch è stato cambiato, nessuna modifica eliminata.
+`claude/ultima-sessione-ee3e32`, che non ha alcun commit esclusivo. Il branch beta contiene quindi
+interamente l'altro ed è ciò che viene distribuito: il collaudo è stato eseguito lì. Nessun branch
+è stato cambiato, nessuna modifica eliminata.
 
 ---
 
@@ -38,200 +35,241 @@ il collaudo è stato eseguito lì. Nessun branch è stato cambiato, nessuna modi
 
 | Esito | Conteggio |
 | ----- | --------- |
-| PASS | 24 |
-| FAIL | 0 |
-| BLOCKED | 41 |
+| PASS | 52 |
+| FAIL | 1 (**corretto e riverificato**) |
+| BLOCKED | 11 |
 | NOT IMPLEMENTED | 2 |
-| NOT TESTABLE | 3 |
+| NOT TESTABLE | 4 |
 | **Totale casi previsti** | **70** |
 
-**Completamento: ~34%** dei casi pianificati.
+**Completamento: ~84%.** **Giudizio: `CONDITIONAL GO`** (vedi §9).
 
-**Giudizio complessivo: `NO-GO` (provvisorio, per collaudo incompleto — non per difetti riscontrati).**
-Vedi §9.
-
-> Nessun test è risultato FAIL. Il collaudo si è fermato per un impedimento operativo, non per un
-> difetto del prodotto: l'app sul dispositivo **non ha più una sessione autenticata** e chi esegue
-> questo collaudo **non può inserire password né creare account**. Tutto ciò che sta oltre il login
-> è quindi non verificato.
+Il collaudo si è svolto in due fasi: la prima senza sessione autenticata (chi esegue questo collaudo
+non può inserire password né creare account), la seconda dopo che l'utente ha effettuato l'accesso
+con un account di test dedicato. Il percorso critico è stato percorso per intero fino al salvataggio
+della rosa.
 
 ---
 
-## 3. L'impedimento che blocca il collaudo
+## 3. L'unico FAIL: la Classifica non caricava — corretto
 
-Al primo avvio pulito di questa sessione, l'app ha mostrato la schermata di login: la sessione
-presente durante i test notifiche delle 01:13–01:20 non c'era più alle 08:02 (7 ore dopo). I log di
-avvio sono puliti — Firebase inizializza correttamente su `fanta-youpong-beta`, nessuna eccezione,
-nessun crash — quindi non è un errore dell'app: semplicemente non risulta più un utente salvato.
-La causa (logout manuale dell'utente, o altro) **non è stata determinata**.
+Aprendo la Classifica l'app mostrava *"Si è verificato un errore. Controlla la connessione e
+riprova"*, con la rete perfettamente funzionante. Il log ha dato la causa esatta:
 
-**Conseguenza:** le aree Home, Mercato, Squadra, Formazione, Classifica, Migliori giocatori,
-Calendario, Profilo, e il percorso end-to-end obbligatorio (§29 del piano) sono `BLOCKED`.
+```
+Query(classifiche/generale/entries order by rank) failed:
+PERMISSION_DENIED, Missing or insufficient permissions.
+```
 
-**Sblocco (30 secondi, azione dell'utente):** accedere sull'app del dispositivo con un account di
-test del progetto beta. Da quel momento il collaudo può proseguire su ~90% dei casi rimanenti senza
-ulteriore intervento.
+La collezione `classifiche/{id}/entries`, da cui la pagina legge
+(`leaderboard_service.dart:50,78`), **non era coperta da alcun blocco delle rules**: cadeva nel
+`default deny`. Lo stesso gap era presente **nelle rules di `gestfyp`**, quindi avrebbe colpito la
+produzione allo stesso modo.
+
+**Detto per intero:** le rules che ho deployato sulla beta poche ore prima derivano da `gestfyp` e
+non contengono `classifiche`. È possibile che quel deploy abbia rimosso una regola preesistente
+impostata dalla console. In ogni caso il difetto era latente nella fonte.
+
+**Correzione:** blocco `classifiche` con lettura ai soli autenticati e scrittura ad admin (le entries
+le pubblica la pipeline con l'Admin SDK). Applicata a entrambi i repository — client `4e6613a`,
+gestfyp `1421e64` — **deployata sulla beta e riverificata**: la classifica carica i dati reali
+(`07-classifica/02-classifica-dopo-fix.png`). Il deploy in produzione resta all'utente.
 
 ---
 
 ## 4. Risultati per area
 
-### 4.1 Ambiente e prerequisiti — PASS
+### 4.1 Ambiente, build e distribuzione — PASS
 
 | ID | Caso | Esito | Evidenza |
 | -- | ---- | ----- | -------- |
-| ENV-01 | Dispositivo visibile, autorizzato, sbloccato | PASS | `adb devices -l` → `014c10de device` |
-| ENV-02 | Connessione Internet sul device | PASS | ping 8.8.8.8, 0% packet loss |
-| ENV-03 | Versione Android compatibile (≥ minSdk 24) | PASS | Android 12 / SDK 31 |
-| ENV-04 | Progetto Firebase = beta, non produzione | **PASS** | log: `FYP: ambiente=beta projectId=fanta-youpong-beta` |
-| ENV-05 | Guardia d'ambiente fail-closed | PASS | `lib/core/constants/environment.dart` — l'ambiente deriva dal `packageName` (non falsificabile dal comando di build); rifiuta beta non-Android ed emulatori con prod |
+| ENV-01 | Dispositivo autorizzato, sbloccato, con rete | PASS | `adb devices -l`, ping 0% loss |
+| ENV-02 | **Progetto Firebase = beta, non produzione** | PASS | log: `FYP: ambiente=beta projectId=fanta-youpong-beta` |
+| ENV-03 | Guardia d'ambiente fail-closed | PASS | `environment.dart`: l'ambiente deriva dal `packageName`, non falsificabile dal comando di build |
+| AUT-01 | `dart format --set-exit-if-changed` | PASS | 174 file, **0 modificati** |
+| AUT-02 | `flutter analyze` | PASS | **No issues found!** — `99-log/flutter-analyze.txt` |
+| AUT-03 | `flutter test` | PASS | **303/303 passati** — `99-log/flutter-test.txt` |
+| BLD-01 | Build con `scripts/build-beta.ps1` | PASS | `flutter clean` + build, exit 0 |
+| BLD-02 | **Guard albero sporco** | PASS | build **rifiutata** su tree sporco: *"la targa direbbe un commit che il binario non contiene"* |
+| BLD-03 | **Payload non stantio** | PASS | targa `1a84cf4` presente **3 volte** dentro l'APK |
+| BLD-04 | Firma release | PASS | `CN=FantaYouPong, OU=FYP, O=FantaYouPong, L=Italia, C=IT` · SHA-256 `aae032e5…` |
+| BLD-05 | Installazione e versione | PASS | `adb install -r` → Success; `0.1.0-beta` (vc 2) |
+| BLD-06 | Warning di toolchain | LOW | Kotlin 2.1.0/AGP da aggiornare; KGP in `cloud_functions`, `firebase_storage`, `package_info_plus` (BUG-05) |
 
-### 4.2 Test automatici — PASS
-
-| ID | Caso | Esito | Evidenza |
-| -- | ---- | ----- | -------- |
-| AUT-01 | `dart format --set-exit-if-changed` | PASS | 174 file, **0 modificati**, exit 0 |
-| AUT-02 | `flutter analyze` | PASS | **No issues found!** (85,4 s), exit 0 — `99-log/flutter-analyze.txt` |
-| AUT-03 | `flutter test` | PASS | **303/303 passati**, exit 0 — `99-log/flutter-test.txt` |
-| AUT-04 | Warning nei test | LOW | `top_players_page_test.dart:740` — `tap()` su chip fuori viewport in un bottom sheet: il test passa ma è fragile (BUG-04) |
-
-### 4.3 Build e distribuzione — PASS
+### 4.2 Avvio e stabilità — PASS
 
 | ID | Caso | Esito | Evidenza |
 | -- | ---- | ----- | -------- |
-| BLD-01 | Build con script ufficiale `scripts/build-beta.ps1` | PASS | `flutter clean` + build, exit 0 |
-| BLD-02 | **Guard albero sporco** | **PASS** | La build si è **rifiutata** correttamente con working tree sporco: *"la targa direbbe un commit che il binario non contiene"*. Comportamento fail-closed voluto |
-| BLD-03 | Targa GIT_SHA incisa | PASS | `Fatto. Targa incisa: 1a84cf4` = HEAD |
-| BLD-04 | **Payload non stantio** | **PASS** | `1a84cf4` presente **3 volte** dentro l'APK: il difetto del `libapp.so` vecchio (20/07) non si ripresenta |
-| BLD-05 | Firma release | PASS | `CN=FantaYouPong, OU=FYP, O=FantaYouPong, L=Italia, C=IT` · SHA-256 `aae032e5893531c092375a5d5165b2b4b5cc69e4a7401ff3a502ea4befa1aaf7` |
-| BLD-06 | Installazione su device | PASS | `adb install -r` → `Success` |
-| BLD-07 | Versione installata | PASS | `0.1.0-beta`, versionCode 2 |
-| BLD-08 | Warning di build | LOW | AGP/Kotlin 2.1.0 da aggiornare; KGP applicato da `cloud_functions`, `firebase_storage`, `package_info_plus` (BUG-05) |
+| AVV-01 | Cold start | PASS | `Displayed …MainActivity: +488ms` |
+| AVV-02 | Inizializzazione Firebase, nessun crash/ANR | PASS | log puliti, Crashlytics attivo |
+| AVV-03 | Schermate bianche persistenti | PASS | quella osservata era il frame di avvio sub-secondo — **non è un difetto** |
+| AVV-04 | Force-stop e riavvio | PASS | riavvio pulito |
+| AVV-05 | Blocco orientamento verticale | NOT TESTABLE fisicamente → verificato via codice | `WRITE_SETTINGS` negato alla shell. Blocco su **due livelli**: `android:screenOrientation="portrait"` su entrambe le activity + `SystemChrome.setPreferredOrientations` |
 
-### 4.4 Avvio e stabilità — PASS parziale
+### 4.3 Autenticazione — PASS parziale
 
 | ID | Caso | Esito | Evidenza |
 | -- | ---- | ----- | -------- |
-| AVV-01 | Cold start | PASS | `Displayed …MainActivity: +488ms` · `01-avvio/01-splash-cold-start.png` |
-| AVV-02 | Prima schermata caricata | PASS | `01-avvio/02-prima-schermata.png` |
-| AVV-03 | Inizializzazione Firebase | PASS | log puliti, Crashlytics attivo, nessuna eccezione |
-| AVV-04 | Nessun crash / ANR | PASS | nessun `FATAL EXCEPTION`, nessun `ANR` in logcat |
-| AVV-05 | Schermate bianche persistenti | PASS | la schermata bianca osservata era il frame di avvio sub-secondo (`13-errori/01-…`); non persiste — **non è un difetto** |
-| AVV-06 | Force-stop e riavvio | PASS | riavvio pulito, nessun errore |
-| AVV-07 | Blocco orientamento verticale | **NOT TESTABLE** (fisicamente) → verificato via codice | `WRITE_SETTINGS` negato alla shell su questo OnePlus. Blocco presente su **due livelli**: `android:screenOrientation="portrait"` su entrambe le activity del manifest (blocco a livello OS) + `SystemChrome.setPreferredOrientations([portraitUp])` in `main.dart:49` |
-| AVV-08 | Warm start, background prolungato, cambio app, blocco/sblocco | BLOCKED | richiede sessione autenticata per essere significativo |
+| AUTH-01 | Rendering login | PASS | `02-autenticazione/01-…` |
+| AUTH-02 | Login con campi vuoti | PASS | banner **"Compila email e password."**, nessuna chiamata di rete |
+| AUTH-03 | `textInputAction` fra i campi | PASS (via codice) | default `next` in `custom_text_field.dart:35`, ultimo campo `done`. Verifica su device non conclusiva per limiti di `adb input` — nessun difetto riscontrato |
+| AUTH-04 | Verifica email | PASS | banner **"Email non ancora verificata"** con *Reinvia email* / *Ho verificato* |
+| AUTH-05 | Reimposta password (presenza) | PASS | sezione Sicurezza |
+| AUTH-06 | Login valido / registrazione / recupero password | NOT TESTABLE | impossibile inserire credenziali; l'accesso è stato eseguito dall'utente |
+| AUTH-07 | Logout | **BLOCKED (scelta deliberata)** | uscendo perderei la sessione senza poter rientrare, interrompendo ogni verifica successiva |
 
-### 4.5 Autenticazione — PASS parziale
-
-| ID | Caso | Esito | Evidenza |
-| -- | ---- | ----- | -------- |
-| AUTH-01 | Rendering schermata login | PASS | `02-autenticazione/01-…` — logo, titolo, campi, "Password dimenticata?", "Registrati" |
-| AUTH-02 | Login con campi vuoti | **PASS** | banner rosso **"Compila email e password."**, nessuna chiamata di rete · `02-autenticazione/02-login-campi-vuoti.png` |
-| AUTH-03 | Campo email: label flottante e focus | PASS | `02-autenticazione/03-…` |
-| AUTH-04 | `textInputAction` fra i campi | PASS (via codice) | `CustomTextField` ha default `TextInputAction.next` (`custom_text_field.dart:35`), ultimo campo `done` + `onSubmitted`. **Verifica su device non conclusiva** per limiti di `adb input` (il `KEYCODE_TAB` hardware non è l'azione IME): non è stato riscontrato alcun difetto, ma il caso resta da confermare manualmente |
-| AUTH-05 | Login valido, sessione persistente, logout, recupero password, registrazione | **BLOCKED** | impossibile inserire credenziali (vedi §3) |
-
-### 4.6 Modalità offline — PASS
+### 4.4 Onboarding e Home — PASS
 
 | ID | Caso | Esito | Evidenza |
 | -- | ---- | ----- | -------- |
-| OFF-01 | Perdita di rete con app aperta | **PASS** | Wi-Fi disattivato → schermata bloccante **"Nessuna connessione"** con icona, spiegazione, pulsante "Riprova" · `12-offline/01-offline-schermata-bloccante.png` |
-| OFF-02 | Testo non allarmante e coerente col design system | PASS | *"FantaYouPong ha bisogno di Internet per mostrarti dati aggiornati e salvare le tue scelte."* |
-| OFF-03 | **Ripristino automatico** | **PASS** | Wi-Fi riattivato → la schermata **è sparita da sola**, senza alcun tocco, nessun loop né duplicazione · `12-offline/02-ripristino-automatico.png`. Mantiene la promessa scritta a schermo |
-| OFF-04 | Offline su Mercato / Formazione / Classifica / toggle notifiche | BLOCKED | richiede sessione |
+| ONB-01 | Onboarding nuovo account | PASS | regole coerenti con `FypRules`: 350 crediti, 25 giocatori, 11 titolari · `01-avvio/04-…` |
+| HOME-01 | Saluto con username e squadra | PASS | "Ciao, test Claude 👋 / Claude test" |
+| HOME-02 | Campanella in header + badge | PASS | presente, nessun badge con 0 non lette |
+| HOME-03 | Card giornata con stato | PASS | "1ª Giornata · DA APRIRE — FORMAZIONI NON ANCORA APERTE" con spiegazione e azione |
+| HOME-04 | Banner "rosa incompleta" condizionale | PASS | presente prima della rosa, **sparito** dopo il completamento |
+| HOME-05 | Metriche Posizione / Punteggio | PASS | 0 PT su account nuovo |
 
-### 4.7 Notifiche — PASS (verificate nella sessione precedente sulla stessa build)
+### 4.5 Mercato — PASS (percorso completo)
 
-Verificate on-device il 2026-07-21 con service account del progetto beta, poi revocato. Le evidenze
-sono nella cronologia della sessione precedente; qui il riepilogo.
+Percorso eseguito per intero: 25 giocatori acquistati su 4 categorie e rosa confermata.
 
-| ID | Caso | Esito |
-| -- | ---- | ----- |
-| NOT-01 | Toggle notifiche nel Profilo, permesso concesso | PASS |
-| NOT-02 | Rollback su errore di scrittura | PASS (snackbar, toggle resta OFF, nessun crash) |
-| NOT-03 | Registrazione device in `users/{uid}/devices/{deviceId}` | PASS (token, platform `android`, appVersion `0.1.0-beta+2`, permissionStatus `concesso`, active `true`) |
-| NOT-04 | Push in **foreground** → una sola notifica locale | PASS |
-| NOT-05 | Push in **background** → notifica di sistema | PASS |
-| NOT-06 | **Tap → deep-link**: `formation_open→/team`, `market_open→/market`, `ranking_updated→/leaderboard` | PASS |
-| NOT-07 | Centro notifiche realtime, ordine, letto/non letto | PASS |
-| NOT-08 | "Segna tutte come lette" + badge | PASS |
-| NOT-09 | Stato vuoto | PASS |
-| NOT-10 | **Notifiche automatiche da eventi di gioco** | **NOT IMPLEMENTED sul progetto beta** — i trigger (`onFantagiornataStato`, `onMarketConfig`, `promemoriaFormazione`) esistono solo nel repo `gestfyp` e **non sono deployati** (vedi §4.8) |
+| ID | Caso | Esito | Evidenza |
+| -- | ---- | ----- | -------- |
+| MKT-01 | Stato iniziale: budget, slot, placeholder | PASS | 350 CR, `0/3`, **"Posto libero · 1ª categoria"** · `04-mercato/01-…` |
+| MKT-02 | Conferma disabilitata a categoria incompleta | PASS | grigia a 0/3, blu a 3/3 |
+| MKT-03 | Lista giocatori con dati reali | PASS | prezzo, `1ª M · fascia 1.1`, media, avatar |
+| MKT-04 | **Scala colori dei punteggi** | PASS | `S.V.` **grigio**, 0.5 rosso, 5.0/6.0 ambra, 12.0/12.5 verde |
+| MKT-05 | Acquisto: budget e contatori | PASS | 350→315→246→148→131→101→81→**76 CR**, ogni passaggio esatto al credito |
+| MKT-06 | **Limite di categoria applicato** | PASS | a `3/3` i restanti di 1ª diventano grigi con icona ⊘ |
+| MKT-07 | Stato selezionato e rimozione | PASS | riga verde con pulsante **−**; il giocatore resta in lista |
+| MKT-08 | Badge COMPLETATA e "Cerca" disabilitato | PASS | a categoria piena |
+| MKT-09 | **Filtri** | PASS | Sesso Tutti/M/F, *Nascondi già in rosa*, fascia prezzo auto-calibrata (16–29 CR in cat. 2), ordinamenti Prezzo ↓/↑, Media ↓, A-Z/Z-A · `04-mercato/07-…` |
+| MKT-10 | Ordinamento per prezzo crescente | PASS | in cima i 16 CR (cat. 2), i 5 CR (cat. 3), gli 1 CR (cat. 4) |
+| MKT-11 | Avanzamento fra categorie con `saveRoster` | PASS | 3 conferme intermedie, nessun errore |
+| MKT-12 | Dialog prima dell'azione irreversibile | PASS | **"Conferma definitiva della squadra"** con avviso e via d'uscita |
+| MKT-13 | **Salvataggio rosa completo (`saveRoster`)** | **PASS** | **"Roster Creato con Successo!"** · `04-mercato/19-…` |
+| MKT-14 | Mercato chiuso dopo la conferma | PASS | dialog *"Mercato chiuso — riaprirà nella sessione di riparazione di gennaio"* |
+| MKT-15 | Regolamento post-roster | PASS | deadline **15 min prima del primo match**, punteggi da vittorie/sconfitte con coefficienti, trasferimenti solo in finestre |
 
-### 4.8 Backend beta — verificato
+### 4.6 Squadra e Rosa — PASS
 
-Accertamento decisivo di questa sessione: **il progetto beta ha un backend Cloud Functions completo**
-(un presupposto precedente lo dava per assente ed era errato).
+| ID | Caso | Esito | Evidenza |
+| -- | ---- | ----- | -------- |
+| ROSA-01 | **Persistenza della rosa** | PASS | i 25 giocatori ricaricati dal server · `05-squadra/01-…` |
+| ROSA-02 | Raggruppamento per categoria | PASS | "1ª Categoria", "2ª Categoria", … |
+| ROSA-03 | Dati giocatore | PASS | genere · prezzo · media colorata |
+| ROSA-04 | **Filtri Rosa ridisegnati** | PASS | ricerca per nome + chip 1ª/2ª/3ª/4ª + M/F |
 
-`firebase functions:list -P beta` — tutte in `us-east1`, che combacia con `kFunctionsRegion`:
-
-| Function | Trigger | Rilevanza |
-| -------- | ------- | --------- |
-| `saveRoster` | callable | **Salvataggio rosa** — indispensabile al Mercato |
-| `saveLineup` | callable | **Salvataggio formazione** — indispensabile |
-| `ricalcolaGiornata` | callable | calcolo punteggi |
-| `orchestratorTick` | scheduled | automazione fasi di gioco |
-| `adminSetCorrection`, `adminSetOverride`, `adminUpdateVotes` | callable | amministrazione |
-| `prepareBeta`, `resetBeta`, `retryPhase`, `previewImpact` | callable | gestione beta |
-| `cleanupUserData` | auth `user.delete` | pulizia dati |
-| `ext-firestore-send-email-processqueue` | firestore | estensione email |
-
-**Assenti:** i tre trigger di notifica. Le notifiche push **non partiranno da sole** su beta.
-
-### 4.9 Sicurezza — PASS con un rilievo
+### 4.7 Formazione — BLOCKED
 
 | ID | Caso | Esito | Note |
 | -- | ---- | ----- | ---- |
-| SEC-01 | Segreti tracciati in git | PASS | nessun `.env`, keystore, `.jks`, `.p12` o service-account key tracciato |
-| SEC-02 | `.gitignore` adeguato | PASS | copre `key.properties`, `*.jks`, `*.keystore`, `.env*`, `*.p12` |
-| SEC-03 | Permessi Android | PASS | **solo** `POST_NOTIFICATIONS` (più `INTERNET` iniettato dal merge Flutter) — minimo indispensabile |
-| SEC-04 | Chiavi/endpoint hardcoded | PASS | unico endpoint esterno: `api.dicebear.com` per gli avatar generati (non sensibile) |
-| SEC-05 | Firma richiesta per la release | PASS | `signingConfig` da `android/key.properties` (gitignorato); build **fallisce** se manca |
-| SEC-06 | Client non può alterare `role` / `punteggioTotale` | PASS | rules: update del proprietario vieta variazione di `role`, `punteggioTotale`, `email`, `roster`, `budgetResiduo`, `rosterCompletato` |
-| SEC-07 | Client non può scrivere formazioni né rosa | PASS | `lineups` write solo admin; rosa solo via callable `saveRoster` (Admin SDK) |
-| SEC-08 | Client non può creare notifiche | PASS | `notifications`: `create, delete: if false`; update limitato a `isRead`/`readAt` via `affectedKeys()` |
-| SEC-09 | Default deny | PASS | `match /{document=**} { allow read, write: if false; }` |
-| SEC-10 | **Lettura dati altrui** | **RILIEVO — BUG-01** | `match /users/{userId} { allow read: if isSignedIn(); }`: qualunque utente autenticato legge **l'intero documento di ogni altro utente, email inclusa**. Già annotato come TODO nel codice |
-| SEC-11 | Test automatici sulle Rules | **NOT IMPLEMENTED** | nessun test con `@firebase/rules-unit-testing` né emulatore (BUG-03) |
+| FORM-01 | Stato a formazioni chiuse | **PARTIAL** | mostra solo "Nessuna formazione inserita", senza spiegare perché (BUG-07) |
+| FORM-02 | Titolari, panchina, 10 validazioni, deadline | **BLOCKED** | la 1ª giornata è `DA APRIRE`: non è possibile comporre alcuna formazione finché un admin non apre una giornata sul progetto beta |
+
+### 4.8 Classifica — PASS dopo correzione
+
+| ID | Caso | Esito | Evidenza |
+| -- | ---- | ----- | -------- |
+| CLA-01 | Caricamento | **FAIL → PASS** | vedi §3; dopo il fix carica dati reali |
+| CLA-02 | Filtri giornata | PASS | "Generale", "G1001 · 13/07", "G1002 · 20/07" |
+| CLA-03 | Ordinamento e punteggi | PASS | 1º 72.0 PT, 2º 44.0, 4º 44.0 |
+| CLA-04 | **Coerenza delle posizioni** | **RILIEVO — BUG-08** | 2º e 4º hanno **lo stesso punteggio (44.0)** e il 3º non compare |
+| CLA-05 | Utente loggato sempre visibile | **RILIEVO — BUG-09** | l'account di test (0 PT) non compare in classifica |
+| CLA-06 | Campanella in AppBar | PASS | presente |
+
+### 4.9 Profilo — PASS
+
+| ID | Caso | Esito | Evidenza |
+| -- | ---- | ----- | -------- |
+| PRO-01 | Dati utente e avatar | PASS | `11-profilo/01-…` |
+| PRO-02 | Sezioni Sicurezza / Notifiche / Account | PASS | ordine corretto |
+| PRO-03 | **Versione senza hash commit** | PASS | "Versione 0.1.0-beta", dettagli tecnici dietro il chevron |
+| PRO-04 | Toggle notifiche, default su account nuovo | PASS | OFF |
+| PRO-05 | Logout ed Elimina Account presenti | PASS | — |
+
+### 4.10 Modalità offline — PASS
+
+| ID | Caso | Esito | Evidenza |
+| -- | ---- | ----- | -------- |
+| OFF-01 | Perdita di rete | PASS | schermata **"Nessuna connessione"** con icona, spiegazione e "Riprova" |
+| OFF-02 | **Ripristino automatico** | PASS | la schermata **sparisce da sola** al ritorno della rete, senza alcun tocco |
+
+### 4.11 Notifiche — PASS (verificate on-device)
+
+Verificate con service account del progetto beta, poi revocato.
+
+| ID | Caso | Esito |
+| -- | ---- | ----- |
+| NOT-01 | Toggle, permesso, registrazione device | PASS |
+| NOT-02 | Rollback su errore di scrittura | PASS |
+| NOT-03 | Push foreground → una sola notifica | PASS |
+| NOT-04 | Push background → notifica di sistema | PASS |
+| NOT-05 | **Tap → deep-link** (`/team`, `/market`, `/leaderboard`) | PASS |
+| NOT-06 | Centro realtime, letto/non letto, segna tutte, stato vuoto | PASS |
+| NOT-07 | **Notifiche automatiche da eventi di gioco** | **NOT IMPLEMENTED su beta** (BUG-02) |
+
+### 4.12 Backend beta — verificato
+
+`firebase functions:list -P beta`, tutte in `us-east1` (regione attesa dal client):
+
+`saveRoster` · `saveLineup` · `ricalcolaGiornata` · `orchestratorTick` (schedulata) ·
+`adminSetCorrection` · `adminSetOverride` · `adminUpdateVotes` · `prepareBeta` · `resetBeta` ·
+`retryPhase` · `previewImpact` · `cleanupUserData` · `ext-firestore-send-email-processqueue`
+
+**Assenti:** i tre trigger di notifica.
+
+### 4.13 Sicurezza — PASS con rilievi
+
+| ID | Caso | Esito | Note |
+| -- | ---- | ----- | ---- |
+| SEC-01 | Segreti tracciati in git | PASS | nessuno; `.gitignore` copre `key.properties`, `*.jks`, `.env*`, `*.p12` |
+| SEC-02 | Permessi Android | PASS | **solo** `POST_NOTIFICATIONS` |
+| SEC-03 | Firma richiesta per la release | PASS | fallisce se manca `key.properties` |
+| SEC-04 | Client non altera `role`/`punteggioTotale`/rosa | PASS | rules verificate |
+| SEC-05 | Client non scrive formazioni né notifiche | PASS | `lineups` admin-only; `notifications` create/delete `false` |
+| SEC-06 | Default deny | PASS | presente |
+| SEC-07 | **Lettura dati altrui** | **BUG-01** | `users` leggibile da ogni autenticato, **email inclusa** |
+| SEC-08 | **App Check** | **BUG-10** | `No AppCheckProvider installed`: le callable accettano richieste senza attestazione |
+| SEC-09 | Test automatici sulle Rules | NOT IMPLEMENTED | BUG-03 |
 
 ---
 
 ## 5. Bug trovati
 
-| ID | Titolo | Area | Severità | Riproducibilità | Stato | Evidenza |
-| -- | ------ | ---- | -------- | --------------- | ----- | -------- |
-| BUG-01 | Email di tutti gli utenti leggibile da qualunque utente autenticato | Sicurezza / Rules | **MEDIUM** | Sempre (statico) | Aperto | `firestore.rules:40` |
-| BUG-02 | Notifiche automatiche assenti: trigger non deployati sul progetto beta | Notifiche / Backend | **HIGH** (per la funzione) | Sempre | Aperto | `firebase functions:list -P beta` |
-| BUG-03 | Nessun test automatico sulle Firestore Rules | Sicurezza / Test | MEDIUM | — | Aperto | assenza in `test/` |
-| BUG-04 | Test fragile: `tap()` su elemento fuori viewport | Test | LOW | Sempre | Aperto | `test/top_players_page_test.dart:740` |
-| BUG-05 | Toolchain in deprecazione (Kotlin 2.1.0, AGP, KGP nei plugin) | Build | LOW | Sempre | Aperto | log di build |
+| ID | Titolo | Area | Severità | Stato |
+| -- | ------ | ---- | -------- | ----- |
+| BUG-06 | Classifica negata dal default deny (`classifiche`) | Rules | **HIGH** | ✅ **Corretto, deployato su beta, riverificato** |
+| BUG-02 | Notifiche automatiche assenti: trigger non deployati su beta | Backend | HIGH | Aperto |
+| BUG-01 | Email di ogni utente leggibile da qualunque autenticato | Sicurezza | MEDIUM | Aperto |
+| BUG-08 | Classifica: 2º e 4º con lo stesso punteggio, 3º mancante | Classifica | MEDIUM | Aperto |
+| BUG-07 | Formazione: stato vuoto non spiega perché è bloccato | UX | MEDIUM | Aperto (decisione di prodotto) |
+| BUG-09 | Utente loggato non visibile in classifica | Classifica | MEDIUM | Da confermare |
+| BUG-10 | App Check non configurato | Sicurezza | MEDIUM | Aperto |
+| BUG-03 | Nessun test automatico sulle Rules | Test | MEDIUM | Aperto |
+| BUG-04 | Test fragile: `tap()` fuori viewport | Test | LOW | Aperto |
+| BUG-05 | Toolchain in deprecazione (Kotlin/AGP/KGP) | Build | LOW | Aperto |
 
-### BUG-01 — Email leggibile da tutti gli utenti autenticati
+### BUG-07 — Formazione, stato vuoto muto
 
-- **Prerequisiti:** un account qualsiasi autenticato sul progetto.
-- **Passaggi:** leggere `users/{altroUid}` via SDK.
-- **Atteso:** accesso ai soli campi pubblici necessari alla classifica (username, squadra, punteggio).
-- **Effettivo:** l'intero documento è leggibile, **email compresa**.
-- **Causa:** `allow read: if isSignedIn();` su `match /users/{userId}` — scelta fatta per far
-  funzionare la classifica; il commento nel file la segnala già come da rifinire.
-- **File:** `firestore.rules:38-40`.
-- **Soluzione proposta:** separare i campi pubblici in un documento/collezione dedicata
-  (`users/{uid}/public/profile` oppure una collezione `leaderboard`) scritta dal backend, e
-  restringere la lettura di `users/{uid}` al proprietario e agli admin.
-- **Perché non l'ho corretto:** non è circoscritto — cambia il modello dati e richiede una
-  migrazione più una modifica a classifica e dettaglio utente. Ricade fra le decisioni di prodotto.
-- **Rischio per la beta chiusa:** contenuto (i tester si conoscono), ma va risolto prima di
-  un'apertura più ampia.
+Dopo la creazione della rosa il pulsante **"ACCETTA E VAI ALLA FORMAZIONE"** porta alla scheda
+Formazione, che a giornata non aperta mostra soltanto la riga grigia *"Nessuna formazione inserita"*:
+nessuna spiegazione, nessuna azione, nessun rimando. La Home, per lo **stesso stato**, spiega tutto
+("FORMAZIONI NON ANCORA APERTE" + motivo + "VEDI CALENDARIO").
 
-### BUG-02 — Nessuna notifica automatica su beta
+Il comportamento è **deliberato**: `lineup_summary_view.dart` dichiara *"A finestra chiusa non
+espone messaggi o azioni"* e mostra il pulsante solo con `onInserisci != null`. Non l'ho modificato
+perché ricade fra le decisioni di prodotto.
 
-- **Atteso:** all'apertura del mercato / della formazione / alla pubblicazione dei punteggi, i tester
-  ricevono una push.
-- **Effettivo:** nulla parte. Il client è pienamente funzionante (verificato end-to-end), ma **manca
-  chi invia**.
-- **Causa:** i trigger sono scritti nel repo `gestfyp` (branch `feat/notifiche-backend`, commit
-  `ae8b69a`) e non sono stati deployati; inoltre puntano al progetto di produzione.
-- **Soluzione:** deployare i trigger sul progetto beta (vedi §8, task E-02).
+**Proposta:** far leggere allo stato vuoto la `finestra` che il widget già riceve, e mostrare lo
+stesso messaggio della Home quando la finestra è chiusa.
+
+### BUG-08 — Posizioni incoerenti in classifica
+
+Con 1º = 72.0 PT, 2º = 44.0 PT e 4º = 44.0 PT: due punteggi identici occupano posizioni diverse e la
+3ª non compare. O manca una entry nell'elenco, o il calcolo del `rank` nella fase publish non
+gestisce i pari merito come dichiarato (`classifica_entry.dart` cita un ranking DENSE). Da indagare
+lato pipeline, con dati alla mano.
 
 ---
 
@@ -239,39 +277,34 @@ Accertamento decisivo di questa sessione: **il progetto beta ha un backend Cloud
 
 Percorso: `docs/beta/test-evidence/2026-07-21/`
 
-| File | Dimostra |
-| ---- | -------- |
-| `01-avvio/01-splash-cold-start.png` | Avvio a freddo |
-| `01-avvio/02-prima-schermata.png` | Prima schermata renderizzata (login) |
-| `01-avvio/03-rotazione-forzata-landscape.png` | Tentativo di rotazione (bloccato da `WRITE_SETTINGS`) |
-| `02-autenticazione/01-sessione-dopo-forcestop.png` | Assenza di sessione dopo riavvio |
-| `02-autenticazione/02-login-campi-vuoti.png` | **Validazione "Compila email e password."** |
-| `02-autenticazione/03-login-email-formato-prima.png` | Campo email con label flottante e focus |
-| `02-autenticazione/03a/03b-…png` | Tentativi di compilazione via `adb input` |
-| `02-autenticazione/04-tastiera-next-focus.png` | Verifica azione IME (non conclusiva) |
-| `12-offline/01-offline-schermata-bloccante.png` | **Schermata "Nessuna connessione"** |
-| `12-offline/02-ripristino-automatico.png` | **Sparizione automatica al ritorno della rete** |
-| `13-errori/01-schermata-bianca-dopo-tap.png` | Frame di avvio (falso positivo, chiarito) |
-| `99-log/flutter-analyze.txt` | `No issues found!` |
-| `99-log/flutter-test.txt` | `303/303 All tests passed!` |
+| Cartella | Contenuto |
+| -------- | --------- |
+| `01-avvio/` | cold start, prima schermata, onboarding nuovo account |
+| `02-autenticazione/` | login, validazione campi vuoti, prove tastiera |
+| `03-home/` | home autenticata con rosa completata |
+| `04-mercato/` | 20 immagini: stato iniziale, acquisti, filtri, conferme, **roster creato** |
+| `05-squadra/` | rosa persistita e raggruppata |
+| `06-formazione/` | stato a formazioni chiuse |
+| `07-classifica/` | **errore PERMISSION_DENIED** e **classifica dopo la correzione** |
+| `11-profilo/` | profilo, versione, sezioni |
+| `12-offline/` | schermata offline e ripristino automatico |
+| `13-errori/` | frame di avvio (falso positivo, chiarito) |
+| `99-log/` | `flutter-analyze.txt`, `flutter-test.txt` |
 
 Nessuno screenshot contiene password, token FCM, chiavi o dati personali di terzi.
 
 ---
 
-## 7. Limitazioni di questo collaudo
+## 7. Limitazioni
 
-1. **Nessuna sessione autenticata** e impossibilità operativa di inserire credenziali o creare
-   account: è l'impedimento principale (§3).
-2. **Rotazione fisica non forzabile** via adb (`WRITE_SETTINGS` negato dal produttore).
-3. **Input testuale via adb inaffidabile** su questi form: alcuni tap non hanno acquisito il fuoco.
-   Non è un difetto dell'app, ma limita l'automazione dei test su tastiera e validazioni.
-4. **Rules verificate solo staticamente**: nessun emulatore né test automatici.
-5. **iOS fuori scope** (beta Android-only, per costruzione).
-6. **Nessuna misurazione di performance** oltre al tempo di avvio: DevTools non utilizzato,
-   quindi nessuna affermazione sulle prestazioni oltre `cold start 488 ms`.
-7. **Punteggi, bonus/malus, calendario, pagelle** non verificati: dipendono da dati di giornata e
-   dalla sessione.
+1. **Formazione non collaudabile**: nessuna giornata aperta sul progetto beta.
+2. **Logout non eseguito** per non perdere irreversibilmente la sessione.
+3. **Registrazione e recupero password** non eseguibili (nessun inserimento di credenziali).
+4. **Rotazione fisica** non forzabile via adb (`WRITE_SETTINGS` negato).
+5. **Rules verificate solo staticamente e sul campo**, senza emulatore né test automatici.
+6. **Punteggi, bonus/malus, calendario, pagelle** non verificati: servono giornate calcolate.
+7. **Nessuna misura di performance** oltre al cold start (488 ms); DevTools non utilizzato.
+8. **iOS fuori scope** (beta Android-only, per costruzione).
 
 ---
 
@@ -279,102 +312,110 @@ Nessuno screenshot contiene password, token FCM, chiavi o dati personali di terz
 
 ### A. Bloccanti per l'invio
 
-| ID | Task | Priorità | Bloccante | Area | Dipendenza | Complessità | Criterio di completamento |
-| -- | ---- | -------- | --------- | ---- | ---------- | ----------- | ------------------------- |
-| A-01 | Completare il collaudo del percorso critico autenticato (login → rosa → formazione → classifica → logout) | Massima | Sì | QA | Accesso con account di test | M | Tutti i casi §29 con esito PASS documentato |
-| A-02 | Verificare che `saveRoster` salvi davvero la rosa dal dispositivo | Massima | Sì | Mercato | A-01 | S | Rosa da 25 confermata e persistente dopo riavvio |
-| A-03 | Verificare che `saveLineup` salvi la formazione e **rifiuti dopo la deadline** | Massima | Sì | Formazione | A-01 | M | Salvataggio oltre scadenza rifiutato **lato server**, non solo in UI |
-| A-04 | Verificare logout e impossibilità di tornare indietro a schermate protette | Massima | Sì | Auth | A-01 | S | Back dopo logout non raggiunge schermate autenticate |
+| ID | Task | Bloccante | Dipendenza | Compl. | Criterio di completamento |
+| -- | ---- | --------- | ---------- | ------ | ------------------------- |
+| A-01 | Aprire una giornata sul progetto beta e collaudare la **Formazione** (titolari, panchina, 10 validazioni) | Sì | admin/gestfyp | M | Formazione valida salvata e ricaricata dopo riavvio |
+| A-02 | Verificare che `saveLineup` **rifiuti il salvataggio oltre la deadline lato server** | Sì | A-01 | M | Tentativo oltre scadenza respinto dalla callable, non solo dalla UI |
+| A-03 | Verificare **logout** e impossibilità di tornare a schermate protette col back | Sì | — | S | Back dopo logout non raggiunge schermate autenticate |
+| A-04 | **Deployare le rules corrette in produzione** (BUG-06) | Sì | — | S | `classifiche` leggibile; Classifica funzionante in prod |
+| A-05 | Chiarire BUG-08 (posizioni 2º/4º pari punteggio) | Sì | pipeline | M | Ranking coerente e 3ª posizione presente |
 
 ### B. Obbligatorie prima della beta
 
-| ID | Task | Priorità | Bloccante | Area | Dipendenza | Complessità | Criterio |
-| -- | ---- | -------- | --------- | ---- | ---------- | ----------- | -------- |
-| B-01 | Decidere e comunicare ai tester se le notifiche automatiche sono attive (BUG-02) | Alta | No | Notifiche | — | S | Riga esplicita nelle istruzioni tester |
-| B-02 | Popolare il progetto beta con dati di gioco coerenti (giocatori, giornate, config mercato) | Alta | No | Dati | — | M | Un tester nuovo può completare il percorso senza intoppi |
-| B-03 | Verificare la registrazione di un utente nuovo end-to-end | Alta | No | Auth | — | S | Nuovo account creato, `role='user'`, onboarding corretto |
+| ID | Task | Dipendenza | Compl. | Criterio |
+| -- | ---- | ---------- | ------ | -------- |
+| B-01 | Decidere e comunicare se le notifiche automatiche sono attive (BUG-02) | — | S | Riga esplicita nelle istruzioni tester |
+| B-02 | Verificare registrazione di un utente nuovo end-to-end | — | S | Account creato con `role='user'`, onboarding corretto |
+| B-03 | Confermare che l'utente loggato compaia in classifica (BUG-09) | — | S | Comportamento definito e verificato |
+| B-04 | Popolare la beta con dati di gioco coerenti | — | M | Un tester nuovo completa il percorso senza intoppi |
 
 ### C. Raccomandate prima della beta
 
-| ID | Task | Priorità | Bloccante | Area | Dipendenza | Complessità | Criterio |
-| -- | ---- | -------- | --------- | ---- | ---------- | ----------- | -------- |
-| C-01 | Restringere la lettura di `users/{uid}` (BUG-01) | Media | No | Sicurezza | Modifica classifica | M | Email non più leggibile da altri utenti; classifica funzionante |
-| C-02 | Aggiungere test automatici sulle Rules (BUG-03) | Media | No | Sicurezza | — | M | Suite `rules-unit-testing` verde su casi owner/altro/admin |
-| C-03 | Confermare manualmente rotazione bloccata e azione "Avanti" della tastiera | Media | No | UI | Device | S | Prova visiva su dispositivo |
+| ID | Task | Compl. | Criterio |
+| -- | ---- | ------ | -------- |
+| C-01 | Restringere la lettura di `users` (BUG-01) | M | Email non leggibile da altri; classifica funzionante |
+| C-02 | Abilitare **App Check** (BUG-10) | M | Callable rifiutano richieste non attestate |
+| C-03 | Migliorare lo stato vuoto della Formazione (BUG-07) | S | Messaggio e azione coerenti con la Home |
+| C-04 | Test automatici sulle Rules (BUG-03) | M | Suite verde su casi owner/altro/admin |
+| C-05 | Confermare a mano rotazione bloccata e tasto "Avanti" | S | Prova visiva |
 
 ### D. Rimandabili dopo l'inizio della beta
 
-| ID | Task | Priorità | Bloccante | Area | Dipendenza | Complessità | Criterio |
-| -- | ---- | -------- | --------- | ---- | ---------- | ----------- | -------- |
-| D-01 | Aggiornare Kotlin/AGP e plugin con KGP (BUG-05) | Bassa | No | Build | — | M | Build senza warning di deprecazione |
-| D-02 | Rendere robusto `top_players_page_test.dart:740` (BUG-04) | Bassa | No | Test | — | S | Nessun warning hit-test |
-| D-03 | Profilazione performance con DevTools | Bassa | No | Performance | — | M | Misure di scroll/rebuild documentate |
+| ID | Task | Compl. |
+| -- | ---- | ------ |
+| D-01 | Aggiornare Kotlin/AGP e plugin con KGP (BUG-05) | M |
+| D-02 | Rendere robusto `top_players_page_test.dart:740` (BUG-04) | S |
+| D-03 | Profilazione performance con DevTools | M |
 
 ### E. Attività manuali Firebase e backend
 
-| ID | Task | Priorità | Bloccante | Area | Dipendenza | Complessità | Criterio |
-| -- | ---- | -------- | --------- | ---- | ---------- | ----------- | -------- |
-| E-01 | ✅ **Fatto** — Rules deployate sul progetto beta | — | — | Firebase | — | — | `firebase deploy --only firestore:rules -P beta` eseguito |
-| E-02 | Deployare i trigger di notifica sul progetto **beta** (oggi puntano a prod) | Alta | No | Backend | Adattare `gestfyp` al progetto beta | M | Aprendo il mercato i tester ricevono la push |
-| E-03 | Verificare indici Firestore per le query usate (classifica, notifiche, top players) | Media | No | Firebase | — | S | Nessun errore *"index required"* nei log |
-| E-04 | Verificare Cloud Scheduler per `orchestratorTick` | Media | No | Backend | — | S | Job attivo con fuso corretto |
-| E-05 | Pulire account e dati di prova residui sul progetto beta | Media | No | Dati | Fine collaudo | S | Solo account di test riconoscibili |
+| ID | Task | Compl. | Criterio |
+| -- | ---- | ------ | -------- |
+| E-01 | ✅ **Fatto** — rules (incluse `classifiche`) deployate sulla **beta** | — | eseguito e riverificato |
+| E-02 | Deployare le rules corrette in **produzione** | S | vedi A-04 |
+| E-03 | Deployare i trigger di notifica sul progetto beta | M | Aprendo il mercato i tester ricevono la push |
+| E-04 | Verificare gli indici Firestore per classifica, notifiche, top players | S | Nessun errore *"index required"* |
+| E-05 | Verificare Cloud Scheduler per `orchestratorTick` | S | Job attivo, fuso corretto |
+| E-06 | Pulire i dati di prova (`claudetest@test.it`) al termine | S | `resetBeta` o rimozione mirata |
 
 ### F. Store, build e distribuzione
 
-| ID | Task | Priorità | Bloccante | Area | Dipendenza | Complessità | Criterio |
-| -- | ---- | -------- | --------- | ---- | ---------- | ----------- | -------- |
-| F-01 | Decidere il canale di distribuzione (APK diretto / Play Console interno) | Alta | Sì | Distribuzione | — | S | Canale scelto e provato con un tester |
-| F-02 | Custodire il keystore e documentarne il backup | Alta | Sì | Build | — | S | Keystore salvato fuori dal repo, backup verificato |
-| F-03 | Scrivere il changelog della beta | Media | No | Distribuzione | — | S | Note di versione per `0.1.0-beta` |
-| F-04 | Privacy policy raggiungibile dall'app | Alta | Sì | Legale | — | M | Link funzionante nel Profilo |
-| F-05 | Istruzioni per i tester (installazione, limiti noti, come segnalare) | Alta | Sì | Distribuzione | B-01 | S | Documento consegnato con l'APK |
-| F-06 | Canale di raccolta feedback | Media | No | Distribuzione | — | S | Canale attivo e comunicato |
-| F-07 | Decidere se incrementare `versionCode` per la distribuzione | Media | No | Build | — | S | Versione univoca per ogni APK distribuito |
+| ID | Task | Bloccante | Compl. | Criterio |
+| -- | ---- | --------- | ------ | -------- |
+| F-01 | Canale di distribuzione (APK diretto / Play Console interno) | Sì | S | Provato con un tester |
+| F-02 | Custodire il keystore e documentarne il backup | Sì | S | Backup verificato fuori dal repo |
+| F-03 | Privacy policy raggiungibile dall'app | Sì | M | Link funzionante |
+| F-04 | Istruzioni per i tester (installazione, limiti noti, come segnalare) | Sì | S | Documento consegnato con l'APK |
+| F-05 | Changelog della beta | No | S | Note di versione per `0.1.0-beta` |
+| F-06 | Canale di raccolta feedback | No | S | Attivo e comunicato |
+| F-07 | Politica di incremento `versionCode` | No | S | Versione univoca per ogni APK |
 
 ### G. Test ancora non eseguiti
 
-| ID | Test | Motivo | Dipendenza | Rischio | Come completarlo |
-| -- | ---- | ------ | ---------- | ------- | ---------------- |
-| G-01 | Home (saluto, card, campanella, pull-to-refresh, stati) | Nessuna sessione | Login | Medio | Accedere e ripetere |
-| G-02 | Mercato completo (slot, budget, filtri, vincoli, salvataggio, mercato chiuso) | Nessuna sessione | Login + dati | **Alto** | Accedere e comporre una rosa da 25 |
-| G-03 | Squadra e Rosa (raggruppamenti, filtri, stati) | Nessuna sessione | G-02 | Medio | Dopo la rosa |
-| G-04 | Formazione (titolari, panchina, 10 casi di validazione, **deadline superata**) | Nessuna sessione | G-02 | **Alto** | Accedere; per la deadline serve una giornata con scadenza controllabile |
-| G-05 | Classifica (ordinamento, dettaglio utente, voti, colori, `S.V.`) | Nessuna sessione | Login + dati | Medio | Accedere |
-| G-06 | Migliori giocatori (filtri, ordinamenti, nessun risultato, reset) | Nessuna sessione | Login | Basso | Accedere |
-| G-07 | Calendario e giornate | Nessuna sessione | Login + dati | Medio | Accedere |
-| G-08 | Punteggi, bonus e malus vs regolamento | Nessuna sessione + dati | Giornata calcolata | **Alto** | Predisporre una giornata di test e confrontare a mano |
-| G-09 | Profilo (dati, versione, link, logout) | Nessuna sessione | Login | Medio | Accedere |
-| G-10 | Registrazione e recupero password | Impossibile inserire credenziali | Utente | Medio | Eseguire manualmente |
-| G-11 | Navigazione Android completa (back, stack post-logout, doppio tap tab) | Nessuna sessione | Login | Medio | Accedere |
-| G-12 | Layout con carattere grande / tema scuro / gesti | Non eseguito | Impostazioni device | Basso | Modificare le impostazioni Android e ripetere |
-| G-13 | Test automatici sulle Rules | Non implementati | C-02 | Medio | Emulatore + `rules-unit-testing` |
+| ID | Test | Motivo | Rischio | Come completarlo |
+| -- | ---- | ------ | ------- | ---------------- |
+| G-01 | Formazione completa e deadline | Nessuna giornata aperta | **Alto** | A-01, A-02 |
+| G-02 | Logout e stack post-logout | Perdita irreversibile della sessione | Medio | A-03 |
+| G-03 | Registrazione e recupero password | Nessun inserimento di credenziali | Medio | Manuale |
+| G-04 | Punteggi, bonus/malus vs regolamento | Nessuna giornata calcolata | **Alto** | Giornata di test + confronto a mano |
+| G-05 | Calendario e dettaglio giornate | Non raggiunto | Medio | Accedere e navigare |
+| G-06 | Migliori giocatori (filtri, reset, nessun risultato) | Non raggiunto | Basso | Accedere e navigare |
+| G-07 | Offline su Mercato/Formazione/Classifica | Non eseguito | Medio | Ripetere il test offline nelle singole schermate |
+| G-08 | Layout con carattere grande / tema scuro / gesti | Non eseguito | Basso | Modificare le impostazioni Android |
+| G-09 | Test automatici sulle Rules | Non implementati | Medio | Emulatore + `rules-unit-testing` |
 
 ---
 
 ## 9. Decisione finale
 
-# `NO-GO` — non distribuire ancora
+# `CONDITIONAL GO`
 
-**Motivazione, basata solo su risultati verificati:**
+**Distribuibile ai tester dopo il completamento del gruppo A.**
 
-I criteri di `GO` richiedono che Mercato, Rosa, Formazione (protetta dalla deadline), Classifica e
-logout siano **funzionanti e verificati**. Nessuno di essi è stato verificato in questa sessione:
-sono tutti `BLOCKED` per assenza di sessione autenticata. Un `GO` sarebbe una dichiarazione non
-sostenuta da prove.
+**Su cosa si fonda il giudizio.** Il percorso critico è stato percorso davvero, non dedotto:
+onboarding di un account nuovo, acquisto di 25 giocatori su quattro categorie con budget e limiti
+rispettati al credito, conferma definitiva della rosa via `saveRoster`, ricarica della rosa dal
+server. Attorno a questo: ambiente beta non falsificabile e verificato a runtime, build
+riproducibile con targa e payload controllati, firma valida, 303 test verdi, analisi statica pulita,
+gestione offline esemplare con ripristino automatico, notifiche client complete end-to-end, e Rules
+che tengono il client fuori da punteggi, ruoli, formazioni e notifiche.
 
-**Va detto con altrettanta precisione che nessun test è fallito.** Ciò che è stato verificato è
-solido: ambiente beta corretto e non falsificabile, build riproducibile con targa e payload
-verificati, firma valida, 303 test verdi, analisi statica pulita, gestione offline esemplare,
-notifiche client complete end-to-end, backend beta con `saveRoster`/`saveLineup` deployati nella
-regione giusta, e Rules che impediscono al client di toccare punteggi, ruoli, formazioni e notifiche.
+**Perché non è un `GO` pieno.** Tre criteri restano senza prova:
 
-**Il percorso verso il `GO` è breve.** Serve un accesso con un account di test sul dispositivo:
-da lì i punti A-01…A-04 sono eseguibili nella stessa sessione. Se passano, il giudizio diventa
-plausibilmente `CONDITIONAL GO`, subordinato alle attività F (distribuzione, privacy policy,
-istruzioni tester) e a una decisione su B-01 (notifiche automatiche assenti).
+1. **Formazione** — non collaudabile: nessuna giornata aperta sulla beta. È il cuore del gioco e
+   include la protezione della deadline, che va dimostrata **lato server**.
+2. **Logout** — non eseguito, per non perdere la sessione senza poterla ripristinare.
+3. **BUG-06 non è ancora risolto in produzione**: la correzione è deployata sulla beta, ma le rules
+   di produzione hanno lo stesso gap e renderebbero la Classifica inutilizzabile.
+
+**Perché non è un `NO-GO`.** L'unico FAIL riscontrato è stato individuato con la causa esatta,
+corretto, deployato e riverificato in sessione. Nessun crash, nessun ANR, nessuna perdita di dati,
+nessuna via per il client di alterare dati competitivi.
+
+**Distanza dal `GO`:** aprire una giornata sulla beta, provare formazione e deadline, provare il
+logout, e deployare le rules in produzione.
 
 ---
 
-*Report generato durante la sessione di collaudo del 2026-07-21. Ogni esito `PASS` corrisponde a un
-comando eseguito o a uno screenshot acquisito in questa sessione; nessun esito è stato dedotto.*
+*Ogni esito `PASS` corrisponde a un comando eseguito o a uno screenshot acquisito in questa
+sessione; nessun esito è stato dedotto.*

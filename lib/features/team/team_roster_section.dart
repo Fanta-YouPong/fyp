@@ -159,6 +159,8 @@ class _RosterFilters extends StatelessWidget {
                       label: '$valueª',
                       selected: category == value,
                       onTap: () => categoryChanged(value),
+                      accent: AppColors.categoria(value),
+                      accentSoft: AppColors.categoriaSoft(value),
                     ),
                   ],
                   Container(
@@ -173,6 +175,8 @@ class _RosterFilters extends StatelessWidget {
                     label: 'M',
                     selected: gender == 'M',
                     onTap: () => genderChanged('M'),
+                    accent: AppColors.genderM,
+                    accentSoft: AppColors.brandBlueSoft,
                   ),
                   const SizedBox(width: 6),
                   AppFilterChip(
@@ -180,6 +184,8 @@ class _RosterFilters extends StatelessWidget {
                     label: 'F',
                     selected: gender == 'F',
                     onTap: () => genderChanged('F'),
+                    accent: AppColors.genderF,
+                    accentSoft: AppColors.errorSoft,
                   ),
                 ],
               ),

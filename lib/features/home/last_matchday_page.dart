@@ -308,9 +308,10 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
                   )
                 else
                   Text(
+                    // Niente fascia: e' un dato tecnico del listino, mai
+                    // esposto all'utente in nessuna schermata.
                     effettivo != null
                         ? '${effettivo.categoria}ª categoria'
-                              '${effettivo.fascia != null ? ' · fascia ${effettivo.fascia}' : ''}'
                         : 'Titolare',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,

@@ -34,6 +34,7 @@ PlayerModel _player(
   String name, {
   double? media,
   int presenze = 0,
+  String? fascia,
 }) => PlayerModel(
   id: id,
   nome: name,
@@ -46,6 +47,7 @@ PlayerModel _player(
   avatarUrl: '',
   media: media,
   presenzeAVoto: presenze,
+  fascia: fascia,
 );
 
 Future<MarketBloc> _showPlayers(
@@ -86,26 +88,44 @@ Future<void> _pumpUntil(
 }
 
 void main() {
-  testWidgets('card giocatore mostra media viva e presenze a voto', (
-    tester,
-  ) async {
+  // Mentre si compone la rosa la media NON va mostrata: la scelta deve
+  // reggersi su categoria, genere e prezzo. La media resta visibile nel
+  // riepilogo della Rosa e nel listino in consultazione, che sono altre viste.
+  testWidgets('componendo la rosa la card non mostra la media', (tester) async {
     final player = _player('media', 'Media Presente', media: 7.4, presenze: 5);
 
     await _showPlayers(tester, catalog: [player]);
 
     expect(find.text('Media Presente'), findsOneWidget);
-    expect(find.text('media 7.4 · 5 pres.'), findsOneWidget);
+    expect(find.text('10 CR'), findsOneWidget);
+    expect(find.textContaining('media'), findsNothing);
+    expect(find.textContaining('pres.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('card giocatore senza voti mostra media assente', (tester) async {
+  testWidgets('componendo la rosa non compare "media S.V." senza voti', (
+    tester,
+  ) async {
     final player = _player('no-media', 'Senza Media');
 
     await _showPlayers(tester, catalog: [player]);
 
     expect(find.text('Senza Media'), findsOneWidget);
-    expect(find.text('media S.V.'), findsOneWidget);
-    expect(find.textContaining('pres.'), findsNothing);
+    expect(find.textContaining('media'), findsNothing);
+    expect(find.textContaining('S.V.'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  // La fascia è un dato tecnico del listino: non deve comparire in nessuna
+  // schermata rivolta all'utente.
+  testWidgets('la card non espone mai la fascia del giocatore', (tester) async {
+    final player = _player('con-fascia', 'Con Fascia', fascia: '1.1');
+
+    await _showPlayers(tester, catalog: [player]);
+
+    expect(find.text('Con Fascia'), findsOneWidget);
+    expect(find.textContaining('fascia'), findsNothing);
+    expect(find.textContaining('1.1'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

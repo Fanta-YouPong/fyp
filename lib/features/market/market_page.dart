@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
+import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
 import 'widgets/roster_slot_placeholder.dart';
 import '../../core/theme/app_colors.dart';
@@ -934,13 +935,14 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                 for (final c in const [0, 1, 2, 3, 4])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(c == 0 ? 'Tutti' : '$cª cat'),
+                    child: AppFilterChip(
+                      label: c == 0 ? 'Tutti' : '$cª cat',
                       selected: _categoria == c,
-                      onSelected: (_) => setState(() => _categoria = c),
-                      selectedColor: AppColors.brandBlue.withValues(
-                        alpha: 0.15,
-                      ),
+                      onTap: () => setState(() => _categoria = c),
+                      // "Tutti" non è una categoria: resta neutro, così le
+                      // quattro tinte restano riferite a qualcosa.
+                      accent: c == 0 ? null : AppColors.categoria(c),
+                      accentSoft: c == 0 ? null : AppColors.categoriaSoft(c),
                     ),
                   ),
               ],
@@ -952,11 +954,20 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
               for (final s in const ['Tutti', 'M', 'F'])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(s),
+                  child: AppFilterChip(
+                    label: s,
                     selected: _sesso == s,
-                    onSelected: (_) => setState(() => _sesso = s),
-                    selectedColor: AppColors.brandBlue.withValues(alpha: 0.12),
+                    onTap: () => setState(() => _sesso = s),
+                    accent: switch (s) {
+                      'M' => AppColors.genderM,
+                      'F' => AppColors.genderF,
+                      _ => null,
+                    },
+                    accentSoft: switch (s) {
+                      'M' => AppColors.brandBlueSoft,
+                      'F' => AppColors.errorSoft,
+                      _ => null,
+                    },
                   ),
                 ),
               const Spacer(),
@@ -1044,9 +1055,10 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                           subtitle: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              // La fascia è un dato tecnico del listino: non
+                              // viene mostrata all'utente in nessuna schermata.
                               Text(
-                                '${p.categoria}ª cat · ${p.sesso}'
-                                '${p.fascia != null ? ' · fascia ${p.fascia}' : ''}',
+                                '${p.categoria}ª cat · ${p.sesso}',
                                 style: TextStyle(
                                   color: AppColors.textSecondary,
                                 ),

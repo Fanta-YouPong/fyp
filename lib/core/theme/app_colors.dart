@@ -53,6 +53,32 @@ class AppColors {
   static const Color bronze = Color(0xFF92400E);
   static const Color bronzeSoft = Color(0xFFFBEEE3);
 
+  // --- Categorie giocatore ---
+  // Stesse tinte con cui `PlayerAvatar.categoryBackground` colora lo sfondo
+  // degli avatar (1ª oro, 2ª argento, 3ª bronzo, 4ª ardesia): filtro e lista
+  // parlano così la stessa lingua e la categoria si riconosce a colpo d'occhio.
+  // Qui i valori sono le versioni "da inchiostro" (contrasto AA sul soft
+  // corrispondente), non gli esadecimali dell'avatar, che sono pensati per
+  // fare da fondo a un'illustrazione.
+  static const Color cat4 = Color(0xFF475569); // slate-600
+  static const Color cat4Soft = Color(0xFFE8EDF2);
+
+  /// Tinta della categoria [c] (1-4). Fuori intervallo ⇒ 4ª.
+  static Color categoria(int c) => switch (c) {
+    1 => gold,
+    2 => silver,
+    3 => bronze,
+    _ => cat4,
+  };
+
+  /// Fondo tenue della categoria [c] (1-4). Fuori intervallo ⇒ 4ª.
+  static Color categoriaSoft(int c) => switch (c) {
+    1 => goldSoft,
+    2 => silverSoft,
+    3 => bronzeSoft,
+    _ => cat4Soft,
+  };
+
   // --- Stato selezionato (linguaggio condiviso mercato/formazione) ---
   static const Color selected = success;
   static const Color selectedSoft = successSoft;

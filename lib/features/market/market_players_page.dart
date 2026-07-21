@@ -2,7 +2,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
-import '../../core/services/fascia_config.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/player_detail_sheet.dart';
@@ -63,10 +62,6 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
-  /// Fascia selezionata (dipende dal sesso: chips visibili solo a sesso
-  /// scelto; il cambio sesso la azzera).
-  String? _selectedFascia;
-
   /// Nasconde i giocatori già nella rosa in composizione.
   bool _hideInRoster = false;
 
@@ -77,7 +72,6 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
       _searchQuery = '';
       _searchController.clear();
       _selectedSesso = 'Tutti';
-      _selectedFascia = null;
       _selectedPriceRange = null;
       _hideInRoster = false;
     });
@@ -257,9 +251,6 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                       final matchSesso =
                           _selectedSesso == 'Tutti' ||
                           p.sesso == _selectedSesso;
-                      final matchFascia =
-                          _selectedFascia == null ||
-                          p.fascia == _selectedFascia;
                       final matchPrezzo =
                           p.prezzo >= currentRange.start &&
                           p.prezzo <= currentRange.end;
@@ -267,7 +258,6 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                           !_hideInRoster || !inRosaIds.contains(p.id);
                       return matchName &&
                           matchSesso &&
-                          matchFascia &&
                           matchPrezzo &&
                           matchRosa;
                     }).toList();
@@ -411,37 +401,34 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
-                                        // Gerarchia (audit M1): categoria/sesso/
-                                        // fascia, poi prezzo + media viva.
-                                        isThreeLine: true,
+                                        // Gerarchia: categoria/sesso, poi
+                                        // prezzo. Niente fascia (dato tecnico,
+                                        // mai esposto) e niente media: mentre
+                                        // si compone la rosa la scelta deve
+                                        // reggersi su categoria, genere e
+                                        // prezzo, non sul rendimento passato.
+                                        // La media resta nel riepilogo della
+                                        // Rosa e nel listino in consultazione.
+                                        isThreeLine: false,
                                         subtitle: Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              '${player.categoria}ª ${player.sesso}'
-                                              '${player.fascia != null ? ' · fascia ${player.fascia}' : ''}',
-                                              style: TextStyle(
+                                              '${player.categoria}ª ${player.sesso}',
+                                              style: const TextStyle(
                                                 fontSize: 12,
-                                                color: isSelectable
-                                                    ? AppColors.textSecondary
-                                                    : AppColors.textSecondary,
+                                                color: AppColors.textSecondary,
                                               ),
                                             ),
                                             const SizedBox(height: 3),
-                                            Row(
-                                              children: [
-                                                Text(
-                                                  '${player.prezzo} CR',
-                                                  style: const TextStyle(
-                                                    color: AppColors.warning,
-                                                    fontWeight: FontWeight.w900,
-                                                    fontSize: 13,
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 8),
-                                                MediaBadge(player: player),
-                                              ],
+                                            Text(
+                                              '${player.prezzo} CR',
+                                              style: const TextStyle(
+                                                color: AppColors.warning,
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 13,
+                                              ),
                                             ),
                                           ],
                                         ),
@@ -497,14 +484,6 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     RangeValues currentRange,
     int categoria,
   ) {
-    // Fasce della categoria corrente per il sesso scelto (le fasce sono
-    // PER SESSO: chips visibili solo dopo aver scelto M o F).
-    final fasce = _selectedSesso == 'Tutti'
-        ? const <FasciaDef>[]
-        : fasceUfficiali
-              .tabellaFor(_selectedSesso)
-              .where((f) => f.categoria == categoria)
-              .toList();
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -531,34 +510,9 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
               _buildGenderButton('F', AppColors.genderF),
             ],
           ),
-          if (fasce.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            const Text(
-              'Fascia:',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final f in fasce)
-                  ChoiceChip(
-                    label: Text(f.label),
-                    selected: _selectedFascia == f.label,
-                    onSelected: (sel) {
-                      setState(() => _selectedFascia = sel ? f.label : null);
-                      _scrollToTop();
-                    },
-                    selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
-                    backgroundColor: AppColors.surfaceDim,
-                  ),
-              ],
-            ),
-          ],
+          // Il filtro per fascia è stato rimosso: le sue chip erano l'ultimo
+          // punto in cui l'etichetta di fascia (1.1, 2.3, …) restava visibile
+          // all'utente. Categoria, genere e prezzo bastano a restringere.
           const SizedBox(height: 12),
           // Nasconde chi è già nella rosa in composizione.
           SwitchListTile(
@@ -685,16 +639,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     if (_selectedSesso != 'Tutti') {
       aggiungi(
         'Sesso: $_selectedSesso',
-        () => setState(() {
-          _selectedSesso = 'Tutti';
-          _selectedFascia = null; // la fascia dipende dal sesso
-        }),
-      );
-    }
-    if (_selectedFascia != null) {
-      aggiungi(
-        'Fascia $_selectedFascia',
-        () => setState(() => _selectedFascia = null),
+        () => setState(() => _selectedSesso = 'Tutti'),
       );
     }
     if (rangeAttivo) {
@@ -808,10 +753,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     final isSelected = _selectedSesso == value;
     return GestureDetector(
       onTap: () {
-        setState(() {
-          _selectedSesso = value;
-          _selectedFascia = null; // le fasce sono per sesso: reset
-        });
+        setState(() => _selectedSesso = value);
         _scrollToTop();
       },
       child: AnimatedContainer(

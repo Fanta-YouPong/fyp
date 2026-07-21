@@ -18,6 +18,8 @@ class AppFilterChip extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.enabled = true,
+    this.accent,
+    this.accentSoft,
   });
 
   final String label;
@@ -29,9 +31,25 @@ class AppFilterChip extends StatelessWidget {
   final VoidCallback? onTap;
   final bool enabled;
 
+  /// Tinta propria del filtro: categoria (oro/argento/bronzo/ardesia, le stesse
+  /// degli avatar) o genere (M/F). `null` ⇒ blu di marca, com'era prima.
+  ///
+  /// Non è decorazione: è l'unico modo per riconoscere a colpo d'occhio *quale*
+  /// categoria si sta filtrando senza leggere l'etichetta. Il colore però non
+  /// porta mai da solo l'informazione di stato — selezionato resta distinto
+  /// anche per spunta, spessore del bordo e peso del testo.
+  final Color? accent;
+
+  /// Fondo tenue abbinato ad [accent]. Ignorato se [accent] è `null`.
+  final Color? accentSoft;
+
   @override
   Widget build(BuildContext context) {
     final attivabile = enabled && onTap != null;
+    final tinta = accent ?? AppColors.brandBlue;
+    final tintaSoft = accent == null
+        ? AppColors.brandBlueSoft
+        : (accentSoft ?? AppColors.brandBlueSoft);
     final Color sfondo;
     final Color bordo;
     final Color testo;
@@ -41,9 +59,9 @@ class AppFilterChip extends StatelessWidget {
       bordo = AppColors.border;
       testo = AppColors.textDisabled;
     } else if (selected) {
-      sfondo = AppColors.brandBlueSoft;
-      bordo = AppColors.brandBlue;
-      testo = AppColors.brandBlue;
+      sfondo = tintaSoft;
+      bordo = tinta;
+      testo = tinta;
     } else {
       sfondo = AppColors.surface;
       bordo = AppColors.border;
@@ -73,12 +91,21 @@ class AppFilterChip extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (selected) ...[
-                  const Icon(
-                    Icons.check_rounded,
-                    size: 16,
-                    color: AppColors.brandBlue,
-                  ),
+                  Icon(Icons.check_rounded, size: 16, color: tinta),
                   const SizedBox(width: 5),
+                ] else if (attivabile && accent != null) ...[
+                  // Pastiglia di colore quando la chip non è selezionata: la
+                  // categoria (o il genere) resta riconoscibile senza doverla
+                  // prima premere, com'è negli avatar del mercato.
+                  Container(
+                    width: 9,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                 ],
                 Text(
                   label,

@@ -134,6 +134,24 @@ service cloud.firestore {
       }
     }
 
+    // --- classifiche (denormalizzate, pubblicate dalla pipeline) ---
+    // `classifiche/{classificaId}/entries/{uid}`: una generale più una per
+    // giornata, scritte dalla fase publish (Admin SDK, che bypassa le rules).
+    //
+    // Senza questo blocco la collezione cadeva nel default deny e la pagina
+    // Classifica falliva con PERMISSION_DENIED mostrando "Controlla la
+    // connessione": un messaggio fuorviante, perché la rete era a posto.
+    // Difetto riscontrato in collaudo il 2026-07-21.
+    match /classifiche/{classificaId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+
+      match /entries/{entryId} {
+        allow read: if isSignedIn();
+        allow write: if isAdmin();
+      }
+    }
+
     // Default deny: tutto ciò che non è esplicitamente permesso è negato.
     match /{document=**} {
       allow read, write: if false;

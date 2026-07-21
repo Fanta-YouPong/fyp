@@ -66,3 +66,13 @@ tool/beta_fixtures/.state/
 .env.*
 *.pem
 *.p12
+
+# Backup del database beta: contengono dati personali (email dei tester).
+# Non devono MAI entrare nel repository, nemmeno con un `git add .`.
+fyp-backups/
+backup-beta-*.json
+*.backup.json
+
+# Chiavi Admin SDK. I pattern *service-account*.json non le intercettano:
+# il nome generato da Firebase e "<progetto>-firebase-adminsdk-<hash>.json".
+*adminsdk*.json

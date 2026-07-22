@@ -2,22 +2,34 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/fantagiornata_model.dart';
 import '../models/schieramento_window.dart';
+import '../models/stato_beta.dart';
 import '../services/season_service.dart';
 
-/// Ricalcola la [FinestraSchieramento] quando cambia il calendario O quando
-/// passa il tempo (tick al minuto: il termine è una soglia temporale, non un
-/// evento del database). Prima del primo snapshot e su errore resta chiusa;
-/// solo uno snapshot vuoto ricevuto con successo applica il fail-open.
+/// Ricalcola la [FinestraSchieramento] quando cambia il calendario, quando
+/// cambiano i controlli beta, O quando passa il tempo (tick al minuto: il
+/// termine è una soglia temporale, non un evento del database).
+///
+/// Prima del primo snapshot e su errore resta chiusa.
+///
+/// I controlli beta arrivano in tempo reale da `config/statoBeta`: se un
+/// amministratore chiude la formazione mentre l'utente ha la pagina aperta,
+/// questa si aggiorna da sola e i comandi si disattivano, senza attendere un
+/// riavvio dell'app. Vale anche al contrario, in riapertura.
 class FinestraBuilder extends StatefulWidget {
   final Widget Function(BuildContext context, FinestraSchieramento finestra)
   builder;
   final Stream<List<FantagiornataModel>>? giornateStream;
+
+  /// Stream della proiezione pubblica dei controlli beta. Iniettabile nei
+  /// test; in produzione arriva da [SeasonService].
+  final Stream<StatoBeta>? statoBetaStream;
   final DateTime Function() now;
 
   const FinestraBuilder({
     super.key,
     required this.builder,
     this.giornateStream,
+    this.statoBetaStream,
     this.now = DateTime.now,
   });
 
@@ -27,9 +39,11 @@ class FinestraBuilder extends StatefulWidget {
 
 class _FinestraBuilderState extends State<FinestraBuilder> {
   StreamSubscription<List<FantagiornataModel>>? _sub;
+  StreamSubscription<StatoBeta>? _betaSub;
   Timer? _tick;
   Timer? _deadlineRefresh;
   List<FantagiornataModel> _giornate = const [];
+  StatoBeta _beta = StatoBeta.assente;
   bool _calendarReady = false;
 
   @override
@@ -52,6 +66,20 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
         }
       },
     );
+    _betaSub = (widget.statoBetaStream ?? SeasonService().statoBetaStream)
+        .listen(
+          (stato) {
+            if (mounted) {
+              setState(() => _beta = stato);
+              _scheduleDeadlineRefresh();
+            }
+          },
+          // La proiezione è informativa: se non arriva si prosegue senza
+          // override, perché il permesso reale lo concede comunque il server.
+          onError: (_) {
+            if (mounted) setState(() => _beta = StatoBeta.assente);
+          },
+        );
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) {
         setState(() {});
@@ -60,12 +88,22 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
     });
   }
 
+  /// Modalità da applicare, ignorando un override già scaduto: il server la
+  /// rimuoverà al tick successivo, ma mostrare un vincolo finito sarebbe
+  /// solo confusione.
+  BetaMode get _modo {
+    if (!_beta.disponibile || _beta.scaduto(widget.now())) {
+      return BetaMode.automatic;
+    }
+    return _beta.lineupMode;
+  }
+
   void _scheduleDeadlineRefresh() {
     _deadlineRefresh?.cancel();
     if (!_calendarReady) return;
 
     final now = widget.now();
-    final finestra = finestraSchieramento(_giornate, now);
+    final finestra = _calcola(now);
     final termine = finestra.termine;
     if (!finestra.aperta || termine == null) return;
 
@@ -78,9 +116,19 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
     });
   }
 
+  /// Finestra con gli override applicati. Punto unico: il builder e il
+  /// timer della deadline devono vedere lo stesso esito.
+  FinestraSchieramento _calcola(DateTime now) => finestraSchieramento(
+    _giornate,
+    now,
+    mode: _modo,
+    giornataForzataId: _beta.targetGiornataId,
+  );
+
   @override
   void dispose() {
     _sub?.cancel();
+    _betaSub?.cancel();
     _tick?.cancel();
     _deadlineRefresh?.cancel();
     super.dispose();
@@ -89,7 +137,7 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
   @override
   Widget build(BuildContext context) {
     final finestra = _calendarReady
-        ? finestraSchieramento(_giornate, widget.now())
+        ? _calcola(widget.now())
         : const FinestraSchieramento(
             aperta: false,
             motivo: MotivoFinestraSchieramento.indisponibile,

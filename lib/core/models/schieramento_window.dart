@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'fantagiornata_model.dart';
+import 'stato_beta.dart';
 
 /// Anticipo del blocco formazione rispetto all'inizio della giornata, quando
 /// la deadline non è salvata.
@@ -28,6 +29,9 @@ enum MotivoFinestraSchieramento {
 
   /// Chiusura manuale decisa da un amministratore.
   chiusaDaAdmin,
+
+  /// Apertura manuale decisa da un amministratore, per una prova.
+  apertaDaAdmin,
 
   /// Nessuna giornata utile a calendario, oppure dati incompleti.
   indisponibile,
@@ -63,6 +67,8 @@ class FinestraSchieramento extends Equatable {
         return kLineupWaitingCalcMessage;
       case MotivoFinestraSchieramento.chiusaDaAdmin:
         return kLineupClosedByAdminMessage;
+      case MotivoFinestraSchieramento.apertaDaAdmin:
+        return '';
       case MotivoFinestraSchieramento.indisponibile:
         return kLineupNoMatchdayMessage;
     }
@@ -111,8 +117,27 @@ DateTime _chiaveOrdine(FantagiornataModel g) => g.dataInizio ?? _termineDi(g)!;
 FinestraSchieramento finestraSchieramento(
   List<FantagiornataModel> giornate,
   DateTime now, {
-  bool chiusuraForzata = false,
+  BetaMode mode = BetaMode.automatic,
+  String? giornataForzataId,
 }) {
+  if (mode == BetaMode.forcedOpen) {
+    // Scavalca stato e deadline: eccezione temporanea per i test, così la
+    // deadline reale della giornata non va spostata per provare. Non si
+    // applica a una giornata già calcolata: accettare formazioni per una
+    // giornata valutata falserebbe risultati e classifiche.
+    for (final g in giornate) {
+      if (g.id != giornataForzataId) continue;
+      if (g.stato == StatoGiornata.calcolata) break;
+      return FinestraSchieramento(
+        aperta: true,
+        motivo: MotivoFinestraSchieramento.apertaDaAdmin,
+        giornataTarget: g,
+        termine: _termineDi(g),
+      );
+    }
+    // Non applicabile: si ricade sulla regola ordinaria invece di forzare.
+  }
+
   FantagiornataModel? target;
   for (final g in giornate) {
     if (g.stato == StatoGiornata.calcolata) continue;
@@ -150,7 +175,9 @@ FinestraSchieramento finestraSchieramento(
     );
   }
 
-  if (chiusuraForzata) {
+  // Applicato DOPO l'individuazione del target: la UI deve poter dire QUALE
+  // giornata è bloccata, non solo che qualcosa lo è.
+  if (mode == BetaMode.forcedClosed) {
     return FinestraSchieramento(
       aperta: false,
       motivo: MotivoFinestraSchieramento.chiusaDaAdmin,

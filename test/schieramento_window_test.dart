@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
+import 'package:fyp/core/models/stato_beta.dart';
 
 /// Gemello di `gestfyp/functions/test/lineup_window.test.js`: gli stessi casi
 /// devono dare lo stesso esito sui due lati, altrimenti la UI mostra un
@@ -196,7 +197,7 @@ void main() {
         inizio: dopo,
         deadline: dopo,
       );
-      final f = finestraSchieramento([g], now, chiusuraForzata: true);
+      final f = finestraSchieramento([g], now, mode: BetaMode.forcedClosed);
 
       expect(f.aperta, isFalse);
       expect(f.motivo, MotivoFinestraSchieramento.chiusaDaAdmin);
@@ -212,7 +213,7 @@ void main() {
       );
 
       expect(
-        finestraSchieramento([g], now, chiusuraForzata: true).aperta,
+        finestraSchieramento([g], now, mode: BetaMode.forcedClosed).aperta,
         isFalse,
       );
       expect(finestraSchieramento([g], now).aperta, isTrue);
@@ -227,7 +228,7 @@ void main() {
       );
 
       expect(
-        finestraSchieramento([g], now, chiusuraForzata: false).aperta,
+        finestraSchieramento([g], now, mode: BetaMode.automatic).aperta,
         isFalse,
       );
     });

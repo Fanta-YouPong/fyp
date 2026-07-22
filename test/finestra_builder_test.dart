@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
+import 'package:fyp/core/models/stato_beta.dart';
 import 'package:fyp/core/widgets/finestra_builder.dart';
 
 void main() {
@@ -16,6 +17,9 @@ void main() {
       MaterialApp(
         home: FinestraBuilder(
           giornateStream: calendar.stream,
+          // Stub: senza, il widget ripiegherebbe su SeasonService e
+          // servirebbe Firebase inizializzato.
+          statoBetaStream: const Stream<StatoBeta>.empty(),
           builder: (context, finestra) => finestra.aperta
               ? const Column(
                   children: [
@@ -72,6 +76,9 @@ void main() {
       MaterialApp(
         home: FinestraBuilder(
           giornateStream: calendar.stream,
+          // Stub: senza, il widget ripiegherebbe su SeasonService e
+          // servirebbe Firebase inizializzato.
+          statoBetaStream: const Stream<StatoBeta>.empty(),
           builder: (context, finestra) =>
               Text(finestra.aperta ? 'aperta' : finestra.motivo.name),
         ),
@@ -96,6 +103,9 @@ void main() {
       MaterialApp(
         home: FinestraBuilder(
           giornateStream: calendar.stream,
+          // Stub: senza, il widget ripiegherebbe su SeasonService e
+          // servirebbe Firebase inizializzato.
+          statoBetaStream: const Stream<StatoBeta>.empty(),
           now: () => currentTime,
           builder: (context, finestra) =>
               Text(finestra.aperta ? 'aperta' : 'chiusa'),

@@ -877,32 +877,38 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
           : null,
       body: Column(
         children: [
-          // Reminder sempre visibile.
-          Container(
-            width: double.infinity,
-            color: AppColors.border,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                Icon(
-                  Icons.lock_rounded,
-                  size: 16,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Mercato chiuso · riapre a gennaio. Solo consultazione.',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                      fontWeight: FontWeight.w600,
+          // Reminder mostrato SOLO a mercato chiuso (mercatoAperto == false).
+          // Con `null` (stato ancora sconosciuto) o `true` non compare: a
+          // mercato aperto il titolo dice "Listino" e il pulsante "Modifica
+          // rosa" e' attivo, e un banner "Mercato chiuso · Solo consultazione"
+          // accanto a quel pulsante direbbe il falso. Stessa condizione del
+          // titolo (sopra) e dell'avviso che si reclama in _claimAndShowNotice.
+          if (widget.mercatoAperto == false)
+            Container(
+              width: double.infinity,
+              color: AppColors.border,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.lock_rounded,
+                    size: 16,
+                    color: AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Mercato chiuso · riapre a gennaio. Solo consultazione.',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: TextField(

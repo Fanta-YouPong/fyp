@@ -415,6 +415,29 @@ void main() {
       expect(find.byKey(const ValueKey('market-edit')), findsNothing);
       expect(find.text('Mercato - Categoria 1'), findsNothing);
     });
+
+    testWidgets(
+      'a mercato aperto NON compare il reminder "Mercato chiuso"',
+      (tester) async {
+        // Il reminder in cima al listino era renderizzato senza condizione,
+        // così a mercato aperto la pagina diceva "Mercato chiuso · Solo
+        // consultazione" mentre il titolo era "Listino" e il pulsante
+        // "Modifica rosa" era attivo: tre affermazioni in contraddizione.
+        await _showMarket(
+          tester,
+          open: true,
+          completed: true,
+          roster: _completeRoster(),
+        );
+
+        expect(find.text('Listino'), findsOneWidget);
+        expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
+        expect(
+          find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
+          findsNothing,
+        );
+      },
+    );
   });
 
   testWidgets('annulla modifica sporca ripristina la rosa e il riepilogo', (

@@ -9,6 +9,47 @@ on:
     branches: [main]
 
 jobs:
+  no-firebase-rules:
+    # Le Firestore Rules appartengono a GestFYP. Questo repo ne ha ospitato
+    # una copia fino al 21/07/2026: era rimasta indietro e, distribuita, ha
+    # aperto in lettura i profili utente e tolto l'accesso alla classifica.
+    # Il guasto non e' stato "una regola sbagliata" ma "due file per la stessa
+    # cosa": qui si controlla che non ne ricompaia un secondo.
+    name: Nessuna Firestore Rules in questo repo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nessun file di regole o indici distribuibile
+        run: |
+          trovati=$(git ls-files \
+            'firestore.rules' '**/firestore.rules' \
+            'firestore.indexes.json' '**/firestore.indexes.json' \
+            'storage.rules' '**/storage.rules')
+          if [ -n "$trovati" ]; then
+            echo "::error::Regole/indici Firebase in questo repo:"
+            echo "$trovati"
+            echo "L'unica copia distribuibile e' in GestFYP. Vedi README."
+            exit 1
+          fi
+          echo "OK: nessun file di regole distribuibile."
+      - name: Nessun target di deploy Firebase in firebase.json
+        run: |
+          if [ ! -f firebase.json ]; then
+            echo "OK: firebase.json assente."; exit 0
+          fi
+          # `flutter` e' ammesso: lo usa FlutterFire CLI e non distribuisce nulla.
+          vietati=$(node -e "
+            const j = require('./firebase.json');
+            const ammesse = new Set(['flutter', 'emulators']);
+            console.log(Object.keys(j).filter(k => !ammesse.has(k)).join(' '));
+          ")
+          if [ -n "$vietati" ]; then
+            echo "::error::firebase.json dichiara risorse distribuibili: $vietati"
+            echo "Da questo repo non si distribuisce nulla su Firebase."
+            exit 1
+          fi
+          echo "OK: firebase.json non distribuisce risorse."
+
   flutter:
     name: Flutter analyze + test
     runs-on: ubuntu-latest

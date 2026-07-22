@@ -9,6 +9,18 @@ classifiche.
   quel contratto e **non contiene logica amministrativa**.
 - Progetto Firebase condiviso: `fanta-youpong` (regione functions: `us-east1`).
 
+> ⚠️ **Le Firestore Rules non stanno qui.** L'unica copia distribuibile è
+> `gestfyp/firestore.rules`. Questo repo ne ha ospitato una copia fino al
+> 21/07/2026: era rimasta indietro rispetto all'originale e, una volta
+> distribuita, ha reso i profili utente leggibili da chiunque fosse
+> autenticato e ha tolto l'accesso alla classifica, che nella copia non
+> esisteva. Due file per la stessa cosa significano che uno dei due è
+> sbagliato senza che nessuno se ne accorga.
+>
+> Non reintrodurre `firestore.rules`, `firestore.indexes.json` né una sezione
+> `firestore` in `firebase.json`: il job `no-firebase-rules` della CI fallisce
+> apposta. Per modificare le regole si lavora in GestFYP.
+
 ## Sviluppo
 
 ```bash

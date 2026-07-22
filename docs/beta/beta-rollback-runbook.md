@@ -96,20 +96,25 @@ Il restore rifiuta di cancellare un utente Auth il cui UID è cambiato: è una p
 
 **Nessun deploy è stato eseguito.** Lo stato live non è stato modificato.
 
-Se in futuro si distribuisce:
+> ⚠️ **Le regole NON si distribuiscono da questo repo.** Fino al 21/07/2026 qui
+> viveva una copia di `firestore.rules`, rimasta indietro rispetto a quella di
+> GestFYP. Distribuirla ha aperto in lettura i profili utente (email comprese) e
+> tolto l'accesso alla classifica, che in quella copia non era prevista.
+> Il file è stato rimosso e un job della CI impedisce che ricompaia.
+
+Rollback delle regole — **si esegue da GestFYP**, unica fonte:
 
 ```powershell
-# SEMPRE mostrare il diff prima
-firebase deploy --only firestore:rules --project fanta-youpong-beta --dry-run
-
-# Rollback: ridistribuire la versione precedente da un commit noto
+# nel repo GestFYP
 git checkout <sha-precedente> -- firestore.rules
-firebase deploy --only firestore:rules --project fanta-youpong-beta
+firebase deploy --only firestore:rules -P beta
 ```
 
-Per le Functions, la console Firebase conserva le versioni precedenti; in alternativa ridistribuire dal commit annotato al punto 0.
+Prima di distribuire, in GestFYP: `npm --prefix functions run test:emulator`
+(esegue i test delle regole sull'Emulator Suite). L'esito positivo della CLI da
+solo non dice nulla su cosa le regole permettono davvero.
 
-**Verifica dopo ogni deploy:** confrontare l'hash di `firestore.rules` con quello in `beta-release-manifest.json`. Se non coincide, il live non è ciò che si crede.
+Per le Functions, la console Firebase conserva le versioni precedenti; in alternativa ridistribuire dal commit annotato al punto 0.
 
 ---
 

@@ -12,15 +12,17 @@ class LineupLockBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nonAncoraAperta =
-        finestra.motivo == MotivoFinestraSchieramento.nonAncoraAperta;
+    // Titolo e messaggio seguono il motivo: "bloccata" e "in attesa del
+    // calcolo" sono situazioni diverse e l'utente deve poterle distinguere.
+    // Il testo vive in FinestraSchieramento.messaggio, fonte unica.
+    final attesa = finestra.motivo == MotivoFinestraSchieramento.attesaCalcolo;
     // Era un Container che leggeva shade300/shade900 da un MaterialColor.
     // La forma e' quella di StatusBanner: icona, titolo, messaggio.
     return StatusBanner(
       kind: StatusKind.warning,
-      icon: Icons.lock_rounded,
-      title: 'Formazione bloccata',
-      message: nonAncoraAperta ? kLineupNotOpenMessage : kLineupLockedMessage,
+      icon: attesa ? Icons.hourglass_top_rounded : Icons.lock_rounded,
+      title: attesa ? 'Punteggi in calcolo' : 'Formazione bloccata',
+      message: finestra.messaggio,
     );
   }
 }

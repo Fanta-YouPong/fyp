@@ -38,7 +38,27 @@ void main() {
     expect(find.text('Salva formazione'), findsNothing);
     expect(find.text('indisponibile'), findsOneWidget);
 
+    // Calendario arrivato ma VUOTO: prima apriva la finestra (fail-open).
+    // Ora resta chiusa con uno stato esplicito: senza una giornata non c'e'
+    // nulla per cui schierare, e il server rifiuterebbe comunque.
     calendar.add(const []);
+    await tester.pump();
+    expect(find.text('Modifica formazione'), findsNothing);
+    expect(find.text('Salva formazione'), findsNothing);
+    expect(find.text('indisponibile'), findsOneWidget);
+
+    // Con una giornata utile e la deadline lontana la finestra si apre,
+    // anche se lo stato e' `programmata`.
+    calendar.add([
+      FantagiornataModel(
+        id: 'g1',
+        numero: 1,
+        stato: StatoGiornata.programmata,
+        dataInizio: DateTime.now().add(const Duration(days: 3)),
+        deadline: DateTime.now().add(const Duration(days: 3)),
+      ),
+    ]);
+    await tester.pump();
     await tester.pump();
     expect(find.text('Modifica formazione'), findsOneWidget);
     expect(find.text('Salva formazione'), findsOneWidget);

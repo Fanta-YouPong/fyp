@@ -27,7 +27,7 @@ String lineupSaveErrorMessage(String code, String? message) {
       (technicalMessage.contains('finestra di schieramento') &&
           technicalMessage.contains('chius'));
   if (code == 'failed-precondition' && (targetClosed || lineupClosed)) {
-    return kLineupNotOpenMessage;
+    return kLineupWaitingCalcMessage;
   }
 
   return message ?? 'Salvataggio della formazione non riuscito. Riprova.';

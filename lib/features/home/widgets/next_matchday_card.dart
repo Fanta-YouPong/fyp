@@ -103,7 +103,7 @@ class NextMatchdayCard extends StatelessWidget {
 
 /// Livello di urgenza della scadenza (colore + etichetta + icona, così lo
 /// stato non è comunicato dal solo colore — requisito di accessibilità).
-enum _Urgenza { lontano, vicino, urgente, nonAncoraAperta, bloccata }
+enum _Urgenza { lontano, vicino, urgente, attesaCalcolo, bloccata }
 
 class _MatchdayCard extends StatefulWidget {
   const _MatchdayCard({
@@ -172,35 +172,34 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     final giornata = f.giornataTarget!;
     final termine = f.termine;
     final currentTime = widget.now();
+    // La finestra arriva gia' calcolata, ma il countdown vive qui e la pagina
+    // puo' restare aperta oltre la scadenza: la deadline va rivalutata a ogni
+    // tick, altrimenti la card continuerebbe a invitare a schierare.
     final deadlinePassed = termine != null && !currentTime.isBefore(termine);
-    final effectivelyOpen = f.aperta && !deadlinePassed;
-    final nonAncoraAperta =
-        f.motivo == MotivoFinestraSchieramento.nonAncoraAperta ||
-        giornata.stato == StatoGiornata.programmata;
-    final bloccata =
-        !nonAncoraAperta &&
-        (!effectivelyOpen ||
-            giornata.stato == StatoGiornata.chiusa ||
-            giornata.stato == StatoGiornata.calcolata);
-    final resto = (effectivelyOpen && termine != null)
+    final aperta = f.aperta && !deadlinePassed;
+    // Lo STATO della giornata non entra piu' nel calcolo: una `programmata`
+    // con deadline futura e' schierabile come una `aperta`.
+    final resto = (aperta && termine != null)
         ? termine.difference(currentTime)
         : Duration.zero;
-    final urgenza = nonAncoraAperta
-        ? _Urgenza.nonAncoraAperta
-        : bloccata
-        ? _Urgenza.bloccata
-        : _urgenza(resto);
+    // Se la scadenza e' passata mentre la card era a schermo, la finestra
+    // ricevuta dice ancora "disponibile": il messaggio giusto e' quello
+    // dell'attesa del calcolo.
+    final scaduta =
+        f.motivo == MotivoFinestraSchieramento.attesaCalcolo || deadlinePassed;
+    final urgenza = aperta
+        ? _urgenza(resto)
+        : scaduta
+        ? _Urgenza.attesaCalcolo
+        : _Urgenza.bloccata;
     final tema = _tema(urgenza);
-    final isClosed = bloccata;
-    final isOpen = effectivelyOpen && giornata.stato == StatoGiornata.aperta;
+    final isOpen = aperta;
 
-    final sottotitolo = nonAncoraAperta
-        ? kLineupNotOpenMessage
-        : bloccata
-        ? kLineupLockedMessage
-        : termine == null
-        ? 'Scadenza da definire'
-        : 'Chiusura formazioni: ${formatScadenzaIt(termine)}';
+    final sottotitolo = aperta
+        ? (termine == null
+              ? 'Scadenza da definire'
+              : 'Chiusura formazioni: ${formatScadenzaIt(termine)}')
+        : (f.messaggio.isEmpty ? kLineupWaitingCalcMessage : f.messaggio);
 
     return GestureDetector(
       onTap: () => context.push('/calendar'),
@@ -262,8 +261,8 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             ),
             const SizedBox(height: 16),
             // COUNTDOWN protagonista.
-            if (urgenza == _Urgenza.nonAncoraAperta)
-              _statoBig(Icons.event_rounded, 'FORMAZIONI NON ANCORA APERTE')
+            if (urgenza == _Urgenza.attesaCalcolo)
+              _statoBig(Icons.hourglass_top_rounded, 'PUNTEGGI IN CALCOLO')
             else if (urgenza == _Urgenza.bloccata)
               _statoBig(Icons.lock_rounded, 'FORMAZIONE BLOCCATA')
             else
@@ -277,16 +276,16 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                key: isClosed
-                    ? const ValueKey('next-matchday-view-lineup')
-                    : isOpen
+                // Due soli stati possibili: o si schiera, o si guarda cio'
+                // che e' stato schierato. Il terzo ramo ("vedi calendario")
+                // serviva alla giornata programmata-ma-chiusa, condizione che
+                // con la nuova regola non esiste piu'.
+                key: isOpen
                     ? const ValueKey('next-matchday-open-team')
-                    : const ValueKey('next-matchday-calendar'),
-                onPressed: isClosed
-                    ? () => _viewLineup(context, giornata)
-                    : isOpen
+                    : const ValueKey('next-matchday-view-lineup'),
+                onPressed: isOpen
                     ? () => context.go('/team')
-                    : () => context.push('/calendar'),
+                    : () => _viewLineup(context, giornata),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
                   foregroundColor: tema.gradiente.last,
@@ -296,11 +295,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                   ),
                 ),
                 child: Text(
-                  isClosed
-                      ? 'VEDI LA TUA FORMAZIONE'
-                      : isOpen
-                      ? 'SCHIERA FORMAZIONE'
-                      : 'VEDI CALENDARIO',
+                  isOpen ? 'SCHIERA FORMAZIONE' : 'VEDI LA TUA FORMAZIONE',
                   style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 16,
@@ -482,7 +477,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
       Icons.local_fire_department_rounded,
       'ULTIMI MINUTI',
     ),
-    _Urgenza.nonAncoraAperta => const _Tema(
+    _Urgenza.attesaCalcolo => const _Tema(
       AppColors.gradientNeutral,
       Icons.event_rounded,
       'DA APRIRE',

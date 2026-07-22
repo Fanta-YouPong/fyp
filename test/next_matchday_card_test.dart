@@ -20,13 +20,13 @@ FantagiornataModel _giornata(StatoGiornata stato) => FantagiornataModel(
 FinestraSchieramento _finestra(StatoGiornata stato, {required bool open}) =>
     FinestraSchieramento(
       aperta: open,
+      motivo: open
+          ? MotivoFinestraSchieramento.disponibile
+          : MotivoFinestraSchieramento.attesaCalcolo,
       giornataTarget: _giornata(stato),
       termine: open
           ? _now.add(const Duration(days: 2, hours: 3, minutes: 4, seconds: 5))
           : _now.subtract(const Duration(minutes: 1)),
-      prossimaApertura: open
-          ? null
-          : _now.add(const Duration(days: 3, hours: 6)),
     );
 
 Future<void> _showCard(
@@ -100,34 +100,36 @@ ElevatedButton _button(WidgetTester tester, Key key) =>
     tester.widget<ElevatedButton>(find.byKey(key));
 
 void main() {
-  testWidgets('giornata programmata propone il calendario', (tester) async {
+  testWidgets('giornata programmata a 3 giorni: si schiera subito', (
+    tester,
+  ) async {
+    // Comportamento cambiato il 21/07/2026. Prima questa card diceva
+    // "FORMAZIONI NON ANCORA APERTE" e rimandava al calendario: l'utente non
+    // poteva fare nulla per giorni, in attesa che un amministratore aprisse
+    // la giornata. Ora la deadline e' l'unico vincolo.
     final programmata = _giornata(StatoGiornata.programmata);
     final finestra = finestraSchieramento([programmata], _now);
 
     await _showRoutedCard(tester, finestra);
 
-    const key = ValueKey('next-matchday-calendar');
-    expect(find.byKey(key), findsOneWidget);
-    expect(find.text('VEDI CALENDARIO'), findsOneWidget);
     expect(
-      find.text(
-        'Le formazioni non sono ancora aperte. Potrai schierare la tua squadra '
-        'quando verrà aperta la prossima giornata.',
-      ),
+      find.byKey(const ValueKey('next-matchday-open-team')),
       findsOneWidget,
     );
+    expect(find.text('SCHIERA FORMAZIONE'), findsOneWidget);
+    expect(find.text('FORMAZIONI NON ANCORA APERTE'), findsNothing);
+    expect(find.text('VEDI CALENDARIO'), findsNothing);
     expect(
       find.text('La tua formazione è in gioco · risultati in arrivo'),
       findsNothing,
     );
-    expect(find.text('VEDI LA TUA FORMAZIONE'), findsNothing);
     expect(find.text('GIORNATA IN CORSO'), findsNothing);
-    expect(_button(tester, key).onPressed, isNotNull);
-    expect(find.byKey(const ValueKey('next-matchday-open-team')), findsNothing);
 
+    const key = ValueKey('next-matchday-open-team');
+    expect(_button(tester, key).onPressed, isNotNull);
     await tester.tap(find.byKey(key));
     await tester.pump();
-    expect(find.text('calendar-destination'), findsOneWidget);
+    expect(find.text('team-destination'), findsOneWidget);
   });
 
   testWidgets('giornata aperta propone di schierare la formazione', (
@@ -250,7 +252,9 @@ void main() {
         find.byKey(const ValueKey('next-matchday-view-lineup')),
         findsOneWidget,
       );
-      expect(find.text('FORMAZIONE BLOCCATA'), findsOneWidget);
+      // La finestra ricevuta e' stale (diceva "aperta"): la card se ne
+      // accorge dal proprio orologio e mostra l'attesa del calcolo.
+      expect(find.text('PUNTEGGI IN CALCOLO'), findsOneWidget);
     },
   );
 

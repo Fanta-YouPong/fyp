@@ -1,21 +1,35 @@
 import 'package:equatable/equatable.dart';
 import 'fantagiornata_model.dart';
 
-/// Anticipo del blocco formazione rispetto all'inizio della giornata.
+/// Anticipo del blocco formazione rispetto all'inizio della giornata, quando
+/// la deadline non è salvata.
 const Duration kAnticipoBlocco = Duration(minutes: 15);
 
-const String kLineupNotOpenMessage =
-    'Le formazioni non sono ancora aperte. Potrai schierare la tua squadra '
-    'quando verrà aperta la prossima giornata.';
+const String kLineupWaitingCalcMessage =
+    'La giornata è chiusa e i punteggi sono in calcolo. Potrai schierare la '
+    'formazione della prossima giornata appena saranno pubblicati.';
 
-const String kLineupLockedMessage =
-    'La formazione è bloccata per la giornata in corso. Potrai modificarla '
-    'quando si aprirà la prossima finestra di schieramento.';
+const String kLineupClosedByAdminMessage =
+    'La formazione è stata chiusa dall\'organizzazione. Riaprirà a breve.';
 
+const String kLineupNoMatchdayMessage =
+    'Non c\'è ancora una giornata in calendario. Appena ne verrà programmata '
+    'una potrai schierare la tua formazione.';
+
+/// Perché la finestra è chiusa. Serve alla UI per dire *cosa sta succedendo*
+/// invece di un generico "non disponibile".
 enum MotivoFinestraSchieramento {
+  /// Formazione modificabile.
   disponibile,
-  nonAncoraAperta,
-  bloccata,
+
+  /// Deadline superata: si attende il calcolo della giornata. Solo dopo il
+  /// calcolo si apre la giornata successiva.
+  attesaCalcolo,
+
+  /// Chiusura manuale decisa da un amministratore.
+  chiusaDaAdmin,
+
+  /// Nessuna giornata utile a calendario, oppure dati incompleti.
   indisponibile,
 }
 
@@ -24,71 +38,140 @@ class FinestraSchieramento extends Equatable {
   /// `true` quando la formazione è modificabile.
   final bool aperta;
 
-  /// Motivo leggibile dello stato della finestra.
+  /// Motivo dello stato della finestra.
   final MotivoFinestraSchieramento motivo;
 
-  /// La prima giornata datata non ancora calcolata, o null se non c'è target.
+  /// La prima giornata utile non ancora calcolata, o null se non c'è target.
   final FantagiornataModel? giornataTarget;
 
   /// Deadline salvata, o dataInizio − 15min come fallback, se c'è un target.
   final DateTime? termine;
-
-  /// Apertura successiva, solo quando nota in modo autorevole.
-  final DateTime? prossimaApertura;
 
   const FinestraSchieramento({
     required this.aperta,
     this.motivo = MotivoFinestraSchieramento.disponibile,
     this.giornataTarget,
     this.termine,
-    this.prossimaApertura,
   });
 
+  /// Messaggio da mostrare quando la finestra è chiusa.
+  String get messaggio {
+    switch (motivo) {
+      case MotivoFinestraSchieramento.disponibile:
+        return '';
+      case MotivoFinestraSchieramento.attesaCalcolo:
+        return kLineupWaitingCalcMessage;
+      case MotivoFinestraSchieramento.chiusaDaAdmin:
+        return kLineupClosedByAdminMessage;
+      case MotivoFinestraSchieramento.indisponibile:
+        return kLineupNoMatchdayMessage;
+    }
+  }
+
   @override
-  List<Object?> get props => [
-    aperta,
-    motivo,
-    giornataTarget,
-    termine,
-    prossimaApertura,
-  ];
+  List<Object?> get props => [aperta, motivo, giornataTarget, termine];
 }
 
-/// Calcola la finestra di schieramento a partire dal calendario importato.
+/// Istante oltre il quale la giornata non è più modificabile.
+DateTime? _termineDi(FantagiornataModel g) {
+  final deadline = g.deadline;
+  if (deadline != null) return deadline;
+  return g.dataInizio?.subtract(kAnticipoBlocco);
+}
+
+/// Chiave di ordinamento: `dataInizio` se c'è, altrimenti il termine.
+DateTime _chiaveOrdine(FantagiornataModel g) => g.dataInizio ?? _termineDi(g)!;
+
+/// Calcola la finestra di schieramento a partire dal calendario.
 ///
-/// Il target è la prima giornata datata non ancora calcolata. È modificabile
-/// solo quando lo stato è `aperta` e la deadline non è trascorsa. Se la
-/// deadline non è salvata, usa dataInizio − 15 minuti. Senza target, fail-open.
+/// LA REGOLA — identica al server (`gestfyp/functions/lineup_window.js`):
+///
+///   target  = la PRIMA giornata utile in ordine di `dataInizio`, dove
+///             "utile" significa non ancora calcolata;
+///   aperta ⇔ esiste un target ∧ now < termine ∧ nessuna chiusura forzata.
+///
+/// `termine` è `deadline`, oppure `dataInizio − 15 min` se non è salvata.
+///
+/// COSA È CAMBIATO (21/07/2026): prima serviva anche `stato == aperta`, quindi
+/// una giornata `programmata` — regolarmente a calendario, con la deadline
+/// lontana giorni — teneva la formazione chiusa finché un amministratore non
+/// commutava lo stato. Quel periodo morto non proteggeva nulla: la deadline da
+/// sola protegge già la giornata in corso. Ora `stato` descrive il ciclo di
+/// vita della giornata e non è più il permesso di scrivere.
+///
+/// Superata la deadline il target NON avanza finché la giornata non è
+/// `calcolata`: accettare formazioni per la successiva mentre la precedente è
+/// in lavorazione rischierebbe di far modificare ciò che sta per essere
+/// valutato. Da qui [MotivoFinestraSchieramento.attesaCalcolo], che la UI usa
+/// per dirlo esplicitamente invece di un generico "chiusa".
+///
+/// Funzione PURA: [now] arriva da fuori e non viene letto alcun orologio.
+/// Resta comunque una comodità per l'interfaccia — l'ora del telefono non è
+/// attendibile e il salvataggio è sempre riverificato dal server.
 FinestraSchieramento finestraSchieramento(
   List<FantagiornataModel> giornate,
-  DateTime now,
-) {
+  DateTime now, {
+  bool chiusuraForzata = false,
+}) {
   FantagiornataModel? target;
   for (final g in giornate) {
-    final inizio = g.dataInizio;
-    if (inizio == null || g.stato == StatoGiornata.calcolata) continue;
-    if (target == null || inizio.isBefore(target.dataInizio!)) {
+    if (g.stato == StatoGiornata.calcolata) continue;
+    // Senza alcun riferimento temporale la giornata non è ordinabile né
+    // verificabile: ignorarla è meglio che lasciarle fare da tappo.
+    if (g.dataInizio == null && g.deadline == null) continue;
+
+    if (target == null) {
+      target = g;
+      continue;
+    }
+    final chiave = _chiaveOrdine(g);
+    final chiaveTarget = _chiaveOrdine(target);
+    if (chiave.isBefore(chiaveTarget) ||
+        (chiave == chiaveTarget && g.id.compareTo(target.id) < 0)) {
+      // A parità di data l'id rende deterministico il target, che altrimenti
+      // dipenderebbe dall'ordine di lettura da Firestore.
       target = g;
     }
   }
 
   if (target == null) {
-    return const FinestraSchieramento(aperta: true);
+    return const FinestraSchieramento(
+      aperta: false,
+      motivo: MotivoFinestraSchieramento.indisponibile,
+    );
   }
 
-  final termine =
-      target.deadline ?? target.dataInizio!.subtract(kAnticipoBlocco);
-  final aperta = target.stato == StatoGiornata.aperta && now.isBefore(termine);
-  final motivo = aperta
-      ? MotivoFinestraSchieramento.disponibile
-      : target.stato == StatoGiornata.programmata
-      ? MotivoFinestraSchieramento.nonAncoraAperta
-      : MotivoFinestraSchieramento.bloccata;
+  final termine = _termineDi(target);
+  if (termine == null) {
+    return FinestraSchieramento(
+      aperta: false,
+      motivo: MotivoFinestraSchieramento.indisponibile,
+      giornataTarget: target,
+    );
+  }
+
+  if (chiusuraForzata) {
+    return FinestraSchieramento(
+      aperta: false,
+      motivo: MotivoFinestraSchieramento.chiusaDaAdmin,
+      giornataTarget: target,
+      termine: termine,
+    );
+  }
+
+  if (!now.isBefore(termine)) {
+    return FinestraSchieramento(
+      aperta: false,
+      motivo: MotivoFinestraSchieramento.attesaCalcolo,
+      giornataTarget: target,
+      termine: termine,
+    );
+  }
+
   return FinestraSchieramento(
-    aperta: aperta,
-    motivo: motivo,
+    aperta: true,
+    motivo: MotivoFinestraSchieramento.disponibile,
     giornataTarget: target,
     termine: termine,
-    prossimaApertura: null,
   );
 }

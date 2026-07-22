@@ -1,19 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/features/team/services/lineup_service.dart';
 
 void main() {
-  const notOpenMessage =
-      'Le formazioni non sono ancora aperte. Potrai schierare la tua squadra '
-      'quando verrà aperta la prossima giornata.';
-
   group('lineupSaveErrorMessage', () {
-    test('traduce il rifiuto tecnico per target programmata', () {
+    test('traduce il rifiuto tecnico per finestra chiusa', () {
+      // Con la nuova regola una giornata `programmata` non e' un motivo di
+      // rifiuto: se il server rifiuta e' perche' la deadline e' passata.
       expect(
         lineupSaveErrorMessage(
           'failed-precondition',
           'La giornata target non è aperta (stato: programmata).',
         ),
-        notOpenMessage,
+        kLineupWaitingCalcMessage,
       );
     });
 
@@ -23,7 +22,7 @@ void main() {
           'failed-precondition',
           'Lineup blocked: target window is closed.',
         ),
-        notOpenMessage,
+        kLineupWaitingCalcMessage,
       );
     });
 

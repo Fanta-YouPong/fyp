@@ -231,6 +231,13 @@ Le funzioni pure (`mercatoAperto`, `finestraSchieramento`) consultano l'override
 regola automatica; "ripristina automazione" cancella il documento. Nessuna sovrascrittura reciproca:
 l'override, finché esiste, vince sempre.
 
+> **Superato (22/07/2026).** Questa proposta è stata implementata in forma
+> diversa: il documento autorevole è `adminConfig/betaOverride` (chiuso a
+> *tutti* i client, admin compresi, perché contiene uid ed email
+> dell'amministratore), affiancato dalla proiezione pubblica
+> `config/statoBeta` senza dati personali. `config/betaOverride` non è mai
+> esistito. Riferimento: `gestfyp/docs/controlli-beta.md`.
+
 ---
 
 ## 8. Decisioni richieste

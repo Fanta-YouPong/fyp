@@ -337,11 +337,16 @@ class _MatchdayCardState extends State<_MatchdayCard> {
   Widget _countdown(Duration resto) {
     if (resto.isNegative) resto = Duration.zero;
     final giorni = resto.inDays;
+    // I secondi compaiono solo sotto le 24 ore. Sopra non aggiungono nulla —
+    // nessuno regola una formazione sul secondo con due giorni davanti — e
+    // costano una cifra che cambia di continuo, che l'occhio insegue e che
+    // fa sembrare urgente ciò che non lo è.
+    final mostraSecondi = resto < const Duration(hours: 24);
     final blocchi = <(String, String)>[
       if (giorni > 0) ('$giorni', giorni == 1 ? 'GIORNO' : 'GIORNI'),
       ('${resto.inHours % 24}'.padLeft(2, '0'), 'ORE'),
       ('${resto.inMinutes % 60}'.padLeft(2, '0'), 'MIN'),
-      ('${resto.inSeconds % 60}'.padLeft(2, '0'), 'SEC'),
+      if (mostraSecondi) ('${resto.inSeconds % 60}'.padLeft(2, '0'), 'SEC'),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {

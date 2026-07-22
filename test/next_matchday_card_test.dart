@@ -17,17 +17,24 @@ FantagiornataModel _giornata(StatoGiornata stato) => FantagiornataModel(
   dataFine: _now.add(const Duration(days: 3, hours: 6)),
 );
 
-FinestraSchieramento _finestra(StatoGiornata stato, {required bool open}) =>
-    FinestraSchieramento(
-      aperta: open,
-      motivo: open
-          ? MotivoFinestraSchieramento.disponibile
-          : MotivoFinestraSchieramento.attesaCalcolo,
-      giornataTarget: _giornata(stato),
-      termine: open
-          ? _now.add(const Duration(days: 2, hours: 3, minutes: 4, seconds: 5))
-          : _now.subtract(const Duration(minutes: 1)),
-    );
+/// [resto] permette di scegliere quanto manca alla deadline. Serve perché i
+/// secondi compaiono solo sotto le 24 ore: un test che vuole osservare un
+/// cambiamento al secondo deve stare dentro quella soglia.
+FinestraSchieramento _finestra(
+  StatoGiornata stato, {
+  required bool open,
+  Duration resto = const Duration(days: 2, hours: 3, minutes: 4, seconds: 5),
+}) => FinestraSchieramento(
+  aperta: open,
+  motivo: open
+      ? MotivoFinestraSchieramento.disponibile
+      : MotivoFinestraSchieramento.attesaCalcolo,
+  giornataTarget: _giornata(stato),
+  termine: open ? _now.add(resto) : _now.subtract(const Duration(minutes: 1)),
+);
+
+/// Sotto le 24 ore: i secondi sono visibili.
+const _restoBreve = Duration(hours: 3, minutes: 4, seconds: 5);
 
 Future<void> _showCard(
   WidgetTester tester,
@@ -195,12 +202,13 @@ void main() {
 
     await _showCard(
       tester,
-      _finestra(StatoGiornata.aperta, open: true),
+      // Sotto le 24 ore: senza, i secondi non ci sarebbero e non si potrebbe
+      // osservare un cambiamento al secondo.
+      _finestra(StatoGiornata.aperta, open: true, resto: _restoBreve),
       now: () => currentTime,
       tickerStream: ticks.stream,
     );
 
-    expect(find.text('2'), findsOneWidget);
     expect(find.text('03'), findsOneWidget);
     expect(find.text('04'), findsOneWidget);
     expect(find.text('05'), findsOneWidget);
@@ -213,11 +221,56 @@ void main() {
     ticks.add(null);
     await tester.pump();
 
-    expect(find.text('2'), findsOneWidget);
     expect(find.text('02'), findsOneWidget);
     expect(find.text('03'), findsOneWidget);
     expect(find.text('04'), findsOneWidget);
     expect(find.text('05'), findsNothing);
+  });
+
+  testWidgets('i secondi compaiono solo sotto le 24 ore', (tester) async {
+    // Con giorni davanti, una cifra che cambia ogni secondo non aiuta a
+    // decidere nulla: l'occhio la insegue e fa sembrare urgente ciò che non
+    // lo è.
+    await _showCard(
+      tester,
+      _finestra(StatoGiornata.aperta, open: true),
+      now: () => _now,
+    );
+    expect(find.text('SEC'), findsNothing);
+    expect(find.text('GIORNI'), findsOneWidget);
+
+    await _showCard(
+      tester,
+      _finestra(StatoGiornata.aperta, open: true, resto: _restoBreve),
+      now: () => _now,
+    );
+    expect(find.text('SEC'), findsOneWidget);
+    expect(find.text('GIORNI'), findsNothing);
+  });
+
+  testWidgets('a 24 ore esatte i secondi sono ancora nascosti', (tester) async {
+    // La soglia è chiusa a sinistra: a 24:00:00 mancano ancora giorni interi.
+    await _showCard(
+      tester,
+      _finestra(
+        StatoGiornata.aperta,
+        open: true,
+        resto: const Duration(hours: 24),
+      ),
+      now: () => _now,
+    );
+    expect(find.text('SEC'), findsNothing);
+
+    await _showCard(
+      tester,
+      _finestra(
+        StatoGiornata.aperta,
+        open: true,
+        resto: const Duration(hours: 23, minutes: 59, seconds: 59),
+      ),
+      now: () => _now,
+    );
+    expect(find.text('SEC'), findsOneWidget);
   });
 
   testWidgets(
@@ -266,7 +319,11 @@ void main() {
     final newTicks = StreamController<void>.broadcast(sync: true);
     addTearDown(oldTicks.close);
     addTearDown(newTicks.close);
-    final finestra = _finestra(StatoGiornata.aperta, open: true);
+    final finestra = _finestra(
+      StatoGiornata.aperta,
+      open: true,
+      resto: _restoBreve,
+    );
 
     await _showCard(
       tester,

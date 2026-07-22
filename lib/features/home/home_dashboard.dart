@@ -11,6 +11,7 @@ import '../../core/widgets/error_state.dart';
 import '../../core/widgets/metric_card.dart';
 import '../../core/widgets/status_banner.dart';
 import '../notifications/widgets/notification_bell.dart';
+import '../notifications/widgets/notifications_prompt_banner.dart';
 import 'widgets/last_matchday_card.dart';
 import 'widgets/next_matchday_card.dart';
 import 'widgets/pagelle_home_section.dart';
@@ -119,6 +120,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
                         ),
                         const SizedBox(height: AppSpacing.lg),
                       ],
+
+                      // Sotto l'avviso sulla rosa incompleta, che è più
+                      // urgente: due inviti in cima si annullano a vicenda.
+                      // Si nasconde da solo quando le notifiche sono attive.
+                      NotificationsPromptBanner(user: user),
 
                       // La Home non ha AppBar: la campanella vive qui, accanto
                       // al saluto, allineata in alto (il nome può andare a capo).

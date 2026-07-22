@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import '../../features/market/models/market_draft.dart';
 import '../constants/backend.dart';
 import '../models/player_model.dart';
+import '../models/stato_beta.dart';
 import 'players_query.dart';
+import 'season_service.dart';
 
 class MarketService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -103,29 +108,121 @@ class MarketService {
   /// Stato completo del mercato: flag effettivo + scadenza unica +
   /// eventuale testo della prossima riapertura (`config/market
   /// .riaperturaTesto`, configurabile: la data futura NON è hardcodata).
+  ///
+  /// Combina DUE fonti, perché il server fa lo stesso:
+  ///
+  ///   `config/market`    flag e scadenza unica (la regola ordinaria);
+  ///   `config/statoBeta` l'eventuale override manuale di un amministratore.
+  ///
+  /// Prima leggeva solo la prima. Un `forcedClosed` dal pannello NON tocca
+  /// `isMercatoAperto`: l'app continuava a mostrare "Modifica rosa", l'utente
+  /// componeva la rosa e il salvataggio veniva rifiutato dal server. Al
+  /// contrario, un `forcedOpen` su un mercato scaduto nascondeva il comando
+  /// mentre il server lo avrebbe accettato.
+  ///
+  /// Resta una PROIEZIONE: il permesso vero lo concede `saveRoster`, che
+  /// ricalcola dalle fonti autorevoli. Serve a non promettere all'utente
+  /// un'azione che verrà rifiutata.
   Stream<({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})>
   get marketInfoStream {
-    return _firestore.collection('config').doc('market').snapshots().map((
-      snapshot,
-    ) {
-      final data = snapshot.data();
-      if (data == null) {
-        return (aperto: false, chiusuraAt: null, riaperturaTesto: null);
-      }
-      final chiusura = data['chiusuraAt'] is Timestamp
-          ? (data['chiusuraAt'] as Timestamp).toDate()
-          : null;
-      final flag = data['isMercatoAperto'] == true;
-      final aperto =
-          flag && (chiusura == null || DateTime.now().isBefore(chiusura));
-      final riapertura = data['riaperturaTesto'] as String?;
-      return (
-        aperto: aperto,
-        chiusuraAt: chiusura,
-        riaperturaTesto: riapertura,
-      );
-    });
+    final beta = _beta ?? SeasonService().statoBetaStream;
+    return _combina(
+      _firestore.collection('config').doc('market').snapshots(),
+      beta,
+    );
   }
+
+  /// Stream dei controlli beta, iniettabile nei test.
+  Stream<StatoBeta>? get _beta => statoBetaStreamOverride;
+
+  /// Sostituibile nei test: senza, servirebbe Firebase inizializzato.
+  static Stream<StatoBeta>? statoBetaStreamOverride;
+
+  Stream<({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})>
+  _combina(
+    Stream<DocumentSnapshot<Map<String, dynamic>>> mercato,
+    Stream<StatoBeta> beta,
+  ) {
+    final controller =
+        StreamController<
+          ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})
+        >();
+    Map<String, dynamic>? datiMercato;
+    var statoBeta = StatoBeta.assente;
+    var mercatoRicevuto = false;
+
+    void emetti() {
+      // Finché non è arrivato `config/market` non si sa nulla: dire "aperto"
+      // sarebbe una promessa non verificata.
+      if (!mercatoRicevuto) return;
+      controller.add(_calcola(datiMercato, statoBeta, DateTime.now()));
+    }
+
+    late final StreamSubscription<DocumentSnapshot<Map<String, dynamic>>> subM;
+    late final StreamSubscription<StatoBeta> subB;
+
+    controller.onListen = () {
+      subM = mercato.listen((s) {
+        datiMercato = s.data();
+        mercatoRicevuto = true;
+        emetti();
+      }, onError: controller.addError);
+      // La proiezione è informativa: se manca si prosegue con la sola regola
+      // ordinaria, che è il comportamento di prima.
+      subB = beta.listen(
+        (s) {
+          statoBeta = s;
+          emetti();
+        },
+        onError: (_) {
+          statoBeta = StatoBeta.assente;
+          emetti();
+        },
+      );
+    };
+    controller.onCancel = () async {
+      await subM.cancel();
+      await subB.cancel();
+    };
+    return controller.stream;
+  }
+
+  /// Regola PURA: override valido → logica ordinaria → chiuso.
+  static ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})
+  _calcola(Map<String, dynamic>? data, StatoBeta beta, DateTime ora) {
+    final chiusura = data?['chiusuraAt'] is Timestamp
+        ? (data!['chiusuraAt'] as Timestamp).toDate()
+        : null;
+    final riapertura = data?['riaperturaTesto'] as String?;
+
+    final modo = !beta.disponibile || beta.scaduto(ora)
+        ? BetaMode.automatic
+        : beta.marketMode;
+
+    final bool aperto;
+    if (modo == BetaMode.forcedOpen) {
+      aperto = true;
+    } else if (modo == BetaMode.forcedClosed) {
+      aperto = false;
+    } else {
+      final flag = data?['isMercatoAperto'] == true;
+      aperto = flag && (chiusura == null || ora.isBefore(chiusura));
+    }
+
+    return (
+      aperto: aperto,
+      // Con un'apertura forzata la scadenza ordinaria non vale più: mostrarla
+      // farebbe apparire un conto alla rovescia che non scade nulla.
+      chiusuraAt: modo == BetaMode.forcedOpen ? null : chiusura,
+      riaperturaTesto: riapertura,
+    );
+  }
+
+  /// Esposta per i test: la stessa regola, senza stream.
+  @visibleForTesting
+  static ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})
+  statoMercato(Map<String, dynamic>? market, StatoBeta beta, DateTime ora) =>
+      _calcola(market, beta, ora);
 
   // Controlla se l'utente ha già completato la rosa in precedenza
   Future<bool> isRosterCompleted(String uid) async {

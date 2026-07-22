@@ -7,9 +7,25 @@ import '../../core/services/players_query.dart';
 import '../../core/theme/app_colors.dart';
 import '../team/services/lineup_service.dart';
 
-/// Formazione di una giornata in SOLA LETTURA (E1): mostra lo snapshot
-/// immutabile `lineups/{gid}`. Nessuno slot modificabile, nessun comando
-/// di salvataggio. Se lo snapshot non esiste ⇒ "Formazione non inserita".
+/// Formazione di una giornata in SOLA LETTURA (E1). Nessuno slot
+/// modificabile, nessun comando di salvataggio.
+///
+/// DUE FONTI, E L'ORDINE CONTA
+///
+/// Lo snapshot `lineups/{gid}` è la verità di una giornata già giocata, ma
+/// nasce solo alla deadline: prima non esiste. Finché la deadline è nel
+/// futuro, la formazione che l'utente ha davvero salvato sta in
+/// `lineups/current`.
+///
+/// Prima si leggeva solo lo snapshot, e per la giornata in corso la pagina
+/// rispondeva "Formazione non inserita" a chi l'aveva appena salvata — cioè
+/// dava dell'immaginario a un lavoro reale. Ora, per una giornata ancora
+/// aperta, si ripiega su `current` e lo si dichiara: quella formazione può
+/// ancora cambiare, e verrà congelata alla deadline.
+///
+/// Il ripiego vale SOLO prima della deadline. Su una giornata passata senza
+/// snapshot, mostrare `current` significherebbe spacciare la formazione di
+/// oggi per quella schierata allora: lì "non inserita" è la verità.
 class FormazioneGiornataView extends StatefulWidget {
   const FormazioneGiornataView({
     super.key,
@@ -28,8 +44,26 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
   final LineupService _lineup = LineupService();
   late final Future<_Dati> _future = _carica();
 
+  /// La deadline della giornata è ancora nel futuro?
+  bool get _ancoraAperta {
+    final termine =
+        widget.giornata.deadline ??
+        widget.giornata.dataInizio?.subtract(const Duration(minutes: 15));
+    if (termine == null) return false;
+    return DateTime.now().isBefore(termine);
+  }
+
   Future<_Dati> _carica() async {
-    final snap = await _lineup.snapshotLineup(widget.uid, widget.giornata.id);
+    var congelata = true;
+    var snap = await _lineup.snapshotLineup(widget.uid, widget.giornata.id);
+
+    // Lo snapshot nasce alla deadline: prima di allora la formazione salvata
+    // vive in `current`. Il ripiego vale solo per una giornata ancora aperta.
+    if ((snap == null || snap.titolari.isEmpty) && _ancoraAperta) {
+      snap = await _lineup.getSavedLineup(widget.uid);
+      congelata = false;
+    }
+
     if (snap == null || snap.titolari.isEmpty) {
       return const _Dati(titolari: [], panchina: [], players: {});
     }
@@ -41,6 +75,7 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
       titolari: snap.titolari,
       panchina: snap.panchina,
       players: {for (final p in players) p.id: p},
+      congelata: congelata,
     );
   }
 
@@ -83,7 +118,7 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              _bannerStato(chiusa),
+              _bannerStato(chiusa, d.congelata),
               const SizedBox(height: 12),
               _sezione('Titolari'),
               for (final id in d.titolari) _riga(d.players[id], id),
@@ -100,8 +135,18 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
     );
   }
 
-  Widget _bannerStato(bool chiusa) {
+  Widget _bannerStato(bool chiusa, bool congelata) {
     final color = chiusa ? AppColors.textSecondary : AppColors.success;
+    // Distinguere le due cose è il punto: una formazione ancora modificabile
+    // e una congelata si assomigliano a schermo, ma solo una delle due è
+    // quella che verrà valutata.
+    final testo = chiusa
+        ? 'Formazione chiusa · la deadline è scaduta, non è più modificabile.'
+        : congelata
+        ? 'Sola lettura. Modificabile dalla sezione Squadra finché la '
+              'deadline è aperta.'
+        : 'Questa è la tua formazione attuale: verrà congelata alla '
+              'deadline. Fino ad allora puoi cambiarla dalla sezione Squadra.';
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -117,14 +162,7 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              chiusa
-                  ? 'Formazione chiusa · la deadline è scaduta, non è più '
-                        'modificabile.'
-                  : 'Sola lettura. Modificabile dalla sezione Squadra finché '
-                        'la deadline è aperta.',
-              style: TextStyle(color: color, fontSize: 13),
-            ),
+            child: Text(testo, style: TextStyle(color: color, fontSize: 13)),
           ),
         ],
       ),
@@ -223,9 +261,14 @@ class _Dati {
     required this.titolari,
     required this.panchina,
     required this.players,
+    this.congelata = true,
   });
 
   final List<String> titolari;
   final List<String> panchina;
   final Map<String, PlayerModel> players;
+
+  /// `true` se viene dallo snapshot immutabile della giornata; `false` se è
+  /// la formazione corrente, che può ancora cambiare fino alla deadline.
+  final bool congelata;
 }

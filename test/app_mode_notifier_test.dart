@@ -1,0 +1,23 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/app_mode/app_mode_notifier.dart';
+
+void main() {
+  group('inManutenzione', () {
+    test('maintenance ed emergencyLock chiudono l\'app', () {
+      expect(inManutenzione('maintenance'), isTrue);
+      expect(inManutenzione('emergencyLock'), isTrue);
+    });
+
+    test('normal e readOnly NON chiudono l\'app', () {
+      expect(inManutenzione('normal'), isFalse);
+      expect(inManutenzione('readOnly'), isFalse);
+    });
+
+    test('una modalità sconosciuta non chiude l\'app (fail-safe)', () {
+      // Il notifier normalizza già gli sconosciuti a `normal`, ma la funzione
+      // pura deve comunque restare permissiva se le arriva qualcosa di ignoto.
+      expect(inManutenzione('qualcosa-di-ignoto'), isFalse);
+      expect(inManutenzione(''), isFalse);
+    });
+  });
+}

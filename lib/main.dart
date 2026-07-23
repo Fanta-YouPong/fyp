@@ -15,6 +15,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:go_router/go_router.dart';
 import 'firebase_options.dart';
 import 'firebase_options_beta.dart' as beta;
+import 'core/app_mode/app_mode_notifier.dart';
 import 'core/constants/backend.dart';
 import 'core/constants/environment.dart';
 import 'core/router/auth_notifier.dart';
@@ -122,6 +123,7 @@ class FantaYouPongApp extends StatefulWidget {
 
 class _FantaYouPongAppState extends State<FantaYouPongApp> {
   late final AuthNotifier _authNotifier;
+  late final AppModeNotifier _appMode;
   late final AuthService _authService;
   late final GoRouter _router;
   late final ConnectivityNotifier _connectivity;
@@ -132,8 +134,9 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
   void initState() {
     super.initState();
     _authNotifier = AuthNotifier();
+    _appMode = AppModeNotifier();
     _authService = AuthService();
-    _router = createRouter(_authNotifier);
+    _router = createRouter(_authNotifier, _appMode);
     _connectivity = ConnectivityNotifier()..avvia();
     _notifications = NotificationsCoordinator();
     // La navigazione al tap passa dal router: il servizio tipizzato conserva la
@@ -160,6 +163,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
     _connectivity.dispose();
     _router.dispose();
     _authNotifier.dispose();
+    _appMode.dispose();
     super.dispose();
   }
 
@@ -176,26 +180,31 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
           service: _notificationNavigation,
           child: AuthScope(
             notifier: _authNotifier,
-            child: MaterialApp.router(
-              title: 'FantaYouPong',
-              debugShowCheckedModeBanner: false,
-              // Tema centralizzato: unica fonte di verità per colori, tipografia
-              // e stile dei componenti (lib/core/theme/app_theme.dart).
-              theme: buildAppTheme(),
-              // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
-              // sopra ogni rotta invece che schermata per schermata: la regola
-              // vale sempre, e ripeterla a mano è il modo in cui una schermata
-              // nuova se ne dimentica.
-              // Il gate offline sta SOPRA il router e sotto di sé non tocca
-              // nulla: rotta corrente, stato dei bloc e sessione restano dove
-              // sono, e al ritorno della linea l'utente si ritrova dov'era.
-              builder: (context, child) => DismissKeyboard(
-                child: ConnectionGate(
-                  notifier: _connectivity,
-                  child: child ?? const SizedBox.shrink(),
+            // AppModeScope sopra il router: la schermata di manutenzione (e ogni
+            // futura UI reattiva alla modalità) legge lo stato globale da qui.
+            child: AppModeScope(
+              notifier: _appMode,
+              child: MaterialApp.router(
+                title: 'FantaYouPong',
+                debugShowCheckedModeBanner: false,
+                // Tema centralizzato: unica fonte di verità per colori, tipografia
+                // e stile dei componenti (lib/core/theme/app_theme.dart).
+                theme: buildAppTheme(),
+                // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
+                // sopra ogni rotta invece che schermata per schermata: la regola
+                // vale sempre, e ripeterla a mano è il modo in cui una schermata
+                // nuova se ne dimentica.
+                // Il gate offline sta SOPRA il router e sotto di sé non tocca
+                // nulla: rotta corrente, stato dei bloc e sessione restano dove
+                // sono, e al ritorno della linea l'utente si ritrova dov'era.
+                builder: (context, child) => DismissKeyboard(
+                  child: ConnectionGate(
+                    notifier: _connectivity,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
+                routerConfig: _router,
               ),
-              routerConfig: _router,
             ),
           ),
         ),

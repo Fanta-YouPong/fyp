@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'auth_notifier.dart';
 import 'scaffold_with_nav_bar.dart';
 
+import '../app_mode/app_mode_notifier.dart';
 import '../services/auth_service.dart';
 import '../services/market_service.dart';
 import '../widgets/dismiss_keyboard.dart';
@@ -23,6 +24,7 @@ import '../../features/market/bloc/market_event.dart';
 import '../../features/top_players/top_players_page.dart';
 import '../../features/calendar/calendar_page.dart';
 import '../../features/notifications/notification_center_page.dart';
+import '../../features/maintenance/maintenance_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
@@ -35,12 +37,20 @@ String? resolveRedirect({
   required bool initialized,
   required bool isLoggedIn,
   required bool needsOnboarding,
+  required String appMode,
   required String location,
 }) {
   // Finché non conosciamo lo stato di auth mostriamo lo splash: niente flash
   // di /login per chi è già autenticato all'avvio a freddo.
   if (!initialized) {
     return location == '/splash' ? null : '/splash';
+  }
+
+  // Manutenzione / emergency lock: l'app è chiusa ai giocatori. Blocca tutto
+  // (anche login/onboarding) verso la schermata dedicata. L'enforcement reale
+  // delle scritture resta comunque server-side.
+  if (inManutenzione(appMode)) {
+    return location == '/maintenance' ? null : '/maintenance';
   }
 
   final onAuthRoute = _authRoutes.contains(location);
@@ -55,8 +65,12 @@ String? resolveRedirect({
     return location == '/onboarding' ? null : '/onboarding';
   }
 
-  // Autenticato e onboarding ok: fuori da auth/onboarding/splash si va in home.
-  if (onAuthRoute || location == '/onboarding' || location == '/splash') {
+  // Fuori manutenzione: se si era sulla schermata di manutenzione (o su auth/
+  // onboarding/splash) si torna in home.
+  if (onAuthRoute ||
+      location == '/onboarding' ||
+      location == '/splash' ||
+      location == '/maintenance') {
     return '/home';
   }
   return null;
@@ -67,13 +81,15 @@ String? resolveRedirect({
 /// Tutta la logica di guardia (login richiesto, onboarding) è centralizzata
 /// nel `redirect`, che si ri-valuta automaticamente a ogni cambiamento di
 /// [AuthNotifier] (login/logout o caricamento del flag onboarding).
-GoRouter createRouter(AuthNotifier auth) {
+GoRouter createRouter(AuthNotifier auth, AppModeNotifier appMode) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
-    refreshListenable: auth,
+    // Ri-valuta il redirect sia al cambio di auth sia al cambio di modalità
+    // (manutenzione/emergenza) letta in tempo reale da config/appMode.
+    refreshListenable: Listenable.merge([auth, appMode]),
     // Il focus appartiene all'app, non alla pagina: navigando via da una
     // schermata con un campo attivo la tastiera restava aperta sopra quella
     // nuova, che spesso non ha nemmeno campi.
@@ -82,6 +98,7 @@ GoRouter createRouter(AuthNotifier auth) {
       initialized: auth.initialized,
       isLoggedIn: auth.isLoggedIn,
       needsOnboarding: auth.needsOnboarding,
+      appMode: appMode.mode,
       location: state.matchedLocation,
     ),
     routes: [
@@ -92,6 +109,10 @@ GoRouter createRouter(AuthNotifier auth) {
             child: CircularProgressIndicator(color: Color(0xFF1D4ED8)),
           ),
         ),
+      ),
+      GoRoute(
+        path: '/maintenance',
+        builder: (context, state) => const MaintenancePage(),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(

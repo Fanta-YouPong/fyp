@@ -16,6 +16,7 @@ import 'package:go_router/go_router.dart';
 import 'firebase_options.dart';
 import 'firebase_options_beta.dart' as beta;
 import 'core/account_status/account_status_notifier.dart';
+import 'core/app_check/app_check_config.dart';
 import 'core/app_mode/app_mode_notifier.dart';
 import 'core/constants/backend.dart';
 import 'core/constants/environment.dart';
@@ -93,6 +94,14 @@ void main() async {
     ).useFunctionsEmulator(_emulatorHost, 5001);
     await FirebaseStorage.instance.useStorageEmulator(_emulatorHost, 9199);
   }
+
+  // App Check: livello AGGIUNTIVO (non sostituisce auth/rules/functions), solo
+  // monitoring in questa fase; enforcement rinviato e coordinato col backend
+  // condiviso. NON sotto emulatori (là non ha senso e ostacolerebbe le call).
+  if (!_useEmulators) {
+    await activateAppCheck();
+  }
+
   // Crashlytics (audit A1/D1): raccolta spenta nel manifest; si attiva SOLO
   // nel flavor beta e mai su web (plugin non supportato). In prod resta
   // tutto spento: nessun dato inviato.

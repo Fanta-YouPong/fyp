@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import '../account_status/account_status.dart';
 import '../app_mode/app_mode_errors.dart';
 import '../../features/market/models/market_draft.dart';
 import '../constants/backend.dart';
@@ -14,6 +15,9 @@ import 'season_service.dart';
 /// Traduce l'errore di `saveRoster` in un messaggio per il giocatore. Puro e
 /// testabile; simmetrico a `lineupSaveErrorMessage`.
 String rosterSaveErrorMessage(String code, String? message, [Object? details]) {
+  // Account sospeso/bannato: blocco personale, ha la precedenza su tutto.
+  if (isUserBlockedDetails(details)) return kUserBlockedMessage;
+
   // Sospensione da modalità operativa (readOnly/manutenzione): ha la precedenza
   // sul motivo del validatore, che qui non è nemmeno stato raggiunto.
   if (isAppModeBlockDetails(details)) return kAppModeBlockMessage;

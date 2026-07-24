@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import '../../../core/account_status/account_status.dart';
 import '../../../core/app_mode/app_mode_errors.dart';
 import '../../../core/constants/backend.dart';
 import '../../../core/models/player_model.dart';
@@ -8,6 +9,9 @@ import '../../../core/models/user_model.dart';
 import '../../../core/services/players_query.dart';
 
 String lineupSaveErrorMessage(String code, String? message, [Object? details]) {
+  // Account sospeso/bannato: blocco personale, ha la precedenza su tutto.
+  if (isUserBlockedDetails(details)) return kUserBlockedMessage;
+
   // La modalità operativa (readOnly/manutenzione) ha la precedenza: è una
   // sospensione temporanea, non un errore di composizione o di finestra.
   if (isAppModeBlockDetails(details)) return kAppModeBlockMessage;

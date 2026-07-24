@@ -1,10 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/account_status/account_status.dart';
 import 'package:fyp/core/app_mode/app_mode_errors.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/features/team/services/lineup_service.dart';
 
 void main() {
   group('lineupSaveErrorMessage', () {
+    test('un account bloccato ha la precedenza assoluta', () {
+      expect(
+        lineupSaveErrorMessage(
+          'failed-precondition',
+          'Il tuo account è sospeso o bloccato.',
+          const {'codice': kUserBlockedCode},
+        ),
+        kUserBlockedMessage,
+      );
+    });
+
     test('la sospensione da modalità operativa ha la precedenza', () {
       expect(
         lineupSaveErrorMessage(

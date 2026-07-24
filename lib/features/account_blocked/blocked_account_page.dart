@@ -1,0 +1,73 @@
+import 'package:flutter/material.dart';
+
+import '../../core/account_status/account_status_notifier.dart';
+import '../../core/services/auth_service.dart';
+
+/// Schermata mostrata al giocatore sospeso o bannato (Fase 9c). Minimale:
+/// l'estetica verrà allineata al design-system in un passo successivo (redesign
+/// in corso). Il gate è nel router; qui si spiega perché e si offre solo
+/// l'uscita. La revoca è lato admin: alla riattivazione il gate lascia rientrare.
+class BlockedAccountPage extends StatelessWidget {
+  const BlockedAccountPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final account = AccountStatusScope.of(context);
+    final bannato = account.stato == 'bannato';
+    final titolo = bannato ? 'Account bloccato' : 'Account sospeso';
+    final fine = account.fineAt;
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  bannato ? Icons.block : Icons.pause_circle_outline,
+                  size: 64,
+                  color: const Color(0xFF1D4ED8),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  titolo,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 12),
+                if (account.motivo != null && account.motivo!.isNotEmpty)
+                  Text(
+                    account.motivo!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey.shade700),
+                  ),
+                if (!bannato && fine != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Fino al ${_dataBreve(fine)}.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.grey.shade600),
+                  ),
+                ],
+                const SizedBox(height: 24),
+                TextButton(
+                  onPressed: () => AuthServiceScope.of(context).signOut(),
+                  child: const Text('Esci'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static String _dataBreve(DateTime d) {
+    final l = d.toLocal();
+    String due(int n) => n.toString().padLeft(2, '0');
+    return '${due(l.day)}/${due(l.month)}/${l.year} ${due(l.hour)}:'
+        '${due(l.minute)}';
+  }
+}

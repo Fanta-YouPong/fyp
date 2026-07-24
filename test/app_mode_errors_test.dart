@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/account_status/account_status.dart';
 import 'package:fyp/core/app_mode/app_mode_errors.dart';
 import 'package:fyp/core/services/market_service.dart';
 
@@ -25,6 +26,17 @@ void main() {
   });
 
   group('rosterSaveErrorMessage', () {
+    test('un account bloccato ha la precedenza assoluta', () {
+      expect(
+        rosterSaveErrorMessage(
+          'failed-precondition',
+          'Mercato chiuso.',
+          const {'codice': kUserBlockedCode},
+        ),
+        kUserBlockedMessage,
+      );
+    });
+
     test('la sospensione da modalità operativa ha la precedenza', () {
       expect(
         rosterSaveErrorMessage(

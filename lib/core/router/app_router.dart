@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'auth_notifier.dart';
 import 'scaffold_with_nav_bar.dart';
 
+import '../account_status/account_status_notifier.dart';
 import '../app_mode/app_mode_notifier.dart';
 import '../services/auth_service.dart';
 import '../services/market_service.dart';
@@ -25,6 +26,7 @@ import '../../features/top_players/top_players_page.dart';
 import '../../features/calendar/calendar_page.dart';
 import '../../features/notifications/notification_center_page.dart';
 import '../../features/maintenance/maintenance_page.dart';
+import '../../features/account_blocked/blocked_account_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
@@ -37,6 +39,7 @@ String? resolveRedirect({
   required bool initialized,
   required bool isLoggedIn,
   required bool needsOnboarding,
+  required bool accountBlocked,
   required String appMode,
   required String location,
 }) {
@@ -60,17 +63,25 @@ String? resolveRedirect({
     return onAuthRoute ? null : '/login';
   }
 
+  // Account sospeso/bannato: schermata dedicata. Dopo il login (serve l'uid) e
+  // prima dell'onboarding/app. L'enforcement reale delle scritture resta
+  // comunque server-side.
+  if (accountBlocked) {
+    return location == '/blocked' ? null : '/blocked';
+  }
+
   // Autenticato ma onboarding non ancora visto: forziamo /onboarding.
   if (needsOnboarding) {
     return location == '/onboarding' ? null : '/onboarding';
   }
 
-  // Fuori manutenzione: se si era sulla schermata di manutenzione (o su auth/
-  // onboarding/splash) si torna in home.
+  // Fuori dagli stati speciali: se si era su una schermata di blocco/
+  // manutenzione (o su auth/onboarding/splash) si torna in home.
   if (onAuthRoute ||
       location == '/onboarding' ||
       location == '/splash' ||
-      location == '/maintenance') {
+      location == '/maintenance' ||
+      location == '/blocked') {
     return '/home';
   }
   return null;
@@ -81,15 +92,20 @@ String? resolveRedirect({
 /// Tutta la logica di guardia (login richiesto, onboarding) è centralizzata
 /// nel `redirect`, che si ri-valuta automaticamente a ogni cambiamento di
 /// [AuthNotifier] (login/logout o caricamento del flag onboarding).
-GoRouter createRouter(AuthNotifier auth, AppModeNotifier appMode) {
+GoRouter createRouter(
+  AuthNotifier auth,
+  AppModeNotifier appMode,
+  AccountStatusNotifier accountStatus,
+) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
-    // Ri-valuta il redirect sia al cambio di auth sia al cambio di modalità
-    // (manutenzione/emergenza) letta in tempo reale da config/appMode.
-    refreshListenable: Listenable.merge([auth, appMode]),
+    // Ri-valuta il redirect al cambio di auth, di modalità app (manutenzione/
+    // emergenza) e di stato dell'account (sospensione/ban), tutti in tempo
+    // reale.
+    refreshListenable: Listenable.merge([auth, appMode, accountStatus]),
     // Il focus appartiene all'app, non alla pagina: navigando via da una
     // schermata con un campo attivo la tastiera restava aperta sopra quella
     // nuova, che spesso non ha nemmeno campi.
@@ -98,6 +114,7 @@ GoRouter createRouter(AuthNotifier auth, AppModeNotifier appMode) {
       initialized: auth.initialized,
       isLoggedIn: auth.isLoggedIn,
       needsOnboarding: auth.needsOnboarding,
+      accountBlocked: accountStatus.bloccato,
       appMode: appMode.mode,
       location: state.matchedLocation,
     ),
@@ -113,6 +130,10 @@ GoRouter createRouter(AuthNotifier auth, AppModeNotifier appMode) {
       GoRoute(
         path: '/maintenance',
         builder: (context, state) => const MaintenancePage(),
+      ),
+      GoRoute(
+        path: '/blocked',
+        builder: (context, state) => const BlockedAccountPage(),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(

@@ -9,6 +9,7 @@ void main() {
           initialized: false,
           isLoggedIn: false,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/home',
         ),
@@ -19,6 +20,7 @@ void main() {
           initialized: false,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/login',
         ),
@@ -32,6 +34,7 @@ void main() {
           initialized: false,
           isLoggedIn: false,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/splash',
         ),
@@ -48,6 +51,7 @@ void main() {
           initialized: false,
           isLoggedIn: false,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'maintenance',
           location: '/home',
         ),
@@ -64,6 +68,7 @@ void main() {
             initialized: true,
             isLoggedIn: true,
             needsOnboarding: false,
+            accountBlocked: false,
             appMode: 'maintenance',
             location: loc,
           ),
@@ -79,6 +84,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'maintenance',
           location: '/maintenance',
         ),
@@ -92,6 +98,7 @@ void main() {
           initialized: true,
           isLoggedIn: false,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'emergencyLock',
           location: '/login',
         ),
@@ -102,6 +109,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'emergencyLock',
           location: '/maintenance',
         ),
@@ -117,6 +125,7 @@ void main() {
           initialized: true,
           isLoggedIn: false,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'maintenance',
           location: '/register',
         ),
@@ -130,6 +139,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/maintenance',
         ),
@@ -145,10 +155,102 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'readOnly',
           location: '/home',
         ),
         isNull,
+      );
+    });
+  });
+
+  group('resolveRedirect — account sospeso/bannato', () {
+    test('un account bloccato porta a /blocked (dopo il login)', () {
+      for (final loc in ['/home', '/market', '/onboarding', '/profile']) {
+        expect(
+          resolveRedirect(
+            initialized: true,
+            isLoggedIn: true,
+            needsOnboarding: false,
+            accountBlocked: true,
+            appMode: 'normal',
+            location: loc,
+          ),
+          '/blocked',
+          reason: '$loc con account bloccato dovrebbe portare a /blocked',
+        );
+      }
+    });
+
+    test('su /blocked resta', () {
+      expect(
+        resolveRedirect(
+          initialized: true,
+          isLoggedIn: true,
+          needsOnboarding: false,
+          accountBlocked: true,
+          appMode: 'normal',
+          location: '/blocked',
+        ),
+        isNull,
+      );
+    });
+
+    test('il blocco personale vince anche sull\'onboarding', () {
+      expect(
+        resolveRedirect(
+          initialized: true,
+          isLoggedIn: true,
+          needsOnboarding: true,
+          accountBlocked: true,
+          appMode: 'normal',
+          location: '/onboarding',
+        ),
+        '/blocked',
+      );
+    });
+
+    test('la manutenzione (globale) vince sul blocco personale', () {
+      expect(
+        resolveRedirect(
+          initialized: true,
+          isLoggedIn: true,
+          needsOnboarding: false,
+          accountBlocked: true,
+          appMode: 'maintenance',
+          location: '/home',
+        ),
+        '/maintenance',
+      );
+    });
+
+    test('senza login prevale il gate di login, non /blocked', () {
+      // accountBlocked non può essere vero senza login, ma se lo fosse per un
+      // transitorio il gate di login (che viene prima) ha la precedenza.
+      expect(
+        resolveRedirect(
+          initialized: true,
+          isLoggedIn: false,
+          needsOnboarding: false,
+          accountBlocked: true,
+          appMode: 'normal',
+          location: '/home',
+        ),
+        '/login',
+      );
+    });
+
+    test('fuori dal blocco si torna in home da /blocked', () {
+      expect(
+        resolveRedirect(
+          initialized: true,
+          isLoggedIn: true,
+          needsOnboarding: false,
+          accountBlocked: false,
+          appMode: 'normal',
+          location: '/blocked',
+        ),
+        '/home',
       );
     });
   });
@@ -160,6 +262,7 @@ void main() {
           initialized: true,
           isLoggedIn: false,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/home',
         ),
@@ -174,6 +277,7 @@ void main() {
             initialized: true,
             isLoggedIn: false,
             needsOnboarding: false,
+            accountBlocked: false,
             appMode: 'normal',
             location: loc,
           ),
@@ -189,6 +293,7 @@ void main() {
           initialized: true,
           isLoggedIn: false,
           needsOnboarding: true,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/onboarding',
         ),
@@ -202,6 +307,7 @@ void main() {
           initialized: true,
           isLoggedIn: false,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/splash',
         ),
@@ -217,6 +323,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: true,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/home',
         ),
@@ -227,6 +334,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: true,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/market',
         ),
@@ -240,6 +348,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: true,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/onboarding',
         ),
@@ -255,6 +364,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/login',
         ),
@@ -268,6 +378,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/onboarding',
         ),
@@ -278,6 +389,7 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: false,
+          accountBlocked: false,
           appMode: 'normal',
           location: '/splash',
         ),
@@ -298,6 +410,7 @@ void main() {
             initialized: true,
             isLoggedIn: true,
             needsOnboarding: false,
+            accountBlocked: false,
             appMode: 'normal',
             location: loc,
           ),

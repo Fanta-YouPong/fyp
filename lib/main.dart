@@ -131,7 +131,8 @@ class FantaYouPongApp extends StatefulWidget {
   State<FantaYouPongApp> createState() => _FantaYouPongAppState();
 }
 
-class _FantaYouPongAppState extends State<FantaYouPongApp> {
+class _FantaYouPongAppState extends State<FantaYouPongApp>
+    with WidgetsBindingObserver {
   late final AuthNotifier _authNotifier;
   late final AppModeNotifier _appMode;
   late final AccountStatusNotifier _accountStatus;
@@ -144,6 +145,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _authNotifier = AuthNotifier();
     _appMode = AppModeNotifier();
     _accountStatus = AccountStatusNotifier();
@@ -170,6 +172,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _notificationNavigation.dispose();
     _notifications.dispose();
     _connectivity.dispose();
@@ -178,6 +181,16 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
     _appMode.dispose();
     _accountStatus.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Al ritorno da background i listener Firestore (appMode/account) si
+    // riconnettono da soli; qui rinfreschiamo la claim admin (bypass
+    // manutenzione), l'unica cosa letta una tantum dal token.
+    if (state == AppLifecycleState.resumed) {
+      _authNotifier.refreshClaimAdmin();
+    }
   }
 
   @override

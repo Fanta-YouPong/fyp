@@ -33,4 +33,39 @@ void main() {
       expect(appInSolaLettura('ignoto'), isFalse);
     });
   });
+
+  group('modoConBypassAdmin', () {
+    test('admin con bypass "vede" normal in manutenzione ed emergenza', () {
+      expect(
+        modoConBypassAdmin('maintenance', adminBypass: true, isAdmin: true),
+        'normal',
+      );
+      expect(
+        modoConBypassAdmin('emergencyLock', adminBypass: true, isAdmin: true),
+        'normal',
+      );
+    });
+
+    test('senza bypass o senza admin resta in manutenzione', () {
+      expect(
+        modoConBypassAdmin('maintenance', adminBypass: false, isAdmin: true),
+        'maintenance',
+      );
+      expect(
+        modoConBypassAdmin('maintenance', adminBypass: true, isAdmin: false),
+        'maintenance',
+      );
+    });
+
+    test('non tocca normal/readOnly', () {
+      expect(
+        modoConBypassAdmin('normal', adminBypass: true, isAdmin: true),
+        'normal',
+      );
+      expect(
+        modoConBypassAdmin('readOnly', adminBypass: true, isAdmin: true),
+        'readOnly',
+      );
+    });
+  });
 }

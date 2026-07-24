@@ -26,10 +26,18 @@ class AuthNotifier extends ChangeNotifier {
   // false finché non arriva il primo evento di authStateChanges: evita il
   // flash di /login all'avvio a freddo per un utente già autenticato.
   bool _initialized = false;
+  // Claim admin dal token: serve SOLO al bypass manutenzione (un admin può
+  // usare l'app in manutenzione se il documento lo consente). Fail-safe false.
+  bool _isAdmin = false;
 
   User? get user => _user;
   bool get isLoggedIn => _user != null;
   bool get initialized => _initialized;
+
+  /// `true` se il token porta un ruolo amministrativo (`adminRole` o legacy
+  /// `admin`). Non concede privilegi di scrittura (quelli sono server-side):
+  /// abilita solo il bypass della schermata di manutenzione.
+  bool get isAdmin => _isAdmin;
 
   /// `true` solo quando sappiamo con certezza che l'utente NON ha ancora visto
   /// l'onboarding. In caso di stato sconosciuto restituiamo `false`, così non
@@ -43,6 +51,7 @@ class AuthNotifier extends ChangeNotifier {
 
     if (user == null) {
       _hasSeenOnboarding = null;
+      _isAdmin = false;
       notifyListeners();
       return;
     }
@@ -50,7 +59,11 @@ class AuthNotifier extends ChangeNotifier {
     // Notifichiamo subito: il redirect può già spostare l'utente dalle pagine
     // di login/registrazione verso l'app, senza attendere Firestore.
     _hasSeenOnboarding = null;
+    _isAdmin = false;
     notifyListeners();
+
+    // Claim admin dal token (per il bypass manutenzione): fail-safe a false.
+    await _leggiClaimAdmin(user, forza: false);
 
     // Carichiamo il flag onboarding. Se fallisce, restiamo in "sconosciuto"
     // (needsOnboarding == false) per non bloccare l'accesso.
@@ -63,6 +76,26 @@ class AuthNotifier extends ChangeNotifier {
     } catch (_) {
       // Stato sconosciuto: nessuna azione (non forziamo l'onboarding).
     }
+  }
+
+  Future<void> _leggiClaimAdmin(User user, {required bool forza}) async {
+    try {
+      final res = await user.getIdTokenResult(forza);
+      if (_user?.uid != user.uid) return;
+      final claims = res.claims;
+      _isAdmin = claims != null &&
+          (claims['adminRole'] != null || claims['admin'] == true);
+      notifyListeners();
+    } catch (_) {
+      // Fail-safe: nessun privilegio (non blocca nulla lato giocatore).
+    }
+  }
+
+  /// Rilegge la claim admin dal token FORZANDO il refresh: da chiamare al
+  /// ritorno da background, così un cambio di privilegi si riflette.
+  Future<void> refreshClaimAdmin() async {
+    final u = _user;
+    if (u != null) await _leggiClaimAdmin(u, forza: true);
   }
 
   /// Chiamato dalla pagina di onboarding dopo aver salvato il flag su Firestore,

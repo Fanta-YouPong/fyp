@@ -115,7 +115,13 @@ GoRouter createRouter(
       isLoggedIn: auth.isLoggedIn,
       needsOnboarding: auth.needsOnboarding,
       accountBlocked: accountStatus.bloccato,
-      appMode: appMode.mode,
+      // Un admin con bypass abilitato "vede" normal anche in manutenzione, così
+      // può usare l'app per collaudarla. La sicurezza resta server-side.
+      appMode: modoConBypassAdmin(
+        appMode.mode,
+        adminBypass: appMode.adminBypass,
+        isAdmin: auth.isAdmin,
+      ),
       location: state.matchedLocation,
     ),
     routes: [

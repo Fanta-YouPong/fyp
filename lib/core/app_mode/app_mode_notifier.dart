@@ -19,7 +19,8 @@ class AppModeNotifier extends ChangeNotifier {
         .collection('config')
         .doc('appMode')
         .snapshots()
-        .listen(_onSnapshot, onError: (_) => _aggiorna('normal', null, null));
+        .listen(_onSnapshot,
+            onError: (_) => _aggiorna('normal', null, null, false));
   }
 
   final FirebaseFirestore _firestore;
@@ -28,10 +29,15 @@ class AppModeNotifier extends ChangeNotifier {
   String _mode = 'normal';
   String? _titolo;
   String? _messaggio;
+  bool _adminBypass = false;
 
   String get mode => _mode;
   String? get titolo => _titolo;
   String? get messaggio => _messaggio;
+
+  /// `true` se il documento consente agli admin di usare l'app in manutenzione
+  /// (collaudo). Vale solo se l'utente è davvero admin (deciso nel router).
+  bool get adminBypass => _adminBypass;
 
   static const Set<String> _modi = {
     'normal',
@@ -47,13 +53,20 @@ class AppModeNotifier extends ChangeNotifier {
       _modi.contains(raw) ? raw as String : 'normal',
       data?['titolo']?.toString(),
       data?['messaggio']?.toString(),
+      data?['adminBypass'] == true,
     );
   }
 
-  void _aggiorna(String mode, String? titolo, String? messaggio) {
+  void _aggiorna(
+    String mode,
+    String? titolo,
+    String? messaggio,
+    bool adminBypass,
+  ) {
     _mode = mode;
     _titolo = titolo;
     _messaggio = messaggio;
+    _adminBypass = adminBypass;
     notifyListeners();
   }
 
@@ -71,6 +84,17 @@ bool inManutenzione(String mode) =>
 /// `true` quando l'app è in sola lettura: le scritture sono sospese ma l'app
 /// resta navigabile (banner globale + CTA di salvataggio disabilitate). PURA.
 bool appInSolaLettura(String mode) => mode == 'readOnly';
+
+/// Modalità EFFETTIVA per il gate del router: un admin, quando il documento
+/// abilita `adminBypass`, "vede" `normal` anche in manutenzione, così può usare
+/// l'app per collaudarla. NON è una scorciatoia di sicurezza: le scritture
+/// restano rifiutate server-side. PURA.
+String modoConBypassAdmin(
+  String mode, {
+  required bool adminBypass,
+  required bool isAdmin,
+}) =>
+    (inManutenzione(mode) && adminBypass && isAdmin) ? 'normal' : mode;
 
 /// Espone l'[AppModeNotifier] alle pagine (es. la schermata di manutenzione),
 /// senza singleton globali mutabili.

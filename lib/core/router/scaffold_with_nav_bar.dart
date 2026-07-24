@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../app_mode/app_mode_notifier.dart';
 import '../layout/responsive.dart';
 import '../theme/app_colors.dart';
+import '../widgets/read_only_banner.dart';
 
 List<({int index, bool initialLocation})> bottomNavigationActions({
   required int currentIndex,
@@ -122,6 +124,14 @@ class ScaffoldWithNavBar extends StatelessWidget {
     // discreta sopra una schermata viva non bastava.
     final content = navigationShell;
 
+    // Sola lettura (readOnly): striscia globale su TUTTI i tab. La banner
+    // consuma l'inset di stato (SafeArea); rimuoviamo quel padding dal
+    // contenuto sotto così le AppBar delle pagine non lo aggiungono di nuovo
+    // (nessun doppio spazio). Fuori da readOnly nulla cambia: rischio zero.
+    final solaLettura = appInSolaLettura(
+      AppModeScope.maybeOf(context)?.mode ?? 'normal',
+    );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
@@ -136,15 +146,26 @@ class ScaffoldWithNavBar extends StatelessWidget {
         }
       },
       child: Scaffold(
-        body: isCompact
-            ? content
-            : Row(
-                children: [
-                  _buildRail(context),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: content),
-                ],
+        body: Column(
+          children: [
+            if (solaLettura) const ReadOnlyBanner(),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: solaLettura,
+                child: isCompact
+                    ? content
+                    : Row(
+                        children: [
+                          _buildRail(context),
+                          const VerticalDivider(width: 1),
+                          Expanded(child: content),
+                        ],
+                      ),
               ),
+            ),
+          ],
+        ),
         bottomNavigationBar: isCompact
             ? NavigationBar(
                 selectedIndex: navigationShell.currentIndex,

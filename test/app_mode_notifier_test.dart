@@ -20,4 +20,17 @@ void main() {
       expect(inManutenzione(''), isFalse);
     });
   });
+
+  group('appInSolaLettura', () {
+    test('solo readOnly è sola lettura', () {
+      expect(appInSolaLettura('readOnly'), isTrue);
+    });
+
+    test('gli altri stati non lo sono', () {
+      expect(appInSolaLettura('normal'), isFalse);
+      expect(appInSolaLettura('maintenance'), isFalse);
+      expect(appInSolaLettura('emergencyLock'), isFalse);
+      expect(appInSolaLettura('ignoto'), isFalse);
+    });
+  });
 }

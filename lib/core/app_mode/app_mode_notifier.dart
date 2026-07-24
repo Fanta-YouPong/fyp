@@ -14,7 +14,7 @@ import 'package:flutter/widgets.dart';
 /// `normal`, così un problema di rete sul documento non blocca i giocatori.
 class AppModeNotifier extends ChangeNotifier {
   AppModeNotifier({FirebaseFirestore? firestore})
-      : _firestore = firestore ?? FirebaseFirestore.instance {
+    : _firestore = firestore ?? FirebaseFirestore.instance {
     _sub = _firestore
         .collection('config')
         .doc('appMode')
@@ -34,7 +34,10 @@ class AppModeNotifier extends ChangeNotifier {
   String? get messaggio => _messaggio;
 
   static const Set<String> _modi = {
-    'normal', 'readOnly', 'maintenance', 'emergencyLock',
+    'normal',
+    'readOnly',
+    'maintenance',
+    'emergencyLock',
   };
 
   void _onSnapshot(DocumentSnapshot<Map<String, dynamic>> snap) {
@@ -65,6 +68,10 @@ class AppModeNotifier extends ChangeNotifier {
 bool inManutenzione(String mode) =>
     mode == 'maintenance' || mode == 'emergencyLock';
 
+/// `true` quando l'app è in sola lettura: le scritture sono sospese ma l'app
+/// resta navigabile (banner globale + CTA di salvataggio disabilitate). PURA.
+bool appInSolaLettura(String mode) => mode == 'readOnly';
+
 /// Espone l'[AppModeNotifier] alle pagine (es. la schermata di manutenzione),
 /// senza singleton globali mutabili.
 class AppModeScope extends InheritedNotifier<AppModeNotifier> {
@@ -75,10 +82,15 @@ class AppModeScope extends InheritedNotifier<AppModeNotifier> {
   }) : super(notifier: notifier);
 
   static AppModeNotifier of(BuildContext context) {
-    final n = context
-        .dependOnInheritedWidgetOfExactType<AppModeScope>()
-        ?.notifier;
+    final n = maybeOf(context);
     assert(n != null, 'AppModeScope non trovato nel widget tree');
     return n!;
   }
+
+  /// Come [of] ma restituisce null se lo scope non è presente (es. una pagina
+  /// montata in isolamento nei test): i chiamanti che leggono readOnly usano un
+  /// default fail-safe ("normal") invece di far crashare la pagina.
+  static AppModeNotifier? maybeOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AppModeScope>()
+      ?.notifier;
 }

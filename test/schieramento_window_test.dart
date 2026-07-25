@@ -12,6 +12,7 @@ FantagiornataModel _g(
   required StatoGiornata stato,
   DateTime? inizio,
   DateTime? deadline,
+  DateTime? aperturaAt,
   String? id,
 }) => FantagiornataModel(
   id: id ?? 'g$numero',
@@ -19,6 +20,7 @@ FantagiornataModel _g(
   stato: stato,
   dataInizio: inizio,
   deadline: deadline,
+  aperturaAt: aperturaAt,
 );
 
 void main() {
@@ -276,6 +278,109 @@ void main() {
 
       expect(f.aperta, isFalse);
       expect(f.motivo, MotivoFinestraSchieramento.indisponibile);
+    });
+  });
+
+  group("Caso F — l'apertura è l'altro estremo della finestra", () {
+    // Beta del 25/07/2026: pubblicata la giornata 1 alle 21:03, la giornata 2
+    // — che il calendario apriva alle 23:00 — è diventata subito schierabile,
+    // mentre la stessa app la mostrava ancora "In programma".
+    test('prima di aperturaAt: CHIUSA, con la data di apertura', () {
+      final f = finestraSchieramento([
+        _g(
+          2,
+          stato: StatoGiornata.programmata,
+          aperturaAt: dopo,
+          inizio: moltoDopo,
+          deadline: moltoDopo,
+        ),
+      ], now);
+
+      expect(f.aperta, isFalse);
+      expect(f.motivo, MotivoFinestraSchieramento.nonAncoraAperta);
+      expect(f.giornataTarget?.id, 'g2');
+      expect(f.apertura, dopo);
+      expect(f.termine, moltoDopo);
+      expect(f.messaggio, contains('si aprono'));
+    });
+
+    test('esattamente ad aperturaAt: APERTA (estremo incluso)', () {
+      final f = finestraSchieramento([
+        _g(
+          2,
+          stato: StatoGiornata.programmata,
+          aperturaAt: now,
+          inizio: moltoDopo,
+          deadline: moltoDopo,
+        ),
+      ], now);
+
+      expect(f.aperta, isTrue);
+      expect(f.motivo, MotivoFinestraSchieramento.disponibile);
+    });
+
+    test('senza aperturaAt il comportamento è quello di prima: APERTA', () {
+      final f = finestraSchieramento([
+        _g(2, stato: StatoGiornata.programmata, inizio: dopo, deadline: dopo),
+      ], now);
+
+      expect(f.aperta, isTrue);
+      expect(f.apertura, isNull);
+    });
+
+    test('deadline scaduta batte apertura futura (dato incoerente)', () {
+      final f = finestraSchieramento([
+        _g(
+          2,
+          stato: StatoGiornata.programmata,
+          aperturaAt: moltoDopo,
+          inizio: prima,
+          deadline: prima,
+        ),
+      ], now);
+
+      expect(f.aperta, isFalse);
+      expect(f.motivo, MotivoFinestraSchieramento.attesaCalcolo);
+    });
+
+    test("l'apertura forzata dall'admin scavalca anche aperturaAt", () {
+      final f = finestraSchieramento(
+        [
+          _g(
+            2,
+            stato: StatoGiornata.programmata,
+            aperturaAt: moltoDopo,
+            inizio: moltoDopo,
+            deadline: moltoDopo,
+          ),
+        ],
+        now,
+        mode: BetaMode.forcedOpen,
+        giornataForzataId: 'g2',
+      );
+
+      expect(f.aperta, isTrue);
+      expect(f.motivo, MotivoFinestraSchieramento.apertaDaAdmin);
+    });
+
+    test('la chiusura forzata resta prioritaria e dice quale giornata', () {
+      final f = finestraSchieramento(
+        [
+          _g(
+            2,
+            stato: StatoGiornata.programmata,
+            aperturaAt: dopo,
+            inizio: moltoDopo,
+            deadline: moltoDopo,
+          ),
+        ],
+        now,
+        mode: BetaMode.forcedClosed,
+      );
+
+      expect(f.aperta, isFalse);
+      expect(f.motivo, MotivoFinestraSchieramento.chiusaDaAdmin);
+      expect(f.giornataTarget?.id, 'g2');
     });
   });
 

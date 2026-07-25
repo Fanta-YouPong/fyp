@@ -103,7 +103,7 @@ class NextMatchdayCard extends StatelessWidget {
 
 /// Livello di urgenza della scadenza (colore + etichetta + icona, così lo
 /// stato non è comunicato dal solo colore — requisito di accessibilità).
-enum _Urgenza { lontano, vicino, urgente, attesaCalcolo, bloccata }
+enum _Urgenza { lontano, vicino, urgente, nonAperta, attesaCalcolo, bloccata }
 
 class _MatchdayCard extends StatefulWidget {
   const _MatchdayCard({
@@ -187,8 +187,21 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     // dell'attesa del calcolo.
     final scaduta =
         f.motivo == MotivoFinestraSchieramento.attesaCalcolo || deadlinePassed;
+    // Apertura non ancora arrivata: la card non deve invitare a schierare, ma
+    // nemmeno dire "bloccata" — l'attesa ha una fine nota e si può contare.
+    final apertura = f.apertura;
+    final nonAperta =
+        f.motivo == MotivoFinestraSchieramento.nonAncoraAperta &&
+        !scaduta &&
+        apertura != null &&
+        currentTime.isBefore(apertura);
+    final restoApertura = nonAperta
+        ? apertura.difference(currentTime)
+        : Duration.zero;
     final urgenza = aperta
         ? _urgenza(resto)
+        : nonAperta
+        ? _Urgenza.nonAperta
         : scaduta
         ? _Urgenza.attesaCalcolo
         : _Urgenza.bloccata;
@@ -265,6 +278,10 @@ class _MatchdayCardState extends State<_MatchdayCard> {
               _statoBig(Icons.hourglass_top_rounded, 'PUNTEGGI IN CALCOLO')
             else if (urgenza == _Urgenza.bloccata)
               _statoBig(Icons.lock_rounded, 'FORMAZIONE BLOCCATA')
+            else if (urgenza == _Urgenza.nonAperta)
+              // Stesso countdown, occhiello diverso: senza, quelle cifre
+              // sembrerebbero il tempo per schierare invece che l'attesa.
+              _countdown(restoApertura, occhiello: 'SI APRE TRA')
             else
               _countdown(resto),
             const SizedBox(height: 16),
@@ -334,7 +351,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     );
   }
 
-  Widget _countdown(Duration resto) {
+  Widget _countdown(Duration resto, {String? occhiello}) {
     if (resto.isNegative) resto = Duration.zero;
     final giorni = resto.inDays;
     // I secondi compaiono solo sotto le 24 ore. Sopra non aggiungono nulla —
@@ -351,7 +368,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 360;
-        return Row(
+        final blocchiRow = Row(
           children: [
             for (var i = 0; i < blocchi.length; i++) ...[
               if (i > 0)
@@ -406,6 +423,24 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                 ),
               ),
             ],
+          ],
+        );
+        if (occhiello == null) return blocchiRow;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              occhiello,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1,
+              ),
+            ),
+            const SizedBox(height: 6),
+            blocchiRow,
           ],
         );
       },
@@ -481,6 +516,11 @@ class _MatchdayCardState extends State<_MatchdayCard> {
       AppColors.gradientError,
       Icons.local_fire_department_rounded,
       'ULTIMI MINUTI',
+    ),
+    _Urgenza.nonAperta => const _Tema(
+      AppColors.gradientNeutral,
+      Icons.schedule_rounded,
+      'IN PROGRAMMA',
     ),
     _Urgenza.attesaCalcolo => const _Tema(
       AppColors.gradientNeutral,

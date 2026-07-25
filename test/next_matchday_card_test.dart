@@ -173,6 +173,37 @@ void main() {
     expect(viewedLineup, same(finestra.giornataTarget));
   });
 
+  testWidgets('giornata non ancora aperta: conta verso l\'apertura', (
+    tester,
+  ) async {
+    // Il difetto della beta del 25/07: la card invitava a schierare la
+    // giornata 2 due ore prima che le formazioni aprissero, mentre il
+    // calendario la mostrava ancora "In programma".
+    final apertura = _now.add(const Duration(hours: 2));
+    final finestra = FinestraSchieramento(
+      aperta: false,
+      motivo: MotivoFinestraSchieramento.nonAncoraAperta,
+      giornataTarget: _giornata(StatoGiornata.programmata),
+      termine: _now.add(const Duration(days: 3)),
+      apertura: apertura,
+    );
+
+    await _showCard(tester, finestra);
+
+    expect(find.text('SI APRE TRA'), findsOneWidget);
+    expect(find.text('IN PROGRAMMA'), findsOneWidget);
+    expect(find.text('FORMAZIONE BLOCCATA'), findsNothing);
+    // Nessun invito a schierare: la finestra e' chiusa.
+    expect(
+      find.byKey(const ValueKey('next-matchday-open-team')),
+      findsNothing,
+    );
+    expect(find.text('VEDI LA TUA FORMAZIONE'), findsOneWidget);
+    // Il countdown e' quello verso l'apertura (2 ore), non verso la deadline.
+    expect(find.text('02'), findsOneWidget);
+    expect(find.textContaining('si aprono'), findsOneWidget);
+  });
+
   testWidgets('senza giornata mostra lo stato vuoto collegato al calendario', (
     tester,
   ) async {

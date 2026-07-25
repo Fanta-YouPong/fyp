@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../utils/date_format_it.dart';
 import 'fantagiornata_model.dart';
 import 'stato_beta.dart';
 
@@ -13,6 +14,9 @@ const String kLineupWaitingCalcMessage =
 const String kLineupClosedByAdminMessage =
     'La formazione è stata chiusa dall\'organizzazione. Riaprirà a breve.';
 
+const String kLineupNotYetOpenGenericMessage =
+    'Le formazioni di questa giornata non sono ancora aperte.';
+
 const String kLineupNoMatchdayMessage =
     'Non c\'è ancora una giornata in calendario. Appena ne verrà programmata '
     'una potrai schierare la tua formazione.';
@@ -26,6 +30,11 @@ enum MotivoFinestraSchieramento {
   /// Deadline superata: si attende il calcolo della giornata. Solo dopo il
   /// calcolo si apre la giornata successiva.
   attesaCalcolo,
+
+  /// La giornata è a calendario ma l'apertura (`aperturaAt`) non è ancora
+  /// arrivata: c'è un target, c'è una data, e c'è un'attesa che ha una fine
+  /// nota. Diverso da [indisponibile], che vuol dire "non c'è nulla".
+  nonAncoraAperta,
 
   /// Chiusura manuale decisa da un amministratore.
   chiusaDaAdmin,
@@ -51,11 +60,18 @@ class FinestraSchieramento extends Equatable {
   /// Deadline salvata, o dataInizio − 15min come fallback, se c'è un target.
   final DateTime? termine;
 
+  /// Istante di apertura del target (`aperturaAt`), quando è noto. Valorizzato
+  /// soprattutto con [MotivoFinestraSchieramento.nonAncoraAperta]: è ciò che
+  /// permette all'interfaccia di dire *quando* si apre invece di un generico
+  /// "non ancora".
+  final DateTime? apertura;
+
   const FinestraSchieramento({
     required this.aperta,
     this.motivo = MotivoFinestraSchieramento.disponibile,
     this.giornataTarget,
     this.termine,
+    this.apertura,
   });
 
   /// Messaggio da mostrare quando la finestra è chiusa.
@@ -65,6 +81,11 @@ class FinestraSchieramento extends Equatable {
         return '';
       case MotivoFinestraSchieramento.attesaCalcolo:
         return kLineupWaitingCalcMessage;
+      case MotivoFinestraSchieramento.nonAncoraAperta:
+        final quando = apertura;
+        // L'attesa ha una fine nota: dirla è l'unica cosa utile qui.
+        if (quando == null) return kLineupNotYetOpenGenericMessage;
+        return 'Le formazioni si aprono ${formatScadenzaIt(quando)}.';
       case MotivoFinestraSchieramento.chiusaDaAdmin:
         return kLineupClosedByAdminMessage;
       case MotivoFinestraSchieramento.apertaDaAdmin:
@@ -75,7 +96,13 @@ class FinestraSchieramento extends Equatable {
   }
 
   @override
-  List<Object?> get props => [aperta, motivo, giornataTarget, termine];
+  List<Object?> get props => [
+    aperta,
+    motivo,
+    giornataTarget,
+    termine,
+    apertura,
+  ];
 }
 
 /// Istante oltre il quale la giornata non è più modificabile.
@@ -94,9 +121,22 @@ DateTime _chiaveOrdine(FantagiornataModel g) => g.dataInizio ?? _termineDi(g)!;
 ///
 ///   target  = la PRIMA giornata utile in ordine di `dataInizio`, dove
 ///             "utile" significa non ancora calcolata;
-///   aperta ⇔ esiste un target ∧ now < termine ∧ nessuna chiusura forzata.
+///   aperta ⇔ esiste un target ∧ aperturaAt ≤ now < termine ∧ nessuna
+///            chiusura forzata.
 ///
 /// `termine` è `deadline`, oppure `dataInizio − 15 min` se non è salvata.
+///
+/// COSA È CAMBIATO (25/07/2026): la finestra ha di nuovo due estremi. Guardare
+/// solo il termine bastava a proteggere la giornata in corso, ma faceva aprire
+/// la successiva nell'istante esatto in cui la precedente veniva calcolata —
+/// mentre il calendario, che legge `stato`, la mostrava ancora "In programma".
+/// Due schermate della stessa app dicevano cose opposte sulla stessa giornata.
+/// L'estremo sinistro è `aperturaAt`, lo stesso campo che l'orchestratore
+/// server usa per commutare `programmata → aperta`: adesso client e calendario
+/// derivano dallo stesso istante. `stato` resta descrittivo, non è tornato a
+/// essere il permesso di scrivere. Una giornata SENZA `aperturaAt` si comporta
+/// come prima (aperta fino al termine): il campo è opzionale e la sua assenza
+/// non deve bloccare un calendario legittimo.
 ///
 /// COSA È CAMBIATO (21/07/2026): prima serviva anche `stato == aperta`, quindi
 /// una giornata `programmata` — regolarmente a calendario, con la deadline
@@ -128,11 +168,14 @@ FinestraSchieramento finestraSchieramento(
     for (final g in giornate) {
       if (g.id != giornataForzataId) continue;
       if (g.stato == StatoGiornata.calcolata) break;
+      // L'apertura forzata scavalca anche `aperturaAt`: è il senso stesso di
+      // un'apertura anticipata decisa da un amministratore.
       return FinestraSchieramento(
         aperta: true,
         motivo: MotivoFinestraSchieramento.apertaDaAdmin,
         giornataTarget: g,
         termine: _termineDi(g),
+        apertura: g.aperturaAt,
       );
     }
     // Non applicabile: si ricade sulla regola ordinaria invece di forzare.
@@ -175,6 +218,8 @@ FinestraSchieramento finestraSchieramento(
     );
   }
 
+  final apertura = target.aperturaAt;
+
   // Applicato DOPO l'individuazione del target: la UI deve poter dire QUALE
   // giornata è bloccata, non solo che qualcosa lo è.
   if (mode == BetaMode.forcedClosed) {
@@ -183,15 +228,30 @@ FinestraSchieramento finestraSchieramento(
       motivo: MotivoFinestraSchieramento.chiusaDaAdmin,
       giornataTarget: target,
       termine: termine,
+      apertura: apertura,
     );
   }
 
+  // Il termine prima dell'apertura: una deadline già scaduta descrive una
+  // giornata da calcolare, e va detto anche se l'apertura fosse ancora avanti
+  // (dato incoerente). L'attesa del calcolo vince sull'attesa dell'apertura.
   if (!now.isBefore(termine)) {
     return FinestraSchieramento(
       aperta: false,
       motivo: MotivoFinestraSchieramento.attesaCalcolo,
       giornataTarget: target,
       termine: termine,
+      apertura: apertura,
+    );
+  }
+
+  if (apertura != null && now.isBefore(apertura)) {
+    return FinestraSchieramento(
+      aperta: false,
+      motivo: MotivoFinestraSchieramento.nonAncoraAperta,
+      giornataTarget: target,
+      termine: termine,
+      apertura: apertura,
     );
   }
 
@@ -200,5 +260,6 @@ FinestraSchieramento finestraSchieramento(
     motivo: MotivoFinestraSchieramento.disponibile,
     giornataTarget: target,
     termine: termine,
+    apertura: apertura,
   );
 }

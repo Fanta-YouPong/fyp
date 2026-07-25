@@ -24,7 +24,9 @@ class FakeLeaderboardService implements LeaderboardService {
     this.classifiche = const {},
   });
 
-  final List<FantagiornataModel> giornate;
+  /// Mutabile: serve a simulare una giornata pubblicata mentre l'app è
+  /// aperta, il caso che teneva la Classifica ferma su "non disponibile".
+  List<FantagiornataModel> giornate;
 
   /// id → risultato; id ASSENTE dalla mappa ⇒ classifica inesistente
   /// (getClassifica restituisce null, come le entries vuote).
@@ -163,6 +165,53 @@ void main() {
     await _settle();
     expect(service.chiamate['generale'], 2);
     expect((bloc.state as LeaderboardReady).cache['generale'], isNotNull);
+    await bloc.close();
+  });
+
+  test(
+    'da CHIUSA un nuovo LoadLeaderboard apre la Classifica appena pubblicata',
+    () async {
+      // Il difetto della beta del 25/07: la Classifica vive in un ramo di
+      // StatefulShellRoute, il bloc non viene mai ricreato, e chi l'aveva
+      // aperta durante la giornata restava su "non ancora disponibile" anche
+      // ore dopo la publish. Ora lo stato chiuso sa riprovare.
+      final service = FakeLeaderboardService(
+        giornate: const [],
+        classifiche: const {'generale': generale},
+      );
+      final bloc = LeaderboardBloc(service);
+      bloc.add(LoadLeaderboard('u1'));
+      expect(
+        await bloc.stream.firstWhere((s) => s is! LeaderboardLoading),
+        isA<LeaderboardChiusa>(),
+      );
+
+      // La pipeline pubblica la giornata mentre l'app è aperta.
+      service.giornate = giornate;
+      bloc.add(LoadLeaderboard('u1'));
+      final ready = await _readyCon(bloc, 'generale');
+
+      expect(ready.giornate, giornate);
+      expect(ready.cache['generale'], isNotNull);
+      await bloc.close();
+    },
+  );
+
+  test('Refresh rilegge anche l\'elenco delle giornate calcolate', () async {
+    final service = FakeLeaderboardService(
+      giornate: [_g('g1', 1)],
+      classifiche: const {'generale': generale},
+    );
+    final bloc = LeaderboardBloc(service);
+    bloc.add(LoadLeaderboard('u1'));
+    await _readyCon(bloc, 'generale');
+    expect((bloc.state as LeaderboardReady).giornate, hasLength(1));
+
+    service.giornate = giornate; // g2 pubblicata nel frattempo
+    bloc.add(RefreshClassifica());
+    await _settle();
+
+    expect((bloc.state as LeaderboardReady).giornate, hasLength(2));
     await bloc.close();
   });
 }

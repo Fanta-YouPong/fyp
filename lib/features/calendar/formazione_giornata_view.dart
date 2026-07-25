@@ -5,10 +5,23 @@ import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/player_model.dart';
 import '../../core/services/players_query.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/player_detail_sheet.dart';
+import '../team/pagelle_squadra_view.dart';
 import '../team/services/lineup_service.dart';
 
 /// Formazione di una giornata in SOLA LETTURA (E1). Nessuno slot
 /// modificabile, nessun comando di salvataggio.
+///
+/// GIORNATA CALCOLATA ⇒ PAGELLA, NON ELENCO
+///
+/// Quando i punteggi sono pubblicati questa pagina mostra la PAGELLA
+/// ([PagelleSquadraView]): punteggio di squadra, voto di ogni slot e i
+/// subentri. Prima mostrava sempre e solo nome + categoria, quindi la
+/// formazione della giornata appena conclusa — l'unico momento in cui i voti
+/// interessano davvero — era l'unico posto dove non comparivano, e non c'era
+/// modo di capire chi fosse subentrato a chi (difetto emerso nella beta del
+/// 25/07/2026). Il caso "punteggi non ancora pubblicati" resta l'elenco qui
+/// sotto: un voto che non esiste non va inventato.
 ///
 /// DUE FONTI, E L'ORDINE CONTA
 ///
@@ -31,17 +44,24 @@ class FormazioneGiornataView extends StatefulWidget {
     super.key,
     required this.uid,
     required this.giornata,
+    this.pagelleDataSource,
   });
 
   final String uid;
   final FantagiornataModel giornata;
+
+  /// Solo per i test: sorgente delle pagelle da iniettare invece di Firestore.
+  final PagelleSquadraDataSource? pagelleDataSource;
 
   @override
   State<FormazioneGiornataView> createState() => _FormazioneGiornataViewState();
 }
 
 class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
-  final LineupService _lineup = LineupService();
+  /// `late`: costruire LineupService tocca FirebaseFirestore.instance, e sulla
+  /// strada della pagella non serve affatto. Inizializzarlo comunque legherebbe
+  /// a Firebase anche il ramo che non lo usa.
+  late final LineupService _lineup = LineupService();
   late final Future<_Dati> _future = _carica();
 
   /// La deadline della giornata è ancora nel futuro?
@@ -84,17 +104,37 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
     final chiusa =
         widget.giornata.stato != StatoGiornata.aperta &&
         widget.giornata.stato != StatoGiornata.programmata;
+    final calcolata = widget.giornata.stato == StatoGiornata.calcolata;
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          'Formazione · G${widget.giornata.numero}',
+          calcolata
+              ? 'Pagella · G${widget.giornata.numero}'
+              : 'Formazione · G${widget.giornata.numero}',
           style: const TextStyle(
             color: AppColors.brandBlue,
             fontWeight: FontWeight.w900,
           ),
         ),
       ),
-      body: FutureBuilder<_Dati>(
+      // Una sola resa delle pagelle in tutta l'app: quella della sezione
+      // Squadra. Duplicarla qui significherebbe due schermate che col tempo
+      // divergono sugli stessi voti.
+      body: calcolata
+          ? PagelleSquadraView(
+              uid: widget.uid,
+              giornate: [widget.giornata],
+              selectedGid: widget.giornata.id,
+              showSelector: false,
+              dataSource: widget.pagelleDataSource,
+              onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+            )
+          : _formazioneSemplice(chiusa),
+    );
+  }
+
+  Widget _formazioneSemplice(bool chiusa) {
+    return FutureBuilder<_Dati>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
@@ -131,7 +171,6 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
             ],
           );
         },
-      ),
     );
   }
 

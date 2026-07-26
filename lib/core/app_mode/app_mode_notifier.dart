@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 
 /// Modalità operativa globale dell'app, letta da `config/appMode` (scritta solo
@@ -8,23 +9,44 @@ import 'package:flutter/widgets.dart';
 /// background — riallinea la UI senza refresh manuale. Il router vi si aggancia
 /// per il gate di manutenzione.
 ///
+/// L'ascolto è AGGANCIATO ALL'AUTENTICAZIONE, come in AccountStatusNotifier, e
+/// non aperto una volta sola nel costruttore. Le rules su `config/{docId}`
+/// richiedono `isSignedIn()`: un listener aperto prima del login riceve
+/// `permission-denied`, e uno stream Firestore che va in errore TERMINA. Il
+/// risultato era un notifier morto per tutta la sessione di chi effettuava
+/// l'accesso a app già avviata — il gate di manutenzione non scattava più fino
+/// al riavvio (a freddo funzionava solo perché la sessione era già ripristinata
+/// quando il listener partiva: una corsa vinta per caso).
+///
 /// La SICUREZZA reale resta lato server (Security Rules + Cloud Functions
 /// rifiutano le scritture fuori da `normal`): questo notifier è solo la parte
 /// UX. Fail-SAFE: un errore di lettura o una modalità sconosciuta valgono
 /// `normal`, così un problema di rete sul documento non blocca i giocatori.
 class AppModeNotifier extends ChangeNotifier {
-  AppModeNotifier({FirebaseFirestore? firestore})
-    : _firestore = firestore ?? FirebaseFirestore.instance {
-    _sub = _firestore
-        .collection('config')
-        .doc('appMode')
-        .snapshots()
-        .listen(_onSnapshot,
-            onError: (_) => _aggiorna('normal', null, null, false));
+  /// [autenticato] e [sorgenteConfig] esistono per i test: sono tipi Dart puri,
+  /// così il ciclo di vita della sottoscrizione è verificabile senza Firebase.
+  AppModeNotifier({
+    FirebaseAuth? auth,
+    FirebaseFirestore? firestore,
+    Stream<bool>? autenticato,
+    Stream<Map<String, dynamic>?> Function()? sorgenteConfig,
+  }) : _sorgenteConfig = sorgenteConfig ??
+           (() => (firestore ?? FirebaseFirestore.instance)
+               .collection('config')
+               .doc('appMode')
+               .snapshots()
+               .map((s) => s.data())) {
+    final stato = autenticato ??
+        (auth ?? FirebaseAuth.instance)
+            .authStateChanges()
+            .map((u) => u != null)
+            .distinct();
+    _authSub = stato.listen(_onAuth);
   }
 
-  final FirebaseFirestore _firestore;
-  late final StreamSubscription<DocumentSnapshot<Map<String, dynamic>>> _sub;
+  final Stream<Map<String, dynamic>?> Function() _sorgenteConfig;
+  late final StreamSubscription<bool> _authSub;
+  StreamSubscription<Map<String, dynamic>?>? _docSub;
 
   String _mode = 'normal';
   String? _titolo;
@@ -46,8 +68,19 @@ class AppModeNotifier extends ChangeNotifier {
     'emergencyLock',
   };
 
-  void _onSnapshot(DocumentSnapshot<Map<String, dynamic>> snap) {
-    final data = snap.data();
+  /// Login/logout: (ri)apre l'ascolto del documento. Da sloggati non si legge
+  /// affatto — le rules lo vieterebbero — e si torna al fail-safe `normal`.
+  void _onAuth(bool loggato) {
+    _docSub?.cancel();
+    _docSub = null;
+    if (!loggato) {
+      _reset();
+      return;
+    }
+    _docSub = _sorgenteConfig().listen(_onData, onError: (_) => _reset());
+  }
+
+  void _onData(Map<String, dynamic>? data) {
     final raw = data?['mode'];
     _aggiorna(
       _modi.contains(raw) ? raw as String : 'normal',
@@ -57,12 +90,20 @@ class AppModeNotifier extends ChangeNotifier {
     );
   }
 
+  void _reset() => _aggiorna('normal', null, null, false);
+
   void _aggiorna(
     String mode,
     String? titolo,
     String? messaggio,
     bool adminBypass,
   ) {
+    if (_mode == mode &&
+        _titolo == titolo &&
+        _messaggio == messaggio &&
+        _adminBypass == adminBypass) {
+      return;
+    }
     _mode = mode;
     _titolo = titolo;
     _messaggio = messaggio;
@@ -72,7 +113,8 @@ class AppModeNotifier extends ChangeNotifier {
 
   @override
   void dispose() {
-    _sub.cancel();
+    _docSub?.cancel();
+    _authSub.cancel();
     super.dispose();
   }
 }

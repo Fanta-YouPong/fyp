@@ -149,6 +149,35 @@ Future<void> _tapChip(WidgetTester tester, String label) async {
   await tester.pump();
 }
 
+/// Superficie di test abbastanza alta da contenere il foglietto dei filtri.
+///
+/// `_FiltriSheet` è alto fino all'85% dello schermo e in questa pagina la sua
+/// colonna misura ~1140px: con i 600px della superficie di default il pulsante
+/// "Mostra risultati" finiva fuori dall'albero di render, il tap non chiudeva
+/// il foglietto e i tap successivi venivano intercettati da lui. Non è un
+/// difetto di prodotto (sul device lo `SingleChildScrollView` scorre), ma il
+/// test deve poter chiudere il foglietto per davvero.
+void _superficieAltaPerIlFoglietto(WidgetTester tester) {
+  tester.view.physicalSize = const Size(800, 1600);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+/// Verifica che un rettangolo cada dentro la viewport corrente.
+Matcher _dentroLaViewport(WidgetTester tester) {
+  final viewport =
+      Offset.zero & tester.view.physicalSize / tester.view.devicePixelRatio;
+  return predicate<Rect>(
+    (r) =>
+        r.left >= viewport.left &&
+        r.top >= viewport.top &&
+        r.right <= viewport.right &&
+        r.bottom <= viewport.bottom,
+    'dentro la viewport $viewport',
+  );
+}
+
 Finder _verticalRankingList() => find.byWidgetPredicate(
   (widget) => widget is ListView && widget.scrollDirection == Axis.vertical,
   description: 'vertical ranking ListView',
@@ -165,6 +194,11 @@ double _contrastRatio(Color foreground, Color background) {
 }
 
 void main() {
+  // Un tap a vuoto deve rompere il test, non limitarsi a stampare un warning:
+  // il test "un filtro applicato si toglie dalla chip" era verde pur non
+  // toccando mai la chip (il foglietto non si chiudeva e intercettava il tap).
+  setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
+
   final rows = [
     _row('a', 'Alice', voto: 9),
     _row('b', 'Bianca', voto: 8.5),
@@ -680,6 +714,9 @@ void main() {
   testWidgets('il foglietto filtri conta gli attivi e li azzera', (
     tester,
   ) async {
+    // Il foglietto è alto ~1140px: sui 600px di default "Mostra risultati"
+    // cadeva fuori dall'albero di render e il tap non arrivava a nessuno.
+    _superficieAltaPerIlFoglietto(tester);
     final repository = _FakeTopPlayersRepository(
       onFetch: (_) async => _page(rows),
     );
@@ -722,6 +759,7 @@ void main() {
   testWidgets('un filtro applicato si toglie dalla chip senza riaprire', (
     tester,
   ) async {
+    _superficieAltaPerIlFoglietto(tester);
     final repository = _FakeTopPlayersRepository(
       onFetch: (_) async => _page(rows),
     );
@@ -734,15 +772,40 @@ void main() {
     await tester.tap(find.text('Mostra risultati'));
     await tester.pumpAndSettle();
 
+    // Il foglietto deve essere davvero chiuso: le sue chip non sono più
+    // nell'albero. Senza questo controllo il tap successivo finiva su di lui.
+    expect(
+      find.byKey(const Key('top-filter-sesso-F')),
+      findsNothing,
+      reason: 'il foglietto è chiuso prima di toccare la chip riassuntiva',
+    );
+
     // La chip riassuntiva "F" è nella barra; toccarla rimuove il filtro
     // senza dover riaprire il foglietto.
     expect(find.text('Filtri · 1'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('top-active-filter-F')));
+    final chip = find.byKey(const Key('top-active-filter-F'));
+    expect(chip, findsOneWidget);
+    expect(
+      tester.getRect(chip),
+      _dentroLaViewport(tester),
+      reason: 'la chip deve essere visibile, non solo presente',
+    );
+    final chiamatePrima = repository.calls.length;
+
+    await tester.tap(chip);
     await tester.pumpAndSettle();
 
     // Il conteggio sparisce e la chip riassuntiva non c'è più.
     expect(find.text('Filtri · 1'), findsNothing);
     expect(find.byKey(const Key('top-active-filter-F')), findsNothing);
     expect(repository.calls.last.filters.sesso, isNull);
+    expect(
+      repository.calls.length,
+      chiamatePrima + 1,
+      reason: 'una sola rilettura, non una raffica',
+    );
+    // Il foglietto NON si è riaperto: è il punto del requisito.
+    expect(find.byKey(const Key('top-filter-sesso-F')), findsNothing);
+    expect(find.text('Mostra risultati'), findsNothing);
   });
 }

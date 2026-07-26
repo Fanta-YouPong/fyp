@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/app_mode/app_mode_notifier.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/app_filter_chip.dart';
@@ -339,6 +340,12 @@ class _MarketPageState extends State<MarketPage> {
           currentCatReal,
         );
         final isFirstCategory = state.currentCategoryIndex == 0;
+        // Sola lettura: salvataggio e conferma sospesi lato server, quindi le
+        // CTA sono disabilitate in anticipo (il banner globale spiega perché).
+        // maybeOf + default "normal": nessun crash se montata senza scope.
+        final solaLettura = appInSolaLettura(
+          AppModeScope.maybeOf(context)?.mode ?? 'normal',
+        );
 
         return PopScope(
           canPop: !state.isEditMode && !state.isDirty,
@@ -387,7 +394,9 @@ class _MarketPageState extends State<MarketPage> {
               actions: [
                 TextButton.icon(
                   onPressed:
-                      state.isDirty && state.status != MarketStatus.loading
+                      state.isDirty &&
+                          state.status != MarketStatus.loading &&
+                          !solaLettura
                       ? () => context.read<MarketBloc>().add(SaveDraft())
                       : null,
                   icon: const Icon(Icons.save_outlined),
@@ -491,13 +500,14 @@ class _MarketPageState extends State<MarketPage> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          backgroundColor: isCurrentCatComplete
+                          backgroundColor: isCurrentCatComplete && !solaLettura
                               ? Theme.of(context).colorScheme.primary
                               : AppColors.textDisabled,
                         ),
                         onPressed:
                             (state.status == MarketStatus.loading ||
-                                !isCurrentCatComplete)
+                                !isCurrentCatComplete ||
+                                solaLettura)
                             ? null
                             : () async {
                                 if (!isLastCategory) {

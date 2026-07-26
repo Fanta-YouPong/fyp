@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/app_mode/app_mode_notifier.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/models/fantagiornata_model.dart';
@@ -946,20 +947,28 @@ class _TeamPageViewState extends State<_TeamPageView>
 
   Widget _buildSaveButton(BuildContext context, LineupActive state) {
     final isSaving = state.saveStatus == LineupSaveStatus.saving;
+    // Sola lettura: il salvataggio è sospeso lato server, quindi il pulsante è
+    // disabilitato in anticipo (il banner globale spiega perché). maybeOf +
+    // default "normal": la pagina non deve crashare se montata senza scope.
+    final solaLettura = appInSolaLettura(
+      AppModeScope.maybeOf(context)?.mode ?? 'normal',
+    );
     return Padding(
       padding: const EdgeInsets.all(16.0),
       child: ElevatedButton(
-        // Sempre attivo (tranne durante il salvataggio): un tap con
-        // formazione invalida passa dal ramo di validazione del bloc, che
-        // spiega cosa manca (snackbar + enfasi sulle chip).
-        onPressed: isSaving
+        // Fuori da readOnly è sempre attivo (tranne durante il salvataggio):
+        // un tap con formazione invalida passa dal ramo di validazione del
+        // bloc, che spiega cosa manca (snackbar + enfasi sulle chip).
+        onPressed: (isSaving || solaLettura)
             ? null
             : () => context.read<LineupBloc>().add(SaveLineup(widget.uid)),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.brandBlue,
-          // Durante il salvataggio resta blu: rende visibile lo spinner
-          // bianco inline.
-          disabledBackgroundColor: AppColors.brandBlue,
+          // Durante il salvataggio resta blu (spinner bianco inline); in sola
+          // lettura è grigio, per leggersi come disabilitato.
+          disabledBackgroundColor: solaLettura
+              ? AppColors.textDisabled
+              : AppColors.brandBlue,
           minimumSize: const Size(double.infinity, 56),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -974,9 +983,9 @@ class _TeamPageViewState extends State<_TeamPageView>
                   strokeWidth: 2,
                 ),
               )
-            : const Text(
-                'SALVA FORMAZIONE',
-                style: TextStyle(
+            : Text(
+                solaLettura ? 'SOLA LETTURA' : 'SALVA FORMAZIONE',
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
                   fontSize: 16,

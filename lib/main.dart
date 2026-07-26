@@ -15,6 +15,9 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:go_router/go_router.dart';
 import 'firebase_options.dart';
 import 'firebase_options_beta.dart' as beta;
+import 'core/account_status/account_status_notifier.dart';
+import 'core/app_check/app_check_config.dart';
+import 'core/app_mode/app_mode_notifier.dart';
 import 'core/constants/backend.dart';
 import 'core/constants/environment.dart';
 import 'core/router/auth_notifier.dart';
@@ -91,6 +94,14 @@ void main() async {
     ).useFunctionsEmulator(_emulatorHost, 5001);
     await FirebaseStorage.instance.useStorageEmulator(_emulatorHost, 9199);
   }
+
+  // App Check: livello AGGIUNTIVO (non sostituisce auth/rules/functions), solo
+  // monitoring in questa fase; enforcement rinviato e coordinato col backend
+  // condiviso. NON sotto emulatori (là non ha senso e ostacolerebbe le call).
+  if (!_useEmulators) {
+    await activateAppCheck();
+  }
+
   // Crashlytics (audit A1/D1): raccolta spenta nel manifest; si attiva SOLO
   // nel flavor beta e mai su web (plugin non supportato). In prod resta
   // tutto spento: nessun dato inviato.
@@ -120,8 +131,11 @@ class FantaYouPongApp extends StatefulWidget {
   State<FantaYouPongApp> createState() => _FantaYouPongAppState();
 }
 
-class _FantaYouPongAppState extends State<FantaYouPongApp> {
+class _FantaYouPongAppState extends State<FantaYouPongApp>
+    with WidgetsBindingObserver {
   late final AuthNotifier _authNotifier;
+  late final AppModeNotifier _appMode;
+  late final AccountStatusNotifier _accountStatus;
   late final AuthService _authService;
   late final GoRouter _router;
   late final ConnectivityNotifier _connectivity;
@@ -131,9 +145,12 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _authNotifier = AuthNotifier();
+    _appMode = AppModeNotifier();
+    _accountStatus = AccountStatusNotifier();
     _authService = AuthService();
-    _router = createRouter(_authNotifier);
+    _router = createRouter(_authNotifier, _appMode, _accountStatus);
     _connectivity = ConnectivityNotifier()..avvia();
     _notifications = NotificationsCoordinator();
     // La navigazione al tap passa dal router: il servizio tipizzato conserva la
@@ -155,12 +172,25 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _notificationNavigation.dispose();
     _notifications.dispose();
     _connectivity.dispose();
     _router.dispose();
     _authNotifier.dispose();
+    _appMode.dispose();
+    _accountStatus.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Al ritorno da background i listener Firestore (appMode/account) si
+    // riconnettono da soli; qui rinfreschiamo la claim admin (bypass
+    // manutenzione), l'unica cosa letta una tantum dal token.
+    if (state == AppLifecycleState.resumed) {
+      _authNotifier.refreshClaimAdmin();
+    }
   }
 
   @override
@@ -176,26 +206,36 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
           service: _notificationNavigation,
           child: AuthScope(
             notifier: _authNotifier,
-            child: MaterialApp.router(
-              title: 'FantaYouPong',
-              debugShowCheckedModeBanner: false,
-              // Tema centralizzato: unica fonte di verità per colori, tipografia
-              // e stile dei componenti (lib/core/theme/app_theme.dart).
-              theme: buildAppTheme(),
-              // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
-              // sopra ogni rotta invece che schermata per schermata: la regola
-              // vale sempre, e ripeterla a mano è il modo in cui una schermata
-              // nuova se ne dimentica.
-              // Il gate offline sta SOPRA il router e sotto di sé non tocca
-              // nulla: rotta corrente, stato dei bloc e sessione restano dove
-              // sono, e al ritorno della linea l'utente si ritrova dov'era.
-              builder: (context, child) => DismissKeyboard(
-                child: ConnectionGate(
-                  notifier: _connectivity,
-                  child: child ?? const SizedBox.shrink(),
+            // AppModeScope sopra il router: la schermata di manutenzione (e ogni
+            // futura UI reattiva alla modalità) legge lo stato globale da qui.
+            child: AppModeScope(
+              notifier: _appMode,
+              // AccountStatusScope sopra il router: la schermata di blocco
+              // legge lo stato di moderazione dell'utente da qui.
+              child: AccountStatusScope(
+                notifier: _accountStatus,
+                child: MaterialApp.router(
+                  title: 'FantaYouPong',
+                  debugShowCheckedModeBanner: false,
+                  // Tema centralizzato: unica fonte di verità per colori, tipografia
+                  // e stile dei componenti (lib/core/theme/app_theme.dart).
+                  theme: buildAppTheme(),
+                  // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
+                  // sopra ogni rotta invece che schermata per schermata: la regola
+                  // vale sempre, e ripeterla a mano è il modo in cui una schermata
+                  // nuova se ne dimentica.
+                  // Il gate offline sta SOPRA il router e sotto di sé non tocca
+                  // nulla: rotta corrente, stato dei bloc e sessione restano dove
+                  // sono, e al ritorno della linea l'utente si ritrova dov'era.
+                  builder: (context, child) => DismissKeyboard(
+                    child: ConnectionGate(
+                      notifier: _connectivity,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
+                  ),
+                  routerConfig: _router,
                 ),
               ),
-              routerConfig: _router,
             ),
           ),
         ),

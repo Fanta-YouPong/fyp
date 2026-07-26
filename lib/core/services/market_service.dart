@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import '../account_status/account_status.dart';
+import '../app_mode/app_mode_errors.dart';
 import '../../features/market/models/market_draft.dart';
 import '../constants/backend.dart';
 import '../models/player_model.dart';
@@ -27,6 +29,23 @@ typedef MarketInfo = ({
   String? riaperturaTesto,
   String? riaperturaSessione,
 });
+
+/// Traduce l'errore di `saveRoster` in un messaggio per il giocatore. Puro e
+/// testabile; simmetrico a `lineupSaveErrorMessage`.
+String rosterSaveErrorMessage(String code, String? message, [Object? details]) {
+  // Account sospeso/bannato: blocco personale, ha la precedenza su tutto.
+  if (isUserBlockedDetails(details)) return kUserBlockedMessage;
+
+  // Sospensione da modalità operativa (readOnly/manutenzione): ha la precedenza
+  // sul motivo del validatore, che qui non è nemmeno stato raggiunto.
+  if (isAppModeBlockDetails(details)) return kAppModeBlockMessage;
+
+  if (code == 'deadline-exceeded' || code == 'unavailable') {
+    return 'Server non raggiungibile. Controlla la connessione e riprova.';
+  }
+  // failed-precondition porta il motivo leggibile dal validatore server.
+  return message ?? 'Salvataggio della rosa non riuscito. Riprova.';
+}
 
 class MarketService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -56,15 +75,7 @@ class MarketService {
             'confirm': isComplete,
           });
     } on FirebaseFunctionsException catch (e) {
-      if (e.code == 'deadline-exceeded' || e.code == 'unavailable') {
-        throw Exception(
-          'Server non raggiungibile. Controlla la connessione e riprova.',
-        );
-      }
-      // failed-precondition porta il motivo leggibile dal validatore server.
-      throw Exception(
-        e.message ?? 'Salvataggio della rosa non riuscito. Riprova.',
-      );
+      throw Exception(rosterSaveErrorMessage(e.code, e.message, e.details));
     }
   }
 

@@ -335,6 +335,14 @@ class _FypLoaderAnimationState extends State<FypLoaderAnimation>
   void _notifyExit() {
     if (_exitNotified) return;
     _exitNotified = true;
+    // Serve a tarare la soglia dell'uscita breve su dispositivi reali: dice
+    // quanto ha impiegato davvero il bootstrap e quale punto è stato scelto.
+    logLoader(
+      _reduceMotion
+          ? 'uscita in movimento ridotto'
+          : 'uscita a ${(_controller!.value * FypLoaderSpec.totalMs).round()} ms '
+                '(pronto a ${_readyAtMs?.round()} ms)',
+    );
     _controller?.stop();
     widget.onExitPointReached();
   }

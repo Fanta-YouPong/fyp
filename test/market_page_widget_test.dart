@@ -361,6 +361,41 @@ void main() {
       expect(find.byKey(const ValueKey('market-edit')), findsNothing);
     });
 
+    testWidgets('l\'avviso cita la riapertura configurata, in italiano', (
+      tester,
+    ) async {
+      // Il testo era costruito incollando il valore dopo "fino a", e sul
+      // device si leggeva "bloccata fino a la sessione di riparazione".
+      // Nessun test lo copriva: questo lo copre.
+      await _showMarket(
+        tester,
+        open: false,
+        completed: false,
+        riaperturaSessione: 'la sessione di riparazione di gennaio',
+      );
+
+      expect(
+        find.textContaining(
+          'la rosa sarà bloccata. Il mercato riaprirà con la sessione di '
+          'riparazione di gennaio.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('fino a la'), findsNothing);
+    });
+
+    testWidgets('senza riapertura configurata l\'avviso non promette date', (
+      tester,
+    ) async {
+      await _showMarket(tester, open: false, completed: false);
+
+      expect(
+        find.textContaining('Il mercato riaprirà più avanti.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('gennaio'), findsNothing);
+    });
+
     testWidgets('aperto e rosa completata mostra riepilogo modificabile', (
       tester,
     ) async {

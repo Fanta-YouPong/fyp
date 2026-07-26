@@ -32,10 +32,15 @@ extension type const _CopyMercatoChiuso(String? _raw) {
     return (v == null || v.isEmpty) ? null : v;
   }
 
-  /// Completa "la rosa resta bloccata …".
-  String get finoA => _sessione == null
-      ? 'finché il mercato non riaprirà'
-      : 'fino a ${_sessione!}';
+  /// Frase AUTONOMA sulla riapertura, da mettere dopo "la rosa sarà bloccata".
+  ///
+  /// Non è un complemento da incollare dopo "fino a": il valore configurato è
+  /// un sintagma nominale ("la sessione di riparazione di gennaio") e la
+  /// preposizione articolata non è componibile senza indovinare il genere.
+  /// Sul device si leggeva "bloccata fino a la sessione di riparazione".
+  String get riapertura => _sessione == null
+      ? 'Il mercato riaprirà più avanti.'
+      : 'Il mercato riaprirà con ${_sessione!}.';
 
   String get corpoDialog => _sessione == null
       ? 'Il mercato è chiuso. Da qui puoi consultare il listino, ma non '
@@ -199,8 +204,8 @@ class _MarketPageState extends State<MarketPage> {
         ),
         content: Text(
           'Il mercato è chiuso. Dopo aver confermato questa squadra non '
-          'potrai più modificare la rosa '
-          '${_CopyMercatoChiuso(_riaperturaSessione).finoA}. Controlla '
+          'potrai più modificare la rosa. '
+          '${_CopyMercatoChiuso(_riaperturaSessione).riapertura} Controlla '
           'attentamente tutti i giocatori prima di procedere.',
         ),
         actions: [
@@ -782,8 +787,8 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
                 Text(
                   'Il mercato è chiuso ma non hai ancora completato la '
                   'squadra. Puoi crearla ora: dopo la conferma la rosa sarà '
-                  'bloccata '
-                  '${_CopyMercatoChiuso(riaperturaSessione).finoA}.',
+                  'bloccata. '
+                  '${_CopyMercatoChiuso(riaperturaSessione).riapertura}',
                   style: TextStyle(fontSize: 12, color: AppColors.warning),
                 ),
               ],

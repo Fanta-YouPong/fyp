@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/layout/responsive.dart';
 import '../../core/models/user_model.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/services/market_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/score_format.dart';
@@ -19,7 +22,12 @@ import 'widgets/pagelle_home_section.dart';
 import 'widgets/rank_info_card.dart';
 
 class HomeDashboard extends StatefulWidget {
-  const HomeDashboard({super.key});
+  const HomeDashboard({super.key, this.marketInfoStream});
+
+  /// Stato del mercato, iniettabile nei test come in [MarketPage]. La Home lo
+  /// legge perché il suo invito a completare la rosa NON può dichiarare il
+  /// mercato aperto senza averlo verificato.
+  final Stream<MarketInfo>? marketInfoStream;
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -37,6 +45,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
   /// emissione dello stream, così la Home nasce popolata invece di mostrare
   /// uno spinner a tutta pagina subito dopo il loader.
   UserModel? _prefetchedProfile;
+
+  /// Tri-stato come in [MarketPage]: `null` = non ancora saputo. Collassarlo a
+  /// un booleano farebbe dichiarare uno stato del mercato prima di conoscerlo.
+  bool? _mercatoAperto;
+  StreamSubscription<MarketInfo>? _marketSub;
 
   /// Pull-to-refresh: cambiando questo tick i widget a FutureBuilder
   /// (posizione, pagelle, ultima giornata) rifanno la loro query.
@@ -67,8 +80,20 @@ class _HomeDashboardState extends State<HomeDashboard> {
     if (!_didInitDeps) {
       _authService = AuthServiceScope.of(context);
       _userProfileStream = _authService.getUserProfile();
+      _marketSub = (widget.marketInfoStream ?? MarketService().marketInfoStream)
+          .listen((info) {
+            if (mounted && info.aperto != _mercatoAperto) {
+              setState(() => _mercatoAperto = info.aperto);
+            }
+          });
       _didInitDeps = true;
     }
+  }
+
+  @override
+  void dispose() {
+    _marketSub?.cancel();
+    super.dispose();
   }
 
   @override
@@ -172,13 +197,28 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
                       if (needsMarket) ...[
                         StatusBanner(
-                          kind: StatusKind.info,
+                          // Il titolo dichiarava SEMPRE "Mercato Aperto", anche
+                          // a mercato chiuso: la Home contraddiceva la pagina
+                          // Mercato, che nello stesso momento diceva "Il
+                          // mercato è chiuso". Con lo stato ancora ignoto non
+                          // si afferma nulla: l'invito a completare la rosa
+                          // vale comunque, perché la prima rosa si può creare
+                          // anche a mercato chiuso.
+                          kind: _mercatoAperto == false
+                              ? StatusKind.warning
+                              : StatusKind.info,
                           icon: Icons.storefront_rounded,
-                          title: 'Mercato Aperto',
-                          message:
-                              'Devi acquistare ancora dei giocatori per '
-                              'completare i 25 slot obbligatori della tua '
-                              'rosa.',
+                          title: switch (_mercatoAperto) {
+                            true => 'Mercato Aperto',
+                            false => 'Ultima possibilità',
+                            null => 'Completa la tua rosa',
+                          },
+                          message: _mercatoAperto == false
+                              ? 'Il mercato è chiuso ma non hai ancora '
+                                    'completato la squadra. Puoi crearla ora.'
+                              : 'Devi acquistare ancora dei giocatori per '
+                                    'completare i 25 slot obbligatori della '
+                                    'tua rosa.',
                           action: SizedBox(
                             width: double.infinity,
                             child: FilledButton(

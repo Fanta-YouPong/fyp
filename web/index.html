@@ -31,6 +31,12 @@
 
   <title>FantaYouPong</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Stessa tinta dello splash nativo e del bordo del loader Flutter: evita
+       il lampo bianco fra il caricamento del bundle e il primo frame. -->
+  <style>
+    html, body { margin: 0; padding: 0; background-color: #012452; }
+  </style>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

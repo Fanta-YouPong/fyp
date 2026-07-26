@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "coordinate_convention": "normalized coordinates are relative to each asset canvas, origin at top-left",
+  "canvas": {
+    "width": 512,
+    "height": 512
+  },
+  "paddle": {
+    "bounding_box_px": {
+      "left": 41,
+      "top": 158,
+      "right": 472,
+      "bottom": 355
+    },
+    "bounding_box_normalized": {
+      "left": 0.080078,
+      "top": 0.308594,
+      "right": 0.921875,
+      "bottom": 0.693359
+    },
+    "head_center_x": 0.37137,
+    "head_center_y": 0.43835,
+    "overall_center_x": 0.45271,
+    "overall_center_y": 0.48065,
+    "pivot_x": 0.5,
+    "pivot_y": 0.5,
+    "contact_x": 0.41921,
+    "contact_y": 0.43039,
+    "axis_angle_degrees": 22.5,
+    "front_back_alpha_identical": true,
+    "rotation_model": "compress the axis perpendicular to the paddle main axis by abs(cos(theta)); front for theta<90, edge at theta≈90, back for theta>90"
+  },
+  "ball": {
+    "canvas": {
+      "width": 96,
+      "height": 96
+    },
+    "bounding_box_px": {
+      "left": 18,
+      "top": 17,
+      "right": 79,
+      "bottom": 80
+    },
+    "center_x": 0.5,
+    "center_y": 0.5,
+    "recommended_canvas_display_size_px": 48,
+    "recommended_visible_diameter_px_at_default": 31,
+    "impact_center_relative_to_paddle": {
+      "x": 0.41921,
+      "y": 0.36639
+    },
+    "note": "impact center is offset above the paddle contact point so the visible lower edge touches the surface"
+  },
+  "impact_lines": {
+    "canvas": {
+      "width": 128,
+      "height": 96
+    },
+    "bounding_box_px": [
+      8,
+      26,
+      111,
+      76
+    ],
+    "anchor_x": 0.5,
+    "anchor_y": 0.83,
+    "recommended_canvas_display_size_px": 62,
+    "recommended_duration_ms": 80
+  },
+  "logo": {
+    "canvas": {
+      "width": 1024,
+      "height": 1024
+    },
+    "recommended_display_size_px": 92,
+    "source_preserved_pixel_identical": true
+  },
+  "recommended_display_size_px": {
+    "paddle_canvas": 220,
+    "ball_canvas": 48,
+    "impact_lines_canvas": 62,
+    "logo": 92
+  }
+}

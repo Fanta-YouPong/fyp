@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bordo del gradiente del loader Flutter (AppColors.loaderBgEdge).
+         Lo splash nativo usa lo stesso colore perché il passaggio a Flutter
+         avvenga senza schermata bianca e senza salti di tinta. -->
+    <color name="fyp_splash_bg">#012452</color>
+</resources>

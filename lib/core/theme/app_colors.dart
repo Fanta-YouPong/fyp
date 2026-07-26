@@ -19,6 +19,14 @@ class AppColors {
   static const Color voteDarkGreen = Color(0xFF166534); // voto >= 10    (green-800)
   static const Color voteGrey = Color(0xFF64748B);      // SV            (slate-500)
 
+  // Sfondo del loader di avvio. Campionati da fyp_loader_fallback.png, che
+  // porta con sé il blu ufficiale dell'animazione: è più scuro e desaturato di
+  // electricBlue, quindi non è derivabile dai token esistenti. Lo stesso
+  // loaderBgEdge è replicato negli splash nativi (Android, iOS, web) perché la
+  // transizione avvenga senza salti di colore.
+  static const Color loaderBgCenter = Color(0xFF043373);
+  static const Color loaderBgEdge = Color(0xFF012452);
+
   // Colori di utilità
   static Color glassBackground = Colors.white.withValues(alpha:0.05);
   static Color glassBorder = Colors.white.withValues(alpha:0.1);

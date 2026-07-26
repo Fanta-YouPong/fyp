@@ -1,0 +1,391 @@
+{
+  "schema_version": 1,
+  "total_duration_ms": 1400,
+  "hold_final_frame": true,
+  "phases": [
+    {
+      "name": "entry",
+      "start_ms": 0,
+      "end_ms": 150,
+      "curve": "easeOutCubic"
+    },
+    {
+      "name": "fall",
+      "start_ms": 150,
+      "end_ms": 450,
+      "curve": "easeInCubic"
+    },
+    {
+      "name": "impact",
+      "start_ms": 450,
+      "end_ms": 540,
+      "curve": "easeInOutCubic"
+    },
+    {
+      "name": "bounce",
+      "start_ms": 540,
+      "end_ms": 850,
+      "curve": "Cubic(0.12, 0.72, 0.25, 1.0)"
+    },
+    {
+      "name": "paddle_flip",
+      "start_ms": 560,
+      "end_ms": 1080,
+      "curve": "easeInOutCubic"
+    },
+    {
+      "name": "logo_reveal",
+      "start_ms": 900,
+      "end_ms": 1300,
+      "curve": "easeOutCubic"
+    },
+    {
+      "name": "final_stabilization",
+      "start_ms": 1300,
+      "end_ms": 1400,
+      "curve": "linear"
+    }
+  ],
+  "global": {
+    "opacity": [
+      {
+        "at_ms": 0,
+        "value": 0.18
+      },
+      {
+        "at_ms": 150,
+        "value": 1.0,
+        "curve_from_previous": "easeOutCubic"
+      }
+    ]
+  },
+  "paddle": {
+    "display_canvas_px": 220,
+    "pivot_normalized": {
+      "x": 0.5,
+      "y": 0.5
+    },
+    "axis_angle_degrees": 22.5,
+    "translate_y_px": [
+      {
+        "at_ms": 0,
+        "value": 0
+      },
+      {
+        "at_ms": 450,
+        "value": 0
+      },
+      {
+        "at_ms": 495,
+        "value": 4,
+        "curve_from_previous": "easeOutQuad"
+      },
+      {
+        "at_ms": 560,
+        "value": 0,
+        "curve_from_previous": "easeOutCubic"
+      },
+      {
+        "at_ms": 1400,
+        "value": 0
+      }
+    ],
+    "impact_tilt_degrees": [
+      {
+        "at_ms": 0,
+        "value": 0
+      },
+      {
+        "at_ms": 450,
+        "value": 0
+      },
+      {
+        "at_ms": 495,
+        "value": 4.0,
+        "curve_from_previous": "easeOutQuad"
+      },
+      {
+        "at_ms": 575,
+        "value": 0,
+        "curve_from_previous": "easeOutCubic"
+      },
+      {
+        "at_ms": 1400,
+        "value": 0
+      }
+    ],
+    "flip_angle_degrees": [
+      {
+        "at_ms": 0,
+        "value": 0
+      },
+      {
+        "at_ms": 560,
+        "value": 0
+      },
+      {
+        "at_ms": 646.7,
+        "value": 30
+      },
+      {
+        "at_ms": 733.3,
+        "value": 60
+      },
+      {
+        "at_ms": 791.1,
+        "value": 80
+      },
+      {
+        "at_ms": 820,
+        "value": 90
+      },
+      {
+        "at_ms": 848.9,
+        "value": 100
+      },
+      {
+        "at_ms": 906.7,
+        "value": 120
+      },
+      {
+        "at_ms": 993.3,
+        "value": 150
+      },
+      {
+        "at_ms": 1080,
+        "value": 180
+      },
+      {
+        "at_ms": 1400,
+        "value": 180
+      }
+    ],
+    "flip_curve": "easeInOutCubic",
+    "perpendicular_scale_formula": "max(abs(cos(thetaRadians)), 0.035)",
+    "layer_visibility": {
+      "front_red": {
+        "full_until_degrees": 82,
+        "fade_out_degrees": [
+          82,
+          90
+        ],
+        "hidden_from_degrees": 90
+      },
+      "edge": {
+        "fade_in_degrees": [
+          82,
+          90
+        ],
+        "full_at_degrees": 90,
+        "fade_out_degrees": [
+          90,
+          98
+        ]
+      },
+      "back_black": {
+        "hidden_until_degrees": 90,
+        "fade_in_degrees": [
+          90,
+          98
+        ],
+        "full_from_degrees": 98
+      },
+      "constraint": "front and back are never visible at the same time; overlap is only front↔edge or edge↔back"
+    },
+    "perspective_entry": 0.0015
+  },
+  "ball": {
+    "display_canvas_px": 48,
+    "coordinate_space": "paddle_canvas_normalized",
+    "center_x": [
+      {
+        "at_ms": 0,
+        "value": 0.41921
+      },
+      {
+        "at_ms": 540,
+        "value": 0.41921
+      },
+      {
+        "at_ms": 850,
+        "value": 0.432
+      },
+      {
+        "at_ms": 1300,
+        "value": 0.438
+      },
+      {
+        "at_ms": 1400,
+        "value": 0.438
+      }
+    ],
+    "center_y": [
+      {
+        "at_ms": 0,
+        "value": 0.105
+      },
+      {
+        "at_ms": 150,
+        "value": 0.105
+      },
+      {
+        "at_ms": 450,
+        "value": 0.36639,
+        "curve_from_previous": "easeInCubic"
+      },
+      {
+        "at_ms": 495,
+        "value": 0.3755
+      },
+      {
+        "at_ms": 540,
+        "value": 0.36639
+      },
+      {
+        "at_ms": 850,
+        "value": 0.085,
+        "curve_from_previous": "Cubic(0.12, 0.72, 0.25, 1.0)"
+      },
+      {
+        "at_ms": 1300,
+        "value": 0.072,
+        "curve_from_previous": "easeOutCubic"
+      },
+      {
+        "at_ms": 1400,
+        "value": 0.072
+      }
+    ],
+    "scale_x": [
+      {
+        "at_ms": 0,
+        "value": 1.0
+      },
+      {
+        "at_ms": 450,
+        "value": 1.0
+      },
+      {
+        "at_ms": 495,
+        "value": 1.12
+      },
+      {
+        "at_ms": 560,
+        "value": 1.0,
+        "curve_from_previous": "easeOutCubic"
+      },
+      {
+        "at_ms": 1400,
+        "value": 1.0
+      }
+    ],
+    "scale_y": [
+      {
+        "at_ms": 0,
+        "value": 1.0
+      },
+      {
+        "at_ms": 450,
+        "value": 1.0
+      },
+      {
+        "at_ms": 495,
+        "value": 0.82
+      },
+      {
+        "at_ms": 560,
+        "value": 1.0,
+        "curve_from_previous": "easeOutCubic"
+      },
+      {
+        "at_ms": 1400,
+        "value": 1.0
+      }
+    ],
+    "opacity": [
+      {
+        "at_ms": 0,
+        "value": 1.0
+      },
+      {
+        "at_ms": 1400,
+        "value": 1.0
+      }
+    ]
+  },
+  "impact_lines": {
+    "display_canvas_px": 62,
+    "anchor_to_paddle_contact": true,
+    "opacity": [
+      {
+        "at_ms": 0,
+        "value": 0
+      },
+      {
+        "at_ms": 455,
+        "value": 0
+      },
+      {
+        "at_ms": 472,
+        "value": 1.0,
+        "curve_from_previous": "easeOutQuad"
+      },
+      {
+        "at_ms": 535,
+        "value": 0,
+        "curve_from_previous": "easeInQuad"
+      },
+      {
+        "at_ms": 1400,
+        "value": 0
+      }
+    ]
+  },
+  "logo": {
+    "display_px": 92,
+    "opacity": [
+      {
+        "at_ms": 0,
+        "value": 0
+      },
+      {
+        "at_ms": 900,
+        "value": 0
+      },
+      {
+        "at_ms": 1300,
+        "value": 1.0,
+        "curve_from_previous": "easeOutCubic"
+      },
+      {
+        "at_ms": 1400,
+        "value": 1.0
+      }
+    ],
+    "translate_y_px": [
+      {
+        "at_ms": 0,
+        "value": 8
+      },
+      {
+        "at_ms": 900,
+        "value": 8
+      },
+      {
+        "at_ms": 1300,
+        "value": 0,
+        "curve_from_previous": "easeOutCubic"
+      },
+      {
+        "at_ms": 1400,
+        "value": 0
+      }
+    ]
+  },
+  "reduce_motion": {
+    "use_static_fallback": true,
+    "asset": "fyp_loader_fallback.png",
+    "animation_duration_ms": 0,
+    "behavior": "show the stable fallback and let the app decide when to navigate"
+  }
+}

@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/animations/fyp_loader/fyp_loader_animation.dart';
+import 'package:fyp/core/animations/fyp_loader/fyp_loader_spec.dart';
+import 'package:fyp/core/router/auth_notifier.dart';
+import 'package:fyp/features/bootstrap/bootstrap_gate.dart';
+
+/// Implementazione minima del contratto: il gate non ha bisogno di Firebase,
+/// solo di sapere quando lo stato iniziale è risolto.
+class FakeReadiness extends ChangeNotifier implements AppReadiness {
+  bool _initialized = false;
+  int retries = 0;
+  bool retrySucceeds = true;
+
+  @override
+  bool get initialized => _initialized;
+
+  void becomeReady() {
+    _initialized = true;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> retryResolution() async {
+    retries++;
+    if (retrySucceeds) _initialized = true;
+    notifyListeners();
+  }
+}
+
+Future<void> pumpGate(WidgetTester tester, FakeReadiness readiness) {
+  return tester.pumpWidget(
+    MaterialApp(
+      home: FypBootstrapGate(
+        readiness: readiness,
+        child: const Scaffold(body: Center(child: Text('APP'))),
+      ),
+    ),
+  );
+}
+
+/// Il loader copre l'app finché la dissolvenza non è finita.
+bool loaderIsMounted() => find.byType(FypLoaderAnimation).evaluate().isNotEmpty;
+
+/// Avanza a piccoli passi finché la condizione non è vera.
+///
+/// Il gate concatena precaching, animazione e dissolvenza: fissare i tempi a
+/// mano renderebbe i test fragili senza verificare nulla di più. Le soglie
+/// precise dei punti di uscita sono coperte dai test del loader.
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  Duration limit = const Duration(seconds: 8),
+}) async {
+  const step = Duration(milliseconds: 16);
+  var elapsed = Duration.zero;
+  while (elapsed < limit) {
+    if (condition()) return;
+    await tester.pump(step);
+    elapsed += step;
+  }
+  if (!condition()) fail('condizione non raggiunta entro $limit');
+}
+
+void main() {
+  testWidgets('all\'avvio il loader copre l\'app', (tester) async {
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+    await tester.pump();
+
+    expect(loaderIsMounted(), isTrue);
+    // L'app è già montata sotto: può navigare senza che si veda nulla.
+    expect(find.text('APP'), findsOneWidget);
+
+    // Smontiamo e lasciamo scadere il budget del precaching, altrimenti il
+    // binding segnala timer ancora pendenti a fine test.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(FypLoaderSpec.precacheBudget);
+
+    readiness.dispose();
+  });
+
+  testWidgets('a bootstrap concluso il loader si toglie una volta sola', (
+    tester,
+  ) async {
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+    await tester.pump();
+
+    readiness.becomeReady();
+    await tester.pump();
+    expect(loaderIsMounted(), isTrue, reason: 'non sparisce all\'istante');
+
+    await pumpUntil(tester, () => !loaderIsMounted());
+
+    expect(find.text('APP'), findsOneWidget);
+
+    // Nessun ritorno del loader nei frame successivi.
+    await tester.pump(const Duration(seconds: 2));
+    expect(loaderIsMounted(), isFalse);
+
+    readiness.dispose();
+  });
+
+  testWidgets('senza risposta mostra l\'errore con Riprova', (tester) async {
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+
+    await tester.pump(FypLoaderSpec.hardTimeout + const Duration(seconds: 1));
+    await tester.pump();
+
+    expect(find.text('RIPROVA'), findsOneWidget);
+    expect(loaderIsMounted(), isFalse);
+    // Nessuno stack trace a schermo.
+    expect(find.textContaining('Exception'), findsNothing);
+
+    readiness.dispose();
+  });
+
+  testWidgets('Riprova riprende il caricamento quando va a buon fine', (
+    tester,
+  ) async {
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+    await tester.pump(FypLoaderSpec.hardTimeout + const Duration(seconds: 1));
+    await tester.pump();
+
+    await tester.tap(find.text('RIPROVA'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(readiness.retries, 1);
+    expect(loaderIsMounted(), isTrue, reason: 'torna al loader');
+
+    await pumpUntil(tester, () => !loaderIsMounted());
+    expect(find.text('APP'), findsOneWidget);
+
+    readiness.dispose();
+  });
+
+  testWidgets('Riprova fallito resta sull\'errore, senza retry multipli', (
+    tester,
+  ) async {
+    final readiness = FakeReadiness()..retrySucceeds = false;
+    await pumpGate(tester, readiness);
+    await tester.pump(FypLoaderSpec.hardTimeout + const Duration(seconds: 1));
+    await tester.pump();
+
+    await tester.tap(find.text('RIPROVA'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(readiness.retries, 1);
+    expect(find.text('RIPROVA'), findsOneWidget);
+
+    readiness.dispose();
+  });
+
+  testWidgets('il loader non resta infinito in caso di errore', (tester) async {
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+
+    expect(loaderIsMounted(), isFalse);
+    expect(find.text('RIPROVA'), findsOneWidget);
+
+    readiness.dispose();
+  });
+
+  testWidgets('smontare il gate durante l\'attesa non lascia errori', (
+    tester,
+  ) async {
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+    readiness.becomeReady();
+    await tester.pump(const Duration(seconds: 20));
+
+    expect(tester.takeException(), isNull);
+
+    readiness.dispose();
+  });
+}

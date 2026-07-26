@@ -1,35 +1,32 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:go_router/go_router.dart';
-import 'firebase_options.dart';
-import 'core/constants/backend.dart';
-import 'core/router/auth_notifier.dart';
-import 'core/router/app_router.dart';
-import 'core/services/auth_service.dart';
 
-/// Con `--dart-define=USE_FIREBASE_EMULATORS=true` l'app punta agli emulatori
-/// locali invece che alla produzione (gli emulatori si avviano dal repo
-/// GestFYP, che possiede il backend). Host sovrascrivibile per i device
-/// Android fisici/emulati: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
-const bool _useEmulators = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
-const String _emulatorHost =
-    String.fromEnvironment('FIREBASE_EMULATOR_HOST', defaultValue: 'localhost');
+import 'core/router/app_router.dart';
+import 'core/router/auth_notifier.dart';
+import 'core/services/auth_service.dart';
+import 'features/bootstrap/bootstrap_gate.dart';
+import 'features/bootstrap/startup.dart';
+import 'features/bootstrap/startup_error_app.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  if (_useEmulators) {
-    await FirebaseAuth.instance.useAuthEmulator(_emulatorHost, 9099);
-    FirebaseFirestore.instance.useFirestoreEmulator(_emulatorHost, 8080);
-    FirebaseFunctions.instanceFor(region: kFunctionsRegion)
-        .useFunctionsEmulator(_emulatorHost, 5001);
-    await FirebaseStorage.instance.useStorageEmulator(_emulatorHost, 9199);
+  await startApp();
+}
+
+/// Sequenza di avvio, isolata da `main` perché la schermata d'errore possa
+/// rilanciarla senza riavviare il processo.
+Future<void> startApp() async {
+  try {
+    await initializeFirebase();
+  } catch (error) {
+    logBootstrap('Inizializzazione Firebase fallita', error);
+    runApp(
+      FypStartupErrorApp(
+        failure: classifyStartupError(error),
+        onRetry: startApp,
+      ),
+    );
+    return;
   }
   runApp(const FantaYouPongApp());
 }
@@ -90,6 +87,13 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
             useMaterial3: true,
           ),
           routerConfig: _router,
+          // Il loader vive SOPRA il router: mentre copre lo schermo il
+          // redirect raggiunge la destinazione definitiva, così alla fine
+          // della dissolvenza l'app è già sulla rotta giusta.
+          builder: (context, child) => FypBootstrapGate(
+            readiness: _authNotifier,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );

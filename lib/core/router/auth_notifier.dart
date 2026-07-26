@@ -3,32 +3,65 @@ import 'package:flutter/widgets.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Contratto minimo di cui la schermata di avvio ha bisogno per sapere quando
+/// smettere di attendere. Tenerlo separato da [AuthNotifier] permette al gate
+/// di essere testato senza toccare Firebase.
+abstract interface class AppReadiness implements Listenable {
+  bool get initialized;
+  Future<void> retryResolution();
+}
+
+/// Legge il flag di onboarding dell'utente indicato.
+typedef OnboardingFlagReader = Future<bool> Function(String uid);
+
+Stream<String?> _firebaseUidStream() =>
+    FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
+
+Future<bool> _firestoreOnboardingFlag(String uid) async {
+  final doc = await FirebaseFirestore.instance
+      .collection('users')
+      .doc(uid)
+      .get();
+  return doc.data()?['hasSeenOnboarding'] == true;
+}
+
 /// Sorgente di verità reattiva per lo stato di autenticazione e per il flag
 /// di onboarding. Viene usata da [GoRouter] come `refreshListenable`: ogni
 /// `notifyListeners()` ri-valuta il `redirect`.
 ///
 /// Sostituisce il vecchio `AuthGate` (StreamBuilder) e l'ascolto imperativo
 /// dell'onboarding che stava dentro `MainShell`.
-class AuthNotifier extends ChangeNotifier {
-  AuthNotifier({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance {
-    _sub = _auth.authStateChanges().listen(_onAuthChanged);
+///
+/// Le due sorgenti esterne sono iniettabili: in produzione arrivano da
+/// Firebase, nei test da funzioni normali. Il notifier non conosce i tipi di
+/// Firebase, solo un uid e un booleano.
+class AuthNotifier extends ChangeNotifier implements AppReadiness {
+  AuthNotifier({
+    Stream<String?>? uidStream,
+    OnboardingFlagReader? readOnboardingFlag,
+    Duration profileTimeout = const Duration(seconds: 4),
+  }) : _readOnboardingFlag = readOnboardingFlag ?? _firestoreOnboardingFlag,
+       _profileTimeout = profileTimeout {
+    _sub = (uidStream ?? _firebaseUidStream()).listen(_onUidChanged);
   }
 
-  final FirebaseAuth _auth;
-  final FirebaseFirestore _firestore;
-  late final StreamSubscription<User?> _sub;
+  final OnboardingFlagReader _readOnboardingFlag;
+  final Duration _profileTimeout;
+  late final StreamSubscription<String?> _sub;
 
-  User? _user;
+  String? _uid;
   // null = ancora sconosciuto (profilo non caricato o errore di rete).
   bool? _hasSeenOnboarding;
-  // false finché non arriva il primo evento di authStateChanges: evita il
+  // false finché non arriva il primo evento di autenticazione: evita il
   // flash di /login all'avvio a freddo per un utente già autenticato.
   bool _initialized = false;
+  // Il primo evento è l'unico che risolve ANCHE il profilo prima di
+  // notificare: vedi _onUidChanged.
+  bool _resolvedFirstEvent = false;
 
-  User? get user => _user;
-  bool get isLoggedIn => _user != null;
+  String? get uid => _uid;
+  bool get isLoggedIn => _uid != null;
+  @override
   bool get initialized => _initialized;
 
   /// `true` solo quando sappiamo con certezza che l'utente NON ha ancora visto
@@ -37,32 +70,67 @@ class AuthNotifier extends ChangeNotifier {
   /// con il comportamento precedente).
   bool get needsOnboarding => _hasSeenOnboarding == false;
 
-  Future<void> _onAuthChanged(User? user) async {
-    _initialized = true;
-    _user = user;
+  Future<void> _onUidChanged(String? uid) async {
+    _uid = uid;
 
-    if (user == null) {
+    if (uid == null) {
       _hasSeenOnboarding = null;
+      _initialized = true;
+      _resolvedFirstEvent = true;
       notifyListeners();
       return;
     }
 
-    // Notifichiamo subito: il redirect può già spostare l'utente dalle pagine
-    // di login/registrazione verso l'app, senza attendere Firestore.
-    _hasSeenOnboarding = null;
-    notifyListeners();
+    // Il PRIMO evento (avvio a freddo) risolve anche il profilo prima di
+    // notificare. Notificando subito, `needsOnboarding` sarebbe ancora false
+    // e il redirect manderebbe l'utente in /home; poi l'arrivo del flag lo
+    // strapperebbe verso /onboarding — una doppia navigazione visibile.
+    //
+    // Dal secondo evento in poi (login a app già avviata) notifichiamo subito:
+    // le pagine di auth devono lasciare il posto all'app senza attendere
+    // Firestore.
+    final isFirstEvent = !_resolvedFirstEvent;
 
-    // Carichiamo il flag onboarding. Se fallisce, restiamo in "sconosciuto"
-    // (needsOnboarding == false) per non bloccare l'accesso.
-    try {
-      final doc = await _firestore.collection('users').doc(user.uid).get();
-      // L'utente potrebbe essere cambiato durante l'await: ignoriamo dati stale.
-      if (_user?.uid != user.uid) return;
-      _hasSeenOnboarding = doc.data()?['hasSeenOnboarding'] == true;
+    if (!isFirstEvent) {
+      _hasSeenOnboarding = null;
+      _initialized = true;
       notifyListeners();
+    }
+
+    await _loadOnboardingFlag(uid);
+
+    if (isFirstEvent) {
+      _resolvedFirstEvent = true;
+      _initialized = true;
+      notifyListeners();
+    }
+  }
+
+  /// Carica il flag onboarding. Se fallisce o scade il tempo restiamo in
+  /// "sconosciuto" (needsOnboarding == false) per non bloccare l'accesso.
+  Future<void> _loadOnboardingFlag(String uid) async {
+    try {
+      final seen = await _readOnboardingFlag(uid).timeout(_profileTimeout);
+      // L'utente potrebbe essere cambiato durante l'await: ignoriamo dati stale.
+      if (_uid != uid) return;
+      _hasSeenOnboarding = seen;
+      if (_resolvedFirstEvent) notifyListeners();
     } catch (_) {
       // Stato sconosciuto: nessuna azione (non forziamo l'onboarding).
     }
+  }
+
+  /// Rilancia la risoluzione dello stato iniziale dopo un errore di avvio.
+  ///
+  /// Se l'utente è noto ritenta la lettura del profilo; se non lo è, sblocca
+  /// comunque il gate lasciando che il redirect porti al login.
+  @override
+  Future<void> retryResolution() async {
+    final uid = _uid;
+    if (uid != null) await _loadOnboardingFlag(uid);
+    _resolvedFirstEvent = true;
+    _initialized = true;
+    notifyListeners();
   }
 
   /// Chiamato dalla pagina di onboarding dopo aver salvato il flag su Firestore,
@@ -93,5 +161,6 @@ class AuthScope extends InheritedWidget {
   }
 
   @override
-  bool updateShouldNotify(AuthScope oldWidget) => notifier != oldWidget.notifier;
+  bool updateShouldNotify(AuthScope oldWidget) =>
+      notifier != oldWidget.notifier;
 }

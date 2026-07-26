@@ -14,7 +14,11 @@ abstract interface class AppReadiness implements Listenable {
 /// Legge il flag di onboarding dell'utente indicato.
 typedef OnboardingFlagReader = Future<bool> Function(String uid);
 
-Stream<String?> _firebaseUidStream() =>
+/// Stream degli uid dell'utente autenticato.
+///
+/// Condiviso fra i pezzi del bootstrap che devono partire appena l'utente è
+/// noto, così girano in parallelo invece che in fila.
+Stream<String?> firebaseUidStream() =>
     FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
 
 Future<bool> _firestoreOnboardingFlag(String uid) async {
@@ -42,7 +46,7 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
     Duration profileTimeout = const Duration(seconds: 4),
   }) : _readOnboardingFlag = readOnboardingFlag ?? _firestoreOnboardingFlag,
        _profileTimeout = profileTimeout {
-    _sub = (uidStream ?? _firebaseUidStream()).listen(_onUidChanged);
+    _sub = (uidStream ?? firebaseUidStream()).listen(_onUidChanged);
   }
 
   final OnboardingFlagReader _readOnboardingFlag;

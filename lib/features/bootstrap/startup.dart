@@ -69,10 +69,13 @@ String bootstrapFailureMessage(BootstrapFailure failure) => switch (failure) {
     'Non è stato possibile avviare l\'app.\nRiprova.',
 };
 
-/// Il progetto non ha un'infrastruttura di logging: ci limitiamo alla console
-/// di debug, così le build di release restano silenziose.
+/// Il progetto non ha un'infrastruttura di logging: ci limitiamo alla console,
+/// così le build di release restano silenziose.
+///
+/// Attivo anche in profile mode, perché è lì che si misurano i tempi reali di
+/// avvio: una build debug è troppo lenta per essere rappresentativa.
 void logBootstrap(String message, [Object? error]) {
-  if (!kDebugMode) return;
+  if (kReleaseMode) return;
   debugPrint(
     error == null ? '[bootstrap] $message' : '[bootstrap] $message: $error',
   );

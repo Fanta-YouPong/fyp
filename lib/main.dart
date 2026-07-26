@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'core/router/app_router.dart';
 import 'core/router/auth_notifier.dart';
 import 'core/services/auth_service.dart';
+import 'features/bootstrap/app_prefetch.dart';
 import 'features/bootstrap/bootstrap_gate.dart';
+import 'features/bootstrap/combined_readiness.dart';
 import 'features/bootstrap/startup.dart';
 import 'features/bootstrap/startup_error_app.dart';
 
@@ -43,20 +45,36 @@ class FantaYouPongApp extends StatefulWidget {
 
 class _FantaYouPongAppState extends State<FantaYouPongApp> {
   late final AuthNotifier _authNotifier;
+  late final AppPrefetch _prefetch;
+  late final CombinedReadiness _readiness;
   late final AuthService _authService;
   late final GoRouter _router;
 
   @override
   void initState() {
     super.initState();
+    // Autenticazione e precaricamento si iscrivono entrambi allo stream degli
+    // uid: partono insieme, quindi il costo in tempo è il maggiore dei due e
+    // non la somma.
     _authNotifier = AuthNotifier();
+    _prefetch = AppPrefetch()..addListener(_onPrefetchChanged);
+    _readiness = CombinedReadiness([_authNotifier, _prefetch]);
     _authService = AuthService();
     _router = createRouter(_authNotifier);
+  }
+
+  void _onPrefetchChanged() {
+    // I dati precaricati arrivano alle pagine via PrefetchScope, che è un
+    // InheritedWidget: serve un rebuild perché lo vedano.
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _router.dispose();
+    _readiness.dispose();
+    _prefetch.removeListener(_onPrefetchChanged);
+    _prefetch.dispose();
     _authNotifier.dispose();
     super.dispose();
   }
@@ -70,29 +88,33 @@ class _FantaYouPongAppState extends State<FantaYouPongApp> {
       service: _authService,
       child: AuthScope(
         notifier: _authNotifier,
-        child: MaterialApp.router(
-          title: 'FantaYouPong',
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData(
-            scaffoldBackgroundColor: FantaYouPongApp.lightBg,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: FantaYouPongApp.electricBlue,
-              brightness: Brightness.light,
+        child: PrefetchScope(
+          data: _prefetch.data,
+          child: MaterialApp.router(
+            title: 'FantaYouPong',
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              scaffoldBackgroundColor: FantaYouPongApp.lightBg,
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: FantaYouPongApp.electricBlue,
+                brightness: Brightness.light,
+              ),
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Colors.white,
+                elevation: 0,
+                iconTheme: IconThemeData(color: Colors.black87),
+              ),
+              useMaterial3: true,
             ),
-            appBarTheme: const AppBarTheme(
-              backgroundColor: Colors.white,
-              elevation: 0,
-              iconTheme: IconThemeData(color: Colors.black87),
+            routerConfig: _router,
+            // Il loader vive SOPRA il router: mentre copre lo schermo il
+            // redirect raggiunge la destinazione definitiva e il prefetch
+            // riempie i dati, così alla fine della dissolvenza l'app è già
+            // sulla rotta giusta e con le schermate popolate.
+            builder: (context, child) => FypBootstrapGate(
+              readiness: _readiness,
+              child: child ?? const SizedBox.shrink(),
             ),
-            useMaterial3: true,
-          ),
-          routerConfig: _router,
-          // Il loader vive SOPRA il router: mentre copre lo schermo il
-          // redirect raggiunge la destinazione definitiva, così alla fine
-          // della dissolvenza l'app è già sulla rotta giusta.
-          builder: (context, child) => FypBootstrapGate(
-            readiness: _authNotifier,
-            child: child ?? const SizedBox.shrink(),
           ),
         ),
       ),

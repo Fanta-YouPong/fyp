@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../bootstrap/app_prefetch.dart';
 import '../../team/services/lineup_service.dart';
 
 /// Slider "Top Player" dalla rosa reale dell'utente. Nessun voto disponibile
@@ -17,10 +18,20 @@ class _TopPlayersSliderState extends State<TopPlayersSlider> {
   final LineupService _service = LineupService();
   late Future<List<PlayerModel>> _rosterFuture;
 
+  /// Rosa letta durante il loader di avvio: copre l'attesa della Future, così
+  /// lo slider non mostra uno spinner appena scoperta la Home.
+  List<PlayerModel>? _prefetchedRoster;
+
   @override
   void initState() {
     super.initState();
     _rosterFuture = _service.getRosterPlayers(widget.uid);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _prefetchedRoster ??= PrefetchScope.maybeOf(context)?.rosterPlayers;
   }
 
   @override
@@ -30,10 +41,13 @@ class _TopPlayersSliderState extends State<TopPlayersSlider> {
       child: FutureBuilder<List<PlayerModel>>(
         future: _rosterFuture,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          // Come nella Home: `initialData` verrebbe ignorato se il prefetch
+          // arrivasse dopo la prima build, quindi il ripiego sta qui.
+          final data = snapshot.data ?? _prefetchedRoster;
+          if (snapshot.connectionState == ConnectionState.waiting && data == null) {
             return const Center(child: CircularProgressIndicator(color: AppColors.electricBlue));
           }
-          final roster = List<PlayerModel>.from(snapshot.data ?? const <PlayerModel>[])
+          final roster = List<PlayerModel>.from(data ?? const <PlayerModel>[])
             ..sort((a, b) => a.rank.compareTo(b.rank));
           final top = roster.take(5).toList();
           if (top.isEmpty) {

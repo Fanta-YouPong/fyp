@@ -330,9 +330,16 @@ function buildScenario(name, now) {
   const market = {
     isMercatoAperto: definition.marketOpen,
     chiusuraAt: new Date(deadline),
+    // ATTENZIONE: `riaperturaTesto` e' un'ETICHETTA DI STATO, non la
+    // descrizione di una riapertura. Il client non deve mai mostrarla come
+    // tale: "Il mercato riaprira' con Mercato beta aperto" non ha senso.
     riaperturaTesto: definition.marketOpen
       ? 'Mercato beta aperto'
       : 'Mercato beta chiuso',
+    // Descrizione della PROSSIMA riapertura, l'unico campo che la UI cita nei
+    // messaggi di mercato chiuso. Se manca, il client usa un testo neutro
+    // invece di inventare un mese.
+    riaperturaSessione: 'la sessione di riparazione di gennaio',
   };
 
   return {

@@ -10,6 +10,24 @@ import '../models/stato_beta.dart';
 import 'players_query.dart';
 import 'season_service.dart';
 
+/// Stato del mercato osservabile dal client.
+///
+/// I due testi hanno significato DIVERSO e non sono intercambiabili:
+///
+///   [riaperturaTesto]     etichetta di stato del mercato (in beta vale
+///                         "Mercato beta aperto"/"chiuso"): NON descrive una
+///                         riapertura e non va mai mostrata come tale;
+///   [riaperturaSessione]  descrizione della prossima sessione di riapertura
+///                         (es. "la sessione di riparazione di gennaio"),
+///                         configurata in `config/market`. Se manca, la UI
+///                         non deve inventare alcuna data.
+typedef MarketInfo = ({
+  bool aperto,
+  DateTime? chiusuraAt,
+  String? riaperturaTesto,
+  String? riaperturaSessione,
+});
+
 class MarketService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -105,9 +123,8 @@ class MarketService {
   Stream<bool> get isMercatoApertoStream =>
       marketInfoStream.map((info) => info.aperto);
 
-  /// Stato completo del mercato: flag effettivo + scadenza unica +
-  /// eventuale testo della prossima riapertura (`config/market
-  /// .riaperturaTesto`, configurabile: la data futura NON è hardcodata).
+  /// Stato completo del mercato: flag effettivo, scadenza unica e i due testi
+  /// configurabili (vedi [MarketInfo]). Nessuna data è hardcodata nel client.
   ///
   /// Combina DUE fonti, perché il server fa lo stesso:
   ///
@@ -123,8 +140,7 @@ class MarketService {
   /// Resta una PROIEZIONE: il permesso vero lo concede `saveRoster`, che
   /// ricalcola dalle fonti autorevoli. Serve a non promettere all'utente
   /// un'azione che verrà rifiutata.
-  Stream<({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})>
-  get marketInfoStream {
+  Stream<MarketInfo> get marketInfoStream {
     final beta = _beta ?? SeasonService().statoBetaStream;
     return _combina(
       _firestore.collection('config').doc('market').snapshots(),
@@ -138,15 +154,11 @@ class MarketService {
   /// Sostituibile nei test: senza, servirebbe Firebase inizializzato.
   static Stream<StatoBeta>? statoBetaStreamOverride;
 
-  Stream<({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})>
-  _combina(
+  Stream<MarketInfo> _combina(
     Stream<DocumentSnapshot<Map<String, dynamic>>> mercato,
     Stream<StatoBeta> beta,
   ) {
-    final controller =
-        StreamController<
-          ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})
-        >();
+    final controller = StreamController<MarketInfo>();
     Map<String, dynamic>? datiMercato;
     var statoBeta = StatoBeta.assente;
     var mercatoRicevuto = false;
@@ -188,12 +200,16 @@ class MarketService {
   }
 
   /// Regola PURA: override valido → logica ordinaria → chiuso.
-  static ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})
-  _calcola(Map<String, dynamic>? data, StatoBeta beta, DateTime ora) {
+  static MarketInfo _calcola(
+    Map<String, dynamic>? data,
+    StatoBeta beta,
+    DateTime ora,
+  ) {
     final chiusura = data?['chiusuraAt'] is Timestamp
         ? (data!['chiusuraAt'] as Timestamp).toDate()
         : null;
     final riapertura = data?['riaperturaTesto'] as String?;
+    final sessione = data?['riaperturaSessione'] as String?;
 
     final modo = !beta.disponibile || beta.scaduto(ora)
         ? BetaMode.automatic
@@ -215,14 +231,17 @@ class MarketService {
       // farebbe apparire un conto alla rovescia che non scade nulla.
       chiusuraAt: modo == BetaMode.forcedOpen ? null : chiusura,
       riaperturaTesto: riapertura,
+      riaperturaSessione: sessione,
     );
   }
 
   /// Esposta per i test: la stessa regola, senza stream.
   @visibleForTesting
-  static ({bool aperto, DateTime? chiusuraAt, String? riaperturaTesto})
-  statoMercato(Map<String, dynamic>? market, StatoBeta beta, DateTime ora) =>
-      _calcola(market, beta, ora);
+  static MarketInfo statoMercato(
+    Map<String, dynamic>? market,
+    StatoBeta beta,
+    DateTime ora,
+  ) => _calcola(market, beta, ora);
 
   // Controlla se l'utente ha già completato la rosa in precedenza
   Future<bool> isRosterCompleted(String uid) async {

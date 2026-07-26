@@ -122,13 +122,23 @@ Future<void> _pumpUntil(
   expect(condition(), isTrue, reason: reason);
 }
 
+/// Stato del mercato per i test: di default nessuna riapertura configurata,
+/// così i test che non la impostano verificano il fallback neutro.
+MarketInfo _info(bool aperto, {String? sessione}) => (
+  aperto: aperto,
+  chiusuraAt: null,
+  riaperturaTesto: null,
+  riaperturaSessione: sessione,
+);
+
 Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
   WidgetTester tester, {
   required bool open,
   required bool completed,
   List<PlayerModel> roster = const [],
   List<PlayerModel> catalog = const [],
-  Stream<bool>? marketOpenStream,
+  Stream<MarketInfo>? marketInfoStream,
+  String? riaperturaSessione,
   MarketClosedNoticeStore? noticeStore,
 }) async {
   noticeStore ??= _FakeNoticeStore()..claimedUids.add('test-user');
@@ -150,7 +160,9 @@ Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
         home: BlocProvider.value(
           value: bloc,
           child: MarketPage(
-            marketOpenStream: marketOpenStream ?? Stream.value(open),
+            marketInfoStream:
+                marketInfoStream ??
+                Stream.value(_info(open, sessione: riaperturaSessione)),
             closedNoticeStore: noticeStore,
           ),
         ),
@@ -202,13 +214,68 @@ void main() {
       expect(find.text('Mercato chiuso'), findsOneWidget);
       expect(find.byType(Checkbox), findsNothing);
       expect(find.text('Non mostrarlo più'), findsNothing);
+      expect(find.text('Mercato chiuso · solo consultazione.'), findsOneWidget);
+
+      await tester.tap(find.text('Conferma'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('la riapertura configurata compare in banner e dialogo', (
+      tester,
+    ) async {
+      final noticeStore = _FakeNoticeStore();
+
+      await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: noticeStore,
+        riaperturaSessione: 'la sessione di riparazione di gennaio',
+      );
+      await _pumpUntil(
+        tester,
+        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
+      );
+
       expect(
-        find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
+        find.text(
+          'Il mercato riaprirà con la sessione di riparazione di gennaio. '
+          'Da qui puoi consultare il listino, ma non modificare la rosa.',
+        ),
         findsOneWidget,
+        reason: 'il dialogo cita la riapertura configurata',
       );
 
       await tester.tap(find.text('Conferma'));
       await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Mercato chiuso · riapre con la sessione di riparazione di '
+          'gennaio. Solo consultazione.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('una riapertura vuota è trattata come non configurata', (
+      tester,
+    ) async {
+      // Difesa contro il campo presente ma valorizzato a stringa vuota: senza
+      // il trim la UI direbbe "riapre con . Solo consultazione."
+      await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: _completeRoster(),
+        noticeStore: _FakeNoticeStore()..claimedUids.add('test-user'),
+        riaperturaSessione: '   ',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Mercato chiuso · solo consultazione.'), findsOneWidget);
+      expect(find.textContaining('riapre con'), findsNothing);
     });
 
     testWidgets('un account già registrato non vede il dialogo al rebuild', (
@@ -238,7 +305,7 @@ void main() {
               value: shown.bloc,
               child: MarketPage(
                 key: const ValueKey('reconstructed-market-page'),
-                marketOpenStream: Stream.value(false),
+                marketInfoStream: Stream.value(_info(false)),
                 closedNoticeStore: noticeStore,
               ),
             ),
@@ -269,10 +336,7 @@ void main() {
       expect(noticeStore.claimCalls, ['test-user']);
       expect(find.text('Mercato chiuso'), findsNothing);
       expect(find.text('Consultazione listino'), findsOneWidget);
-      expect(
-        find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
-        findsOneWidget,
-      );
+      expect(find.text('Mercato chiuso · solo consultazione.'), findsOneWidget);
     });
   });
 
@@ -317,7 +381,7 @@ void main() {
     testWidgets(
       'rosa completata attende il primo stato mercato prima di mostrare edit',
       (tester) async {
-        final marketOpen = StreamController<bool>();
+        final marketOpen = StreamController<MarketInfo>();
         addTearDown(marketOpen.close);
 
         await _showMarket(
@@ -325,7 +389,7 @@ void main() {
           open: true,
           completed: true,
           roster: _completeRoster(),
-          marketOpenStream: marketOpen.stream,
+          marketInfoStream: marketOpen.stream,
         );
 
         // La sezione Mercato e' il listino anche a rosa completata.
@@ -333,7 +397,7 @@ void main() {
         expect(find.byKey(const ValueKey('market-edit')), findsNothing);
         expect(find.text('Consultazione listino'), findsNothing);
 
-        marketOpen.add(true);
+        marketOpen.add(_info(true));
         await _pumpUntil(
           tester,
           () => find.byKey(const ValueKey('market-edit')).evaluate().isNotEmpty,
@@ -348,8 +412,12 @@ void main() {
     testWidgets(
       'al repump ascolta il nuovo stato mercato e ignora quello precedente',
       (tester) async {
-        final oldMarketOpen = StreamController<bool>.broadcast(sync: true);
-        final newMarketOpen = StreamController<bool>.broadcast(sync: true);
+        final oldMarketOpen = StreamController<MarketInfo>.broadcast(
+          sync: true,
+        );
+        final newMarketOpen = StreamController<MarketInfo>.broadcast(
+          sync: true,
+        );
         addTearDown(oldMarketOpen.close);
         addTearDown(newMarketOpen.close);
 
@@ -358,9 +426,9 @@ void main() {
           open: true,
           completed: true,
           roster: _completeRoster(),
-          marketOpenStream: oldMarketOpen.stream,
+          marketInfoStream: oldMarketOpen.stream,
         );
-        oldMarketOpen.add(true);
+        oldMarketOpen.add(_info(true));
         await tester.pump();
         expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
 
@@ -371,7 +439,7 @@ void main() {
               home: BlocProvider.value(
                 value: shown.bloc,
                 child: MarketPage(
-                  marketOpenStream: newMarketOpen.stream,
+                  marketInfoStream: newMarketOpen.stream,
                   closedNoticeStore: _FakeNoticeStore()
                     ..claimedUids.add('test-user'),
                 ),
@@ -386,14 +454,14 @@ void main() {
         expect(find.byKey(const ValueKey('market-edit')), findsNothing);
         expect(find.text('Consultazione listino'), findsNothing);
 
-        oldMarketOpen.add(false);
+        oldMarketOpen.add(_info(false));
         await tester.pump();
         // La sezione Mercato e' il listino anche a rosa completata.
         expect(find.text('Listino'), findsOneWidget);
         expect(find.byKey(const ValueKey('market-edit')), findsNothing);
         expect(find.text('Consultazione listino'), findsNothing);
 
-        newMarketOpen.add(false);
+        newMarketOpen.add(_info(false));
         await tester.pump();
         expect(find.byKey(const ValueKey('market-edit')), findsNothing);
         expect(find.text('Consultazione listino'), findsOneWidget);
@@ -416,28 +484,24 @@ void main() {
       expect(find.text('Mercato - Categoria 1'), findsNothing);
     });
 
-    testWidgets(
-      'a mercato aperto NON compare il reminder "Mercato chiuso"',
-      (tester) async {
-        // Il reminder in cima al listino era renderizzato senza condizione,
-        // così a mercato aperto la pagina diceva "Mercato chiuso · Solo
-        // consultazione" mentre il titolo era "Listino" e il pulsante
-        // "Modifica rosa" era attivo: tre affermazioni in contraddizione.
-        await _showMarket(
-          tester,
-          open: true,
-          completed: true,
-          roster: _completeRoster(),
-        );
+    testWidgets('a mercato aperto NON compare il reminder "Mercato chiuso"', (
+      tester,
+    ) async {
+      // Il reminder in cima al listino era renderizzato senza condizione,
+      // così a mercato aperto la pagina diceva "Mercato chiuso · Solo
+      // consultazione" mentre il titolo era "Listino" e il pulsante
+      // "Modifica rosa" era attivo: tre affermazioni in contraddizione.
+      await _showMarket(
+        tester,
+        open: true,
+        completed: true,
+        roster: _completeRoster(),
+      );
 
-        expect(find.text('Listino'), findsOneWidget);
-        expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
-        expect(
-          find.text('Mercato chiuso · riapre a gennaio. Solo consultazione.'),
-          findsNothing,
-        );
-      },
-    );
+      expect(find.text('Listino'), findsOneWidget);
+      expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
+      expect(find.text('Mercato chiuso · solo consultazione.'), findsNothing);
+    });
   });
 
   testWidgets('annulla modifica sporca ripristina la rosa e il riepilogo', (

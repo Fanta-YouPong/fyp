@@ -19,15 +19,46 @@ import 'services/market_closed_notice_service.dart';
 import 'market_players_page.dart';
 import 'market_regulation_page.dart';
 
+/// Testi del mercato chiuso, costruiti sulla riapertura CONFIGURATA
+/// (`config/market.riaperturaSessione`), non su un mese scritto nel codice.
+///
+/// Quando la configurazione manca o è vuota nessuna frase nomina una data:
+/// un testo neutro è preferibile a una riapertura inventata, che l'utente
+/// leggerebbe come una promessa.
+extension type const _CopyMercatoChiuso(String? _raw) {
+  String? get _sessione {
+    final v = _raw?.trim();
+    return (v == null || v.isEmpty) ? null : v;
+  }
+
+  /// Completa "la rosa resta bloccata …".
+  String get finoA => _sessione == null
+      ? 'finché il mercato non riaprirà'
+      : 'fino a ${_sessione!}';
+
+  String get corpoDialog => _sessione == null
+      ? 'Il mercato è chiuso. Da qui puoi consultare il listino, ma non '
+            'modificare la rosa.'
+      : 'Il mercato riaprirà con ${_sessione!}. Da qui puoi consultare il '
+            'listino, ma non modificare la rosa.';
+
+  String get banner => _sessione == null
+      ? 'Mercato chiuso · solo consultazione.'
+      : 'Mercato chiuso · riapre con ${_sessione!}. Solo consultazione.';
+}
+
 class MarketPage extends StatefulWidget {
   const MarketPage({
     super.key,
-    this.marketOpenStream,
+    this.marketInfoStream,
     this.closedNoticeStore,
     this.onExit,
   });
 
-  final Stream<bool>? marketOpenStream;
+  /// Stato del mercato: apertura E testi configurabili. Serve il record
+  /// completo, non il solo booleano: i messaggi di chiusura devono citare la
+  /// riapertura configurata in `config/market`, mai un mese scritto nel codice.
+  final Stream<MarketInfo>? marketInfoStream;
   final MarketClosedNoticeStore? closedNoticeStore;
 
   /// Uscita dal Mercato verso la Home. Iniettabile per i test, che non
@@ -45,7 +76,11 @@ class _MarketPageState extends State<MarketPage> {
   /// Stato di apertura del mercato: guida la matrice (aperto × rosa
   /// completata). Aggiornato via setState dallo stream corrente.
   bool? _aperto;
-  StreamSubscription<bool>? _apertoSub;
+
+  /// Descrizione della prossima riapertura, da `config/market`. `null` = non
+  /// configurata: i messaggi non devono nominare alcun mese.
+  String? _riaperturaSessione;
+  StreamSubscription<MarketInfo>? _apertoSub;
 
   @override
   void initState() {
@@ -57,18 +92,28 @@ class _MarketPageState extends State<MarketPage> {
   @override
   void didUpdateWidget(covariant MarketPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.marketOpenStream, widget.marketOpenStream)) {
+    if (!identical(oldWidget.marketInfoStream, widget.marketInfoStream)) {
       _subscribeMarketOpen(resetState: true);
     }
   }
 
   void _subscribeMarketOpen({bool resetState = false}) {
     _apertoSub?.cancel();
-    if (resetState) _aperto = null;
-    final marketOpenStream =
-        widget.marketOpenStream ?? MarketService().isMercatoApertoStream;
-    _apertoSub = marketOpenStream.listen((v) {
-      if (mounted && v != _aperto) setState(() => _aperto = v);
+    if (resetState) {
+      _aperto = null;
+      _riaperturaSessione = null;
+    }
+    final stream = widget.marketInfoStream ?? MarketService().marketInfoStream;
+    _apertoSub = stream.listen((info) {
+      if (!mounted) return;
+      if (info.aperto == _aperto &&
+          info.riaperturaSessione == _riaperturaSessione) {
+        return;
+      }
+      setState(() {
+        _aperto = info.aperto;
+        _riaperturaSessione = info.riaperturaSessione;
+      });
     });
   }
 
@@ -151,11 +196,11 @@ class _MarketPageState extends State<MarketPage> {
           'Conferma definitiva della squadra',
           style: TextStyle(fontWeight: FontWeight.w900),
         ),
-        content: const Text(
+        content: Text(
           'Il mercato è chiuso. Dopo aver confermato questa squadra non '
-          'potrai più modificare la rosa fino alla sessione di riparazione '
-          'di gennaio. Controlla attentamente tutti i giocatori prima di '
-          'procedere.',
+          'potrai più modificare la rosa '
+          '${_CopyMercatoChiuso(_riaperturaSessione).finoA}. Controlla '
+          'attentamente tutti i giocatori prima di procedere.',
         ),
         actions: [
           TextButton(
@@ -280,6 +325,7 @@ class _MarketPageState extends State<MarketPage> {
             uid: AuthServiceScope.of(context).currentUser?.uid,
             noticeStore: widget.closedNoticeStore,
             mercatoAperto: _aperto,
+            riaperturaSessione: _riaperturaSessione,
           );
         }
         // Da qui: rosa NON completata ⇒ procedura di creazione, consentita
@@ -360,7 +406,10 @@ class _MarketPageState extends State<MarketPage> {
                 // "MERCATO APERTO": budget e progressione bastano). A
                 // mercato chiuso resta l'avviso "ultima possibilità", che
                 // non blocca il completamento della prima rosa.
-                if (!isOpen) const _UltimaPossibilitaBanner(),
+                if (!isOpen)
+                  _UltimaPossibilitaBanner(
+                    riaperturaSessione: _riaperturaSessione,
+                  ),
                 _buildProgressBar(state.currentCategoryIndex),
                 _buildBudgetHeader(state.draft.remainingBudget),
 
@@ -688,7 +737,10 @@ class _MarketPageState extends State<MarketPage> {
 /// Avviso "ultima possibilità" mostrato quando il mercato è chiuso ma la
 /// prima rosa non è ancora stata completata: NON blocca la creazione.
 class _UltimaPossibilitaBanner extends StatelessWidget {
-  const _UltimaPossibilitaBanner();
+  const _UltimaPossibilitaBanner({this.riaperturaSessione});
+
+  /// Riapertura configurata; `null` = nessuna data da citare.
+  final String? riaperturaSessione;
 
   @override
   Widget build(BuildContext context) {
@@ -720,7 +772,8 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
                 Text(
                   'Il mercato è chiuso ma non hai ancora completato la '
                   'squadra. Puoi crearla ora: dopo la conferma la rosa sarà '
-                  'bloccata fino alla riparazione di gennaio.',
+                  'bloccata '
+                  '${_CopyMercatoChiuso(riaperturaSessione).finoA}.',
                   style: TextStyle(fontSize: 12, color: AppColors.warning),
                 ),
               ],
@@ -742,7 +795,11 @@ class _ConsultazioneListino extends StatefulWidget {
     required this.uid,
     required this.noticeStore,
     required this.mercatoAperto,
+    this.riaperturaSessione,
   });
+
+  /// Riapertura configurata; `null` = nessuna data da citare.
+  final String? riaperturaSessione;
 
   final List<PlayerModel> players;
   final String? uid;
@@ -819,10 +876,8 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
             ),
           ],
         ),
-        content: const Text(
-          'Il mercato riaprirà durante la sessione di riparazione di '
-          'gennaio. Da qui puoi consultare il listino, ma non '
-          'modificare la rosa.',
+        content: Text(
+          _CopyMercatoChiuso(widget.riaperturaSessione).corpoDialog,
         ),
         actions: [
           ElevatedButton(
@@ -898,7 +953,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Mercato chiuso · riapre a gennaio. Solo consultazione.',
+                      _CopyMercatoChiuso(widget.riaperturaSessione).banner,
                       style: TextStyle(
                         fontSize: 12,
                         color: AppColors.textSecondary,

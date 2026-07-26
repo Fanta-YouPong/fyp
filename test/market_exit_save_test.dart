@@ -297,7 +297,12 @@ Future<_HarnessBox> _mostraMercatoSporco(
         home: BlocProvider.value(
           value: bloc,
           child: MarketPage(
-            marketOpenStream: Stream.value(true),
+            marketInfoStream: Stream.value((
+              aperto: true,
+              chiusuraAt: null,
+              riaperturaTesto: null,
+              riaperturaSessione: null,
+            )),
             closedNoticeStore: _FakeNoticeStore(),
             // Il test non ha un GoRouter: iniettare l'uscita rende
             // osservabile CHE si esce, che e' il punto del difetto.

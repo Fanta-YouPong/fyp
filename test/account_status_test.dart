@@ -26,8 +26,9 @@ void main() {
 
     test('bannato resta bannato', () {
       expect(
-          statoModerazioneEffettivo(const {'stato': 'bannato'}, ora),
-          'bannato');
+        statoModerazioneEffettivo(const {'stato': 'bannato'}, ora),
+        'bannato',
+      );
     });
 
     test('sospensione futura sospende, scaduta riattiva', () {
@@ -43,8 +44,9 @@ void main() {
       expect(statoModerazioneEffettivo(scaduta, ora), 'attivo');
       // Indeterminata (nessuna fine): resta sospeso.
       expect(
-          statoModerazioneEffettivo(const {'stato': 'sospeso'}, ora),
-          'sospeso');
+        statoModerazioneEffettivo(const {'stato': 'sospeso'}, ora),
+        'sospeso',
+      );
     });
   });
 

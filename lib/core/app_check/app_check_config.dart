@@ -7,8 +7,10 @@ import 'package:flutter/foundation.dart';
 /// hardcodata: si passa al build con
 ///   --dart-define=APP_CHECK_RECAPTCHA_SITE_KEY=LA_CHIAVE (dalla Console)
 /// Vuota di default: in sviluppo si usa il provider di debug.
-const String kAppCheckRecaptchaSiteKey =
-    String.fromEnvironment('APP_CHECK_RECAPTCHA_SITE_KEY', defaultValue: '');
+const String kAppCheckRecaptchaSiteKey = String.fromEnvironment(
+  'APP_CHECK_RECAPTCHA_SITE_KEY',
+  defaultValue: '',
+);
 
 /// Piano PURO dei provider App Check, deciso da ambiente e presenza di chiave.
 /// Isolato per essere testabile senza il plugin.
@@ -56,8 +58,9 @@ Future<void> activateAppCheck({
 
   if (plan.useDebug) {
     await FirebaseAppCheck.instance.activate(
-      providerWeb:
-          ReCaptchaV3Provider(webSiteKey.isEmpty ? 'debug' : webSiteKey),
+      providerWeb: ReCaptchaV3Provider(
+        webSiteKey.isEmpty ? 'debug' : webSiteKey,
+      ),
       providerAndroid: const AndroidDebugProvider(),
       providerApple: const AppleDebugProvider(),
     );
@@ -65,8 +68,10 @@ Future<void> activateAppCheck({
   }
 
   if (isWeb && plan.webKeyMancante) {
-    debugPrint('App Check web non attivato: manca '
-        'APP_CHECK_RECAPTCHA_SITE_KEY (build con --dart-define).');
+    debugPrint(
+      'App Check web non attivato: manca '
+      'APP_CHECK_RECAPTCHA_SITE_KEY (build con --dart-define).',
+    );
     return;
   }
 

@@ -28,8 +28,7 @@ void main() {
       );
     });
 
-    test('modalità operativa vince anche su un messaggio da finestra chiusa',
-        () {
+    test('modalità operativa vince anche su un messaggio da finestra chiusa', () {
       // details ha la precedenza: non deve essere scambiato per attesa calcolo.
       expect(
         lineupSaveErrorMessage(

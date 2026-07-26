@@ -194,10 +194,7 @@ void main() {
     expect(find.text('IN PROGRAMMA'), findsOneWidget);
     expect(find.text('FORMAZIONE BLOCCATA'), findsNothing);
     // Nessun invito a schierare: la finestra e' chiusa.
-    expect(
-      find.byKey(const ValueKey('next-matchday-open-team')),
-      findsNothing,
-    );
+    expect(find.byKey(const ValueKey('next-matchday-open-team')), findsNothing);
     expect(find.text('VEDI LA TUA FORMAZIONE'), findsOneWidget);
     // Il countdown e' quello verso l'apertura (2 ore), non verso la deadline.
     expect(find.text('02'), findsOneWidget);

@@ -135,42 +135,39 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
 
   Widget _formazioneSemplice(bool chiusa) {
     return FutureBuilder<_Dati>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.brandBlue),
-            );
-          }
-          if (snap.hasError) {
-            return _stato(
-              Icons.wifi_off,
-              'Impossibile caricare la formazione.',
-            );
-          }
-          final d = snap.data!;
-          if (d.titolari.isEmpty) {
-            return _stato(
-              Icons.person_off_rounded,
-              'Formazione non inserita per questa giornata.',
-            );
-          }
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _bannerStato(chiusa, d.congelata),
-              const SizedBox(height: 12),
-              _sezione('Titolari'),
-              for (final id in d.titolari) _riga(d.players[id], id),
-              if (d.panchina.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _sezione('Panchina'),
-                for (var i = 0; i < d.panchina.length; i++)
-                  _riga(d.players[d.panchina[i]], d.panchina[i], ordine: i + 1),
-              ],
-            ],
+      future: _future,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Center(
+            child: CircularProgressIndicator(color: AppColors.brandBlue),
           );
-        },
+        }
+        if (snap.hasError) {
+          return _stato(Icons.wifi_off, 'Impossibile caricare la formazione.');
+        }
+        final d = snap.data!;
+        if (d.titolari.isEmpty) {
+          return _stato(
+            Icons.person_off_rounded,
+            'Formazione non inserita per questa giornata.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            _bannerStato(chiusa, d.congelata),
+            const SizedBox(height: 12),
+            _sezione('Titolari'),
+            for (final id in d.titolari) _riga(d.players[id], id),
+            if (d.panchina.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _sezione('Panchina'),
+              for (var i = 0; i < d.panchina.length; i++)
+                _riga(d.players[d.panchina[i]], d.panchina[i], ordine: i + 1),
+            ],
+          ],
+        );
+      },
     );
   }
 

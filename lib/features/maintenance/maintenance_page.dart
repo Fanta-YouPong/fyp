@@ -13,10 +13,11 @@ class MaintenancePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final appMode = AppModeScope.of(context);
     final emergenza = appMode.mode == 'emergencyLock';
-    final titolo = appMode.titolo ??
+    final titolo =
+        appMode.titolo ??
         (emergenza ? 'App temporaneamente bloccata' : 'Manutenzione in corso');
-    final messaggio = appMode.messaggio ??
-        'Stiamo lavorando per te. Riprova tra poco.';
+    final messaggio =
+        appMode.messaggio ?? 'Stiamo lavorando per te. Riprova tra poco.';
 
     return Scaffold(
       body: SafeArea(

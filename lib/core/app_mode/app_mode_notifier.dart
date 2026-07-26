@@ -30,13 +30,15 @@ class AppModeNotifier extends ChangeNotifier {
     FirebaseFirestore? firestore,
     Stream<bool>? autenticato,
     Stream<Map<String, dynamic>?> Function()? sorgenteConfig,
-  }) : _sorgenteConfig = sorgenteConfig ??
+  }) : _sorgenteConfig =
+           sorgenteConfig ??
            (() => (firestore ?? FirebaseFirestore.instance)
                .collection('config')
                .doc('appMode')
                .snapshots()
                .map((s) => s.data())) {
-    final stato = autenticato ??
+    final stato =
+        autenticato ??
         (auth ?? FirebaseAuth.instance)
             .authStateChanges()
             .map((u) => u != null)
@@ -135,8 +137,7 @@ String modoConBypassAdmin(
   String mode, {
   required bool adminBypass,
   required bool isAdmin,
-}) =>
-    (inManutenzione(mode) && adminBypass && isAdmin) ? 'normal' : mode;
+}) => (inManutenzione(mode) && adminBypass && isAdmin) ? 'normal' : mode;
 
 /// Espone l'[AppModeNotifier] alle pagine (es. la schermata di manutenzione),
 /// senza singleton globali mutabili.
@@ -156,7 +157,6 @@ class AppModeScope extends InheritedNotifier<AppModeNotifier> {
   /// Come [of] ma restituisce null se lo scope non è presente (es. una pagina
   /// montata in isolamento nei test): i chiamanti che leggono readOnly usano un
   /// default fail-safe ("normal") invece di far crashare la pagina.
-  static AppModeNotifier? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<AppModeScope>()
-      ?.notifier;
+  static AppModeNotifier? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppModeScope>()?.notifier;
 }

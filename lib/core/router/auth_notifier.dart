@@ -83,7 +83,8 @@ class AuthNotifier extends ChangeNotifier {
       final res = await user.getIdTokenResult(forza);
       if (_user?.uid != user.uid) return;
       final claims = res.claims;
-      _isAdmin = claims != null &&
+      _isAdmin =
+          claims != null &&
           (claims['adminRole'] != null || claims['admin'] == true);
       notifyListeners();
     } catch (_) {

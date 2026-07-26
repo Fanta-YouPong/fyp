@@ -28,22 +28,18 @@ void main() {
   group('rosterSaveErrorMessage', () {
     test('un account bloccato ha la precedenza assoluta', () {
       expect(
-        rosterSaveErrorMessage(
-          'failed-precondition',
-          'Mercato chiuso.',
-          const {'codice': kUserBlockedCode},
-        ),
+        rosterSaveErrorMessage('failed-precondition', 'Mercato chiuso.', const {
+          'codice': kUserBlockedCode,
+        }),
         kUserBlockedMessage,
       );
     });
 
     test('la sospensione da modalità operativa ha la precedenza', () {
       expect(
-        rosterSaveErrorMessage(
-          'failed-precondition',
-          'Mercato chiuso.',
-          const {'codice': kAppModeBlockCode},
-        ),
+        rosterSaveErrorMessage('failed-precondition', 'Mercato chiuso.', const {
+          'codice': kAppModeBlockCode,
+        }),
         kAppModeBlockMessage,
       );
     });

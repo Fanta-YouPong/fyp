@@ -1,3 +1,11 @@
+// I tipi Firestore sono `sealed` per impedire di estenderli nel codice di
+// PRODUZIONE, dove un aggiornamento del package romperebbe le sottoclassi.
+// Qui servono tre gusci di test per far fallire una `update()`, cosa che
+// `fake_cloud_firestore` non sa fare: la soppressione è limitata a questo file
+// e non tocca `lib/`. È l'unica del repo; se un domani il fake supportasse
+// l'iniezione di guasti, va rimossa.
+// ignore_for_file: subtype_of_sealed_class
+
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -109,17 +117,46 @@ void main() {
     expect(dopo['active'], isTrue, reason: 'il toggle non disattiva il device');
   });
 
-  test('un errore inatteso in disattiva NON viene inghiottito qui', () async {
+  test('un permission-denied dalla scrittura viene ri-propagato', () async {
     // La disattivazione è best-effort, ma il "best-effort" è responsabilità di
-    // AuthService.signOut (try/catch attorno a onBeforeSignOut): il servizio
-    // deve propagare gli errori veri, altrimenti un permission-denied
+    // AuthService.signOut (try/catch + timeout attorno a onBeforeSignOut): il
+    // servizio deve propagare gli errori veri, altrimenti un permission-denied
     // resterebbe invisibile. Solo `not-found` è un esito atteso.
-    final rotto = DeviceRegistrationService(
-      firestore: firestore,
-      deviceIdProvider: _DeviceIdProviderRotto(),
+    //
+    // Serve un fake che faccia fallire la `update()` stessa: iniettare un
+    // errore nel DeviceIdProvider non proverebbe nulla, perché quella chiamata
+    // avviene PRIMA del try/catch e non tocca il ramo di rethrow.
+    final servizio = DeviceRegistrationService(
+      firestore: _FirestoreCheFallisce('permission-denied'),
+      deviceIdProvider: DeviceIdProvider(
+        prefs: await SharedPreferences.getInstance(),
+        random: Random(1),
+      ),
     );
 
-    expect(rotto.disattiva(uid), throwsA(isA<StateError>()));
+    await expectLater(
+      servizio.disattiva(uid),
+      throwsA(
+        isA<FirebaseException>().having(
+          (e) => e.code,
+          'code',
+          'permission-denied',
+        ),
+      ),
+    );
+  });
+
+  test('un not-found dalla scrittura viene invece assorbito', () async {
+    // Controprova del test precedente: stesso percorso, codice diverso.
+    final servizio = DeviceRegistrationService(
+      firestore: _FirestoreCheFallisce('not-found'),
+      deviceIdProvider: DeviceIdProvider(
+        prefs: await SharedPreferences.getInstance(),
+        random: Random(1),
+      ),
+    );
+
+    await servizio.disattiva(uid); // non deve lanciare
   });
 
   test('registra resta idempotente e non regredisce', () async {
@@ -146,8 +183,53 @@ void main() {
   });
 }
 
-/// Simula un guasto a monte della scrittura (es. storage locale inaccessibile).
-class _DeviceIdProviderRotto extends DeviceIdProvider {
+/// Firestore che fa fallire ogni `update()` con il codice richiesto.
+///
+/// `fake_cloud_firestore` non sa iniettare guasti, e questi tre gusci sono il
+/// minimo per raggiungere il ramo di gestione errori di `_aggiorna`: il
+/// percorso reale è `collection('users').doc(uid).collection('devices')
+/// .doc(deviceId).update(...)`.
+class _FirestoreCheFallisce implements FirebaseFirestore {
+  _FirestoreCheFallisce(this.codice);
+
+  final String codice;
+
   @override
-  Future<String> get() async => throw StateError('deviceId non disponibile');
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _CollezioneCheFallisce(codice);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _CollezioneCheFallisce
+    implements CollectionReference<Map<String, dynamic>> {
+  _CollezioneCheFallisce(this.codice);
+
+  final String codice;
+
+  @override
+  DocumentReference<Map<String, dynamic>> doc([String? path]) =>
+      _DocumentoCheFallisce(codice);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DocumentoCheFallisce implements DocumentReference<Map<String, dynamic>> {
+  _DocumentoCheFallisce(this.codice);
+
+  final String codice;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _CollezioneCheFallisce(codice);
+
+  @override
+  Future<void> update(Map<Object, Object?> data) async {
+    throw FirebaseException(plugin: 'cloud_firestore', code: codice);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

@@ -194,11 +194,10 @@ double _contrastRatio(Color foreground, Color background) {
 }
 
 void main() {
-  // Un tap a vuoto deve rompere il test, non limitarsi a stampare un warning:
-  // il test "un filtro applicato si toglie dalla chip" era verde pur non
-  // toccando mai la chip (il foglietto non si chiudeva e intercettava il tap).
-  setUpAll(() => WidgetController.hitTestWarningShouldBeFatal = true);
-
+  // I tap a vuoto sono fatali per l'intera suite: vedi
+  // `test/flutter_test_config.dart`. La regola nasce proprio da questo file,
+  // dove "un filtro applicato si toglie dalla chip" era verde pur non toccando
+  // mai la chip (il foglietto non si chiudeva e intercettava il tap).
   final rows = [
     _row('a', 'Alice', voto: 9),
     _row('b', 'Bianca', voto: 8.5),

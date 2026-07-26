@@ -9,6 +9,7 @@ import '../account_status/account_status_notifier.dart';
 import '../app_mode/app_mode_notifier.dart';
 import '../services/auth_service.dart';
 import '../services/market_service.dart';
+import '../theme/app_colors.dart';
 import '../widgets/dismiss_keyboard.dart';
 
 import '../../features/auth/login_page.dart';
@@ -125,12 +126,15 @@ GoRouter createRouter(
       location: state.matchedLocation,
     ),
     routes: [
+      // Rotta di sosta mentre lo stato di auth non è noto. Sopra di essa il
+      // FypBootstrapGate disegna il loader, quindi questa schermata non è di
+      // fatto mai visibile: resta nel colore del loader perché, se mai
+      // affiorasse, non produca un lampo chiaro.
       GoRoute(
         path: '/splash',
-        builder: (context, state) => const Scaffold(
-          body: Center(
-            child: CircularProgressIndicator(color: Color(0xFF1D4ED8)),
-          ),
+        builder: (context, state) => const ColoredBox(
+          color: AppColors.loaderBgEdge,
+          child: SizedBox.expand(),
         ),
       ),
       GoRoute(

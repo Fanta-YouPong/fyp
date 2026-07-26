@@ -4,4 +4,10 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Come nella build di debug: gli emulatori Firebase parlano HTTP in
+         chiaro. La profile serve a misurare i tempi reali contro gli
+         emulatori, quindi ha bisogno della stessa deroga. La release no. -->
+    <application android:usesCleartextTraffic="true" tools:ignore="UnusedAttribute"
+        xmlns:tools="http://schemas.android.com/tools" />
 </manifest>

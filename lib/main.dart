@@ -1,105 +1,54 @@
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
-import 'package:package_info_plus/package_info_plus.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:go_router/go_router.dart';
-import 'firebase_options.dart';
-import 'firebase_options_beta.dart' as beta;
+
 import 'core/account_status/account_status_notifier.dart';
-import 'core/app_check/app_check_config.dart';
 import 'core/app_mode/app_mode_notifier.dart';
-import 'core/constants/backend.dart';
 import 'core/constants/environment.dart';
-import 'core/router/auth_notifier.dart';
 import 'core/router/app_router.dart';
+import 'core/router/auth_notifier.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/connectivity_notifier.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/connection_gate.dart';
 import 'core/widgets/dismiss_keyboard.dart';
+import 'features/bootstrap/app_prefetch.dart';
+import 'features/bootstrap/bootstrap_gate.dart';
+import 'features/bootstrap/combined_readiness.dart';
+import 'features/bootstrap/startup.dart';
+import 'features/bootstrap/startup_error_app.dart';
 import 'features/notifications/services/notification_navigation_service.dart';
 import 'features/notifications/services/notifications_coordinator.dart';
 import 'features/notifications/services/push_background_handler.dart';
 
-/// Con `--dart-define=USE_FIREBASE_EMULATORS=true` l'app punta agli emulatori
-/// locali invece che alla produzione (gli emulatori si avviano dal repo
-/// GestFYP, che possiede il backend). Host sovrascrivibile per i device
-/// Android fisici/emulati: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
-const bool _useEmulators = bool.fromEnvironment('USE_FIREBASE_EMULATORS');
-const String _emulatorHost = String.fromEnvironment(
-  'FIREBASE_EMULATOR_HOST',
-  defaultValue: 'localhost',
-);
-
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await startApp();
+}
 
-  // Solo verticale. Il blocco vero è nativo (android:screenOrientation e
-  // UISupportedInterfaceOrientations), perché questo agisce solo dopo l'avvio
-  // del motore Flutter e da solo lascerebbe ruotare splash e primo frame.
-  // Sta PRIMA della guardia d'ambiente e di Firebase: anche la schermata di
-  // errore di una build incoerente deve restare in verticale.
-  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
-
-  // BLK-02: il flavor Gradle e FYP_ENV erano indipendenti, quindi
-  // `--flavor beta` senza define inizializzava PRODUZIONE da un'app marchiata
-  // "FYP Beta". La verifica usa il packageName reale del binario (che deriva
-  // da applicationIdSuffix, quindi non è falsificabile dal comando di build) e
-  // gira PRIMA di Firebase.initializeApp: una combinazione incoerente muore
-  // qui, senza aver aperto alcuna connessione.
-  final packageInfo = await PackageInfo.fromPlatform();
-  final env = resolveFypEnvironment(
-    packageName: packageInfo.packageName,
-    declaredEnv: kFypEnv,
-    isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
-    useEmulators: _useEmulators,
-  );
-
-  await Firebase.initializeApp(
-    options: env == kEnvBeta
-        ? beta.DefaultFirebaseOptions.currentPlatform
-        : DefaultFirebaseOptions.currentPlatform,
-  );
-
-  // Difesa in profondità: se le FirebaseOptions venissero mai riconfigurate
-  // (FlutterFire CLI rigenera questi file) l'app deve accorgersene invece di
-  // parlare col progetto sbagliato in silenzio.
-  final activeProjectId = Firebase.app().options.projectId;
-  if (activeProjectId != expectedProjectId(env)) {
-    throw EnvironmentMismatchError(
-      'Firebase inizializzato su "$activeProjectId" ma l\'ambiente "$env" '
-      'ammette solo "${expectedProjectId(env)}".',
+/// Sequenza di avvio, isolata da `main` perché la schermata d'errore possa
+/// rilanciarla senza riavviare il processo.
+///
+/// La guardia d'ambiente (BLK-02), la scelta fra opzioni beta e produzione e
+/// gli emulatori stanno dentro `initializeFirebase`: qui restano solo le
+/// attivazioni che dipendono dall'ambiente RISOLTO.
+Future<void> startApp() async {
+  final String env;
+  try {
+    env = await initializeFirebase();
+  } catch (error) {
+    logBootstrap('Inizializzazione Firebase fallita', error);
+    runApp(
+      FypStartupErrorApp(
+        failure: classifyStartupError(error),
+        onRetry: startApp,
+      ),
     );
-  }
-  debugPrint('FYP: ambiente=$env projectId=$activeProjectId');
-
-  if (_useEmulators) {
-    // Host visibile nel log: su device fisico DEVE essere 0.0.0.0 (via
-    // adb reverse), non "localhost" che i plugin rimappano in 10.0.2.2.
-    debugPrint('FYP: emulatori Firebase attivi, host=$_emulatorHost');
-    await FirebaseAuth.instance.useAuthEmulator(_emulatorHost, 9099);
-    FirebaseFirestore.instance.useFirestoreEmulator(_emulatorHost, 8080);
-    FirebaseFunctions.instanceFor(
-      region: kFunctionsRegion,
-    ).useFunctionsEmulator(_emulatorHost, 5001);
-    await FirebaseStorage.instance.useStorageEmulator(_emulatorHost, 9199);
-  }
-
-  // App Check: livello AGGIUNTIVO (non sostituisce auth/rules/functions), solo
-  // monitoring in questa fase; enforcement rinviato e coordinato col backend
-  // condiviso. NON sotto emulatori (là non ha senso e ostacolerebbe le call).
-  if (!_useEmulators) {
-    await activateAppCheck();
+    return;
   }
 
   // Crashlytics (audit A1/D1): raccolta spenta nel manifest; si attiva SOLO
@@ -136,6 +85,8 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
   late final AuthNotifier _authNotifier;
   late final AppModeNotifier _appMode;
   late final AccountStatusNotifier _accountStatus;
+  late final AppPrefetch _prefetch;
+  late final CombinedReadiness _readiness;
   late final AuthService _authService;
   late final GoRouter _router;
   late final ConnectivityNotifier _connectivity;
@@ -146,7 +97,12 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Autenticazione e precaricamento si iscrivono entrambi allo stream degli
+    // uid: partono insieme, quindi il costo in tempo è il maggiore dei due e
+    // non la somma.
     _authNotifier = AuthNotifier();
+    _prefetch = AppPrefetch()..addListener(_onPrefetchChanged);
+    _readiness = CombinedReadiness([_authNotifier, _prefetch]);
     _appMode = AppModeNotifier();
     _accountStatus = AccountStatusNotifier();
     _authService = AuthService();
@@ -170,6 +126,12 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     _notifications.init();
   }
 
+  void _onPrefetchChanged() {
+    // I dati precaricati arrivano alle pagine via PrefetchScope, che è un
+    // InheritedWidget: serve un rebuild perché lo vedano.
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -177,6 +139,9 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     _notifications.dispose();
     _connectivity.dispose();
     _router.dispose();
+    _readiness.dispose();
+    _prefetch.removeListener(_onPrefetchChanged);
+    _prefetch.dispose();
     _authNotifier.dispose();
     _appMode.dispose();
     _accountStatus.dispose();
@@ -214,26 +179,41 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
               // legge lo stato di moderazione dell'utente da qui.
               child: AccountStatusScope(
                 notifier: _accountStatus,
-                child: MaterialApp.router(
-                  title: 'FantaYouPong',
-                  debugShowCheckedModeBanner: false,
-                  // Tema centralizzato: unica fonte di verità per colori, tipografia
-                  // e stile dei componenti (lib/core/theme/app_theme.dart).
-                  theme: buildAppTheme(),
-                  // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
-                  // sopra ogni rotta invece che schermata per schermata: la regola
-                  // vale sempre, e ripeterla a mano è il modo in cui una schermata
-                  // nuova se ne dimentica.
-                  // Il gate offline sta SOPRA il router e sotto di sé non tocca
-                  // nulla: rotta corrente, stato dei bloc e sessione restano dove
-                  // sono, e al ritorno della linea l'utente si ritrova dov'era.
-                  builder: (context, child) => DismissKeyboard(
-                    child: ConnectionGate(
-                      notifier: _connectivity,
-                      child: child ?? const SizedBox.shrink(),
+                // I dati precaricati durante il loader: le schermate li leggono
+                // da qui per nascere popolate invece di ripartire da uno spinner.
+                child: PrefetchScope(
+                  data: _prefetch.data,
+                  child: MaterialApp.router(
+                    title: 'FantaYouPong',
+                    debugShowCheckedModeBanner: false,
+                    // Tema centralizzato: unica fonte di verità per colori, tipografia
+                    // e stile dei componenti (lib/core/theme/app_theme.dart).
+                    theme: buildAppTheme(),
+                    // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
+                    // sopra ogni rotta invece che schermata per schermata: la regola
+                    // vale sempre, e ripeterla a mano è il modo in cui una schermata
+                    // nuova se ne dimentica.
+                    // Il gate offline sta SOPRA il router e sotto di sé non tocca
+                    // nulla: rotta corrente, stato dei bloc e sessione restano dove
+                    // sono, e al ritorno della linea l'utente si ritrova dov'era.
+                    //
+                    // Il loader sta sopra a TUTTO: mentre copre lo schermo il
+                    // redirect raggiunge la destinazione definitiva e il prefetch
+                    // riempie i dati, così alla fine della dissolvenza l'app è già
+                    // sulla rotta giusta e con le schermate popolate. Sopra anche
+                    // al gate offline, altrimenti in avvio senza rete si vedrebbe
+                    // il banner di disconnessione al posto del loader.
+                    builder: (context, child) => FypBootstrapGate(
+                      readiness: _readiness,
+                      child: DismissKeyboard(
+                        child: ConnectionGate(
+                          notifier: _connectivity,
+                          child: child ?? const SizedBox.shrink(),
+                        ),
+                      ),
                     ),
+                    routerConfig: _router,
                   ),
-                  routerConfig: _router,
                 ),
               ),
             ),

@@ -48,4 +48,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    # Il logo ufficiale serve sia alle pagine sia al loader di avvio: è
+    # pixel-identico a fyp_logo.png del pacchetto, quindi non lo duplichiamo.
     - assets/logo.png
+    # Solo i livelli separati dell'animazione nativa. GIF, WebP, tavole
+    # diagnostiche e JSON restano fuori dal bundle (vedi docs/loader/).
+    - assets/animations/fyp_loader/

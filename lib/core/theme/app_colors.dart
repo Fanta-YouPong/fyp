@@ -149,6 +149,14 @@ class AppColors {
   static const Color electricBlue = Color(0xFF1D4ED8);
   static const Color rubberRed = Color(0xFFE11D48);
   static const Color metallicGold = Color(0xFFFBBF24);
+  // Sfondo del loader di avvio. Campionati da fyp_loader_fallback.png, che
+  // porta con sé il blu ufficiale dell'animazione: è più scuro e desaturato di
+  // electricBlue, quindi non è derivabile dai token esistenti. Lo stesso
+  // loaderBgEdge è replicato negli splash nativi (Android, iOS, web) perché la
+  // transizione avvenga senza salti di colore.
+  static const Color loaderBgCenter = Color(0xFF043373);
+  static const Color loaderBgEdge = Color(0xFF012452);
+
   static Color glassBackground = Colors.white.withValues(alpha: 0.05);
   static Color glassBorder = Colors.white.withValues(alpha: 0.1);
 }

@@ -5,7 +5,10 @@
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- SOLO DEBUG: gli emulatori Firebase parlano HTTP in chiaro e da
-         Android 9 il cleartext è vietato di default. La release non è
-         toccata (questo manifest vale solo per i build debug). -->
+         Android 9 il cleartext è vietato di default. Senza questo, una build
+         con USE_FIREBASE_EMULATORS=true su un device fisico fallisce con
+         "Cleartext HTTP traffic to <ip> not permitted" appena tocca Auth o
+         Firestore. La release non è toccata: questo manifest vale solo per i
+         build di debug. -->
     <application android:usesCleartextTraffic="true" />
 </manifest>

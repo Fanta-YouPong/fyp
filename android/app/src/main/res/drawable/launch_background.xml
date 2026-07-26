@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Modify this file to customize your launch splash screen -->
+<!-- Sfondo dello splash nativo: tinta piatta uguale al bordo del gradiente del
+     loader Flutter. Nessun logo, di proposito: il logo compare nel loader a
+     900 ms in una posizione precisa, e disegnarlo anche qui produrrebbe un
+     salto di posizione al passaggio fra le due schermate. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@android:color/white" />
-
-    <!-- You can insert your own image assets here -->
-    <!-- <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@mipmap/launch_image" />
-    </item> -->
+    <item android:drawable="@color/fyp_splash_bg" />
 </layer-list>

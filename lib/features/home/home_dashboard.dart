@@ -10,6 +10,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/metric_card.dart';
 import '../../core/widgets/status_banner.dart';
+import '../bootstrap/app_prefetch.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_prompt_banner.dart';
 import 'widgets/last_matchday_card.dart';
@@ -31,6 +32,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
   /// schermata resta bloccata sull'errore fino al riavvio dell'app.
   late Stream<UserModel?> _userProfileStream;
   bool _didInitDeps = false;
+
+  /// Profilo letto durante il loader di avvio: copre l'attesa della prima
+  /// emissione dello stream, così la Home nasce popolata invece di mostrare
+  /// uno spinner a tutta pagina subito dopo il loader.
+  UserModel? _prefetchedProfile;
 
   /// Pull-to-refresh: cambiando questo tick i widget a FutureBuilder
   /// (posizione, pagelle, ultima giornata) rifanno la loro query.
@@ -55,6 +61,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _prefetchedProfile ??= PrefetchScope.maybeOf(context)?.profile;
     // Stream creato una sola volta (non in build): evita la ri-sottoscrizione
     // continua dello StreamBuilder che azzerava il saluto a ogni rebuild.
     if (!_didInitDeps) {
@@ -71,8 +78,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
         child: StreamBuilder<UserModel?>(
           stream: _userProfileStream,
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+            // In attesa della prima emissione vale il profilo precaricato dal
+            // loader. Non usiamo `initialData` perché viene ignorato quando il
+            // prefetch si conclude dopo la prima build di questo StreamBuilder.
+            final waiting = snapshot.connectionState == ConnectionState.waiting;
+            if (waiting && _prefetchedProfile == null) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.electricBlue),
+              );
             }
             if (snapshot.hasError) {
               return ErrorState(
@@ -82,7 +95,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 onRetry: _retryProfilo,
               );
             }
-            final user = snapshot.data;
+            final user = waiting ? _prefetchedProfile : snapshot.data;
             if (user == null) {
               return EmptyState(
                 icon: Icons.person_off_rounded,

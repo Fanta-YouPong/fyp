@@ -13,6 +13,9 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- Flutter passa da LaunchTheme a NormalTheme PRIMA del primo frame:
+             lasciando qui il bianco di sistema si vedrebbe un lampo chiaro fra
+             lo splash e il loader. Stessa tinta dello splash. -->
+        <item name="android:windowBackground">@color/fyp_splash_bg</item>
     </style>
 </resources>

@@ -1,0 +1,141 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show DeviceOrientation, SystemChrome;
+import 'package:package_info_plus/package_info_plus.dart';
+
+import '../../core/app_check/app_check_config.dart';
+import '../../core/constants/backend.dart';
+import '../../core/constants/environment.dart';
+import '../../firebase_options.dart';
+import '../../firebase_options_beta.dart' as beta;
+
+/// Con `--dart-define=USE_FIREBASE_EMULATORS=true` l'app punta agli emulatori
+/// locali invece che alla produzione (gli emulatori si avviano dal repo
+/// GestFYP, che possiede il backend). Host sovrascrivibile per i device
+/// Android fisici/emulati: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
+const bool useFirebaseEmulators = bool.fromEnvironment(
+  'USE_FIREBASE_EMULATORS',
+);
+const String firebaseEmulatorHost = String.fromEnvironment(
+  'FIREBASE_EMULATOR_HOST',
+  defaultValue: 'localhost',
+);
+
+/// Causa dell'avvio fallito, tradotta in un messaggio comprensibile.
+///
+/// Sono i soli tre casi che l'utente può distinguere e su cui può agire; non
+/// esponiamo mai il codice d'errore né lo stack trace.
+enum BootstrapFailure { network, timeout, initialization }
+
+/// Inizializza Firebase e, se richiesto, aggancia gli emulatori.
+///
+/// Prima veniva eseguita dentro `main()` senza protezioni: un fallimento non
+/// arrivava mai a `runApp` e l'app restava per sempre sullo splash nativo,
+/// senza messaggio né possibilità di riprovare.
+///
+/// Restituisce l'ambiente risolto (`kEnvBeta` / `kEnvProd`), che serve al
+/// chiamante per decidere cosa attivare (es. Crashlytics solo in beta).
+Future<String> initializeFirebase() async {
+  // Solo verticale. Il blocco vero è nativo (android:screenOrientation e
+  // UISupportedInterfaceOrientations), perché questo agisce solo dopo l'avvio
+  // del motore Flutter e da solo lascerebbe ruotare splash e primo frame.
+  // Sta PRIMA della guardia d'ambiente e di Firebase: anche la schermata di
+  // errore di una build incoerente deve restare in verticale.
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+
+  // BLK-02: il flavor Gradle e FYP_ENV erano indipendenti, quindi
+  // `--flavor beta` senza define inizializzava PRODUZIONE da un'app marchiata
+  // "FYP Beta". La verifica usa il packageName reale del binario (che deriva
+  // da applicationIdSuffix, quindi non è falsificabile dal comando di build) e
+  // gira PRIMA di Firebase.initializeApp: una combinazione incoerente muore
+  // qui, senza aver aperto alcuna connessione.
+  final packageInfo = await PackageInfo.fromPlatform();
+  final env = resolveFypEnvironment(
+    packageName: packageInfo.packageName,
+    declaredEnv: kFypEnv,
+    isAndroid: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+    useEmulators: useFirebaseEmulators,
+  );
+
+  await Firebase.initializeApp(
+    options: env == kEnvBeta
+        ? beta.DefaultFirebaseOptions.currentPlatform
+        : DefaultFirebaseOptions.currentPlatform,
+  );
+
+  // Difesa in profondità: se le FirebaseOptions venissero mai riconfigurate
+  // (FlutterFire CLI rigenera questi file) l'app deve accorgersene invece di
+  // parlare col progetto sbagliato in silenzio.
+  final activeProjectId = Firebase.app().options.projectId;
+  if (activeProjectId != expectedProjectId(env)) {
+    throw EnvironmentMismatchError(
+      'Firebase inizializzato su "$activeProjectId" ma l\'ambiente "$env" '
+      'ammette solo "${expectedProjectId(env)}".',
+    );
+  }
+  logBootstrap('ambiente=$env projectId=$activeProjectId');
+
+  if (useFirebaseEmulators) {
+    // Host visibile nel log: su device fisico DEVE essere 0.0.0.0 (via
+    // adb reverse), non "localhost" che i plugin rimappano in 10.0.2.2.
+    logBootstrap('emulatori Firebase attivi, host=$firebaseEmulatorHost');
+    await FirebaseAuth.instance.useAuthEmulator(firebaseEmulatorHost, 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator(firebaseEmulatorHost, 8080);
+    FirebaseFunctions.instanceFor(
+      region: kFunctionsRegion,
+    ).useFunctionsEmulator(firebaseEmulatorHost, 5001);
+    await FirebaseStorage.instance.useStorageEmulator(
+      firebaseEmulatorHost,
+      9199,
+    );
+  } else {
+    // App Check: livello AGGIUNTIVO (non sostituisce auth/rules/functions),
+    // solo monitoring in questa fase; enforcement rinviato e coordinato col
+    // backend condiviso. NON sotto emulatori (là non ha senso e ostacolerebbe
+    // le call).
+    await activateAppCheck();
+  }
+
+  return env;
+}
+
+/// Classifica un errore di avvio in una delle cause mostrabili all'utente.
+BootstrapFailure classifyStartupError(Object error) {
+  if (error is TimeoutException) return BootstrapFailure.timeout;
+  if (error is FirebaseException) {
+    switch (error.code) {
+      case 'network-request-failed':
+      case 'unavailable':
+      case 'network-error':
+        return BootstrapFailure.network;
+    }
+  }
+  return BootstrapFailure.initialization;
+}
+
+String bootstrapFailureMessage(BootstrapFailure failure) => switch (failure) {
+  BootstrapFailure.network =>
+    'Nessuna connessione a internet.\nControlla la rete e riprova.',
+  BootstrapFailure.timeout =>
+    'Il caricamento sta impiegando troppo tempo.\nRiprova fra un istante.',
+  BootstrapFailure.initialization =>
+    'Non è stato possibile avviare l\'app.\nRiprova.',
+};
+
+/// Il progetto non ha un'infrastruttura di logging: ci limitiamo alla console,
+/// così le build di release restano silenziose.
+///
+/// Attivo anche in profile mode, perché è lì che si misurano i tempi reali di
+/// avvio: una build debug è troppo lenta per essere rappresentativa.
+void logBootstrap(String message, [Object? error]) {
+  if (kReleaseMode) return;
+  debugPrint(
+    error == null ? '[bootstrap] $message' : '[bootstrap] $message: $error',
+  );
+}

@@ -29,6 +29,7 @@ enum BetaReason {
   manualLineupOpen('MANUAL_LINEUP_OPEN'),
   manualLineupClosed('MANUAL_LINEUP_CLOSED'),
   waitingForCalculation('WAITING_FOR_CALCULATION'),
+  notYetOpen('NOT_YET_OPEN'),
   pastDeadline('PAST_DEADLINE'),
   noAvailableMatchday('NO_AVAILABLE_MATCHDAY'),
   automaticState('AUTOMATIC_STATE'),
@@ -64,6 +65,10 @@ enum BetaReason {
         return 'La giornata è chiusa e i punteggi sono in calcolo. Potrai '
             'schierare la formazione della prossima giornata appena saranno '
             'pubblicati.';
+      case BetaReason.notYetOpen:
+        // Il codice non porta l'istante: la data esatta la conosce il
+        // calendario, che il client legge comunque (v. FinestraSchieramento).
+        return 'Le formazioni di questa giornata non sono ancora aperte.';
       case BetaReason.noAvailableMatchday:
         return 'Non c\'è ancora una giornata in calendario. Appena ne verrà '
             'programmata una potrai schierare la tua formazione.';

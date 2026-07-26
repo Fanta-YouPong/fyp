@@ -89,11 +89,17 @@ class _GiornataCard extends StatelessWidget {
         // Giornata non ancora aperta ⇒ non c'è formazione da consultare:
         // piccolo avviso e nessuna navigazione (richiesta esplicita).
         if (g.stato == StatoGiornata.programmata) {
+          final apre = g.aperturaAt;
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
               SnackBar(
-                content: Text('La ${g.numero}ª giornata non è ancora aperta.'),
+                content: Text(
+                  apre == null
+                      ? 'La ${g.numero}ª giornata non è ancora aperta.'
+                      : 'La ${g.numero}ª giornata si apre '
+                            '${_data(apre)}.',
+                ),
                 behavior: SnackBarBehavior.floating,
                 duration: const Duration(seconds: 2),
               ),
@@ -172,6 +178,21 @@ class _GiornataCard extends StatelessWidget {
                       fontSize: 11,
                     ),
                   ),
+                  // L'apertura è l'altro estremo della finestra: senza, una
+                  // giornata "In programma" non dice quando diventerà
+                  // schierabile e la Home sembra contraddire il calendario.
+                  if (g.stato == StatoGiornata.programmata &&
+                      g.aperturaAt != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      'Formazioni dal ${_data(g.aperturaAt!)}',
+                      style: const TextStyle(
+                        color: AppColors.brandBlue,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

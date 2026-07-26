@@ -104,10 +104,17 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
 
     final now = widget.now();
     final finestra = _calcola(now);
-    final termine = finestra.termine;
-    if (!finestra.aperta || termine == null) return;
+    // Due soglie, non una: la finestra si chiude al termine ma si apre
+    // all'apertura, e anche l'apertura merita di essere colta all'istante
+    // invece che al tick del minuto successivo.
+    final soglia = finestra.aperta
+        ? finestra.termine
+        : finestra.motivo == MotivoFinestraSchieramento.nonAncoraAperta
+        ? finestra.apertura
+        : null;
+    if (soglia == null) return;
 
-    final delay = termine.difference(now);
+    final delay = soglia.difference(now);
     if (delay <= Duration.zero) return;
     _deadlineRefresh = Timer(delay, () {
       if (!mounted) return;

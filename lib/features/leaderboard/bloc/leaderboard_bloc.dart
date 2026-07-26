@@ -70,7 +70,20 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
     if (s is! LeaderboardReady) return;
     final tab = s.selectedTab;
     final cache = Map<String, ClassificaTab>.from(s.cache)..remove(tab);
-    final ripulito = s.copyWith(cache: cache);
+
+    // Anche l'ELENCO delle giornate va riletto, non solo le voci della chip
+    // corrente: una giornata pubblicata mentre l'app era aperta altrimenti non
+    // comparirebbe mai fra le chip, e l'utente vedrebbe una Classifica ferma
+    // senza capire perché. Se la rilettura fallisce si tengono le giornate
+    // già note: un errore di rete non deve svuotare la pagina.
+    var ripulito = s.copyWith(cache: cache);
+    try {
+      final giornate = await _service.getGiornateCalcolate();
+      if (giornate.isNotEmpty) ripulito = ripulito.copyWith(giornate: giornate);
+    } catch (_) {
+      // Silenzioso: il caricamento della chip qui sotto riporterà l'errore.
+    }
+
     emit(ripulito);
     await _caricaTab(ripulito, tab, emit);
   }

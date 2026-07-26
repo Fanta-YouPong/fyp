@@ -220,11 +220,42 @@ class _TabBody extends StatelessWidget {
 
 /// Stato "Classifica chiusa" prima del primo calcolo: grafico e chiaro,
 /// nessun dato provvisorio.
+///
+/// NON È UN VICOLO CIECO. La Classifica vive in un ramo di
+/// `StatefulShellRoute.indexedStack`: il bloc viene creato una volta sola e
+/// resta vivo finché l'app resta aperta. Senza un modo per riprovare, chi
+/// apriva la Classifica *durante* la giornata continuava a leggere "non ancora
+/// disponibile" anche ore dopo la pubblicazione dei punteggi — è successo nella
+/// beta del 25/07/2026 — e l'unico rimedio era chiudere e riaprire l'app.
+/// Da qui il pull-to-refresh (scrollabile anche a contenuto corto) e il
+/// pulsante esplicito: due gesti diversi per la stessa richiesta.
 class _ClassificaChiusa extends StatelessWidget {
   const _ClassificaChiusa();
 
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    void ricarica() =>
+        context.read<LeaderboardBloc>().add(LoadLeaderboard(uid));
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        ricarica();
+        // Il bloc emette Loading e la vista cambia da sé: qui si attende solo
+        // che l'indicatore non sparisca prima di aver mostrato qualcosa.
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          SizedBox(height: MediaQuery.of(context).size.height * 0.12),
+          _contenuto(context, ricarica),
+        ],
+      ),
+    );
+  }
+
+  Widget _contenuto(BuildContext context, VoidCallback ricarica) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -259,6 +290,16 @@ class _ClassificaChiusa extends StatelessWidget {
               'giornata.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              key: const ValueKey('classifica-chiusa-aggiorna'),
+              onPressed: ricarica,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Aggiorna'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.brandBlue,
+              ),
             ),
           ],
         ),

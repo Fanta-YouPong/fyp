@@ -20,6 +20,14 @@ class FantagiornataModel extends Equatable {
   final DateTime? dataFine;
   final DateTime? deadline;
 
+  /// Istante in cui la giornata si APRE allo schieramento. È il gemello della
+  /// [deadline]: quella chiude la finestra, questo la apre. Il calendario lo
+  /// pubblica per ogni giornata e l'orchestratore server lo usa per commutare
+  /// `programmata → aperta`; senza di esso il client aprirebbe la giornata
+  /// successiva nell'istante stesso in cui la precedente viene calcolata,
+  /// contraddicendo il calendario che la mostra ancora "In programma".
+  final DateTime? aperturaAt;
+
   const FantagiornataModel({
     required this.id,
     required this.numero,
@@ -28,6 +36,7 @@ class FantagiornataModel extends Equatable {
     this.dataInizio,
     this.dataFine,
     this.deadline,
+    this.aperturaAt,
   });
 
   /// Parsing robusto degli enum: valori sconosciuti ⇒ default sensato.
@@ -56,6 +65,7 @@ class FantagiornataModel extends Equatable {
       dataInizio: (map['dataInizio'] as Timestamp?)?.toDate(),
       dataFine: (map['dataFine'] as Timestamp?)?.toDate(),
       deadline: (map['deadline'] as Timestamp?)?.toDate(),
+      aperturaAt: (map['aperturaAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -68,5 +78,6 @@ class FantagiornataModel extends Equatable {
     dataInizio,
     dataFine,
     deadline,
+    aperturaAt,
   ];
 }

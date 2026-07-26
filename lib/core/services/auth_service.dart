@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -16,9 +17,36 @@ class AuthService {
 
   /// Hook eseguito PRIMA del signOut, mentre l'utente è ancora autenticato
   /// (serve alle scritture protette dalle regole, es. disattivazione del device
-  /// notifiche). Impostato una volta all'avvio (main.dart). Best-effort: un suo
-  /// errore non deve impedire il logout.
+  /// notifiche). Impostato una volta all'avvio (main.dart). Best-effort: né un
+  /// suo errore né una sua attesa infinita devono impedire il logout.
   Future<void> Function(String uid)? onBeforeSignOut;
+
+  /// Tetto all'attesa della pulizia pre-logout.
+  ///
+  /// Non basta il try/catch: una scrittura Firestore non si risolve finché il
+  /// server non la conferma, quindi con la sessione scaduta o il dispositivo
+  /// offline la Future resta PENDENTE e il logout non avviene mai. Osservato
+  /// su device il 2026-07-26 con `INVALID_REFRESH_TOKEN`: il comando Logout
+  /// non reagiva affatto. Il try/catch intercetta gli errori, non i blocchi.
+  static const kTimeoutPuliziaPreLogout = Duration(seconds: 3);
+
+  /// Esegue la pulizia pre-logout in modo davvero best-effort: assorbe sia gli
+  /// errori sia l'attesa oltre [timeout]. Estratta da [signOut] perché quel
+  /// metodo dipende da `FirebaseAuth.instance` e non sarebbe testabile.
+  @visibleForTesting
+  static Future<void> eseguiPuliziaPreLogout(
+    Future<void> Function(String uid) hook,
+    String uid, {
+    Duration timeout = kTimeoutPuliziaPreLogout,
+  }) async {
+    try {
+      await hook(uid).timeout(timeout);
+    } on TimeoutException {
+      debugPrint('FYP: pulizia pre-logout troppo lenta (ignorata), esco');
+    } catch (e) {
+      debugPrint('FYP: pulizia pre-logout fallita (ignorata): $e');
+    }
+  }
 
   Future<String> _uploadProfileImage(String uid, Uint8List imageBytes) async {
     try {
@@ -97,11 +125,7 @@ class AuthService {
     final uid = _auth.currentUser?.uid;
     final hook = onBeforeSignOut;
     if (uid != null && hook != null) {
-      try {
-        await hook(uid);
-      } catch (e) {
-        debugPrint('FYP: pulizia pre-logout fallita (ignorata): $e');
-      }
+      await eseguiPuliziaPreLogout(hook, uid);
     }
     await _auth.signOut();
   }

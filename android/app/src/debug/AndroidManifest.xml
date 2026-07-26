@@ -4,4 +4,13 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Gli emulatori Firebase parlano HTTP in chiaro, che Android blocca per
+         default da API 28. Senza questo, una build con
+         USE_FIREBASE_EMULATORS=true su un device fisico fallisce con
+         "Cleartext HTTP traffic to <ip> not permitted" appena tocca Auth o
+         Firestore. Vale SOLO per la build di debug: la release resta soggetta
+         al divieto. -->
+    <application android:usesCleartextTraffic="true" tools:ignore="UnusedAttribute"
+        xmlns:tools="http://schemas.android.com/tools" />
 </manifest>

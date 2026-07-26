@@ -110,15 +110,23 @@ class FypLoaderSpec {
   // Punti di uscita
   // --------------------------------------------------------------------
 
-  /// Uscita breve: impatto concluso, racchetta ancora piatta sul rosso.
-  static const double exitEarlyMs = 600;
+  /// La scena si conclude sempre qui: retro nero fermo, pallina alta, logo
+  /// pienamente visibile. Non esistono pose stabili intermedie, quindi non ci
+  /// sono uscite anticipate: quando il bootstrap è rapido si accorcia il
+  /// *tempo*, non la scena.
+  static const double exitSceneMs = mainMs;
 
-  /// Uscita completa: retro nero fermo, pallina alta, logo pienamente visibile.
-  static const double exitFullMs = mainMs;
+  /// Entro questo istante il ribaltamento non è ancora iniziato: accelerare qui
+  /// non fa cadere il cambio di tempo su una rotazione in corso.
+  ///
+  /// Coincide con l'inizio del `paddle_flip` nel JSON.
+  static const double accelerationDeadlineMs = 560;
 
-  /// Se il bootstrap si conclude entro questa soglia si usa [exitEarlyMs],
-  /// altrimenti [exitFullMs]: fra i due non esiste una posa stabile.
-  static const double earlyExitThresholdMs = 450;
+  /// Quanto più in fretta scorre la scena restante quando il bootstrap si è
+  /// già concluso. Misurato su un OnePlus Nord: il bootstrap chiude fra 340 e
+  /// 492 ms, quindi la scena finisce attorno al secondo invece che a 1,4 s,
+  /// mostrando comunque il logo.
+  static const double speedUpFactor = 1.6;
 
   /// Durata minima del fallback statico in modalità movimento ridotto.
   static const Duration reduceMotionMinimum = Duration(milliseconds: 300);

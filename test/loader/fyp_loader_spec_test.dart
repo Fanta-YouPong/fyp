@@ -253,24 +253,41 @@ void main() {
     });
   });
 
-  group('punti di uscita', () {
-    test('sono ordinati e dentro l\'animazione principale', () {
+  group('politica temporale', () {
+    test('la scena si conclude solo alla fine, col logo visibile', () {
+      expect(FypLoaderSpec.exitSceneMs, FypLoaderSpec.mainMs);
       expect(
-        FypLoaderSpec.earlyExitThresholdMs,
-        lessThan(FypLoaderSpec.exitEarlyMs),
+        FypLoaderSpec.logoOpacity(FypLoaderSpec.exitSceneMs),
+        closeTo(1.0, 0.001),
       );
-      expect(FypLoaderSpec.exitEarlyMs, lessThan(FypLoaderSpec.exitFullMs));
-      expect(FypLoaderSpec.exitFullMs, FypLoaderSpec.mainMs);
+      expect(
+        FypLoaderSpec.flipAngle(FypLoaderSpec.exitSceneMs),
+        closeTo(180, 0.001),
+      );
     });
 
-    test('l\'uscita breve cade su una posa stabile', () {
-      // A 600 ms l'impatto è concluso e il ribaltamento non è ancora visibile.
-      expect(FypLoaderSpec.impactOpacity(FypLoaderSpec.exitEarlyMs), 0);
-      expect(FypLoaderSpec.paddleTilt(FypLoaderSpec.exitEarlyMs), 0);
-      expect(FypLoaderSpec.ballScaleY(FypLoaderSpec.exitEarlyMs), 1.0);
-      // Il ribaltamento è appena iniziato: a occhio la racchetta è ancora
-      // piatta sul rosso.
-      expect(FypLoaderSpec.flipAngle(FypLoaderSpec.exitEarlyMs), lessThan(3));
+    test('accelerare entro la scadenza non cade su una rotazione in corso', () {
+      // È il motivo per cui la scadenza coincide con l'inizio del
+      // ribaltamento: fino a lì la racchetta è ferma e piatta sul rosso.
+      const deadline = FypLoaderSpec.accelerationDeadlineMs;
+      expect(FypLoaderSpec.flipAngle(deadline), 0);
+      expect(FypLoaderSpec.paddleDy(deadline), closeTo(0, 0.001));
+      expect(FypLoaderSpec.impactOpacity(deadline), 0);
+      // Il rientro dalla botta si esaurisce a 575 ms, quindi qui resta un
+      // residuo di inclinazione: 0,05° non è distinguibile a occhio.
+      expect(FypLoaderSpec.paddleTilt(deadline), lessThan(0.1));
+    });
+
+    test('il fattore di accelerazione accorcia senza stravolgere', () {
+      expect(FypLoaderSpec.speedUpFactor, greaterThan(1.0));
+      expect(FypLoaderSpec.speedUpFactor, lessThan(2.5));
+      // Caso misurato sul dispositivo: pronto a 400 ms.
+      const readyAt = 400.0;
+      final wall =
+          readyAt +
+          (FypLoaderSpec.mainMs - readyAt) / FypLoaderSpec.speedUpFactor;
+      expect(wall, lessThan(FypLoaderSpec.mainMs));
+      expect(wall, greaterThan(800));
     });
   });
 }

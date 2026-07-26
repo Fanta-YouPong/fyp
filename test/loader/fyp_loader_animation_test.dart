@@ -130,31 +130,64 @@ void main() {
     });
   });
 
-  group('punti di uscita', () {
-    testWidgets('bootstrap rapido: esce a 600 ms, non prima', (tester) async {
-      var exits = 0;
-      await pumpLoader(tester, ready: true, onExit: () => exits++);
-
-      // A passi piccoli come nella realtà: il primo frame registra "pronto"
-      // sotto la soglia, quindi vale il punto di uscita breve.
+  group('politica temporale', () {
+    /// Avanza a passi di 16 ms finché il loader non annuncia l'uscita e
+    /// restituisce il tempo reale trascorso.
+    Future<int> wallTimeToExit(
+      WidgetTester tester,
+      bool Function() exited, {
+      int limit = 4000,
+    }) async {
       var elapsed = 0;
-      while (elapsed < 560) {
+      while (elapsed < limit) {
+        if (exited()) return elapsed;
         await tester.pump(const Duration(milliseconds: 16));
         elapsed += 16;
       }
-      expect(exits, 0, reason: 'non deve uscire prima dei 600 ms');
+      fail('il loader non è mai uscito entro $limit ms');
+    }
 
-      await tester.pump(const Duration(milliseconds: 64)); // ~624 ms
-      expect(exits, 1);
+    testWidgets('bootstrap rapido: scena intera, ma in meno tempo reale', (
+      tester,
+    ) async {
+      var exits = 0;
+      await pumpLoader(tester, ready: true, onExit: () => exits++);
+
+      final wall = await wallTimeToExit(tester, () => exits > 0);
+
+      // Con l'accelerazione la coreografia resta intera ma finisce prima dei
+      // 1.400 ms nominali: è il compromesso fra velocità percepita e brand.
+      expect(wall, lessThan(1200));
+      expect(wall, greaterThan(700), reason: 'non deve tagliare la scena');
     });
 
-    testWidgets('bootstrap normale: completa la fase principale', (
+    testWidgets('bootstrap rapido: il logo si vede prima di uscire', (
+      tester,
+    ) async {
+      var exits = 0;
+      var logoSeen = false;
+      await pumpLoader(tester, ready: true, onExit: () => exits++);
+
+      var elapsed = 0;
+      while (elapsed < 2000 && exits == 0) {
+        await tester.pump(const Duration(milliseconds: 16));
+        elapsed += 16;
+        if (find.byKey(FypLoaderAnimation.logoKey).evaluate().isNotEmpty) {
+          logoSeen = true;
+        }
+      }
+
+      expect(exits, 1);
+      expect(logoSeen, isTrue, reason: 'accelerare non deve saltare il logo');
+    });
+
+    testWidgets('bootstrap oltre la scadenza: nessuna accelerazione', (
       tester,
     ) async {
       var exits = 0;
       await pumpLoader(tester, ready: false, onExit: () => exits++);
 
-      // Pronto a 700 ms: oltre la soglia dell'uscita breve.
+      // Pronto a 700 ms, cioè a ribaltamento già iniziato.
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pumpWidget(
         MaterialApp(

@@ -9,8 +9,11 @@ import 'fyp_loader_spec.dart';
 import 'fyp_paddle_flip.dart';
 
 /// Il progetto non ha un'infrastruttura di logging: in release resta silenzioso.
+///
+/// Attivo anche in profile mode, perché è lì che si misurano i tempi reali:
+/// una build debug è troppo lenta per essere rappresentativa.
 void logLoader(String message) {
-  if (kDebugMode) debugPrint('[loader] $message');
+  if (!kReleaseMode) debugPrint('[loader] $message');
 }
 
 /// Animazione di caricamento di FantaYouPong, ricostruita a runtime alla
@@ -76,6 +79,7 @@ class _FypLoaderAnimationState extends State<FypLoaderAnimation>
   bool _assetsReady = false;
   bool _exitNotified = false;
   bool _fallbackVisible = false;
+  bool _accelerated = false;
 
   /// Istante dell'animazione, in ms, in cui [FypLoaderAnimation.ready] è
   /// diventato vero: decide quale punto di uscita usare.
@@ -289,16 +293,18 @@ class _FypLoaderAnimationState extends State<FypLoaderAnimation>
   // Fasi e punti di uscita
   // ------------------------------------------------------------------
 
-  void _runMainPhase() {
+  void _runMainPhase({Duration? duration}) {
     final c = _controller;
     if (c == null) return;
     c
         .animateTo(
           FypLoaderSpec.mainEnd,
-          duration: const Duration(milliseconds: 1400),
+          duration: duration ?? const Duration(milliseconds: 1400),
         )
         .whenCompleteOrCancel(() {
           if (!mounted || _exitNotified) return;
+          // Interrotta per accelerare: non è la fine della fase principale.
+          if (c.value < FypLoaderSpec.mainEnd - 0.001) return;
           // Caricamento prolungato: niente ripetizione del giro né del fade del
           // logo. Resta la posa finale, con la sola pallina che deriva piano.
           c.repeat(
@@ -308,6 +314,24 @@ class _FypLoaderAnimationState extends State<FypLoaderAnimation>
             period: const Duration(milliseconds: 1600),
           );
         });
+  }
+
+  /// Comprime il tempo della scena restante quando il bootstrap si è già
+  /// concluso: la coreografia resta intera — logo compreso — ma scorre più in
+  /// fretta, invece di far attendere l'utente a vuoto.
+  void _accelerate() {
+    final c = _controller;
+    if (c == null || _accelerated) return;
+    _accelerated = true;
+
+    final remaining = FypLoaderSpec.mainMs - c.value * FypLoaderSpec.totalMs;
+    if (remaining <= 0) return;
+
+    final wall = (remaining / FypLoaderSpec.speedUpFactor).round();
+    logLoader(
+      'accelero i ${remaining.round()} ms restanti di scena in $wall ms',
+    );
+    _runMainPhase(duration: Duration(milliseconds: wall));
   }
 
   void _evaluateExit() {
@@ -321,15 +345,17 @@ class _FypLoaderAnimationState extends State<FypLoaderAnimation>
     final c = _controller;
     if (c == null) return;
     final t = c.value * FypLoaderSpec.totalMs;
-    _readyAtMs ??= t;
 
-    // Fra i 600 e i 1.400 ms la racchetta è a metà ribaltamento: non esiste una
-    // posa stabile, quindi o si esce presto o si completa la fase principale.
-    final target = _readyAtMs! <= FypLoaderSpec.earlyExitThresholdMs
-        ? FypLoaderSpec.exitEarlyMs
-        : FypLoaderSpec.exitFullMs;
+    if (_readyAtMs == null) {
+      _readyAtMs = t;
+      // Se siamo pronti prima che il ribaltamento inizi, la scena può scorrere
+      // più in fretta: il cambio di tempo cade mentre la pallina risale, non su
+      // una rotazione a metà.
+      if (t < FypLoaderSpec.accelerationDeadlineMs) _accelerate();
+    }
 
-    if (t >= target) _notifyExit();
+    // La scena si conclude sempre: non ci sono uscite a metà ribaltamento.
+    if (t >= FypLoaderSpec.exitSceneMs) _notifyExit();
   }
 
   void _notifyExit() {

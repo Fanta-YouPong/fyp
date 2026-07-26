@@ -63,6 +63,43 @@ Future<void> pumpUntil(
 }
 
 void main() {
+  testWidgets('una notifica durante la build non fa fallire il frame', (
+    tester,
+  ) async {
+    // Sul device la Home si iscriveva a uno stream nel proprio
+    // `didChangeDependencies`, cioè in piena fase di build, e la notifica di
+    // ritorno arrivava al gate mentre il framework stava costruendo: l'app si
+    // copriva di rosso con "setState() called during build".
+    final readiness = FakeReadiness();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FypBootstrapGate(
+          readiness: readiness,
+          // Notifica DURANTE la build del figlio: è il caso reale.
+          child: Builder(
+            builder: (context) {
+              readiness.notifyListeners();
+              return const Scaffold(body: Center(child: Text('APP')));
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      tester.takeException(),
+      isNull,
+      reason: 'nessuna eccezione del framework',
+    );
+    expect(find.text('APP'), findsOneWidget);
+
+    // Lascia scadere il timer di precaricamento del loader: altrimenti il
+    // test fallisce per timer pendenti invece che per il difetto in esame.
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('all\'avvio il loader copre l\'app', (tester) async {
     final readiness = FakeReadiness();
     await pumpGate(tester, readiness);

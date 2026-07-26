@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../../core/animations/fyp_loader/fyp_loader_animation.dart';
 import '../../core/animations/fyp_loader/fyp_loader_spec.dart';
@@ -70,12 +71,35 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
     if (!mounted) return;
     // Il momento dell'uscita lo decide il loader: a noi basta propagargli il
     // nuovo valore di `ready`.
-    setState(() {
+    //
+    // Il `setState` serve ANCHE quando la fase non cambia: e' la ricostruzione
+    // che porta al loader il nuovo valore di `ready`. Non si puo' quindi
+    // uscire prima, come verrebbe naturale vedendo un setState "a vuoto".
+    _applica(() {
       if (widget.readiness.initialized && _phase == _GatePhase.failed) {
         // È arrivato comunque: torniamo al loader invece di lasciare l'errore.
         _phase = _GatePhase.loading;
       }
     });
+  }
+
+  /// Applica una modifica di stato al momento giusto.
+  ///
+  /// Una notifica che arriva mentre il framework sta costruendo i widget fa
+  /// fallire l'intero frame con "setState() called during build", coprendo la
+  /// schermata di rosso. Succede davvero: le sorgenti di readiness sono
+  /// stream, e un ascoltatore aggiunto da una schermata figlia durante il
+  /// proprio `didChangeDependencies` puo' innescarne l'emissione in piena
+  /// build. In quel caso il `setState` va rimandato a frame concluso.
+  void _applica(VoidCallback muta) {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(muta);
+      });
+      return;
+    }
+    setState(muta);
   }
 
   void _onExitPointReached() {

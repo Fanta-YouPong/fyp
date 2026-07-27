@@ -105,7 +105,12 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
   void _onExitPointReached() {
     if (!mounted || _phase != _GatePhase.loading) return;
     _timeout?.cancel();
-    setState(() => _phase = _GatePhase.fading);
+    // Arriva DURANTE la build: `FypLoaderAnimation.didUpdateWidget` valuta
+    // l'uscita appena `ready` diventa vero e invoca questo callback in modo
+    // sincrono, mentre il framework sta costruendo l'AnimatedOpacity che lo
+    // contiene. Nei test non si vedeva perché quel percorso richiede gli
+    // asset già caricati; sul device lo sono, e l'app si copriva di rosso.
+    _applica(() => _phase = _GatePhase.fading);
   }
 
   Future<void> _retry() async {
@@ -142,7 +147,7 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
             duration: FypLoaderSpec.handoffFade,
             onEnd: () {
               if (mounted && _phase == _GatePhase.fading) {
-                setState(() => _phase = _GatePhase.done);
+                _applica(() => _phase = _GatePhase.done);
               }
             },
             child: _phase == _GatePhase.failed

@@ -213,6 +213,31 @@ class AuthService {
     }
   }
 
+  /// Cambia la password dell'utente autenticato.
+  ///
+  /// Richiede la password ATTUALE e non solo quella nuova: Firebase esige una
+  /// riautenticazione recente per le operazioni sensibili, e senza si
+  /// otterrebbe `requires-recent-login` a metà operazione. Ma soprattutto è
+  /// ciò che impedisce a chi trova un telefono sbloccato di sostituire la
+  /// password senza conoscerla.
+  ///
+  /// Esisteva solo l'invio della mail di ripristino: funziona, ma obbliga a
+  /// uscire dall'app e ad avere accesso alla casella — proprio ciò che manca
+  /// quando si vuole cambiare una password perché la si crede compromessa.
+  Future<void> updatePassword({
+    required String passwordAttuale,
+    required String nuovaPassword,
+  }) async {
+    await reauthenticate(passwordAttuale);
+    try {
+      final user = _auth.currentUser;
+      if (user == null) throw Exception("Utente non autenticato.");
+      await user.updatePassword(nuovaPassword);
+    } catch (e) {
+      throw _handleAuthException(e);
+    }
+  }
+
   Future<void> updateProfileImage(Uint8List imageBytes) async {
     try {
       final user = _auth.currentUser;

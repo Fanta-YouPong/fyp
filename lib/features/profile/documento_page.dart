@@ -1,0 +1,122 @@
+import 'package:flutter/material.dart';
+
+import '../../core/services/documenti_service.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/error_messages.dart';
+
+/// Visualizzatore dei documenti informativi (regolamento, privacy, termini).
+///
+/// Una pagina sola per tutti e tre: cambiano il titolo e il testo, non il modo
+/// di leggerli. Tre pagine quasi identiche avrebbero significato correggere
+/// tre volte lo stesso difetto di resa.
+class DocumentoPage extends StatefulWidget {
+  const DocumentoPage({super.key, required this.tipo, this.service});
+
+  final TipoDocumento tipo;
+
+  /// Iniettabile per i test.
+  final DocumentiService? service;
+
+  @override
+  State<DocumentoPage> createState() => _DocumentoPageState();
+}
+
+class _DocumentoPageState extends State<DocumentoPage> {
+  late final DocumentiService _service = widget.service ?? DocumentiService();
+  late Future<DocumentoInformativo> _future = _service.documento(widget.tipo);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.tipo.titolo)),
+      body: FutureBuilder<DocumentoInformativo>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return _vuoto(
+              icona: Icons.wifi_off_rounded,
+              testo:
+                  'Impossibile caricare il documento.\n'
+                  '${friendlyError(snap.error!)}',
+              azione: TextButton(
+                onPressed: () => setState(() {
+                  _future = _service.documento(widget.tipo);
+                }),
+                child: const Text('Riprova'),
+              ),
+            );
+          }
+
+          final doc = snap.data!;
+          // Non pubblicato ≠ errore: dirlo esplicitamente evita che una
+          // pagina bianca venga scambiata per un guasto, e spiega perché.
+          if (!doc.pubblicato) {
+            return _vuoto(
+              icona: Icons.description_outlined,
+              testo:
+                  '${doc.titolo} non è ancora pubblicato.\n'
+                  'Comparirà qui appena sarà disponibile.',
+            );
+          }
+
+          return ListView(
+            padding: const EdgeInsets.all(AppLayout.pagePadding),
+            children: [
+              if (doc.versione != null || doc.aggiornatoAl != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: Text(
+                    _intestazione(doc),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textDisabled,
+                    ),
+                  ),
+                ),
+              SelectableText(doc.testo, style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: AppSpacing.xl),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  String _intestazione(DocumentoInformativo doc) {
+    final parti = <String>[];
+    if (doc.versione != null) parti.add('Versione ${doc.versione}');
+    if (doc.aggiornatoAl != null) {
+      final d = doc.aggiornatoAl!;
+      parti.add(
+        'aggiornato al ${d.day.toString().padLeft(2, '0')}/'
+        '${d.month.toString().padLeft(2, '0')}/${d.year}',
+      );
+    }
+    return parti.join(' · ');
+  }
+
+  Widget _vuoto({
+    required IconData icona,
+    required String testo,
+    Widget? azione,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icona, size: 48, color: AppColors.textDisabled),
+            const SizedBox(height: AppSpacing.md),
+            Text(testo, textAlign: TextAlign.center),
+            if (azione != null) azione,
+          ],
+        ),
+      ),
+    );
+  }
+}

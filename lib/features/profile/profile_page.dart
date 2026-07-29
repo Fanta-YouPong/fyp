@@ -12,8 +12,12 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../core/models/user_model.dart';
+import '../../core/services/documenti_service.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_profile_section.dart';
+import 'documento_page.dart';
+import 'widgets/cambia_password_dialog.dart';
+import 'widgets/modifica_profilo_dialog.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -33,6 +37,111 @@ class _ProfilePageState extends State<ProfilePage> {
   /// non far lampeggiare il banner prima del reload.
   bool _emailVerified = true;
   bool _sendingVerifica = false;
+
+  final DocumentiService _documenti = DocumentiService();
+
+  /// Voce di elenco del Profilo, con l'icona nel cerchio colorato.
+  ///
+  /// Il blocco `ListTile` + `Container` + `BoxDecoration` era ricopiato per
+  /// ogni riga: sei copie della stessa struttura, che le voci nuove avrebbero
+  /// portato a dieci.
+  Widget _voce({
+    required IconData icona,
+    required Color colore,
+    required String titolo,
+    String? sottotitolo,
+    VoidCallback? onTap,
+  }) {
+    return ListTile(
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: colore.withValues(alpha: 0.1),
+          shape: BoxShape.circle,
+        ),
+        child: Icon(icona, color: colore),
+      ),
+      title: Text(titolo, style: const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: sottotitolo == null ? null : Text(sottotitolo),
+      trailing: const Icon(
+        Icons.chevron_right_rounded,
+        color: AppColors.textDisabled,
+      ),
+      onTap: onTap,
+    );
+  }
+
+  void _apriDocumento(TipoDocumento tipo) {
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => DocumentoPage(tipo: tipo)));
+  }
+
+  Future<void> _modificaProfilo(UserModel user) async {
+    final salvato = await mostraModificaProfilo(context, user: user);
+    if (salvato == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Profilo aggiornato.')));
+    }
+  }
+
+  Future<void> _cambiaPassword() async {
+    final ok = await mostraCambiaPassword(context, authService: _authService);
+    if (ok == true && mounted) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Password aggiornata.')));
+    }
+  }
+
+  /// Contatto di supporto.
+  ///
+  /// L'indirizzo si mostra e si copia invece di aprire il client di posta:
+  /// aggiungere `url_launcher` solo per un mailto significherebbe una
+  /// dipendenza e la configurazione delle query di intent su Android, e su web
+  /// il risultato dipende comunque da come è configurato il browser. Un
+  /// indirizzo copiabile funziona ovunque allo stesso modo.
+  Future<void> _mostraSupporto() async {
+    final email = await _documenti.emailSupporto();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Supporto'),
+        content: email.isEmpty
+            ? const Text(
+                'Il contatto di supporto non è ancora stato pubblicato.',
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Per segnalare un problema scrivi a:'),
+                  const SizedBox(height: 8),
+                  SelectableText(
+                    email,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+        actions: [
+          if (email.isNotEmpty)
+            TextButton(
+              onPressed: () {
+                Clipboard.setData(ClipboardData(text: email));
+                Navigator.of(context).pop();
+              },
+              child: const Text('Copia indirizzo'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Chiudi'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   void didChangeDependencies() {
@@ -558,6 +667,26 @@ class _ProfilePageState extends State<ProfilePage> {
               // Promemoria verifica email (§5.1) — mai bloccante in beta.
               if (!_emailVerified) _buildVerificaEmailBanner(),
 
+              if (user != null) ...[
+                const Text(
+                  'Profilo',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.brandBlue,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _voce(
+                  icona: Icons.badge_outlined,
+                  colore: AppColors.brandBlue,
+                  titolo: 'Modifica profilo',
+                  sottotitolo: 'Nome utente e nome squadra',
+                  onTap: () => _modificaProfilo(user),
+                ),
+                const Divider(height: 32),
+              ],
+
               const Text(
                 'Sicurezza',
                 style: TextStyle(
@@ -615,6 +744,18 @@ class _ProfilePageState extends State<ProfilePage> {
                 },
               ),
 
+              // Cambio password IN-APP, accanto al ripristino via mail: quello
+              // obbliga a uscire dall'app e ad avere accesso alla casella,
+              // cioè proprio ciò che può mancare quando si vuole cambiare una
+              // password perché la si crede compromessa.
+              _voce(
+                icona: Icons.password_rounded,
+                colore: AppColors.warning,
+                titolo: 'Cambia password',
+                sottotitolo: 'Serve la password attuale',
+                onTap: _cambiaPassword,
+              ),
+
               // Sezione Notifiche: mostrata solo a utente caricato (serve uid e
               // preferenza). Unico toggle generale, coerente con le altre
               // sezioni; le impostazioni di dettaglio non vivono qui.
@@ -622,6 +763,49 @@ class _ProfilePageState extends State<ProfilePage> {
                 const Divider(height: 32),
                 NotificationsProfileSection(user: user),
               ],
+
+              const Divider(height: 32),
+              const Text(
+                'Informazioni e supporto',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brandBlue,
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Il regolamento era raggiungibile SOLO dal mercato, e solo
+              // subito dopo la prima creazione della rosa: chi lo chiudeva non
+              // aveva più modo di riaprirlo. Privacy e termini non esistevano
+              // affatto, e sono requisiti di pubblicazione sugli store, non
+              // rifiniture.
+              _voce(
+                icona: Icons.gavel_rounded,
+                colore: AppColors.brandBlue,
+                titolo: 'Regolamento',
+                sottotitolo: 'Le regole del gioco',
+                onTap: () => _apriDocumento(TipoDocumento.regolamento),
+              ),
+              _voce(
+                icona: Icons.privacy_tip_outlined,
+                colore: AppColors.textDisabled,
+                titolo: 'Informativa privacy',
+                onTap: () => _apriDocumento(TipoDocumento.privacy),
+              ),
+              _voce(
+                icona: Icons.description_outlined,
+                colore: AppColors.textDisabled,
+                titolo: 'Termini di servizio',
+                onTap: () => _apriDocumento(TipoDocumento.termini),
+              ),
+              _voce(
+                icona: Icons.support_agent_rounded,
+                colore: AppColors.textDisabled,
+                titolo: 'Supporto',
+                sottotitolo: 'Segnala un problema',
+                onTap: _mostraSupporto,
+              ),
 
               const Divider(height: 32),
               const Text(

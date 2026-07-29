@@ -53,4 +53,3 @@ must respect consent and never expose invite codes or private membership.
 The current fake gate is intentionally not a production rollout service. Its
 empty policy map denies every key with `foundation-default-deny`; tests may
 construct in-memory policies only to verify precedence and determinism.
-

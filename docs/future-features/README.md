@@ -32,4 +32,3 @@ rules and production feature flags are intentionally absent.
 
 A later phase must review the decision log, implement authoritative backend
 boundaries, add emulator security tests and receive separate rollout approval.
-

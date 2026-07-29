@@ -54,4 +54,3 @@ evidence that the features have shipped.
 - League ownership recovery when the only owner account is banned or deleted.
 - Tie-breakers after head-to-head match points.
 - Editorial role claims and final approver separation of duties.
-

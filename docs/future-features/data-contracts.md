@@ -54,4 +54,3 @@ Every aggregate carries `schemaVersion`; scoring-dependent records also carry
 pseudonymizes personal projections without erasing league audit integrity.
 Derived records are rebuildable; authoritative records require explicit
 retention and recovery procedures.
-

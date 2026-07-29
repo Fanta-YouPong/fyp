@@ -31,4 +31,3 @@ timeline and score comparison.
 All future screens require narrow-width and text-scale-2 tests, semantic labels,
 keyboard/focus behavior and explicit loading/empty/error/offline states before
 route approval.
-

@@ -16,19 +16,34 @@ import '../../core/utils/score_format.dart';
 /// documento `users/{uid}/scores/{giornataId}` scritto dal motore.
 /// Dall'AppBar si accede allo storico delle giornate calcolate.
 class LastMatchdayPage extends StatefulWidget {
-  const LastMatchdayPage({super.key, required this.uid, this.giornataId});
+  const LastMatchdayPage({
+    super.key,
+    required this.uid,
+    this.giornataId,
+    this.repository,
+    this.firestore,
+  });
 
   final String uid;
 
   /// Giornata da mostrare; se assente si usa l'ultima calcolata.
   final String? giornataId;
 
+  /// Iniettabili per i test: la pagina costruiva il repository da sé e
+  /// leggeva l'anagrafica da `FirebaseFirestore.instance`, quindi non era
+  /// montabile senza Firebase reale ed è rimasta scoperta.
+  ///
+  /// Sono due perché sono due letture distinte: i punteggi passano dalla
+  /// fonte unica ([ScoresRepository]), l'anagrafica giocatori no.
+  final ScoresRepository? repository;
+  final FirebaseFirestore? firestore;
+
   @override
   State<LastMatchdayPage> createState() => _LastMatchdayPageState();
 }
 
 class _LastMatchdayPageState extends State<LastMatchdayPage> {
-  final ScoresRepository _repo = ScoresRepository();
+  late final ScoresRepository _repo = widget.repository ?? ScoresRepository();
   late Future<_DatiGiornata?> _future;
 
   @override
@@ -51,7 +66,7 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
       ids.add(d.titolareId);
     }
     final players = await fetchPlayersByIds(
-      FirebaseFirestore.instance,
+      widget.firestore ?? FirebaseFirestore.instance,
       ids.toList(),
     );
     return _DatiGiornata(
@@ -176,7 +191,7 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
         _cardTotale(score),
         const SizedBox(height: AppSpacing.md),
         if (score.ufficio || score.dettaglio.isEmpty)
-          _cardUfficio()
+          _cardUfficio(score)
         else
           for (final slot in score.dettaglio) _cardSlot(slot, dati.players),
       ],
@@ -228,7 +243,15 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
     );
   }
 
-  Widget _cardUfficio() {
+  /// Il punteggio d'ufficio si LEGGE dallo score, non si scrive nel testo.
+  ///
+  /// Qui c'era la stringa "sono stati assegnati 44 punti". Era l'unico punto
+  /// dell'app in cui il valore del voto d'ufficio era una costante tipografica
+  /// invece di un dato: se il regolamento lo cambiasse, o se un
+  /// amministratore correggesse il punteggio di quella giornata, questa
+  /// schermata continuerebbe a dire 44 accanto a un totale diverso — e la
+  /// contraddizione sarebbe visibile all'utente nella stessa pagina.
+  Widget _cardUfficio(GiornataScoreModel score) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -236,16 +259,17 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
         borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: AppColors.warning),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.gavel, color: AppColors.warning),
-          SizedBox(width: 12),
+          const Icon(Icons.gavel, color: AppColors.warning),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               'VOTO D\'UFFICIO: nessuna formazione salvata entro la '
-              'deadline. Alla squadra sono stati assegnati 44 punti '
+              'deadline. Alla squadra sono stati assegnati '
+              '${formattaPunti(score.punti)} punti '
               '(regolamento §8.7), senza dettaglio per atleta.',
-              style: TextStyle(fontSize: 13),
+              style: const TextStyle(fontSize: 13),
             ),
           ),
         ],

@@ -319,6 +319,33 @@ void main() {
     await tester.tap(find.byKey(const Key('pagella-roster-player-p1')));
     expect(tapped, same(_player));
   });
+
+  group('UfficioView', () {
+    // `punteggio` aveva `= 44` come default. Nessun chiamante lo usava, ma un
+    // valore predefinito qui è una bugia che aspetta: sarebbe comparso solo
+    // nel caso in cui il punteggio reale fosse DIVERSO da 44 — cioè dopo una
+    // correzione amministrativa, l'unico momento in cui la cifra conta.
+    // Ora è obbligatorio, e questo test verifica che venga davvero mostrato.
+    testWidgets('mostra il punteggio ricevuto, non una costante', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: UfficioView(punteggio: 50))),
+      );
+
+      expect(find.text('50 punti d\'ufficio'), findsOneWidget);
+      expect(find.text('44 punti d\'ufficio'), findsNothing);
+      expect(find.text('Formazione non inserita'), findsOneWidget);
+    });
+
+    testWidgets('arrotonda senza decimali', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: UfficioView(punteggio: 44.0))),
+      );
+
+      expect(find.text('44 punti d\'ufficio'), findsOneWidget);
+    });
+  });
 }
 
 final _player = PlayerModel(

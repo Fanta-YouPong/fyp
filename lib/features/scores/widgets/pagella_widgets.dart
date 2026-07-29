@@ -509,7 +509,12 @@ class PagellaRosterRow extends StatelessWidget {
 /// spiegazione. Usata da Squadra e dal dettaglio Classifica quando
 /// `ufficio == true`. NON mostra giocatori né voti individuali.
 class UfficioView extends StatelessWidget {
-  const UfficioView({super.key, this.punteggio = 44});
+  /// [punteggio] è OBBLIGATORIO: era `= 44`, e un valore predefinito qui e'
+  /// una bugia che aspetta. Entrambi i chiamanti passano gia' il punteggio
+  /// reale dello score; il default sarebbe servito solo a mostrare 44 a
+  /// qualcuno che ha ricevuto altro — per esempio dopo una correzione
+  /// amministrativa. Reso obbligatorio, il caso non e' piu' rappresentabile.
+  const UfficioView({super.key, required this.punteggio});
 
   final num punteggio;
 

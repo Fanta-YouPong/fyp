@@ -18,10 +18,19 @@ const int kNomeMaxLunghezza = 40;
 /// correggere: un refuso nel nome squadra restava lì per tutta la stagione, e
 /// compare in classifica accanto al punteggio.
 ///
-/// L'email NON è qui: le rules la rendono immutabile sul documento utente
-/// (`userCampiImmutabili`), quindi cambiarla solo in Firebase Auth lascerebbe
-/// i due valori divergenti — quello mostrato in app e quello con cui si
-/// accede. Serve una callable lato server, che vive nell'altra repo.
+/// L'email NON è modificabile, ed è una scelta (30/07/2026), non una lacuna.
+///
+/// È l'identità dell'account: ci si accede con quella, e ci arrivano il
+/// ripristino password e la verifica. Renderla cambiabile significherebbe
+/// mantenere allineati due valori — quello in Firebase Auth e quello su
+/// `users/{uid}` — attraverso un percorso asincrono che può fallire a metà,
+/// lasciando l'utente con un indirizzo mostrato in app diverso da quello con
+/// cui entra.
+///
+/// Le rules la rendono già immutabile (`userCampiImmutabili`) e nessuna
+/// chiamata a `updateEmail`/`verifyBeforeUpdateEmail` esiste in questo repo:
+/// il divieto è strutturale, non affidato a questo dialog. Chi dovesse
+/// cambiare indirizzo passa dal supporto.
 Future<bool?> mostraModificaProfilo(
   BuildContext context, {
   required UserModel user,

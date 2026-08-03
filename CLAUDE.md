@@ -1,5 +1,13 @@
 # CLAUDE.md — fyp (FantaYouPong, app giocatori)
 
+> **Da leggere prima, se è la tua prima volta qui**
+> - [docs/AI_CONTEXT.md](docs/AI_CONTEXT.md) — cos'è il sistema, cosa è già
+>   stato deciso, quali trappole sono già state pagate
+> - [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) — setup, test, build sul
+>   device, diagnosi dei guasti ricorrenti
+>
+> Questo file resta il manuale di **stile e convenzioni**: cosa scrivere e come.
+
 ## Scopo
 
 App Flutter (mobile + web) per i giocatori del fantasy del tennistavolo FantaYouPong.

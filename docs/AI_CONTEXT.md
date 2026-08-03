@@ -151,3 +151,48 @@ guardare è Firestore, non il codice.
 - **Verificare su un build vecchio non è verificare.** Una sessione di collaudo
   è stata dichiarata riuscita su un APK di tre giorni prima che non conteneva
   nessuna delle modifiche in esame.
+
+---
+
+## 9. Aggiunte del 3 agosto 2026
+
+### Due sentinelle globali
+
+L'app ha ora due condizioni dichiarate, entrambe mostrate come striscia in cima
+allo shell (`ScaffoldWithNavBar`) e spente per default:
+
+**`RegoleSentinella`** (X-03). `FypRules` è uno specchio di
+`functions/validators.js`, e le due copie potevano divergere in silenzio. Il
+server allega la firma delle regole che applica alle risposte di `saveRoster` e
+`saveLineup`; il client la confronta con `FypRules.firma`. Una firma **assente**
+non è un disallineamento — un backend precedente non la manda — perché un
+allarme che c'è sempre viene ignorato anche il giorno in cui è vero.
+
+**`SessioneSentinella`**. Con la persistenza offline di Firestore un token
+scaduto non ha sintomi: le pagine si popolano dalla cache e sembrano vive.
+Scelta: i dati restano visibili (buttare fuori l'utente al primo singhiozzo di
+rete sarebbe peggio), ma lo stato diventa **dichiarato** e le azioni che
+richiedono il server si fermano *prima* di partire. Solo `unauthenticated`
+conta: `permission-denied` significa «sei tu ma non puoi», e mandare a rifare
+l'accesso non risolverebbe nulla.
+
+Entrambe sono globali di proposito, in deroga alla regola sugli InheritedWidget:
+non appartengono a una schermata né a una sessione, e passarle di widget in
+widget significherebbe attraversare mezzo albero per casi che si spera non
+accadano mai. Restano azzerabili (`reimposta()`).
+
+### Decisioni aggiunte all'elenco del §5
+
+| Decisione | Perché |
+|---|---|
+| **Il budget residuo è DERIVATO**, non assegnabile | è `350 − costo(rosa)`, non un valore che l'admin regala o toglie. Premi e penalità, se arriveranno, saranno un campo separato |
+| **Token scaduto: si avvisa, non si sloggia** | la cache è l'ultima cosa vera che abbiamo visto; il problema era che nulla la distingueva dai dati freschi |
+
+### Trappole aggiunte al §8
+
+- **Riconoscere un errore dal suo testo.** L'editor voti (gestfyp) capiva che una
+  giornata era pubblicata cercando la parola «ricalcolo» nel messaggio. I codici
+  esistono per questo: `details.codice` viaggia fino al client.
+- **Un singleton dentro un widget rende non testabile tutto ciò che lo contiene.**
+  `NotificationBell` leggeva `FirebaseAuth.instance`: essendo montata nell'AppBar
+  del Profilo, bastava a far fallire l'intera pagina in un widget test.

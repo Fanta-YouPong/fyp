@@ -155,3 +155,18 @@ Per Firestore si usa `fake_cloud_firestore`.
 | Regolamento/privacy dicono «non pubblicato» | è corretto: il testo sta in `config/documenti` su Firestore |
 | Una callable risponde `not-found` | regione sbagliata: dev'essere `us-east1` |
 | Dati che non riconosci | build senza `--flavor beta`: stai guardando produzione |
+
+---
+
+## 10. Cosa NON è ancora testabile, e perché
+
+`ProfilePage` non è montabile in un widget test. Il blocco è
+`NotificationsProfileSection`: costruisce `NotificationPermissionService`, che
+ricade su `FirebaseMessaging.instance`, e richiede un `NotificationsScope` nel
+tree. Il disaccoppiamento è **iniziato** — `NotificationBell` accetta un
+`FirebaseAuth`, `ProfilePage` accetta `DocumentiService` e i due servizi delle
+notifiche, che a loro volta erano già iniettabili — ma manca l'ultimo tratto:
+un doppio di `FirebaseMessaging` e uno `Scope` di prova.
+
+Chi ci mette mano parta da lì. Le stesse pagine restano scoperte: `LoginPage`,
+`RegisterPage`, `CalendarPage`, `HomeDashboard`.

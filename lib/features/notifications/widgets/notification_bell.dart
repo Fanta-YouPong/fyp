@@ -14,14 +14,31 @@ import '../services/notification_repository.dart';
 /// - mostra "99+" oltre la soglia;
 /// - è accessibile (Semantics con il conteggio) e non copre l'icona.
 class NotificationBell extends StatelessWidget {
-  const NotificationBell({super.key, this.repository, this.color});
+  const NotificationBell({super.key, this.repository, this.color, this.auth});
 
   final NotificationRepository? repository;
   final Color? color;
 
+  /// Auth iniettabile.
+  ///
+  /// Leggeva `FirebaseAuth.instance` direttamente — il singleton che le
+  /// convenzioni del repo escludono in favore di `AuthScope`. Non era una
+  /// questione di stile: essendo montata nell'AppBar del Profilo, questa
+  /// campanella rendeva NON verificabile l'intera pagina, che senza Firebase
+  /// inizializzato falliva prima ancora di disegnarsi.
+  final FirebaseAuth? auth;
+
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    // `FirebaseAuth.instance` resta il default, ma la lettura è protetta: in
+    // un test senza Firebase l'assenza di utente è la risposta giusta, non
+    // un'eccezione che fa esplodere il widget che ci sta attorno.
+    String? uid;
+    try {
+      uid = (auth ?? FirebaseAuth.instance).currentUser?.uid;
+    } on FirebaseException {
+      uid = null;
+    }
     final repo = repository ?? NotificationRepository();
     final icona = color ?? AppColors.brandBlue;
 

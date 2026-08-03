@@ -10,6 +10,8 @@ import '../constants/backend.dart';
 import '../models/player_model.dart';
 import '../models/stato_beta.dart';
 import 'players_query.dart';
+import 'regole_sentinella.dart';
+import 'sessione_sentinella.dart';
 import 'season_service.dart';
 
 /// Stato del mercato osservabile dal client.
@@ -64,8 +66,12 @@ class MarketService {
     bool isComplete,
   ) async {
     final playerIds = draft.players.map((p) => p.id).toList();
+    // Sessione già nota come scaduta: si ferma qui. Lasciar partire una
+    // chiamata che sappiamo fallirà regala all'utente un'attesa e poi un
+    // errore generico, invece di dirgli subito cosa fare.
+    SessioneSentinella.istanza.assicuraSessioneValida();
     try {
-      await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
+      final res = await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
           .httpsCallable(
             'saveRoster',
             options: HttpsCallableOptions(timeout: _callableTimeout),
@@ -74,7 +80,13 @@ class MarketService {
             'playerIds': playerIds,
             'confirm': isComplete,
           });
+      // X-03: il server allega la firma delle regole che ha applicato. La
+      // risposta veniva scartata: questo controllo non costa una chiamata in
+      // più, usa quella che c'è già.
+      RegoleSentinella.istanza.registra(res.data['regoleFirma']);
+      SessioneSentinella.istanza.registraSuccesso();
     } on FirebaseFunctionsException catch (e) {
+      SessioneSentinella.istanza.registraCodice(e.code);
       throw Exception(rosterSaveErrorMessage(e.code, e.message, e.details));
     }
   }

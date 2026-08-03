@@ -7,6 +7,8 @@ import '../../../core/models/player_model.dart';
 import '../../../core/models/schieramento_window.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/services/players_query.dart';
+import '../../../core/services/regole_sentinella.dart';
+import '../../../core/services/sessione_sentinella.dart';
 
 String lineupSaveErrorMessage(String code, String? message, [Object? details]) {
   // Account sospeso/bannato: blocco personale, ha la precedenza su tutto.
@@ -130,6 +132,9 @@ class LineupService {
     List<String> titolariIds,
     List<String> panchinaIds,
   ) async {
+    // Vedi MarketService.saveUserDraft: una chiamata che sappiamo fallirà
+    // non parte.
+    SessioneSentinella.istanza.assicuraSessioneValida();
     try {
       final esito =
           await FirebaseFunctions.instanceFor(region: kFunctionsRegion)
@@ -147,10 +152,15 @@ class LineupService {
               });
 
       final dati = esito.data;
+      // X-03: firma delle regole applicate dal server, allegata alla risposta
+      // che stiamo già leggendo.
+      RegoleSentinella.istanza.registra(dati['regoleFirma']);
+      SessioneSentinella.istanza.registraSuccesso();
       final titolariConfermati = _idsDa(dati['titolari']) ?? titolariIds;
       final panchinaConfermata = _idsDa(dati['panchina']) ?? panchinaIds;
       return (titolari: titolariConfermati, panchina: panchinaConfermata);
     } on FirebaseFunctionsException catch (e) {
+      SessioneSentinella.istanza.registraCodice(e.code);
       throw Exception(lineupSaveErrorMessage(e.code, e.message, e.details));
     }
   }

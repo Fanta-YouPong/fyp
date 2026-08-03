@@ -19,9 +19,24 @@ import '../services/notifications_coordinator.dart';
 /// permesso è negato definitivamente mostra un banner con "Apri impostazioni" e
 /// il toggle non appare acceso (il sistema impedisce davvero la consegna).
 class NotificationsProfileSection extends StatelessWidget {
-  const NotificationsProfileSection({super.key, required this.user});
+  const NotificationsProfileSection({
+    super.key,
+    required this.user,
+    this.permissionService,
+    this.preferencesService,
+  });
 
   final UserModel user;
+
+  /// Servizi iniettabili.
+  ///
+  /// Costruiti qui dentro senza argomenti, arrivavano a
+  /// `FirebaseMessaging.instance` e `FirebaseFirestore.instance`: essendo
+  /// questa sezione montata dentro il Profilo, bastava a rendere l'INTERA
+  /// pagina impossibile da montare in un widget test. I due servizi erano già
+  /// predisposti per l'iniezione — mancava solo il passaggio da qui.
+  final NotificationPermissionService? permissionService;
+  final NotificationPreferencesService? preferencesService;
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +47,9 @@ class NotificationsProfileSection extends StatelessWidget {
           enabled: user.notificationsEnabled,
           categories: NotificationPreferences.defaults().categories,
         ),
-        permissionService: NotificationPermissionService(),
-        preferencesService: NotificationPreferencesService(),
+        permissionService: permissionService ?? NotificationPermissionService(),
+        preferencesService:
+            preferencesService ?? NotificationPreferencesService(),
         coordinator: NotificationsScope.of(context),
       )..aggiornaPermesso(),
       child: const _SezioneView(),

@@ -6,6 +6,8 @@ import '../app_mode/app_mode_notifier.dart';
 import '../layout/responsive.dart';
 import '../theme/app_colors.dart';
 import '../widgets/read_only_banner.dart';
+import '../widgets/regole_disallineate_banner.dart';
+import '../widgets/sessione_scaduta_banner.dart';
 
 List<({int index, bool initialLocation})> bottomNavigationActions({
   required int currentIndex,
@@ -149,6 +151,12 @@ class ScaffoldWithNavBar extends StatelessWidget {
         body: Column(
           children: [
             if (solaLettura) const ReadOnlyBanner(),
+            // X-03: si mostra da sé solo quando c'è un disallineamento, che
+            // si spera non accada mai. Non consuma spazio negli altri casi.
+            const RegoleDisallineateBanner(),
+            // Sessione scaduta: con la cache di Firestore le pagine sembrano
+            // vive, quindi senza questa riga non c'è alcun sintomo.
+            const SessioneScadutaBanner(),
             Expanded(
               child: MediaQuery.removePadding(
                 context: context,

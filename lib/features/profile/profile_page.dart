@@ -13,6 +13,8 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../core/models/user_model.dart';
 import '../../core/services/documenti_service.dart';
+import '../notifications/services/notification_permission_service.dart';
+import '../notifications/services/notification_preferences_service.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_profile_section.dart';
 import 'documento_page.dart';
@@ -20,7 +22,25 @@ import 'widgets/cambia_password_dialog.dart';
 import 'widgets/modifica_profilo_dialog.dart';
 
 class ProfilePage extends StatefulWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({
+    super.key,
+    DocumentiService? documenti,
+    this.permissionService,
+    this.preferencesService,
+  }) : documentiOverride = documenti;
+
+  /// Servizi delle notifiche, inoltrati a [NotificationsProfileSection].
+  /// Servono solo ai test: in produzione la sezione costruisce i propri.
+  final NotificationPermissionService? permissionService;
+  final NotificationPreferencesService? preferencesService;
+
+  /// Servizio dei testi informativi, iniettabile.
+  ///
+  /// Senza, la pagina lo costruiva da sé e le voci Regolamento / Privacy /
+  /// Termini / Supporto non erano verificabili: sono le quattro aggiunte più
+  /// recenti, e sono anche quelle che dipendono da dati pubblicati su
+  /// Firestore invece che dal codice.
+  final DocumentiService? documentiOverride;
 
   @override
   State<ProfilePage> createState() => _ProfilePageState();
@@ -38,7 +58,8 @@ class _ProfilePageState extends State<ProfilePage> {
   bool _emailVerified = true;
   bool _sendingVerifica = false;
 
-  final DocumentiService _documenti = DocumentiService();
+  late final DocumentiService _documenti =
+      widget.documentiOverride ?? DocumentiService();
 
   /// Voce di elenco del Profilo, con l'icona nel cerchio colorato.
   ///
@@ -761,7 +782,11 @@ class _ProfilePageState extends State<ProfilePage> {
               // sezioni; le impostazioni di dettaglio non vivono qui.
               if (user != null) ...[
                 const Divider(height: 32),
-                NotificationsProfileSection(user: user),
+                NotificationsProfileSection(
+                  user: user,
+                  permissionService: widget.permissionService,
+                  preferencesService: widget.preferencesService,
+                ),
               ],
 
               const Divider(height: 32),

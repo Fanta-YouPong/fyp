@@ -103,17 +103,38 @@ body:
       required: true
 
   - type: textarea
-    id: componenti
+    id: fuori_perimetro
     attributes:
-      label: 7. Repository e componenti
+      label: 7. Fuori perimetro
+      description: "Mancava del tutto nel v1 di questo form. È la sezione che impedisce a un agente di allargare la correzione."
+      placeholder: |
+        - Difetti diversi da quello descritto: aprire issue separate.
+        - Refactoring non necessario alla correzione.
+        - Mascherare il sintomo senza aver dimostrato la causa.
     validations:
       required: true
 
   - type: textarea
+    id: componenti
+    attributes:
+      label: 8. Repository e componenti
+    validations:
+      required: true
+
+  - type: input
+    id: parent
+    attributes:
+      label: Parent (Feature)
+      description: "Numero della issue Feature che contiene questo bug."
+      placeholder: "#12"
+    validations:
+      required: false
+
+  - type: textarea
     id: dipendenze
     attributes:
-      label: 8. Dipendenze
-      description: "`blocked-by #<n>`. Es. il tracing va fatto prima della correzione."
+      label: 9. Dipendenze
+      description: "`blocked-by #<n>`. Se la causa non è dimostrata, la diagnosi è una issue separata e va indicata qui."
     validations:
       required: true
 
@@ -167,9 +188,21 @@ body:
       required: true
 
   - type: textarea
+    id: rollback
+    attributes:
+      label: 15. Rollback
+      description: "Come si annulla la correzione se introduce una regressione peggiore del bug."
+      placeholder: |
+        1. `git revert` della PR: il bug torna, la regressione sparisce.
+        2. Se la correzione ha scritto dati: cosa resta e come si gestisce.
+        3. Il test di regressione resta: documenta il difetto anche dopo il revert.
+    validations:
+      required: true
+
+  - type: textarea
     id: divieti
     attributes:
-      label: 15. Divieti operativi
+      label: 16. Divieti operativi
       value: |
         - Non mascherare il sintomo (es. timeout cosmetico) senza aver dimostrato la causa.
         - Non introdurre mock che nascondano il problema reale.

@@ -2,7 +2,13 @@
 
 ## Issue collegata
 
-Closes #<!-- numero issue -->
+**Related issue: #**<!-- numero issue -->
+
+> ⚠️ **Non usare `Closes #`, `Fixes #` o `Resolves #`.**
+> Quelle parole chiave chiudono la issue al merge, e il workflow del Project
+> porterebbe l'elemento a `Completata` **senza** che nessuno abbia verificato le
+> evidenze e la Definition of Done. La issue si chiude **a mano**, dopo merge,
+> test, evidenze e verifica esplicita (finding Codex D-018).
 
 - **ID catalogo FYP**: `FYP-…`
 - **Riferimento roadmap**: `P0-…` (§…)
@@ -68,7 +74,26 @@ Closes #<!-- numero issue -->
 
 ## Rollback
 
-<!-- Come si annulla questa modifica. Deve essere concreto: revert, feature flag, procedura. -->
+<!-- Copia la sezione 19 della issue e dichiara cosa cambia rispetto ad essa.
+     Deve essere concreto: revert, feature flag, compensazione, procedura.
+     "Non applicabile" va motivato. -->
+
+## Chiusura della issue — non automatica
+
+La issue collegata passa a `Completata` **solo** dopo che tutte queste caselle
+sono spuntate da una persona:
+
+- [ ] PR unita.
+- [ ] Test della sezione 13 eseguiti, con output allegato.
+- [ ] Evidenze della sezione 14 allegate.
+- [ ] Definition of Done (sezione 17) verificata punto per punto.
+- [ ] Chiusura eseguita **manualmente** da chi ha verificato.
+
+## Deploy — attenzione
+
+- [ ] Ho verificato che questa PR **non** venga unita su `main` di `gestfyp`
+      senza consapevolezza: `.github/workflows/deploy-beta-hosting.yml` esegue
+      un **deploy beta reale** a ogni push su `main` (finding Codex D-028).
 
 ## Divieti — conferma
 

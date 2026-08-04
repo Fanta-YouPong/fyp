@@ -1,7 +1,11 @@
 name: "FYP — Task / Feature / Epic"
 description: "Attività di lavoro assegnabile a una persona o a un agente AI (Claude Code, Codex)."
 title: "[TASK] "
-labels: ["fyp:task", "stato:inbox"]
+# La label di tipo NON e' statica: questo form copre Epic, Feature, Task,
+# Ricerca, Documentazione, Test e Operazione. Applicare `fyp:task` a un Epic
+# sarebbe falso (finding Codex D-011 sugli Issue Forms). La label di tipo va
+# applicata dopo, coerente con il campo "Tipo" qui sotto.
+labels: ["stato:inbox"]
 body:
   - type: markdown
     attributes:
@@ -62,10 +66,37 @@ body:
       required: true
 
   - type: dropdown
+    id: repository_primario
+    attributes:
+      label: Repository primario
+      description: "Dove nasce la issue. Una task cross-repo ha UN solo record, non due issue gemelle."
+      options: [gestfyp, fyp, "fyp-web (da creare)", "nessuno (processo/decisione)"]
+    validations:
+      required: true
+
+  - type: input
+    id: parent
+    attributes:
+      label: Parent (Epic o Feature)
+      description: "Numero della issue padre, es. `#12`. Obbligatorio per tutto tranne gli Epic: la lista piatta è vietata."
+      placeholder: "#12"
+    validations:
+      required: false
+
+  - type: input
+    id: blocked_by
+    attributes:
+      label: Blocked by
+      description: "Numeri delle issue che devono chiudersi prima, separati da virgola. Scrivi `nessuna` se non ce ne sono."
+      placeholder: "#34, #56"
+    validations:
+      required: true
+
+  - type: dropdown
     id: ai_readiness
     attributes:
       label: AI readiness
-      description: "`Pronta per implementazione` è vietata se manca una decisione indispensabile."
+      description: "`Pronta per implementazione` è vietata se manca una decisione indispensabile, o se lo stato attuale non è stato verificato sul commit corrente."
       options:
         - "Non pronta"
         - "Pronta per analisi"
@@ -222,6 +253,18 @@ body:
     validations:
       required: true
 
+  - type: textarea
+    id: rollback
+    attributes:
+      label: 19. Rollback
+      description: "Come si annulla questa modifica. `Non applicabile` è ammesso solo con motivazione: nel v1 mancava in 133 task su 137."
+      placeholder: |
+        1. `git revert` della PR.
+        2. Se tocca dati o configurazione: come si ripristina lo stato precedente.
+        3. Cosa NON viene annullato dal revert e va gestito a mano.
+    validations:
+      required: true
+
   - type: checkboxes
     id: gate
     attributes:
@@ -230,4 +273,8 @@ body:
         - label: "Nessuna decisione indispensabile è ancora aperta, **oppure** la readiness NON è `Pronta per implementazione`."
           required: true
         - label: "Ho verificato che non esista già una issue con lo stesso ID catalogo."
+          required: true
+        - label: "La sezione 3 è stata verificata sul **commit corrente** del repository indicato, non su un clone o un commit più vecchio."
+          required: true
+        - label: "Se questa issue non è un Epic, ho indicato il parent."
           required: true

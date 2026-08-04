@@ -45,9 +45,42 @@ body:
       required: true
 
   - type: dropdown
+    id: ambito
+    attributes:
+      label: Repository o ambito
+      description: "Dove ricade l'effetto della decisione. Una decisione di processo non ha repository."
+      options:
+        - "nessuno (processo/decisione)"
+        - gestfyp
+        - fyp
+        - "fyp-web (da creare)"
+        - "cross-repo"
+    validations:
+      required: true
+
+  - type: input
+    id: parent
+    attributes:
+      label: Parent (Feature)
+      description: "Numero della issue Feature che contiene questa decisione."
+      placeholder: "#12"
+    validations:
+      required: false
+
+  - type: input
+    id: blocked_by
+    attributes:
+      label: Blocked by
+      description: "Decisioni o istruttorie che devono chiudersi prima di questa. Scrivi `nessuna` se non ce ne sono."
+      placeholder: "#34"
+    validations:
+      required: true
+
+  - type: dropdown
     id: decisore
     attributes:
-      label: Chi decide
+      label: Decision maker — chi firma l'esito
+      description: "Una sola persona o organo responsabile. 'Il team' non è un decisore."
       multiple: true
       options:
         - "YouPong ASD (direttivo)"
@@ -56,6 +89,15 @@ body:
         - "Referente sportivo"
         - "Team di sviluppo"
         - "Responsabile release"
+    validations:
+      required: true
+
+  - type: input
+    id: data_limite
+    attributes:
+      label: Data limite
+      description: "Entro quando serve l'esito, e cosa succede se slitta. Non inventare date di lancio: indica il vincolo reale (es. 'prima della prima premiazione')."
+      placeholder: "prima dell'apertura delle iscrizioni — oltre, blocca il pricing engine"
     validations:
       required: true
 
@@ -85,26 +127,60 @@ body:
   - type: textarea
     id: opzioni
     attributes:
-      label: 4. Opzioni sul tavolo
-      description: "Ogni opzione con conseguenze tecniche, legali ed economiche. Marca le raccomandazioni come tali."
+      label: 4. Opzioni realmente alternative
+      description: "Almeno due opzioni che portano a esiti DIVERSI. Se l'opzione B è 'come la A ma dopo', non è un'alternativa: è un rinvio, e va scritto come tale."
       value: |
         ### Opzione A —
-        - Conseguenze:
+        - Cosa comporta in concreto:
+        - Conseguenze tecniche:
+        - Conseguenze legali o economiche:
         - Rischi:
+        - Reversibile? sì / no / a che costo:
 
         ### Opzione B —
-        - Conseguenze:
+        - Cosa comporta in concreto:
+        - Conseguenze tecniche:
+        - Conseguenze legali o economiche:
         - Rischi:
+        - Reversibile? sì / no / a che costo:
 
         > Raccomandazione presente nella roadmap (se esiste), **non ancora approvata**:
     validations:
       required: true
 
   - type: textarea
+    id: conseguenze
+    attributes:
+      label: 5. Conseguenze del non decidere
+      description: "Cosa resta fermo e cosa peggiora se la decisione slitta. Serve a stabilire l'urgenza reale, non percepita."
+      placeholder: |
+        - Lavoro che resta bloccato:
+        - Cosa diventa più costoso con il tempo:
+        - Cosa NON è bloccato, contrariamente a quanto si potrebbe pensare:
+    validations:
+      required: true
+
+  - type: textarea
     id: impatto
     attributes:
-      label: 5. Task bloccate da questa decisione
-      description: "Usa `blocks #<n>`. Elenca gli ID catalogo."
+      label: 6. Task sbloccate da questa decisione
+      description: "Usa `blocks #<n>` ed elenca gli ID catalogo. Distingui le task che questa decisione sblocca davvero da quelle che vi sono solo collegate: una decisione che non sblocca nulla non è urgente."
+      placeholder: |
+        Sbloccate (blocks): #12 `FYP-PAY-004`, #13 `FYP-PAY-005`
+        Solo correlate (related): #40 `FYP-SCO-009`
+    validations:
+      required: true
+
+  - type: textarea
+    id: reversibilita
+    attributes:
+      label: 7. Reversibilità e rollback della decisione
+      description: "Una decisione non si annulla con un revert: si riapre. Descrivi cosa costa cambiare idea dopo."
+      value: |
+        - Come si riapre: nuova decisione scritta, datata, che supera esplicitamente questa.
+        - Cosa va rifatto se si cambia idea dopo l'implementazione:
+        - Costo stimato del ripensamento (basso / medio / alto) e perché:
+        - Punto oltre il quale il cambiamento non è più praticabile:
     validations:
       required: true
 

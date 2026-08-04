@@ -44,6 +44,33 @@ body:
       required: true
 
   - type: dropdown
+    id: repository_primario
+    attributes:
+      label: Repository primario
+      description: "Dove nasce la issue. Un bug cross-repo ha UN solo record."
+      options: [gestfyp, fyp, "fyp-web (da creare)"]
+    validations:
+      required: true
+
+  - type: input
+    id: componenti_sintetici
+    attributes:
+      label: Componenti
+      description: "File, moduli o collection sospetti, con `file:riga` se noti."
+      placeholder: "fyp/lib/features/market/bloc/market_bloc.dart:29-51"
+    validations:
+      required: true
+
+  - type: input
+    id: blocked_by
+    attributes:
+      label: Blocked by
+      description: "Numeri delle issue che devono chiudersi prima. Se la causa non è dimostrata, indica qui la issue di diagnosi. Scrivi `nessuna` se non ce ne sono."
+      placeholder: "#57"
+    validations:
+      required: true
+
+  - type: dropdown
     id: ai_readiness
     attributes:
       label: AI readiness
@@ -89,8 +116,24 @@ body:
   - type: textarea
     id: evidenza
     attributes:
-      label: 5. Evidenza raccolta
-      description: "Log, stack trace, screenshot, registrazione, richieste di rete."
+      label: 5. Evidenza di riproduzione
+      description: "Prova che il difetto è stato osservato, non solo riferito: log, stack trace, screenshot, registrazione, richieste di rete. Un bug senza evidenza è una segnalazione, non un bug."
+      placeholder: |
+        - Data e build in cui è stato osservato:
+        - Evidenza allegata (log / screenshot / registrazione):
+        - È riproducibile a comando? sì / no / a intermittenza
+    validations:
+      required: true
+
+  - type: textarea
+    id: test_regressione
+    attributes:
+      label: 6. Test di regressione previsto
+      description: "Quale test dimostrerà la correzione. Deve fallire PRIMA della fix: un test che passa già non dimostra nulla."
+      placeholder: |
+        Nome del test:
+        Cosa asserisce:
+        Perché fallisce sul codice attuale:
     validations:
       required: true
 

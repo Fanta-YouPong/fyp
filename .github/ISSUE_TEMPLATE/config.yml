@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: "Standard di gestione delle task (repository gestfyp)"
+    url: https://github.com/Giovanni0797/gestfyp/blob/main/docs/TASK_MANAGEMENT_STANDARD.md
+    about: "Tipi, stati, priorita', AI readiness e contenuto obbligatorio delle issue."
+  - name: "Catalogo task e matrice roadmap (repository gestfyp)"
+    url: https://github.com/Giovanni0797/gestfyp/tree/main/planning
+    about: "Il catalogo e' cross-repo e vive in gestfyp. Non duplicarlo qui."

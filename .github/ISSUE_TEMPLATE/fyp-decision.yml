@@ -1,0 +1,157 @@
+name: "FYP — Decisione"
+description: "Decisione di prodotto, legale, fiscale o tecnica ancora aperta che blocca dell'implementazione."
+title: "[DECISIONE] "
+labels: ["fyp:decisione", "stato:da-chiarire", "ai:non-pronta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Una Decisione **non si implementa**. Si istruisce, si decide e si chiude.
+        Finché è aperta, ogni task che ne dipende resta `Non pronta`.
+
+        Una **raccomandazione** presente nella roadmap **non è** una decisione presa:
+        va riportata come opzione, non come esito.
+
+  - type: input
+    id: fyp_task_id
+    attributes:
+      label: ID catalogo FYP
+      placeholder: "FYP-GOV-005"
+    validations:
+      required: false
+
+  - type: input
+    id: roadmap_ref
+    attributes:
+      label: Riferimento roadmap
+      placeholder: "P0-GOV-05 — roadmap §2.2 gate 4, §5.2, §15.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priorita
+    attributes:
+      label: Priorità
+      options: [P0, P1, P2]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: bloccante
+    attributes:
+      label: Classe di blocco (da roadmap §15.1)
+      options: [Bloccante, Alta, Media]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: decisore
+    attributes:
+      label: Chi decide
+      multiple: true
+      options:
+        - "YouPong ASD (direttivo)"
+        - "Commercialista / consulente fiscale"
+        - "Consulente legale"
+        - "Referente sportivo"
+        - "Team di sviluppo"
+        - "Responsabile release"
+    validations:
+      required: true
+
+  - type: textarea
+    id: domanda
+    attributes:
+      label: 1. Domanda da decidere
+      description: "Una sola domanda, formulata in modo che la risposta sia verificabile."
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivazione
+    attributes:
+      label: 2. Motivazione — perché va decisa ora
+    validations:
+      required: true
+
+  - type: textarea
+    id: stato_attuale
+    attributes:
+      label: 3. Stato attuale
+      description: "Cosa dice oggi la roadmap e cosa esiste già nel codice. Segnala eventuali contraddizioni."
+    validations:
+      required: true
+
+  - type: textarea
+    id: opzioni
+    attributes:
+      label: 4. Opzioni sul tavolo
+      description: "Ogni opzione con conseguenze tecniche, legali ed economiche. Marca le raccomandazioni come tali."
+      value: |
+        ### Opzione A —
+        - Conseguenze:
+        - Rischi:
+
+        ### Opzione B —
+        - Conseguenze:
+        - Rischi:
+
+        > Raccomandazione presente nella roadmap (se esiste), **non ancora approvata**:
+    validations:
+      required: true
+
+  - type: textarea
+    id: impatto
+    attributes:
+      label: 5. Task bloccate da questa decisione
+      description: "Usa `blocks #<n>`. Elenca gli ID catalogo."
+    validations:
+      required: true
+
+  - type: textarea
+    id: istruttoria
+    attributes:
+      label: 6. Istruttoria richiesta prima di decidere
+      description: "Cosa va raccolto: pareri, documenti, prototipi, verifiche di policy."
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteri_chiusura
+    attributes:
+      label: 7. Criteri di chiusura
+      description: "Come si riconosce che la decisione è presa in modo utilizzabile dagli sviluppatori."
+      value: |
+        - [ ] Esito scritto, datato e attribuito a un decisore.
+        - [ ] Esito abbastanza preciso da essere implementato senza ulteriori domande.
+        - [ ] Documento di riferimento allegato o linkato.
+        - [ ] Task dipendenti aggiornate da `Non pronta` a `Pronta per implementazione`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: 8. Deliverable
+      placeholder: "Es. parere scritto, tabella prezzi approvata, specifica sportiva versionata."
+    validations:
+      required: true
+
+  - type: textarea
+    id: rischi
+    attributes:
+      label: 9. Rischi del ritardo e del decidere male
+    validations:
+      required: true
+
+  - type: textarea
+    id: divieti
+    attributes:
+      label: 10. Divieti operativi
+      value: |
+        - **Non implementare nulla** che presupponga un esito non ancora deciso.
+        - Non trasformare una raccomandazione della roadmap in requisito definitivo.
+        - Non hardcodare nel client valori che dipendono da questa decisione.
+        - Non chiudere questa issue senza un esito scritto e attribuito.
+    validations:
+      required: true

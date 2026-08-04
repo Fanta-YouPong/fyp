@@ -1,0 +1,233 @@
+name: "FYP — Task / Feature / Epic"
+description: "Attività di lavoro assegnabile a una persona o a un agente AI (Claude Code, Codex)."
+title: "[TASK] "
+labels: ["fyp:task", "stato:inbox"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Compila **tutte** le sezioni. Una task incompleta non può essere assegnata
+        a un agente AI: l'agente non ha altro contesto oltre a questa issue.
+        Non inventare prezzi, formula di scoring, policy legali, date o provider.
+
+  - type: input
+    id: fyp_task_id
+    attributes:
+      label: ID catalogo FYP
+      description: "ID stabile del catalogo. Vuoto se la task nasce fuori dal catalogo."
+      placeholder: "FYP-PAY-014"
+    validations:
+      required: false
+
+  - type: input
+    id: roadmap_ref
+    attributes:
+      label: Riferimento roadmap
+      description: "ID roadmap e sezione. Scrivi `nessuno — scoperta da audit` se non deriva dalla roadmap."
+      placeholder: "P0-PAY-14 — roadmap §10.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: Tipo
+      options: [Epic, Feature, Task, Ricerca, Documentazione, Test, Operazione]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priorita
+    attributes:
+      label: Priorità
+      options: [P0, P1, P2]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [GOV, PAY, CAL, SCO, CORE, WEB, LEG, SEC, TEST, LAUNCH, UX, LOAD, OPS, DOC, FEAT]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: repository
+    attributes:
+      label: Repository interessati
+      multiple: true
+      options: [fyp, gestfyp, "fyp-web (da creare)", "nessuno (processo/decisione)"]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ai_readiness
+    attributes:
+      label: AI readiness
+      description: "`Pronta per implementazione` è vietata se manca una decisione indispensabile."
+      options:
+        - "Non pronta"
+        - "Pronta per analisi"
+        - "Pronta per implementazione"
+        - "Solo review"
+    validations:
+      required: true
+
+  - type: textarea
+    id: obiettivo
+    attributes:
+      label: 1. Obiettivo
+      description: "Un solo obiettivo coerente. Se ne servono due, apri due issue."
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivazione
+    attributes:
+      label: 2. Motivazione
+      description: "Perché serve e cosa si rompe se non viene fatto."
+    validations:
+      required: true
+
+  - type: textarea
+    id: stato_attuale
+    attributes:
+      label: 3. Stato attuale
+      description: "Cosa esiste oggi nel codice, con path e riferimenti verificati. Se non verificato, dichiaralo."
+    validations:
+      required: true
+
+  - type: textarea
+    id: comportamento_atteso
+    attributes:
+      label: 4. Comportamento atteso
+    validations:
+      required: true
+
+  - type: textarea
+    id: perimetro_incluso
+    attributes:
+      label: 5. Perimetro incluso
+    validations:
+      required: true
+
+  - type: textarea
+    id: fuori_perimetro
+    attributes:
+      label: 6. Fuori perimetro
+      description: "Esplicito. Serve a impedire che l'agente allarghi il lavoro."
+    validations:
+      required: true
+
+  - type: textarea
+    id: attori
+    attributes:
+      label: 7. Attori
+      placeholder: "Utente non pagante, utente pagante, admin, super-admin, redattore, sistema, Stripe, FITeT"
+    validations:
+      required: true
+
+  - type: textarea
+    id: componenti
+    attributes:
+      label: 8. Repository e componenti
+      description: "File, moduli, collection Firestore, Functions, Rules coinvolti."
+    validations:
+      required: true
+
+  - type: textarea
+    id: dipendenze
+    attributes:
+      label: 9. Dipendenze
+      description: "Usa `blocked-by #<n>` / `blocks #<n>`. Elenca anche le decisioni aperte bloccanti."
+    validations:
+      required: true
+
+  - type: textarea
+    id: vincoli
+    attributes:
+      label: 10. Vincoli tecnici e di prodotto
+      description: "Es. logica autorevole solo backend; idempotenza; niente date/prezzi hardcoded nel client."
+    validations:
+      required: true
+
+  - type: textarea
+    id: procedura
+    attributes:
+      label: 11. Procedura richiesta all'agente
+      description: "Passi ordinati. Includi sempre il passo di verifica dello stato reale prima di modificare."
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteri_accettazione
+    attributes:
+      label: 12. Criteri di accettazione verificabili
+      description: "Osservabili e falsificabili. Niente 'funziona bene'."
+    validations:
+      required: true
+
+  - type: textarea
+    id: test
+    attributes:
+      label: 13. Test obbligatori
+      description: "Comandi esatti da eseguire."
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidenze
+    attributes:
+      label: 14. Evidenze richieste
+      description: "Output dei comandi, screenshot, log, diff. Un'affermazione senza evidenza non chiude la task."
+    validations:
+      required: true
+
+  - type: textarea
+    id: deliverable
+    attributes:
+      label: 15. Deliverable
+    validations:
+      required: true
+
+  - type: textarea
+    id: rischi
+    attributes:
+      label: 16. Rischi
+    validations:
+      required: true
+
+  - type: textarea
+    id: dod
+    attributes:
+      label: 17. Definition of Done
+      description: "Copia la DoD della roadmap se esiste, poi rendila verificabile."
+    validations:
+      required: true
+
+  - type: textarea
+    id: divieti
+    attributes:
+      label: 18. Divieti operativi
+      value: |
+        - Nessun deploy.
+        - Nessun merge.
+        - Nessun push su `main`.
+        - Nessuna cancellazione di dati o risorse.
+        - Nessuna modifica a Stripe live o a Firebase production.
+        - Nessuna migrazione dati.
+        - Nessuna chiusura automatica di altre issue.
+        - Non inventare prezzi, formula di scoring, policy legali, date o provider.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: gate
+    attributes:
+      label: Gate di assegnazione
+      options:
+        - label: "Nessuna decisione indispensabile è ancora aperta, **oppure** la readiness NON è `Pronta per implementazione`."
+          required: true
+        - label: "Ho verificato che non esista già una issue con lo stesso ID catalogo."
+          required: true

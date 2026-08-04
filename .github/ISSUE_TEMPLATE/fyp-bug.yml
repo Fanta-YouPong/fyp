@@ -1,0 +1,179 @@
+name: "FYP — Bug"
+description: "Difetto verificato o sospetto in fyp, gestfyp o nel sito."
+title: "[BUG] "
+labels: ["fyp:bug", "stato:inbox"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Un bug si apre con **evidenza**, non con un'impressione. Se la causa è
+        un'ipotesi, dichiarala come ipotesi: l'agente non deve trattarla come un fatto.
+
+  - type: input
+    id: fyp_task_id
+    attributes:
+      label: ID catalogo FYP
+      placeholder: "FYP-CORE-B02"
+    validations:
+      required: false
+
+  - type: input
+    id: roadmap_ref
+    attributes:
+      label: Riferimento roadmap
+      placeholder: "P0-CORE-01 — roadmap §8.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priorita
+    attributes:
+      label: Priorità
+      description: "P0 = blocca il lancio pubblico."
+      options: [P0, P1, P2]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: repository
+    attributes:
+      label: Repository interessati
+      multiple: true
+      options: [fyp, gestfyp, "fyp-web (da creare)"]
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ai_readiness
+    attributes:
+      label: AI readiness
+      options:
+        - "Non pronta"
+        - "Pronta per analisi"
+        - "Pronta per implementazione"
+        - "Solo review"
+    validations:
+      required: true
+
+  - type: textarea
+    id: sintomo
+    attributes:
+      label: 1. Sintomo osservato
+      description: "Cosa vede l'utente. Niente interpretazioni."
+    validations:
+      required: true
+
+  - type: textarea
+    id: riproduzione
+    attributes:
+      label: 2. Passi di riproduzione
+      description: "Numerati. Includi device, OS, build, account e stato di rete."
+    validations:
+      required: true
+
+  - type: textarea
+    id: atteso_vs_reale
+    attributes:
+      label: 3. Comportamento atteso vs reale
+    validations:
+      required: true
+
+  - type: textarea
+    id: frequenza
+    attributes:
+      label: 4. Frequenza e impatto
+      placeholder: "Sempre / intermittente; quanti utenti; blocca la vendita?"
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidenza
+    attributes:
+      label: 5. Evidenza raccolta
+      description: "Log, stack trace, screenshot, registrazione, richieste di rete."
+    validations:
+      required: true
+
+  - type: textarea
+    id: ipotesi
+    attributes:
+      label: 6. Ipotesi di causa (dichiarata come ipotesi)
+      description: "Path e riga se noti. **Non è una conclusione**: l'agente deve confermarla o smentirla."
+    validations:
+      required: true
+
+  - type: textarea
+    id: componenti
+    attributes:
+      label: 7. Repository e componenti
+    validations:
+      required: true
+
+  - type: textarea
+    id: dipendenze
+    attributes:
+      label: 8. Dipendenze
+      description: "`blocked-by #<n>`. Es. il tracing va fatto prima della correzione."
+    validations:
+      required: true
+
+  - type: textarea
+    id: procedura
+    attributes:
+      label: 9. Procedura richiesta all'agente
+      value: |
+        1. Riprodurre il difetto e allegare l'evidenza **prima** di modificare codice.
+        2. Confermare o smentire l'ipotesi di causa con un test che fallisce.
+        3. Correggere la causa, non il sintomo.
+        4. Dimostrare con lo stesso test che ora passa.
+        5. Verificare che non siano comparse regressioni nella suite esistente.
+    validations:
+      required: true
+
+  - type: textarea
+    id: criteri_accettazione
+    attributes:
+      label: 10. Criteri di accettazione verificabili
+    validations:
+      required: true
+
+  - type: textarea
+    id: test
+    attributes:
+      label: 11. Test obbligatori
+      description: "Deve esistere un test di regressione che fallisce prima della correzione."
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidenze
+    attributes:
+      label: 12. Evidenze richieste per la chiusura
+    validations:
+      required: true
+
+  - type: textarea
+    id: rischi
+    attributes:
+      label: 13. Rischi della correzione
+    validations:
+      required: true
+
+  - type: textarea
+    id: dod
+    attributes:
+      label: 14. Definition of Done
+    validations:
+      required: true
+
+  - type: textarea
+    id: divieti
+    attributes:
+      label: 15. Divieti operativi
+      value: |
+        - Non mascherare il sintomo (es. timeout cosmetico) senza aver dimostrato la causa.
+        - Non introdurre mock che nascondano il problema reale.
+        - Nessun deploy, merge, push su `main`, cancellazione o modifica di produzione.
+        - Non chiudere altre issue automaticamente.
+    validations:
+      required: true

@@ -187,7 +187,7 @@ body:
   - type: textarea
     id: istruttoria
     attributes:
-      label: 6. Istruttoria richiesta prima di decidere
+      label: 8. Istruttoria richiesta prima di decidere
       description: "Cosa va raccolto: pareri, documenti, prototipi, verifiche di policy."
     validations:
       required: true
@@ -195,7 +195,7 @@ body:
   - type: textarea
     id: criteri_chiusura
     attributes:
-      label: 7. Criteri di chiusura
+      label: 9. Criteri di chiusura
       description: "Come si riconosce che la decisione è presa in modo utilizzabile dagli sviluppatori."
       value: |
         - [ ] Esito scritto, datato e attribuito a un decisore.
@@ -208,7 +208,7 @@ body:
   - type: textarea
     id: deliverable
     attributes:
-      label: 8. Deliverable
+      label: 10. Deliverable
       placeholder: "Es. parere scritto, tabella prezzi approvata, specifica sportiva versionata."
     validations:
       required: true
@@ -216,14 +216,14 @@ body:
   - type: textarea
     id: rischi
     attributes:
-      label: 9. Rischi del ritardo e del decidere male
+      label: 11. Rischi del ritardo e del decidere male
     validations:
       required: true
 
   - type: textarea
     id: divieti
     attributes:
-      label: 10. Divieti operativi
+      label: 12. Divieti operativi
       value: |
         - **Non implementare nulla** che presupponga un esito non ancora deciso.
         - Non trasformare una raccomandazione della roadmap in requisito definitivo.

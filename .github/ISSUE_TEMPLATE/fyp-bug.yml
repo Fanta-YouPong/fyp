@@ -140,7 +140,7 @@ body:
   - type: textarea
     id: ipotesi
     attributes:
-      label: 6. Ipotesi di causa (dichiarata come ipotesi)
+      label: 7. Ipotesi di causa (dichiarata come ipotesi)
       description: "Path e riga se noti. **Non è una conclusione**: l'agente deve confermarla o smentirla."
     validations:
       required: true
@@ -148,7 +148,7 @@ body:
   - type: textarea
     id: fuori_perimetro
     attributes:
-      label: 7. Fuori perimetro
+      label: 8. Fuori perimetro
       description: "Mancava del tutto nel v1 di questo form. È la sezione che impedisce a un agente di allargare la correzione."
       placeholder: |
         - Difetti diversi da quello descritto: aprire issue separate.
@@ -160,7 +160,7 @@ body:
   - type: textarea
     id: componenti
     attributes:
-      label: 8. Repository e componenti
+      label: 9. Repository e componenti
     validations:
       required: true
 
@@ -176,7 +176,7 @@ body:
   - type: textarea
     id: dipendenze
     attributes:
-      label: 9. Dipendenze
+      label: 10. Dipendenze
       description: "`blocked-by #<n>`. Se la causa non è dimostrata, la diagnosi è una issue separata e va indicata qui."
     validations:
       required: true
@@ -184,7 +184,7 @@ body:
   - type: textarea
     id: procedura
     attributes:
-      label: 9. Procedura richiesta all'agente
+      label: 11. Procedura richiesta all'agente
       value: |
         1. Riprodurre il difetto e allegare l'evidenza **prima** di modificare codice.
         2. Confermare o smentire l'ipotesi di causa con un test che fallisce.
@@ -197,14 +197,14 @@ body:
   - type: textarea
     id: criteri_accettazione
     attributes:
-      label: 10. Criteri di accettazione verificabili
+      label: 12. Criteri di accettazione verificabili
     validations:
       required: true
 
   - type: textarea
     id: test
     attributes:
-      label: 11. Test obbligatori
+      label: 13. Test obbligatori
       description: "Deve esistere un test di regressione che fallisce prima della correzione."
     validations:
       required: true
@@ -212,28 +212,28 @@ body:
   - type: textarea
     id: evidenze
     attributes:
-      label: 12. Evidenze richieste per la chiusura
+      label: 14. Evidenze richieste per la chiusura
     validations:
       required: true
 
   - type: textarea
     id: rischi
     attributes:
-      label: 13. Rischi della correzione
+      label: 15. Rischi della correzione
     validations:
       required: true
 
   - type: textarea
     id: dod
     attributes:
-      label: 14. Definition of Done
+      label: 16. Definition of Done
     validations:
       required: true
 
   - type: textarea
     id: rollback
     attributes:
-      label: 15. Rollback
+      label: 17. Rollback
       description: "Come si annulla la correzione se introduce una regressione peggiore del bug."
       placeholder: |
         1. `git revert` della PR: il bug torna, la regressione sparisce.
@@ -245,7 +245,7 @@ body:
   - type: textarea
     id: divieti
     attributes:
-      label: 16. Divieti operativi
+      label: 18. Divieti operativi
       value: |
         - Non mascherare il sintomo (es. timeout cosmetico) senza aver dimostrato la causa.
         - Non introdurre mock che nascondano il problema reale.

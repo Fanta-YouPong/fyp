@@ -80,18 +80,14 @@ abstract class MarketLoadTrace {
   static const MarketLoadTrace disabled = _DisabledMarketLoadTrace();
 
   /// Builds the production trace using the only runtime activation switch.
-  static MarketLoadTrace fromEnvironment({
-    @visibleForTesting bool? enabled,
-    @visibleForTesting int Function()? nowMicros,
-    @visibleForTesting void Function(String)? writeLine,
-  }) {
+  static MarketLoadTrace fromEnvironment() {
     const isEnabled = bool.fromEnvironment('FYP_MARKET_TRACE');
-    if (!(enabled ?? isEnabled)) return disabled;
+    if (!isEnabled) return disabled;
 
     return _EnabledMarketLoadTrace(
       runId: _newRunId(),
-      nowMicros: nowMicros ?? _monotonicNowMicros(),
-      writeLine: writeLine ?? debugPrint,
+      nowMicros: _monotonicNowMicros(),
+      writeLine: debugPrint,
     );
   }
 

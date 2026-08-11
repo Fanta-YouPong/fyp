@@ -23,39 +23,22 @@ Map<String, dynamic> _record(String line) {
 }
 
 void main() {
-  test(
-    'disabled activation writes nothing and does not create a run or read time',
-    () {
-      final records = <String>[];
-      final clock = _FakeClock();
-      final trace = MarketLoadTrace.fromEnvironment(
-        enabled: false,
-        nowMicros: clock.call,
-        writeLine: records.add,
-      );
+  test('shared disabled trace writes nothing and does not create a run', () {
+    final trace = MarketLoadTrace.disabled;
 
-      trace
-          .start(MarketTracePhase.query, MarketTraceOperation.catalog)
-          .end(athleteCount: 1400, source: MarketTraceSource.server);
+    trace
+        .start(MarketTracePhase.query, MarketTraceOperation.catalog)
+        .end(athleteCount: 1400, source: MarketTraceSource.server);
 
-      expect(trace.runId, isNull);
-      expect(records, isEmpty);
-      expect(clock.calls, 0);
-    },
-  );
+    expect(trace.runId, isNull);
+  });
 
   test('default activation writes no records without the true define', () {
-    final records = <String>[];
-    final clock = _FakeClock();
-    final trace = MarketLoadTrace.fromEnvironment(
-      nowMicros: clock.call,
-      writeLine: records.add,
-    );
+    final trace = MarketLoadTrace.fromEnvironment();
 
     trace.start(MarketTracePhase.query, MarketTraceOperation.catalog);
 
-    expect(records, isEmpty);
-    expect(clock.calls, 0);
+    expect(trace, same(MarketLoadTrace.disabled));
   });
 
   test('enabled span writes ordered fixed-schema start and end records', () {

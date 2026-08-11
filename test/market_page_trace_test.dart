@@ -51,7 +51,8 @@ class _ControlledMarketService implements MarketService {
 }
 
 Map<String, dynamic> _record(String line) =>
-    jsonDecode(line.substring('[market-trace] '.length)) as Map<String, dynamic>;
+    jsonDecode(line.substring('[market-trace] '.length))
+        as Map<String, dynamic>;
 
 void main() {
   testWidgets(
@@ -60,7 +61,11 @@ void main() {
       for (final scenario in [
         (completed: false, error: null, terminal: 'initial'),
         (completed: true, error: null, terminal: 'alreadyCompleted'),
-        (completed: false, error: StateError('controlled failure'), terminal: 'error'),
+        (
+          completed: false,
+          error: StateError('controlled failure'),
+          terminal: 'error',
+        ),
       ]) {
         final lines = <String>[];
         var now = 0;
@@ -95,9 +100,9 @@ void main() {
         );
         await tester.pump();
         expect(
-          lines.map(_record).where(
-            (record) => record['operation'] == 'meaningfulRender',
-          ),
+          lines
+              .map(_record)
+              .where((record) => record['operation'] == 'meaningfulRender'),
           isEmpty,
           reason: 'the pre-load initial state is not a terminal render',
         );

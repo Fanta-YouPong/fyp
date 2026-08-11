@@ -167,6 +167,13 @@ void main() {
       expect(run.isComplete, isFalse);
       expect(run.totalElapsedMs, isNull);
       expect(run.incompleteOperations, <String>['query.catalog']);
+      expect(run.countObservations, isEmpty);
+      expect(
+        summary.toCsv(),
+        contains(
+          '"partial","incomplete","unavailable","","","","","unavailable","query.catalog"',
+        ),
+      );
     },
   );
 
@@ -289,6 +296,160 @@ void main() {
       );
     }
   });
+
+  test(
+    'preserves multi-layer count observations without summing populations',
+    () {
+      final summary = MarketTraceAggregator.aggregate(<String>[
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 1,
+            phase: 'bloc',
+            operation: 'loadMarketDraft',
+            event: 'start',
+            elapsedMs: 0,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 2,
+            phase: 'query',
+            operation: 'userRoster',
+            event: 'start',
+            elapsedMs: 1,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 3,
+            phase: 'query',
+            operation: 'userRoster',
+            event: 'end',
+            elapsedMs: 3,
+            durationMs: 2,
+            athleteCount: 3,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 4,
+            phase: 'mapping',
+            operation: 'rosterIdSelection',
+            event: 'start',
+            elapsedMs: 4,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 5,
+            phase: 'mapping',
+            operation: 'rosterIdSelection',
+            event: 'end',
+            elapsedMs: 5,
+            durationMs: 1,
+            athleteCount: 3,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 6,
+            phase: 'query',
+            operation: 'firestoreRosterPlayers',
+            event: 'start',
+            elapsedMs: 6,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 7,
+            phase: 'query',
+            operation: 'firestoreRosterPlayers',
+            event: 'end',
+            elapsedMs: 8,
+            durationMs: 2,
+            documentCount: 3,
+            athleteCount: 3,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 8,
+            phase: 'mapping',
+            operation: 'playerDeserialization',
+            event: 'start',
+            elapsedMs: 9,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 9,
+            phase: 'mapping',
+            operation: 'playerDeserialization',
+            event: 'end',
+            elapsedMs: 10,
+            durationMs: 1,
+            athleteCount: 3,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 10,
+            phase: 'bloc',
+            operation: 'loadMarketDraft',
+            event: 'end',
+            elapsedMs: 11,
+            durationMs: 11,
+            athleteCount: 3,
+          ),
+        ),
+        trace(
+          record(
+            runId: 'counts',
+            sequence: 11,
+            phase: 'rendering',
+            operation: 'meaningfulRender',
+            event: 'snapshot',
+            elapsedMs: 12,
+            totalElapsedMs: 12,
+            athleteCount: 3,
+            state: 'initial',
+          ),
+        ),
+      ]);
+
+      expect(
+        summary.toCsv(),
+        '''"runId","status","totalElapsedMs","operationDurationsMs","coldObservations","warmObservations","sourceObservations","countObservations","incompleteOperations"
+"counts","complete","12","query.userRoster=2;mapping.rosterIdSelection=1;query.firestoreRosterPlayers=2;mapping.playerDeserialization=1;bloc.loadMarketDraft=11","","","","3:query.userRoster.end=athletes:3;5:mapping.rosterIdSelection.end=athletes:3;7:query.firestoreRosterPlayers.end=documents:3,athletes:3;9:mapping.playerDeserialization.end=athletes:3;10:bloc.loadMarketDraft.end=athletes:3;11:rendering.meaningfulRender.snapshot=athletes:3",""
+''',
+      );
+      expect(summary.toMarkdown(), '''# Market trace summary
+
+| Metric | Value |
+| --- | --- |
+| Completed runs | 1 |
+| Incomplete runs | 0 |
+| P50 total elapsed ms | 12 |
+| P95 total elapsed ms | 12 |
+
+## Runs
+
+| Run | Status | Total ms | Operation durations ms | Cold | Warm | Sources | Count observations | Incomplete operations |
+| --- | --- | ---: | --- | --- | --- | --- | --- | --- |
+| counts | complete | 12 | query.userRoster=2;mapping.rosterIdSelection=1;query.firestoreRosterPlayers=2;mapping.playerDeserialization=1;bloc.loadMarketDraft=11 |  |  |  | 3:query.userRoster.end=athletes:3;5:mapping.rosterIdSelection.end=athletes:3;7:query.firestoreRosterPlayers.end=documents:3,athletes:3;9:mapping.playerDeserialization.end=athletes:3;10:bloc.loadMarketDraft.end=athletes:3;11:rendering.meaningfulRender.snapshot=athletes:3 |  |
+''');
+    },
+  );
 
   test('renders unavailable percentiles and deterministic empty output', () {
     final summary = MarketTraceAggregator.aggregate(const <String>[]);

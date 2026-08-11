@@ -49,6 +49,35 @@ class MarketTraceOperationDuration {
   String get name => '$phase.$operation';
 }
 
+/// One supplied aggregate count, retained without inferring a population total.
+class MarketTraceCountObservation {
+  const MarketTraceCountObservation({
+    required this.sequence,
+    required this.phase,
+    required this.operation,
+    required this.event,
+    this.documentCount,
+    this.athleteCount,
+  });
+
+  final int sequence;
+  final String phase;
+  final String operation;
+  final String event;
+  final int? documentCount;
+  final int? athleteCount;
+
+  String get operationName => '$phase.$operation';
+
+  String toDisplay() {
+    final counts = <String>[
+      if (documentCount != null) 'documents:$documentCount',
+      if (athleteCount != null) 'athletes:$athleteCount',
+    ];
+    return '$sequence:$operationName.$event=${counts.join(',')}';
+  }
+}
+
 /// One Market load reconstructed from records carrying the same run id.
 class MarketTraceRun {
   MarketTraceRun._({
@@ -60,8 +89,7 @@ class MarketTraceRun {
     required List<String> coldOperations,
     required List<String> warmOperations,
     required List<String> sourceObservations,
-    required this.documentCount,
-    required this.athleteCount,
+    required List<MarketTraceCountObservation> countObservations,
   }) : records = List<MarketTraceRecord>.unmodifiable(records),
        operationDurations = List<MarketTraceOperationDuration>.unmodifiable(
          operationDurations,
@@ -69,7 +97,10 @@ class MarketTraceRun {
        incompleteOperations = List<String>.unmodifiable(incompleteOperations),
        coldOperations = List<String>.unmodifiable(coldOperations),
        warmOperations = List<String>.unmodifiable(warmOperations),
-       sourceObservations = List<String>.unmodifiable(sourceObservations);
+       sourceObservations = List<String>.unmodifiable(sourceObservations),
+       countObservations = List<MarketTraceCountObservation>.unmodifiable(
+         countObservations,
+       );
 
   final String runId;
   final List<MarketTraceRecord> records;
@@ -79,8 +110,7 @@ class MarketTraceRun {
   final List<String> coldOperations;
   final List<String> warmOperations;
   final List<String> sourceObservations;
-  final int documentCount;
-  final int athleteCount;
+  final List<MarketTraceCountObservation> countObservations;
 
   /// A load is complete only after a meaningful render reported its total and
   /// every opened span was closed by an end or error event.
@@ -121,8 +151,7 @@ class MarketTraceSummary {
         'coldObservations',
         'warmObservations',
         'sourceObservations',
-        'documentCount',
-        'athleteCount',
+        'countObservations',
         'incompleteOperations',
       ],
       for (final run in runs)
@@ -136,8 +165,7 @@ class MarketTraceSummary {
           run.coldOperations.join(';'),
           run.warmOperations.join(';'),
           run.sourceObservations.join(';'),
-          '${run.documentCount}',
-          '${run.athleteCount}',
+          _displayCountObservations(run.countObservations),
           run.incompleteOperations.join(';'),
         ],
     ];
@@ -159,14 +187,12 @@ class MarketTraceSummary {
       ..writeln('## Runs')
       ..writeln()
       ..writeln(
-        '| Run | Status | Total ms | Operation durations ms | Cold | Warm | Sources | Documents | Athletes | Incomplete operations |',
+        '| Run | Status | Total ms | Operation durations ms | Cold | Warm | Sources | Count observations | Incomplete operations |',
       )
-      ..writeln(
-        '| --- | --- | ---: | --- | --- | --- | --- | ---: | ---: | --- |',
-      );
+      ..writeln('| --- | --- | ---: | --- | --- | --- | --- | --- | --- |');
     for (final run in runs) {
       buffer.writeln(
-        '| ${_markdownCell(run.runId)} | ${run.isComplete ? 'complete' : 'incomplete'} | ${_display(run.totalElapsedMs)} | ${_markdownCell(run.operationDurations.map((span) => '${span.name}=${span.durationMs}').join(';'))} | ${_markdownCell(run.coldOperations.join(';'))} | ${_markdownCell(run.warmOperations.join(';'))} | ${_markdownCell(run.sourceObservations.join(';'))} | ${run.documentCount} | ${run.athleteCount} | ${_markdownCell(run.incompleteOperations.join(';'))} |',
+        '| ${_markdownCell(run.runId)} | ${run.isComplete ? 'complete' : 'incomplete'} | ${_display(run.totalElapsedMs)} | ${_markdownCell(run.operationDurations.map((span) => '${span.name}=${span.durationMs}').join(';'))} | ${_markdownCell(run.coldOperations.join(';'))} | ${_markdownCell(run.warmOperations.join(';'))} | ${_markdownCell(run.sourceObservations.join(';'))} | ${_markdownCell(_displayCountObservations(run.countObservations))} | ${_markdownCell(run.incompleteOperations.join(';'))} |',
       );
     }
     return buffer.toString();
@@ -438,8 +464,7 @@ class MarketTraceAggregator {
     final cold = <String>[];
     final warm = <String>[];
     final sources = <String>[];
-    var documentCount = 0;
-    var athleteCount = 0;
+    final countObservations = <MarketTraceCountObservation>[];
     int? totalElapsedMs;
 
     for (final record in records) {
@@ -453,8 +478,18 @@ class MarketTraceAggregator {
       if (record.source != null) {
         _addUnique(sources, '$name=${record.source}');
       }
-      documentCount += record.documentCount ?? 0;
-      athleteCount += record.athleteCount ?? 0;
+      if (record.documentCount != null || record.athleteCount != null) {
+        countObservations.add(
+          MarketTraceCountObservation(
+            sequence: record.sequence,
+            phase: record.phase,
+            operation: record.operation,
+            event: record.event,
+            documentCount: record.documentCount,
+            athleteCount: record.athleteCount,
+          ),
+        );
+      }
       if (record.totalElapsedMs != null) totalElapsedMs = record.totalElapsedMs;
 
       final queue = openSpans.putIfAbsent(name, Queue<MarketTraceRecord>.new);
@@ -491,8 +526,7 @@ class MarketTraceAggregator {
       coldOperations: cold,
       warmOperations: warm,
       sourceObservations: sources,
-      documentCount: documentCount,
-      athleteCount: athleteCount,
+      countObservations: countObservations,
     );
   }
 
@@ -577,6 +611,12 @@ void _addUnique(List<String> values, String value) {
 }
 
 String _display(int? value) => value?.toString() ?? 'unavailable';
+
+String _displayCountObservations(
+  List<MarketTraceCountObservation> observations,
+) => observations.isEmpty
+    ? 'unavailable'
+    : observations.map((observation) => observation.toDisplay()).join(';');
 
 String _csvCell(String value) => '"${value.replaceAll('"', '""')}"';
 

@@ -15,8 +15,10 @@ Use a physical Android device on online Wi-Fi. This is local collection only: do
    $captureRoot = Join-Path $env:USERPROFILE 'fyp-market-traces'
    New-Item -ItemType Directory -Force -Path $captureRoot | Out-Null
    function Start-MarketTraceCapture([string] $logPath) {
-     $deviceLogcatSince = (& $adbPath -s $serial shell date '+%m-%d %H:%M:%S.%3N' | Select-Object -First 1).Trim()
-     if ($deviceLogcatSince -notmatch '^\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$') { throw "Invalid device logcat timestamp: $deviceLogcatSince" }
+     $rawDeviceLogcatSince = & $adbPath -s $serial shell date +%s.%3N | Select-Object -First 1
+     if (-not $rawDeviceLogcatSince) { throw 'Device did not return a logcat epoch timestamp.' }
+     $deviceLogcatSince = $rawDeviceLogcatSince.Trim()
+     if ($deviceLogcatSince -notmatch '^\d+\.\d{3}$') { throw "Invalid device logcat epoch timestamp: $deviceLogcatSince" }
      Start-Job -ArgumentList $adbPath, $serial, $logPath, $deviceLogcatSince -ScriptBlock {
        param($jobAdbPath, $jobSerial, $jobLogPath, $jobLogcatSince)
        & $jobAdbPath -s $jobSerial logcat -T $jobLogcatSince -v threadtime |
@@ -34,7 +36,7 @@ Use a physical Android device on online Wi-Fi. This is local collection only: do
    & $adbPath -s $serial install -r .\build\app\outputs\flutter-apk\app-beta-profile.apk
    ```
 
-3. For **20 completed online-Wi-Fi process-cold runs**, start one scenario capture at the exact selected-device timestamp taken immediately before its background job starts. It writes only `[market-trace]` lines and neither clears device-wide logcat nor stores unrelated diagnostics. Then repeat only force-stop, monkey relaunch, and manual Market navigation 20 times. “Process-cold” means its static session cache is cold; Firestore persistence is not cleared and can still report cache/server in the trace.
+3. For **20 completed online-Wi-Fi process-cold runs**, start one scenario capture at the exact selected-device epoch timestamp taken immediately before its background job starts. It writes only `[market-trace]` lines and neither clears device-wide logcat nor stores unrelated diagnostics. Then repeat only force-stop, monkey relaunch, and manual Market navigation 20 times. “Process-cold” means its static session cache is cold; Firestore persistence is not cleared and can still report cache/server in the trace.
 
    ```powershell
    $coldLog = Join-Path $captureRoot 'core-002-online-wifi-process-cold-20.raw.log'

@@ -4,7 +4,7 @@
     {
       "id": 1,
       "subject": "Task 1: Typed trace contract",
-      "status": "pending",
+      "status": "completed",
       "description": "**Goal:** Provide a fixed-schema local tracer and a true no-op disabled path.\n\n**Files:** Create `lib/core/diagnostics/market_load_trace.dart`; test `test/market_load_trace_test.dart`.\n\n**Acceptance Criteria:** Default/non-true activation emits nothing and creates no run ID; enabled events use approved keys and monotonic timings; errors are fixed/redacted; no arbitrary string metadata API exists.\n\n**Verify:** `flutter test test/market_load_trace_test.dart` passes.\n\n```json:metadata\n{\"files\":[\"lib/core/diagnostics/market_load_trace.dart\",\"test/market_load_trace_test.dart\"],\"verifyCommand\":\"flutter test test/market_load_trace_test.dart\",\"acceptanceCriteria\":[\"disabled path emits zero records\",\"enabled schema is fixed and ordered\",\"no raw sensitive metadata\"],\"modelTier\":\"standard\"}\n```"
     },
     {
@@ -50,5 +50,5 @@
       "description": "**Goal:** Prove the final branch passes all gates and contains no prohibited behavior or remote mutation.\n\n**Files:** Update only evidence/plan status if needed.\n\n**Acceptance Criteria:** Format/analyze/full tests pass; default silence and PII tests pass; Gitleaks and diff checks pass; no prohibited code exists; worktree is clean and unpushed.\n\n**Verify:** `dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test` plus Gitleaks and diff review all exit 0.\n\n```json:metadata\n{\"files\":[\"docs/core-002-market-tracing-evidence.md\"],\"verifyCommand\":\"dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test\",\"acceptanceCriteria\":[\"all gates green\",\"scope exclusions proven\",\"clean local worktree\"],\"modelTier\":\"standard\"}\n```"
     }
   ],
-  "lastUpdated": "2026-08-11T17:30:00+02:00"
+  "lastUpdated": "2026-08-11T18:05:00+02:00"
 }

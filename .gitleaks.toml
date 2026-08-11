@@ -8,7 +8,9 @@ id = "gcp-api-key"
 
   [[rules.allowlists]]
   description = "Firebase client API keys are public SDK configuration, not service credentials"
-  condition = "OR"
+  condition = "AND"
+  regexTarget = "secret"
+  regexes = ['''^AIza[0-9A-Za-z_-]{35}$''']
   paths = [
     '''^android/app/google-services\.json$''',
     '''^android/app/src/beta/google-services\.json$''',
@@ -33,7 +35,9 @@ id = "generic-api-key"
 
   [[rules.allowlists]]
   description = "Firebase client API keys in generated public SDK configuration"
-  condition = "OR"
+  condition = "AND"
+  regexTarget = "secret"
+  regexes = ['''^AIza[0-9A-Za-z_-]{35}$''']
   paths = [
     '''^android/app/google-services\.json$''',
     '''^android/app/src/beta/google-services\.json$''',

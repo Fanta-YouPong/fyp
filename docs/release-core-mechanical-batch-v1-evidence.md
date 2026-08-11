@@ -12,7 +12,7 @@ Branch: `fix/release-core-market-ci-hygiene-v1`
 - `flutter analyze`: zero issues.
 - `flutter test`: 557 tests passed.
 
-## FYP-CORE-B02 — COMPLETED
+## FYP-CORE-B02 — BLOCKED
 
 ### Trigger and call path
 
@@ -30,7 +30,7 @@ an unbounded full query of active players when the five-minute session cache is
 cold. Only completion or an emitted error reaches the handler's terminal
 `initial`/`alreadyCompleted`/`error` state.
 
-### Reproduction and root cause
+### Reproduction and confirmed failure mechanism
 
 The first focused test deliberately left the catalog Future unresolved and
 expected a terminal error after 20 ms. It failed with:
@@ -41,15 +41,18 @@ Actual:   MarketStatus.loading
 test/market_bloc_load_test.dart:93
 ```
 
-The final diagnostic suite controls each Future separately and demonstrates
-that any one of the roster, catalog, or completion reads can retain
-`MarketStatus.loading` indefinitely. The downstream awaits are not invoked
-until the preceding Future completes.
+The final diagnostic suite controls each Future separately and demonstrates a
+deterministic failure mechanism: any one of the roster, catalog, or completion
+reads can retain `MarketStatus.loading` indefinitely, and downstream awaits are
+not invoked until the preceding Future completes. The catch block handles
+completed failures, including Firestore `unavailable`, but cannot handle a
+Future that never completes.
 
-Root cause: the load handler has no completion boundary for any read. The catch
-block handles completed failures, including Firestore `unavailable`, but cannot
-handle a Future that never completes. This is deterministic and is not caused
-by a missing UI rebuild, swallowed error, retry loop, or catalog mapping.
+This does not isolate which phase is responsible for the reported production
+stall. Without per-phase tracing, the evidence cannot distinguish the auth or
+entitlement gate, Firestore network/cache/query/index behavior, mapping, BLoC
+emissions, or first render. The actual production root cause therefore remains
+unproven and B02 cannot be closed as diagnosed.
 
 Focused coverage in `test/market_bloc_load_test.dart`:
 
@@ -59,14 +62,18 @@ Focused coverage in `test/market_bloc_load_test.dart`:
 - Firestore `unavailable` -> terminal `error`;
 - each of the three unresolved reads -> demonstrated pending `loading`.
 
+Blocker: CORE-002-grade correlated tracing is required to identify the actual
+pending production phase. No production market code is changed.
+
 ## FYP-CORE-B02-FIX — BLOCKED
 
-Guaranteeing termination requires a defined completion boundary and the
-associated timeout/error/recovery policy. Per the catalog and the explicit
-batch constraints, systematic timeouts, retry, caching, and pagination belong
-to `FYP-CORE-003`. Choosing an arbitrary duration here would invent release
-behavior before CORE-002 measurements and would be a partial CORE-003
-implementation. Production market code is therefore unchanged.
+The production phase that stalls has not been isolated, so a local fix cannot
+yet be proven correct. Guaranteeing termination would additionally require a
+defined completion boundary and timeout/error/recovery policy. Per the catalog
+and the explicit batch constraints, systematic timeouts, retry, caching, and
+pagination belong to `FYP-CORE-003`. Choosing an arbitrary duration here would
+invent release behavior before CORE-002 measurements and would be a partial
+CORE-003 implementation. Production market code is therefore unchanged.
 
 ## CORE-003 BLOCKER PACKAGE — BLOCKED BY FYP-CORE-002
 
@@ -123,12 +130,12 @@ Initial exact-baseline gap analysis:
 
 | Gate | Initial evidence | Result |
 |---|---|---|
-| Every push / PR to main | `.github/workflows/ci.yml` | Already satisfied |
+| Every push / PR to main | `.github/workflows/ci.yml:6` | Already satisfied; jobs execute on PRs, but GitHub branch-protection required-check configuration is external and was not changed |
 | Dart format | absent from CI; `dart format .` also crossed nested worktree build output in the canonical checkout | Missing |
-| Analyze | Flutter job | Already satisfied |
-| Test | Flutter job plus beta-fixtures job | Already satisfied |
-| Build | beta release fail-closed check plus debug beta APK | Already satisfied |
-| Firebase ownership | `no-firebase-rules` job | Already satisfied |
+| Analyze | `.github/workflows/ci.yml:70` | Already satisfied |
+| Test | `.github/workflows/ci.yml:71` and beta fixtures at `:94` | Already satisfied |
+| Build | fail-closed release check at `.github/workflows/ci.yml:130` plus debug beta APK at `:146` | Already satisfied; quality gate, no deploy |
+| Firebase ownership | `.github/workflows/ci.yml:12` | Already satisfied |
 | Secret scan | no workflow/configuration | Missing |
 
 ## FYP-TEST-008C — COMPLETED
@@ -147,14 +154,16 @@ uses `fetch-depth: 0`; `gitleaks git --log-opts=--all` scans current committed
 content and all reachable history and exits non-zero on a finding.
 
 The initial unconfigured full-history scan reported 13 findings, all Firebase
-client API keys in generated public SDK configuration. A rule-specific,
-path-specific allowlist covers only `gcp-api-key`/`generic-api-key` findings in
-the four Firebase client configuration paths. It does not disable either rule
-elsewhere and does not suppress any service credential or private key rule.
+client API keys in generated public SDK configuration. A rule-specific
+allowlist requires both an exact generated Firebase client path and an exact
+`AIza` client-key shape for `gcp-api-key`/`generic-api-key` findings. It does
+not disable either rule elsewhere and does not suppress any service credential
+or private-key rule.
 
-With the policy, 245 commits scan clean. A disposable one-commit repository
-containing a synthetic Stripe key exits 1; a legitimate environment-variable
-example exits 0. No secret value is printed by the workflow (`--redact`).
+With the policy, the complete reachable history scans clean. A disposable
+one-commit repository containing a synthetic Stripe key exits 1; a legitimate
+environment-variable example exits 0. No secret value is printed by the
+workflow (`--redact`).
 
 ## FYP-SEC-007 — ALREADY SATISFIED
 
@@ -163,3 +172,25 @@ history contains no tracked copy, and `.gitignore:52` ignores it. The only
 historical file is in the legacy archive, remains untouched, is a 2,141-byte
 Flutter analyzer diagnostic, and produces zero Gitleaks findings. No artificial
 repository change is required.
+
+## Final non-regression
+
+- Formatter gate: 224 tracked Dart files, zero changes.
+- `flutter analyze`: zero issues.
+- `flutter test`: 564 tests passed, including the seven new B02 tests.
+- Beta fixture tests: 70 passed when the three test files are provided
+  explicitly.
+- Existing Android build gate: release without keystore failed for the expected
+  `key.properties non trovato` condition; beta debug APK built successfully.
+- CI workflow parsed successfully and the committed full-history secret scan
+  returned zero findings.
+
+Local Node 24 on Windows no longer expands `node --test <directory>` and fails
+before executing a test; the workflow is pinned to Node 20, where the directory
+form was introduced and remains its current contract. The explicit-file run is
+green. This portability observation does not change the existing fixture gate
+in this batch.
+
+The Android build also reports future Flutter compatibility warnings for the
+current Gradle, Android Gradle Plugin, and Kotlin plugin versions. The build is
+green and dependency migration is outside this mechanical batch.

@@ -36,11 +36,13 @@ proven in scope.
 
 **Acceptance criteria:**
 
-- [ ] Record trigger, call path, pending state, and demonstrated root cause.
-- [ ] Reproduce the non-terminal state with a controlled unresolved future.
-- [ ] Cover existing terminal success, empty, error, and relevant network-error
+- [x] Record trigger, call path, pending state, and confirmed failure mechanism;
+  keep the production root cause formally blocked pending tracing.
+- [x] Reproduce the non-terminal state with a controlled unresolved future.
+- [x] Cover existing terminal success, empty, error, and relevant network-error
   paths with focused tests.
-- [ ] Implement B02-FIX only if it does not require CORE-003 decisions.
+- [x] Leave B02-FIX blocked because the production phase is not isolated and a
+  timeout/recovery choice would require CORE-002/CORE-003 decisions.
 
 **Verify:** Targeted market BLoC tests, followed by the full client suite.
 
@@ -48,13 +50,13 @@ proven in scope.
 
 **Acceptance criteria:**
 
-- [ ] State `BLOCKED BY FYP-CORE-002` explicitly.
-- [ ] Identify missing tracing phases, benchmark devices/dataset/protocol, and
+- [x] State `BLOCKED BY FYP-CORE-002` explicitly.
+- [x] Identify missing tracing phases, benchmark devices/dataset/protocol, and
   undefined P50/P95 targets without inventing values.
-- [ ] Explain why full-catalog substring search and client-side filters/order
+- [x] Explain why full-catalog substring search and client-side filters/order
   prevent mechanical pagination.
-- [ ] List the decisions required for a future implementation.
-- [ ] Confirm no partial CORE-003 implementation or production-code change.
+- [x] List the decisions required for a future implementation.
+- [x] Confirm no partial CORE-003 implementation or production-code change.
 
 **Verify:** Diff review contains no timeout, retry, cache, pagination, index, or
 market search architecture change.
@@ -66,15 +68,15 @@ configuration, and evidence reports.
 
 **Acceptance criteria:**
 
-- [ ] `FYP-TEST-001` and `FYP-TEST-001B` map every catalog gate to current
+- [x] `FYP-TEST-001` and `FYP-TEST-001B` map every catalog gate to current
   repository evidence.
-- [ ] Existing triggers, analyze, test, functions, rules, and builds are not
+- [x] Existing triggers, analyze, test, functions, rules, and builds are not
   duplicated.
-- [ ] Client format gate is scoped to owned Dart roots.
-- [ ] Backoffice beta web build runs in CI without deploy.
-- [ ] Both repositories scan current checkout and full history, fail on a fake
+- [x] Client format gate is scoped to owned Dart roots.
+- [x] Backoffice beta web build runs in CI without deploy.
+- [x] Both repositories scan current checkout and full history, fail on a fake
   secret, and pass a legitimate fixture.
-- [ ] Workflows remain fail-fast for failed required steps.
+- [x] Workflows remain fail-fast for failed required steps.
 
 **Verify:** YAML parse, local gate commands, disposable scanner red/green tests,
 and relevant full repository suites/builds.
@@ -83,10 +85,10 @@ and relevant full repository suites/builds.
 
 **Acceptance criteria:**
 
-- [ ] Confirm canonical client lacks `errori.txt` and ignores it.
-- [ ] Confirm backoffice release baseline does not track the empty ignored file.
-- [ ] Confirm no secret is present in the historical legacy diagnostic.
-- [ ] Do not change or remove the legacy archive.
+- [x] Confirm canonical client lacks `errori.txt` and ignores it.
+- [x] Confirm backoffice release baseline does not track the empty ignored file.
+- [x] Confirm no secret is present in the historical legacy diagnostic.
+- [x] Do not change or remove the legacy archive.
 
 **Verify:** `git ls-files`, `git check-ignore -v`, byte/line/hash inspection,
 and prior legacy classification evidence.
@@ -95,10 +97,10 @@ and prior legacy classification evidence.
 
 **Acceptance criteria:**
 
-- [ ] Run all relevant format/analyze/test/functions/rules/build/scan gates.
-- [ ] Review every diff against the stated exclusions.
-- [ ] Create neutral local Conventional Commits; do not push.
-- [ ] Report which task IDs are closed and which remain open.
+- [x] Run all relevant format/analyze/test/functions/rules/build/scan gates.
+- [x] Review every diff against the stated exclusions.
+- [x] Create neutral local Conventional Commits; do not push.
+- [x] Report which task IDs are closed and which remain open.
 
 **Verify:** clean status after commits, exact branch/HEAD evidence, and no remote
 mutation.

@@ -1,0 +1,42 @@
+title = "FantaYouPong secret scanning policy"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "gcp-api-key"
+
+  [[rules.allowlists]]
+  description = "Firebase client API keys are public SDK configuration, not service credentials"
+  condition = "OR"
+  paths = [
+    '''^android/app/google-services\.json$''',
+    '''^android/app/src/beta/google-services\.json$''',
+    '''^lib/firebase_options\.dart$''',
+    '''^lib/firebase_options_beta\.dart$''',
+  ]
+
+[[rules]]
+id = "stripe-access-token"
+
+  [[rules.allowlists]]
+  description = "Known synthetic Stripe values used by the historical importer redaction test"
+  condition = "OR"
+  regexTarget = "secret"
+  regexes = [
+    '''^sk_(?:live|test)_abcdef123456$''',
+    '''^sk_live_deadbeef00$''',
+  ]
+
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Firebase client API keys in generated public SDK configuration"
+  condition = "OR"
+  paths = [
+    '''^android/app/google-services\.json$''',
+    '''^android/app/src/beta/google-services\.json$''',
+    '''^lib/firebase_options\.dart$''',
+    '''^lib/firebase_options_beta\.dart$''',
+  ]

@@ -51,7 +51,7 @@ jobs:
           echo "OK: firebase.json non distribuisce risorse."
 
   flutter:
-    name: Flutter analyze + test
+    name: Flutter format + analyze + test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,8 +64,32 @@ jobs:
           flutter-version: 3.44.1
           cache: true
       - run: flutter pub get
+      # Solo le radici Dart di proprieta' del client: `dart format .` puo'
+      # attraversare worktree/tooling annidati presenti nei checkout locali.
+      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
+
+  secret-scan:
+    name: Secret scanning (working tree + full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Installa Gitleaks verificando il checksum
+        env:
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        run: |
+          archive="/tmp/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            --output "$archive"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" -C /tmp gitleaks
+      - name: Scansiona checkout e tutti i commit raggiungibili
+        run: /tmp/gitleaks git --no-banner --redact --verbose --log-opts="--all" .
 
   fixtures:
     name: Test delle fixture beta

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/diagnostics/market_load_trace.dart';
 import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/services/auth_service.dart';
 import 'package:fyp/core/services/market_service.dart';
@@ -81,10 +83,31 @@ final _player = PlayerModel(
   avatarUrl: '',
 );
 
-Future<MarketState> _load(_ControlledMarketService service) async {
+MarketLoadTrace _trace(List<String> records) => MarketLoadTrace.enabledForTest(
+  runId: 'market-bloc-run',
+  nowMicros: () => 0,
+  writeLine: records.add,
+);
+
+Map<String, dynamic> _record(String line) =>
+    jsonDecode(line.substring('[market-trace] '.length))
+        as Map<String, dynamic>;
+
+List<String> _events(List<String> records) => records.map((line) {
+  final record = _record(line);
+  final state = record['state'];
+  return '${record['event']}:${record['phase']}:${record['operation']}'
+      '${state == null ? '' : ':$state'}';
+}).toList();
+
+Future<MarketState> _load(
+  _ControlledMarketService service, {
+  MarketLoadTrace? trace,
+}) async {
   final bloc = MarketBloc(
     marketService: service,
     authService: _FakeAuthService(),
+    trace: trace,
   );
   bloc.add(LoadMarketDraft());
   await _waitFor(() => service.calls.isNotEmpty);
@@ -98,35 +121,56 @@ void main() {
   test(
     'success: roster e catalogo vengono esposti nello stato iniziale',
     () async {
+      final records = <String>[];
       final state = await _load(
         _ControlledMarketService(
           roster: Future.value([_player]),
           catalog: Future.value([_player]),
           completed: Future.value(false),
         ),
+        trace: _trace(records),
       );
 
       expect(state.status, MarketStatus.initial);
       expect(state.draft.players, [_player]);
       expect(state.allPlayers, [_player]);
+      expect(_events(records), [
+        'start:bloc:loadMarketDraft',
+        'snapshot:bloc:blocTransition:loading',
+        'start:query:userRoster',
+        'end:query:userRoster',
+        'start:query:catalog',
+        'end:query:catalog',
+        'start:query:rosterCompleted',
+        'end:query:rosterCompleted',
+        'snapshot:bloc:blocTransition:initial',
+        'end:bloc:loadMarketDraft',
+      ]);
+      expect(_record(records[3])['athleteCount'], 1);
+      expect(_record(records[5])['athleteCount'], 1);
     },
   );
 
   test('empty: liste vuote terminano nello stato iniziale', () async {
+    final records = <String>[];
     final state = await _load(
       _ControlledMarketService(
         roster: Future.value(const []),
         catalog: Future.value(const []),
         completed: Future.value(false),
       ),
+      trace: _trace(records),
     );
 
     expect(state.status, MarketStatus.initial);
     expect(state.draft.players, isEmpty);
     expect(state.allPlayers, isEmpty);
+    expect(_record(records[3])['athleteCount'], 0);
+    expect(_record(records[5])['athleteCount'], 0);
   });
 
   test('error: un errore roster termina nello stato error', () async {
+    final records = <String>[];
     final state = await _load(
       _ControlledMarketService(
         roster: Future<List<PlayerModel>>.delayed(
@@ -136,13 +180,22 @@ void main() {
         catalog: Future.value(const []),
         completed: Future.value(false),
       ),
+      trace: _trace(records),
     );
 
     expect(state.status, MarketStatus.error);
     expect(state.errorMessage, contains('roster non leggibile'));
+    final error = _record(records[3]);
+    expect(error['event'], 'error');
+    expect(error['operation'], 'userRoster');
+    expect(error['errorCategory'], 'unknown');
+    expect(jsonEncode(error), isNot(contains('roster non leggibile')));
+    expect(_events(records)[4], 'snapshot:bloc:blocTransition:error');
+    expect(_events(records).last, 'error:bloc:loadMarketDraft');
   });
 
   test('offline: unavailable sul catalogo termina nello stato error', () async {
+    final records = <String>[];
     final state = await _load(
       _ControlledMarketService(
         roster: Future.value(const []),
@@ -156,13 +209,22 @@ void main() {
         ),
         completed: Future.value(false),
       ),
+      trace: _trace(records),
     );
 
     expect(state.status, MarketStatus.error);
     expect(state.errorMessage, contains('unavailable'));
+    final error = _record(records[5]);
+    expect(error['event'], 'error');
+    expect(error['operation'], 'catalog');
+    expect(error['errorCategory'], 'unavailable');
+    expect(jsonEncode(error), isNot(contains('rete non disponibile')));
+    expect(_events(records)[6], 'snapshot:bloc:blocTransition:error');
+    expect(_events(records).last, 'error:bloc:loadMarketDraft');
   });
 
   test('diagnosi B02: roster irrisolto mantiene loading', () async {
+    final records = <String>[];
     final roster = Completer<List<PlayerModel>>();
     final service = _ControlledMarketService(
       roster: roster.future,
@@ -172,6 +234,7 @@ void main() {
     final bloc = MarketBloc(
       marketService: service,
       authService: _FakeAuthService(),
+      trace: _trace(records),
     );
 
     bloc.add(LoadMarketDraft());
@@ -180,6 +243,11 @@ void main() {
 
     expect(bloc.state.status, MarketStatus.loading);
     expect(service.calls, ['roster']);
+    expect(_events(records), [
+      'start:bloc:loadMarketDraft',
+      'snapshot:bloc:blocTransition:loading',
+      'start:query:userRoster',
+    ]);
 
     roster.complete(const []);
     await _waitFor(() => bloc.state.status != MarketStatus.loading);
@@ -187,6 +255,7 @@ void main() {
   });
 
   test('diagnosi B02: catalogo irrisolto mantiene loading', () async {
+    final records = <String>[];
     final catalog = Completer<List<PlayerModel>>();
     final service = _ControlledMarketService(
       roster: Future.value(const []),
@@ -196,6 +265,7 @@ void main() {
     final bloc = MarketBloc(
       marketService: service,
       authService: _FakeAuthService(),
+      trace: _trace(records),
     );
     bloc.add(LoadMarketDraft());
     await _waitFor(() => service.calls.contains('catalog'));
@@ -203,6 +273,13 @@ void main() {
 
     expect(bloc.state.status, MarketStatus.loading);
     expect(service.calls, ['roster', 'catalog']);
+    expect(_events(records), [
+      'start:bloc:loadMarketDraft',
+      'snapshot:bloc:blocTransition:loading',
+      'start:query:userRoster',
+      'end:query:userRoster',
+      'start:query:catalog',
+    ]);
 
     catalog.complete(const []);
     await _waitFor(() => bloc.state.status != MarketStatus.loading);
@@ -212,6 +289,7 @@ void main() {
   test(
     'diagnosi B02: controllo completamento irrisolto mantiene loading',
     () async {
+      final records = <String>[];
       final completed = Completer<bool>();
       final service = _ControlledMarketService(
         roster: Future.value(const []),
@@ -221,6 +299,7 @@ void main() {
       final bloc = MarketBloc(
         marketService: service,
         authService: _FakeAuthService(),
+        trace: _trace(records),
       );
 
       bloc.add(LoadMarketDraft());
@@ -229,6 +308,15 @@ void main() {
 
       expect(bloc.state.status, MarketStatus.loading);
       expect(service.calls, ['roster', 'catalog', 'completed']);
+      expect(_events(records), [
+        'start:bloc:loadMarketDraft',
+        'snapshot:bloc:blocTransition:loading',
+        'start:query:userRoster',
+        'end:query:userRoster',
+        'start:query:catalog',
+        'end:query:catalog',
+        'start:query:rosterCompleted',
+      ]);
 
       completed.complete(false);
       await _waitFor(() => bloc.state.status != MarketStatus.loading);

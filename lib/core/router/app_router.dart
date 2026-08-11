@@ -7,6 +7,7 @@ import 'scaffold_with_nav_bar.dart';
 
 import '../account_status/account_status_notifier.dart';
 import '../app_mode/app_mode_notifier.dart';
+import '../diagnostics/market_load_trace.dart';
 import '../services/auth_service.dart';
 import '../services/market_service.dart';
 import '../theme/app_colors.dart';
@@ -30,6 +31,14 @@ import '../../features/maintenance/maintenance_page.dart';
 import '../../features/account_blocked/blocked_account_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
+
+MarketTraceState _marketTraceAppMode(String appMode) => switch (appMode) {
+  'normal' => MarketTraceState.normal,
+  'readOnly' => MarketTraceState.readOnly,
+  'maintenance' => MarketTraceState.maintenance,
+  'emergencyLock' => MarketTraceState.emergencyLock,
+  _ => MarketTraceState.unknown,
+};
 
 String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 
@@ -205,13 +214,48 @@ GoRouter createRouter(
             routes: [
               GoRoute(
                 path: '/market',
-                builder: (context, state) => BlocProvider<MarketBloc>(
-                  create: (_) => MarketBloc(
-                    marketService: MarketService(),
-                    authService: AuthServiceScope.of(context),
-                  )..add(LoadMarketDraft()),
-                  child: const MarketPage(),
-                ),
+                builder: (context, state) {
+                  final trace = MarketLoadTrace.fromEnvironment();
+                  final authService = AuthServiceScope.of(context);
+                  trace.snapshot(
+                    MarketTracePhase.rendering,
+                    MarketTraceOperation.route,
+                  );
+                  trace.snapshot(
+                    MarketTracePhase.auth,
+                    MarketTraceOperation.session,
+                    state: auth.isLoggedIn
+                        ? MarketTraceState.authenticated
+                        : MarketTraceState.notAuthenticated,
+                  );
+                  trace.snapshot(
+                    MarketTracePhase.entitlement,
+                    MarketTraceOperation.gate,
+                    state: MarketTraceState.notPresentInPath,
+                  );
+                  trace.snapshot(
+                    MarketTracePhase.entitlement,
+                    MarketTraceOperation.appMode,
+                    state: _marketTraceAppMode(appMode.mode),
+                  );
+                  final marketService = MarketService(trace: trace);
+                  return BlocProvider<MarketBloc>(
+                    create: (_) {
+                      final bloc = MarketBloc(
+                        marketService: marketService,
+                        authService: authService,
+                        trace: trace,
+                      );
+                      trace.snapshot(
+                        MarketTracePhase.bloc,
+                        MarketTraceOperation.loadMarketDraft,
+                      );
+                      bloc.add(LoadMarketDraft());
+                      return bloc;
+                    },
+                    child: MarketPage(trace: trace),
+                  );
+                },
               ),
             ],
           ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_mode/app_mode_notifier.dart';
+import '../../core/diagnostics/market_load_trace.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/app_filter_chip.dart';
@@ -59,6 +60,7 @@ class MarketPage extends StatefulWidget {
     this.marketInfoStream,
     this.closedNoticeStore,
     this.onExit,
+    this.trace = MarketLoadTrace.disabled,
   });
 
   /// Stato del mercato: apertura E testi configurabili. Serve il record
@@ -71,6 +73,7 @@ class MarketPage extends StatefulWidget {
   /// hanno un GoRouter nell'albero: rende osservabile SE l'uscita avviene,
   /// che è esattamente il punto del difetto FUN-02.
   final VoidCallback? onExit;
+  final MarketLoadTrace trace;
 
   @override
   State<MarketPage> createState() => _MarketPageState();
@@ -87,10 +90,17 @@ class _MarketPageState extends State<MarketPage> {
   /// configurata: i messaggi non devono nominare alcun mese.
   String? _riaperturaSessione;
   StreamSubscription<MarketInfo>? _apertoSub;
+  var _observedInitialLoad = false;
+  var _firstMeaningfulRenderScheduled = false;
+  var _firstMeaningfulRenderRecorded = false;
 
   @override
   void initState() {
     super.initState();
+    widget.trace.snapshot(
+      MarketTracePhase.rendering,
+      MarketTraceOperation.pageEntry,
+    );
     _pageController = PageController();
     _subscribeMarketOpen();
   }
@@ -122,6 +132,43 @@ class _MarketPageState extends State<MarketPage> {
       });
     });
   }
+
+  void _recordFirstMeaningfulRender(MarketState state) {
+    if (state.status == MarketStatus.loading) {
+      _observedInitialLoad = true;
+      return;
+    }
+    if (!_observedInitialLoad ||
+        _firstMeaningfulRenderScheduled ||
+        _firstMeaningfulRenderRecorded ||
+        !_isInitialLoadTerminal(state.status)) {
+      return;
+    }
+    _firstMeaningfulRenderScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _firstMeaningfulRenderRecorded) return;
+      _firstMeaningfulRenderRecorded = true;
+      widget.trace.snapshot(
+        MarketTracePhase.rendering,
+        MarketTraceOperation.meaningfulRender,
+        state: _traceTerminalState(state.status),
+        athleteCount: state.draft.players.length,
+        includeTotalElapsed: true,
+      );
+    });
+  }
+
+  bool _isInitialLoadTerminal(MarketStatus status) =>
+      status == MarketStatus.initial ||
+      status == MarketStatus.alreadyCompleted ||
+      status == MarketStatus.error;
+
+  MarketTraceState _traceTerminalState(MarketStatus status) => switch (status) {
+    MarketStatus.initial => MarketTraceState.initial,
+    MarketStatus.alreadyCompleted => MarketTraceState.alreadyCompleted,
+    MarketStatus.error => MarketTraceState.error,
+    _ => throw StateError('Unexpected initial market load status'),
+  };
 
   @override
   void dispose() {
@@ -264,6 +311,7 @@ class _MarketPageState extends State<MarketPage> {
           prev.currentCategoryIndex != current.currentCategoryIndex ||
           prev.status != current.status,
       listener: (context, state) {
+        _recordFirstMeaningfulRender(state);
         if (state.status == MarketStatus.initial ||
             _pageController.page?.round() != state.currentCategoryIndex) {
           if (_pageController.hasClients) {

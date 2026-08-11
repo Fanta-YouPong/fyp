@@ -14,7 +14,9 @@ enum MarketTracePhase {
 
 enum MarketTraceOperation {
   route,
+  session,
   gate,
+  appMode,
   loadMarketDraft,
   userRoster,
   catalog,
@@ -41,6 +43,11 @@ enum MarketTraceState {
   authenticated,
   notAuthenticated,
   notPresentInPath,
+  normal,
+  readOnly,
+  maintenance,
+  emergencyLock,
+  unknown,
   notExposedByClientSdk,
   loading,
   initial,

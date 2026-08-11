@@ -17,7 +17,7 @@
     {
       "id": 3,
       "subject": "Task 3: Firestore trace subphases",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [1],
       "description": "**Goal:** Trace existing Firestore/cache/mapping work with aggregate counts and no query change.\n\n**Files:** Modify `lib/core/services/market_service.dart`, `lib/core/services/players_query.dart`; test `test/market_service_trace_test.dart`.\n\n**Acceptance Criteria:** Query predicates remain identical; cold/warm and reliable cache/server facts are emitted; indices are not falsely claimed; no writes or PII occur.\n\n**Verify:** `flutter test test/market_service_trace_test.dart` passes.\n\n```json:metadata\n{\"files\":[\"lib/core/services/market_service.dart\",\"lib/core/services/players_query.dart\",\"test/market_service_trace_test.dart\"],\"verifyCommand\":\"flutter test test/market_service_trace_test.dart\",\"acceptanceCriteria\":[\"queries unchanged\",\"aggregate source/cache/mapping facts\",\"no Firestore writes or PII\"],\"modelTier\":\"standard\"}\n```"
     },
@@ -50,5 +50,5 @@
       "description": "**Goal:** Prove the final branch passes all gates and contains no prohibited behavior or remote mutation.\n\n**Files:** Update only evidence/plan status if needed.\n\n**Acceptance Criteria:** Format/analyze/full tests pass; default silence and PII tests pass; Gitleaks and diff checks pass; no prohibited code exists; worktree is clean and unpushed.\n\n**Verify:** `dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test` plus Gitleaks and diff review all exit 0.\n\n```json:metadata\n{\"files\":[\"docs/core-002-market-tracing-evidence.md\"],\"verifyCommand\":\"dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test\",\"acceptanceCriteria\":[\"all gates green\",\"scope exclusions proven\",\"clean local worktree\"],\"modelTier\":\"standard\"}\n```"
     }
   ],
-  "lastUpdated": "2026-08-11T18:35:00+02:00"
+  "lastUpdated": "2026-08-11T19:05:00+02:00"
 }

@@ -4,8 +4,8 @@
 
 | Catalog phase | Implementation | Automatic coverage |
 | --- | --- | --- |
-| `auth` | `lib/core/router/app_router.dart` | `test/market_load_trace_test.dart` |
-| `entitlement` | `lib/core/router/app_router.dart` | `test/market_load_trace_test.dart` |
+| `auth` | `lib/core/router/app_router.dart` | Implementation inspected; direct router integration coverage is missing. |
+| `entitlement` | `lib/core/router/app_router.dart` | Implementation inspected; direct router integration coverage is missing. |
 | `query` | `lib/features/market/bloc/market_bloc.dart`, `lib/core/services/market_service.dart`, `lib/core/services/players_query.dart` | `test/market_bloc_load_test.dart`, `test/market_service_trace_test.dart` |
 | `indices` | `lib/core/services/market_service.dart`, `lib/core/services/players_query.dart` | `test/market_service_trace_test.dart` |
 | `mapping` | `lib/core/services/market_service.dart`, `lib/core/services/players_query.dart` | `test/market_service_trace_test.dart` |

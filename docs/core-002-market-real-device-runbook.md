@@ -15,9 +15,10 @@ Use a physical Android device on online Wi-Fi. This is local collection only: do
    $captureRoot = Join-Path $env:USERPROFILE 'fyp-market-traces'
    New-Item -ItemType Directory -Force -Path $captureRoot | Out-Null
    function Start-MarketTraceCapture([string] $logPath) {
-     Start-Job -ArgumentList $adbPath, $serial, $logPath -ScriptBlock {
-       param($jobAdbPath, $jobSerial, $jobLogPath)
-       & $jobAdbPath -s $jobSerial logcat -T 1 -v threadtime |
+     $logcatSince = Get-Date -Format 'MM-dd HH:mm:ss.fff'
+     Start-Job -ArgumentList $adbPath, $serial, $logPath, $logcatSince -ScriptBlock {
+       param($jobAdbPath, $jobSerial, $jobLogPath, $jobLogcatSince)
+       & $jobAdbPath -s $jobSerial logcat -T $jobLogcatSince -v threadtime |
          Select-String -SimpleMatch '[market-trace]' |
          ForEach-Object { $_.Line } |
          Set-Content -LiteralPath $jobLogPath
@@ -32,7 +33,7 @@ Use a physical Android device on online Wi-Fi. This is local collection only: do
    & $adbPath -s $serial install -r .\build\app\outputs\flutter-apk\app-beta-profile.apk
    ```
 
-3. For **20 completed online-Wi-Fi process-cold runs**, start one scenario capture from the current log position. It writes only `[market-trace]` lines and neither clears device-wide logcat nor stores unrelated diagnostics. Then repeat only force-stop, monkey relaunch, and manual Market navigation 20 times. “Process-cold” means its static session cache is cold; Firestore persistence is not cleared and can still report cache/server in the trace.
+3. For **20 completed online-Wi-Fi process-cold runs**, start one scenario capture at the exact local timestamp taken immediately before its background job starts. It writes only `[market-trace]` lines and neither clears device-wide logcat nor stores unrelated diagnostics. Then repeat only force-stop, monkey relaunch, and manual Market navigation 20 times. “Process-cold” means its static session cache is cold; Firestore persistence is not cleared and can still report cache/server in the trace.
 
    ```powershell
    $coldLog = Join-Path $captureRoot 'core-002-online-wifi-process-cold-20.raw.log'

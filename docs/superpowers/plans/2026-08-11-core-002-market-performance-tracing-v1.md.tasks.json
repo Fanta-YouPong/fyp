@@ -38,7 +38,7 @@
     {
       "id": 6,
       "subject": "Task 6: Real-device runbook",
-      "status": "pending",
+      "status": "completed",
       "blockedBy": [4, 5],
       "description": "**Goal:** Provide exact physical-Android collection commands and retain missing real-iOS evidence.\n\n**Files:** Create `docs/core-002-market-real-device-runbook.md` and `docs/core-002-market-tracing-evidence.md`.\n\n**Acceptance Criteria:** Profile/flag/network/cold-warm/20 repetitions/capture/aggregation are explicit; no network facts are invented; iOS waiting marker and CORE-003 blocker are present.\n\n**Verify:** `rg -n \"FYP_MARKET_TRACE=true|20|WAITING FOR REAL IOS DEVICE EVIDENCE|CORE-003\" docs/core-002-market-*.md` finds every marker.\n\n```json:metadata\n{\"files\":[\"docs/core-002-market-real-device-runbook.md\",\"docs/core-002-market-tracing-evidence.md\"],\"verifyCommand\":\"rg -n \\\"FYP_MARKET_TRACE=true|20|WAITING FOR REAL IOS DEVICE EVIDENCE|CORE-003\\\" docs/core-002-market-*.md\",\"acceptanceCriteria\":[\"exact Android commands\",\"no invented metrics\",\"real iOS evidence waiting\"],\"modelTier\":\"mechanical\"}\n```"
     },
@@ -50,5 +50,5 @@
       "description": "**Goal:** Prove the final branch passes all gates and contains no prohibited behavior or remote mutation.\n\n**Files:** Update only evidence/plan status if needed.\n\n**Acceptance Criteria:** Format/analyze/full tests pass; default silence and PII tests pass; Gitleaks and diff checks pass; no prohibited code exists; worktree is clean and unpushed.\n\n**Verify:** `dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test` plus Gitleaks and diff review all exit 0.\n\n```json:metadata\n{\"files\":[\"docs/core-002-market-tracing-evidence.md\"],\"verifyCommand\":\"dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test\",\"acceptanceCriteria\":[\"all gates green\",\"scope exclusions proven\",\"clean local worktree\"],\"modelTier\":\"standard\"}\n```"
     }
   ],
-  "lastUpdated": "2026-08-11T20:05:00+02:00"
+  "lastUpdated": "2026-08-11T23:13:27+02:00"
 }

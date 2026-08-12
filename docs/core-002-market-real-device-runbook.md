@@ -2,6 +2,16 @@
 
 Use a physical Android device on online Wi-Fi. This is local collection only: do not deploy, push, change Firebase, clear user data, or send telemetry. Keep raw logs and generated files outside Git; real measurements are never committed automatically.
 
+## Frozen acceptance boundary
+
+`FYP-CORE-002` in the frozen catalog v3.2.1.3 requires:
+
+- a timeline distinguishing auth, entitlement, query, indices, mapping, BLoC, and rendering;
+- P50 and P95 measured on real Android and iOS target devices;
+- tracing without personal data.
+
+The frozen task does **not** prescribe 20 cold samples, 20 warm samples, or a warm-cache cohort. Twenty completed cold runs are the local V2 collection protocol used to make the Android percentile evidence repeatable; they are not a catalog acceptance threshold.
+
 1. In PowerShell, enter this worktree, resolve ADB from `PATH` or the standard Android SDK location, verify it, select the one connected physical device, and make a local capture folder. Record `online-wifi` in each scenario file name or in the operator checklist; do not infer network state beyond trace snapshot metadata.
 
    ```powershell
@@ -36,7 +46,7 @@ Use a physical Android device on online Wi-Fi. This is local collection only: do
    & $adbPath -s $serial install -r .\build\app\outputs\flutter-apk\app-beta-profile.apk
    ```
 
-3. For **20 completed online-Wi-Fi process-cold runs**, start one scenario capture at the exact selected-device epoch timestamp taken immediately before its background job starts. It writes only `[market-trace]` lines and neither clears device-wide logcat nor stores unrelated diagnostics. Then repeat only force-stop, monkey relaunch, and manual Market navigation 20 times. “Process-cold” means its static session cache is cold; Firestore persistence is not cleared and can still report cache/server in the trace.
+3. For the local V2 protocol, collect **20 completed online-Wi-Fi process-cold runs**. Start one scenario capture at the exact selected-device epoch timestamp taken immediately before its background job starts. It writes only `[market-trace]` lines and neither clears device-wide logcat nor stores unrelated diagnostics. Then repeat only force-stop, monkey relaunch, and Market navigation until 20 runs reach `meaningfulRender`. “Process-cold” means its static session cache is cold; Firestore persistence is not cleared and can still report cache/server in the trace. Do not count automation failures or trace-bearing incomplete runs as completed samples.
 
    ```powershell
    $coldLog = Join-Path $captureRoot 'core-002-online-wifi-process-cold-20.raw.log'
@@ -49,36 +59,17 @@ Use a physical Android device on online Wi-Fi. This is local collection only: do
    Remove-Job -Job $coldCapture
    ```
 
-4. For **20 completed online-Wi-Fi session-warm runs**, start one separate scenario capture and keep the same process alive. Revisit Market within the existing five-minute catalog TTL each time. Do not clear data or alter cache policy.
+4. Do **not** attempt a warm leave/revisit cohort. `StatefulShellRoute.indexedStack` preserves the Market branch, and `LoadMarketDraft` is dispatched only by the retained route owner's `initState()`. Therefore `Market → Home → Market` emits no second trace. There is no ordinary, stable, repeatable production user flow that remounts Market while preserving the five-minute in-memory catalog cache. The frozen task does not require warm measurements, so their absence is not a CORE-002 blocker.
 
-   ```powershell
-   $warmLog = Join-Path $captureRoot 'core-002-online-wifi-session-warm-20.raw.log'
-   $warmCapture = Start-MarketTraceCapture $warmLog
-   # Operator: with the process still alive, repeat only manual leave-and-revisit-Market within five minutes until 20 runs reach meaningful render.
-   Stop-Job -Job $warmCapture
-   Receive-Job -Job $warmCapture
-   Remove-Job -Job $warmCapture
-   ```
+5. Offline B02 probes cannot currently enter the Market path through production UI. With Wi-Fi and mobile data disabled, `ConnectionGate` places an opaque full-screen blocker above the router; the Market tab may remain mounted underneath but is not reachable. Three V2 USB-controlled 30-second probes confirmed zero Market trace lines. Classify this as **pre-Market blocked by the production connection gate**, not as a B02 incomplete/error and not as an unmatched B02 Future. Do not bypass the gate or add a debug route.
 
-5. Optional B02 offline diagnostic only: disable the device network, make **3** process-cold launches using the force-stop/relaunch/open-Market action above, capture for a documented observation window, then stop the capture manually and restore network. Unmatched starts are diagnostic incomplete runs, not latency samples and not a production timeout. The B02 fix is unimplemented.
-
-   ```powershell
-   $b02Log = Join-Path $captureRoot 'core-002-b02-offline-process-cold-3.raw.log'
-   $b02Capture = Start-MarketTraceCapture $b02Log
-   # Operator: record the observation window; disable network; perform 3 process-cold launches; stop capture manually.
-   Stop-Job -Job $b02Capture
-   Receive-Job -Job $b02Capture
-   Remove-Job -Job $b02Capture
-   ```
-
-6. Aggregate each supplied raw log locally; preserve its raw log, CSV, and Markdown under `$captureRoot`, outside Git.
+6. Aggregate the completed cold raw log locally; preserve its raw log, CSV, and Markdown under `$captureRoot`, outside Git.
 
    ```powershell
    dart run tool/market_trace_summary.dart --input $coldLog --csv (Join-Path $captureRoot 'core-002-online-wifi-process-cold-20.csv') --markdown (Join-Path $captureRoot 'core-002-online-wifi-process-cold-20.md')
-   dart run tool/market_trace_summary.dart --input $warmLog --csv (Join-Path $captureRoot 'core-002-online-wifi-session-warm-20.csv') --markdown (Join-Path $captureRoot 'core-002-online-wifi-session-warm-20.md')
    ```
 
-P50 and P95 are calculated only from completed supplied runs. The counts above are sample counts, not performance targets; no target is defined.
+P50 and P95 are calculated only from completed supplied runs. The cold count above is a local protocol sample count, not a performance target; no target is defined.
 
 ## iOS
 

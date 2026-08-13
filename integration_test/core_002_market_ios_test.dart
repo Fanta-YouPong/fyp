@@ -14,6 +14,7 @@ import 'support/firebase_options_beta_ios.dart';
 const _traceMarker = '[market-trace] ';
 const _emailEnvironmentKey = 'FYP_CORE_002_EMAIL';
 const _passwordEnvironmentKey = 'FYP_CORE_002_PASSWORD';
+const _firebaseOperationTimeout = Duration(seconds: 30);
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -50,15 +51,28 @@ void main() {
 
     FirebaseApp? firebaseApp;
     try {
-      firebaseApp = await Firebase.initializeApp(
-        options: core002BetaIosFirebaseOptions(),
-      );
+      firebaseApp =
+          await Firebase.initializeApp(
+            options: core002BetaIosFirebaseOptions(),
+          ).timeout(
+            _firebaseOperationTimeout,
+            onTimeout: () => throw TimeoutException(
+              'CORE-002 Firebase initialization timed out.',
+            ),
+          );
       if (firebaseApp.options.projectId != core002BetaProjectId) {
         throw StateError('Unexpected Firebase project for CORE-002.');
       }
 
       final auth = FirebaseAuth.instanceFor(app: firebaseApp);
-      await auth.signInWithEmailAndPassword(email: email, password: password);
+      await auth
+          .signInWithEmailAndPassword(email: email, password: password)
+          .timeout(
+            _firebaseOperationTimeout,
+            onTimeout: () => throw TimeoutException(
+              'CORE-002 Firebase authentication timed out.',
+            ),
+          );
 
       await tester.pumpWidget(const FantaYouPongApp());
       final market = find.text('Mercato');

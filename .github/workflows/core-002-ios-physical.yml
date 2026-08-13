@@ -1,0 +1,36 @@
+name: CORE-002 iOS physical performance tracing
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Run one pilot sample or the full 20-sample campaign
+        required: true
+        default: pilot
+        type: choice
+        options:
+          - pilot
+          - campaign
+      campaign_confirmation:
+        description: For campaign mode, enter RUN-CORE-002-IOS-20
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Reject unapproved dispatch ref
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the CORE-002 feature ref
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != "refs/heads/feat/core-002-market-performance-tracing-v1" ]]; then
+            printf '::error::CORE-002 iOS dispatch must select the approved feature branch.\n'
+            exit 1
+          fi
+          printf '::error::The default-branch registration workflow cannot execute the physical pipeline.\n'
+          exit 1

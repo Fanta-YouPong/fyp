@@ -105,11 +105,14 @@ jobs:
     runs-on: macos-15
     permissions:
       contents: read
-    env:
-      POD_LOCK_ROOT: ${{ runner.temp }}/core-002-pod-lock
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Configure temporary bootstrap path
+        shell: bash
+        run: |
+          printf 'POD_LOCK_ROOT=%s\n' "$RUNNER_TEMP/core-002-pod-lock" >> "$GITHUB_ENV"
 
       - name: Select runner Xcode
         shell: bash
@@ -184,12 +187,18 @@ jobs:
       FIREBASE_APP_ID: ${{ vars.FYP_CORE_002_IOS_FIREBASE_APP_ID }}
       FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FYP_CORE_002_IOS_FIREBASE_MESSAGING_SENDER_ID }}
       FIREBASE_STORAGE_BUCKET: ${{ vars.FYP_CORE_002_IOS_FIREBASE_STORAGE_BUCKET }}
-      SIGNING_ROOT: ${{ runner.temp }}/core-002-signing
-      DERIVED_DATA: ${{ runner.temp }}/core-002-derived-data
-      SAFE_BUILD_ROOT: ${{ runner.temp }}/core-002-safe-build
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Configure temporary build paths
+        shell: bash
+        run: |
+          {
+            printf 'SIGNING_ROOT=%s\n' "$RUNNER_TEMP/core-002-signing"
+            printf 'DERIVED_DATA=%s\n' "$RUNNER_TEMP/core-002-derived-data"
+            printf 'SAFE_BUILD_ROOT=%s\n' "$RUNNER_TEMP/core-002-safe-build"
+          } >> "$GITHUB_ENV"
 
       - name: Validate build configuration
         shell: bash
@@ -497,13 +506,19 @@ jobs:
       LOCALE: en_US
       ORIENTATION: portrait
       SAMPLE: ${{ matrix.sample }}
-      BUILD_ROOT: ${{ runner.temp }}/core-002-build
-      PRIVATE_ROOT: ${{ runner.temp }}/core-002-private-${{ matrix.sample }}
-      RAW_ROOT: ${{ runner.temp }}/core-002-raw-${{ matrix.sample }}
-      SAFE_ROOT: ${{ runner.temp }}/core-002-safe-${{ matrix.sample }}
     steps:
       - name: Check out collector source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Configure temporary sample paths
+        shell: bash
+        run: |
+          {
+            printf 'BUILD_ROOT=%s\n' "$RUNNER_TEMP/core-002-build"
+            printf 'PRIVATE_ROOT=%s\n' "$RUNNER_TEMP/core-002-private-$SAMPLE"
+            printf 'RAW_ROOT=%s\n' "$RUNNER_TEMP/core-002-raw-$SAMPLE"
+            printf 'SAFE_ROOT=%s\n' "$RUNNER_TEMP/core-002-safe-$SAMPLE"
+          } >> "$GITHUB_ENV"
 
       - name: Validate Test Lab configuration
         shell: bash
@@ -780,8 +795,6 @@ jobs:
       - sample
     runs-on: ubuntu-latest
     env:
-      SAMPLES_ROOT: ${{ runner.temp }}/core-002-samples
-      SAFE_AGGREGATE_ROOT: ${{ runner.temp }}/core-002-aggregate
       EXPECTED_RUNS: ${{ needs.plan.outputs.expected_runs }}
       MODE: ${{ inputs.mode }}
       LOCALE: en_US
@@ -789,6 +802,14 @@ jobs:
     steps:
       - name: Check out summary tools
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Configure temporary aggregate paths
+        shell: bash
+        run: |
+          {
+            printf 'SAMPLES_ROOT=%s\n' "$RUNNER_TEMP/core-002-samples"
+            printf 'SAFE_AGGREGATE_ROOT=%s\n' "$RUNNER_TEMP/core-002-aggregate"
+          } >> "$GITHUB_ENV"
 
       - name: Install Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2

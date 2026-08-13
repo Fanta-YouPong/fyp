@@ -15,6 +15,20 @@ String _job(String workflow, String name) {
   return lines.sublist(start, next < 0 ? lines.length : next).join('\n');
 }
 
+Iterable<String> _jobLevelEnvBlocks(String workflow) sync* {
+  final lines = workflow.split(RegExp(r'\r?\n'));
+  for (var index = 0; index < lines.length; index += 1) {
+    if (lines[index] != '    env:') {
+      continue;
+    }
+    final end = lines.indexWhere(
+      (line) => line.isNotEmpty && !line.startsWith('      '),
+      index + 1,
+    );
+    yield lines.sublist(index, end < 0 ? lines.length : end).join('\n');
+  }
+}
+
 void main() {
   test('iOS deployment target matches the resolved FlutterFire minimum', () {
     final podfile = _read('ios/Podfile');
@@ -141,5 +155,16 @@ void main() {
     expect(build, contains('environment: core-002-ios-lab'));
     expect(sample, contains('id-token: write'));
     expect(aggregate, isNot(contains('id-token: write')));
+  });
+
+  test('runner context is absent from unsupported job-level env blocks', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final jobEnvBlocks = _jobLevelEnvBlocks(workflow).toList();
+
+    expect(jobEnvBlocks, isNotEmpty);
+    for (final envBlock in jobEnvBlocks) {
+      expect(envBlock, isNot(contains(r'${{ runner.')));
+    }
+    expect(workflow, contains(r'${{ runner.temp }}'));
   });
 }

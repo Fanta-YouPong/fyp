@@ -377,15 +377,6 @@ jobs:
           name: core-002-ios-signed-build-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/core-002-build
 
-      - name: Authenticate for the Test Lab catalog preflight
-        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
-        with:
-          project_id: ${{ env.GCP_PROJECT_ID }}
-          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
-          service_account: ${{ env.GCP_SERVICE_ACCOUNT }}
-          create_credentials_file: true
-          export_environment_variables: true
-
       - name: Install Google Cloud CLI
         uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
         with:
@@ -413,6 +404,15 @@ jobs:
           dart run tool/core_002_patch_xctestrun.dart \
             "${xctestruns[0]}" \
             "$PRIVATE_ROOT/core-002-$SAMPLE.xctestrun"
+
+      - name: Authenticate for the Test Lab catalog preflight
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
 
       - name: Preflight physical iPhone catalog selection
         shell: bash
@@ -447,6 +447,8 @@ jobs:
 
           if model.get("id") != model_id or version.get("id") != ios_version:
               fail("Test Lab catalog returned an unexpected model or iOS version.")
+          if str(model.get("formFactor", "")).upper() != "PHONE":
+              fail("The configured Test Lab model is not a phone.")
           if ios_version not in model.get("supportedVersionIds", []):
               fail("The configured model and iOS version are not a supported pair.")
           if xcode_version not in version.get("supportedXcodeVersionIds", []):

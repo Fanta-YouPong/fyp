@@ -14,6 +14,7 @@ import 'support/firebase_options_beta_ios.dart';
 const _traceMarker = '[market-trace] ';
 const _emailEnvironmentKey = 'FYP_CORE_002_EMAIL';
 const _passwordEnvironmentKey = 'FYP_CORE_002_PASSWORD';
+const _expectedBetaUserId = 'beta-test-user-4';
 const _firebaseOperationTimeout = Duration(seconds: 30);
 
 void main() {
@@ -65,7 +66,7 @@ void main() {
       }
 
       final auth = FirebaseAuth.instanceFor(app: firebaseApp);
-      await auth
+      final credential = await auth
           .signInWithEmailAndPassword(email: email, password: password)
           .timeout(
             _firebaseOperationTimeout,
@@ -73,6 +74,9 @@ void main() {
               'CORE-002 Firebase authentication timed out.',
             ),
           );
+      if (credential.user?.uid != _expectedBetaUserId) {
+        throw StateError('Unexpected CORE-002 beta test account.');
+      }
 
       await tester.pumpWidget(const FantaYouPongApp());
       final market = find.text('Mercato');

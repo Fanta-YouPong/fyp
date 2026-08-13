@@ -124,7 +124,19 @@ Future<String> collectTestLabResults(
     final runOrder = left.runId.compareTo(right.runId);
     return runOrder != 0 ? runOrder : left.sequence.compareTo(right.sequence);
   });
+  String? currentRunId;
+  var expectedSequence = 1;
   for (final record in records) {
+    if (record.runId != currentRunId) {
+      currentRunId = record.runId;
+      expectedSequence = 1;
+    }
+    if (record.sequence != expectedSequence) {
+      throw FormatException(
+        'Trace run ${record.runId} must have contiguous sequences from 1.',
+      );
+    }
+    expectedSequence++;
     if (record.value['event'] == 'error' || record.value['state'] == 'error') {
       throw FormatException('Error record found in trace run ${record.runId}.');
     }

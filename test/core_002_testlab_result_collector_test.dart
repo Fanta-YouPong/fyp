@@ -63,6 +63,14 @@ List<String> _validRun(String run, {String state = 'initial'}) => <String>[
   ),
 ];
 
+String _withSequence(String line, int sequence) {
+  final value = (jsonDecode(line.substring('[market-trace] '.length)) as Map)
+      .cast<String, Object?>();
+  value['sequence'] = sequence;
+  value['elapsedMs'] = sequence;
+  return '[market-trace] ${jsonEncode(value)}';
+}
+
 void main() {
   test('collects marker-only records sorted by run and sequence', () async {
     final root = await Directory.systemTemp.createTemp('core-002-results-');
@@ -185,6 +193,66 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('rejects a run whose first sequence is greater than one', () async {
+    final root = await Directory.systemTemp.createTemp('core-002-results-');
+    addTearDown(() => root.delete(recursive: true));
+    final validRecords = _validRun('one');
+    final records = <String>[
+      for (var index = 0; index < validRecords.length; index++)
+        _withSequence(validRecords[index], index + 2),
+    ];
+    File(
+      '${root.path}${Platform.pathSeparator}trace.log',
+    ).writeAsStringSync(records.join('\n'));
+
+    await expectLater(
+      collectTestLabResults(root.path, expectedRuns: 1),
+      throwsFormatException,
+    );
+  });
+
+  test('rejects a run with a missing middle sequence', () async {
+    final root = await Directory.systemTemp.createTemp('core-002-results-');
+    addTearDown(() => root.delete(recursive: true));
+    final records = <String>[
+      ..._validRun('one').where((line) => !line.contains('"sequence":5')),
+      _line(run: 'one', sequence: 10, phase: 'mapping'),
+    ];
+    File(
+      '${root.path}${Platform.pathSeparator}trace.log',
+    ).writeAsStringSync(records.join('\n'));
+
+    await expectLater(
+      collectTestLabResults(root.path, expectedRuns: 1),
+      throwsFormatException,
+    );
+  });
+
+  test(
+    'rejects a missing final nonterminal sequence before meaningful render',
+    () async {
+      final root = await Directory.systemTemp.createTemp('core-002-results-');
+      addTearDown(() => root.delete(recursive: true));
+      final validRecords = _validRun('one');
+      final contiguousRecords = <String>[
+        ...validRecords.take(8),
+        _line(run: 'one', sequence: 9, phase: 'rendering'),
+        _withSequence(validRecords.last, 10),
+      ];
+      final records = contiguousRecords
+          .where((line) => !line.contains('"sequence":9'))
+          .toList();
+      File(
+        '${root.path}${Platform.pathSeparator}trace.log',
+      ).writeAsStringSync(records.join('\n'));
+
+      await expectLater(
+        collectTestLabResults(root.path, expectedRuns: 1),
+        throwsFormatException,
+      );
+    },
+  );
 
   test(
     'requires cold query.firestoreCatalog and rejects error records',

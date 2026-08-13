@@ -86,8 +86,11 @@ for that campaign. Never substitute a simulator.
 
 ### External prerequisites and immutable cohort
 
-Before either dispatch, an authorized operator must establish all of the
-following outside this repository:
+The first lock-bootstrap dispatch does not require any item in this section.
+It runs outside the protected environment and stops after uploading the
+macOS-generated `Podfile.lock`. Before a later real pilot dispatch, an
+authorized operator must establish all of the following outside this
+repository:
 
 - a beta Firebase iOS app for bundle ID `com.mav.fyp`, attached to project
   `fanta-youpong-beta`; this registration and its iOS public options are
@@ -160,6 +163,33 @@ and fails closed when required public values are empty. Do not add a
 No App Store Connect API key is needed: the workflow installs the supplied
 certificate and provisioning profiles in a temporary keychain and uses them
 directly.
+
+### iOS deployment compatibility
+
+The `pubspec.lock` at this revision resolves the FlutterFire
+4.17.1-compatible set:
+`firebase_core 4.12.1`, `firebase_auth 6.5.6`, `cloud_firestore 6.7.1`,
+`firebase_app_check 0.4.5+2`, `firebase_crashlytics 5.2.6`,
+`firebase_messaging 16.4.3`, and `firebase_storage 13.4.5`. The authoritative
+FlutterFire compatibility table binds that set to Firebase Apple SDK `12.15.0`:
+<https://github.com/firebase/flutterfire/blob/main/VERSIONS.md>.
+
+Firebase Apple SDK 12 raised its minimum supported iOS version to `15.0`:
+<https://firebase.google.com/support/release-notes/ios#version_1200_-_july_15_2025>.
+Firebase Apple SDK `12.15.0` also requires Xcode `26.2` or newer. The secretless
+bootstrap therefore selects the repository-pinned
+`/Applications/Xcode_26.2.app` available on `macos-15`, rather than the image's
+mutable default Xcode symlink. The later protected build still selects its
+approved `XCODE_VERSION`, which must independently satisfy that SDK minimum.
+The exact cached podspecs for every resolved iOS FlutterFire plugin above also
+declare `s.ios.deployment_target = '15.0'`. Therefore `ios/Podfile`, every
+explicit `IPHONEOS_DEPLOYMENT_TARGET` in
+`ios/Runner.xcodeproj/project.pbxproj`, and the Flutter app framework's
+`MinimumOSVersion` in `ios/Flutter/AppFrameworkInfo.plist` are fixed at `15.0`.
+The project-level Debug, Profile, and Release values are inherited consistently
+by both `Runner` and the hosted `RunnerTests` bundle. Do not lower the app
+target or downgrade FlutterFire to preserve iOS 13; update the compatibility
+evidence and static gate together if the resolved dependency set changes.
 
 ### Synthetic beta seed contract
 
@@ -242,10 +272,46 @@ so the production Market navigation can produce the required cold
 
 ### Planned physical Test Lab flow
 
+#### First macOS lock-bootstrap dispatch
+
+While `ios/Podfile.lock` is absent, dispatch the workflow in `pilot` mode. The
+Ubuntu `plan` job checks the tracked source and outputs
+`pod_lock_tracked=false`. Only the `pod_lock_bootstrap` job then runs:
+
+1. It checks out the same source on `macos-15`, explicitly selects the
+   repository-pinned `/Applications/Xcode_26.2.app`, installs pinned Flutter
+   `3.44.1`, disables
+   Flutter Swift Package Manager, and runs `flutter pub get`.
+2. It requires the generated `ios/Flutter/Generated.xcconfig` and
+   `.flutter-plugins-dependencies`, confirms that no lock exists, and runs the
+   legitimate CocoaPods resolution:
+
+   ```bash
+   (cd ios && pod install)
+   ```
+
+3. It copies only the nonempty generated `ios/Podfile.lock` to
+   `runner.temp`, uploads that one file with one-day retention, and
+   intentionally fails with review/commit instructions. An `always()` cleanup
+   removes both transient copies.
+
+This bootstrap job has only `contents: read`; it has no protected
+`environment`, no `id-token: write`, no `secrets.*` references, no Firebase
+public configuration, and no synthetic Auth inputs. It cannot reach signing,
+`xcodebuild build-for-testing`, WIF/GCP, Firebase Test Lab, or result download.
+Review the artifact and commit the legitimate macOS-generated lock in a
+separate scoped change. Never fabricate the lock or CocoaPods support files on
+Windows.
+
+#### Protected pilot after the lock is tracked
+
 1. Dispatch `CORE-002 iOS physical performance tracing` in `pilot` mode. The
-   workflow validates configuration without printing values, selects exactly
+   `plan` job now outputs `pod_lock_tracked=true`, so the bootstrap job is
+   skipped and the protected `build` job becomes eligible. It validates
+   configuration without printing values, selects exactly
    `/Applications/Xcode_${XCODE_VERSION}.app`, and installs Flutter `3.44.1`.
-2. On `macos-15`, it creates a temporary keychain under `runner.temp` with
+2. On `macos-15`, the protected job creates a temporary keychain under
+   `runner.temp` with
    `umask 077`, imports the development identity and profiles, and validates
    profile UUID/team metadata. Signing material is removed in an `always()`
    cleanup step.
@@ -267,21 +333,8 @@ so the production Market navigation can produce the required cold
      --dart-define=FYP_CORE_002_FIREBASE_API_KEY="$FIREBASE_API_KEY" \
      --dart-define=FYP_CORE_002_FIREBASE_APP_ID="$FIREBASE_APP_ID" \
      --dart-define=FYP_CORE_002_FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID"
-   rm -rf -- "$POD_LOCK_ROOT"
-   if git ls-files --error-unmatch -- ios/Podfile.lock >/dev/null 2>&1; then
-     test -s ios/Podfile.lock
-     (cd ios && pod install --deployment)
-     printf 'bootstrap=false\n' >> "$GITHUB_OUTPUT"
-   else
-     test ! -e ios/Podfile.lock
-     (cd ios && pod install)
-     test -s ios/Podfile.lock
-     mkdir -p "$POD_LOCK_ROOT"
-     install -m 600 ios/Podfile.lock "$POD_LOCK_ROOT/Podfile.lock"
-     printf 'bootstrap=true\n' >> "$GITHUB_OUTPUT"
-   fi
-   # When bootstrap=true, the next workflow step uploads only Podfile.lock and
-   # the following gate fails. xcodebuild is reached only when bootstrap=false.
+   test -s ios/Podfile.lock
+   (cd ios && pod install --deployment)
    xcodebuild build-for-testing \
      -workspace ios/Runner.xcworkspace \
      -scheme Runner \
@@ -295,14 +348,8 @@ so the production Market navigation can produce the required cold
    When configured, the optional storage bucket define is appended. The macOS
    gate requires exactly one `Profile-iphoneos` product directory and one
    `.xctestrun`, and `codesign --verify --deep --strict` must pass for both
-   `Runner.app` and `RunnerTests.xctest`. With a tracked nonempty lock, the
-   current workflow already enforces `pod install --deployment`. When the lock
-   is absent, it performs one ordinary macOS `pod install`, uploads only the
-   generated `Podfile.lock` for review, and fails before `xcodebuild`, signing
-   artifact upload, Test Lab, or any other cloud execution. Review that
-   legitimate lock and commit it in a separate scoped change; the accepted
-   pilot remains blocked until a later dispatch consumes the committed lock in
-   deployment mode. Never fabricate CocoaPods support files or a lockfile.
+   `Runner.app` and `RunnerTests.xctest`. The protected build path accepts only
+   a tracked nonempty lock and enforces `pod install --deployment`.
 5. The signed build archive is shared across that dispatch's samples. Its safe
    `build-provenance.tsv` binds the source SHA and SHA-256 digest of the exact
    `ios_tests.zip` to `MODEL_ID`, `IOS_VERSION`, `XCODE_VERSION`, locale
@@ -376,8 +423,9 @@ Do not describe the pilot or campaign as evidence until the physical run has
 actually completed and its marker-only artifacts have been reviewed.
 
 `ios/Podfile.lock` is intentionally not ignored. While it is absent, the
-workflow is a macOS-only lock bootstrap: it uploads the generated lock and
-stops before build or cloud execution. Legitimate generation, review, and a
-separate lockfile commit are mandatory prerequisites to an accepted pilot; the
-next dispatch then verifies it with the workflow's existing
-`pod install --deployment` path.
+workflow routes exclusively to the unprotected, secretless macOS lock-bootstrap
+job: it uploads the generated lock and stops before signing, build-for-testing,
+or cloud execution. Legitimate generation, review, and a separate lockfile
+commit are mandatory prerequisites to an accepted pilot; the next dispatch
+then skips bootstrap and verifies the tracked lock with `pod install
+--deployment` inside the protected build path.

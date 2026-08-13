@@ -25,6 +25,7 @@ concurrency:
 
 env:
   FLUTTER_VERSION: 3.44.1
+  BOOTSTRAP_XCODE_VERSION: "26.2"
 
 jobs:
   plan:
@@ -33,7 +34,24 @@ jobs:
     outputs:
       samples: ${{ steps.plan.outputs.samples }}
       expected_runs: ${{ steps.plan.outputs.expected_runs }}
+      pod_lock_tracked: ${{ steps.source.outputs.pod_lock_tracked }}
     steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Detect tracked CocoaPods lockfile
+        id: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-files --error-unmatch -- ios/Podfile.lock >/dev/null 2>&1; then
+            test -s ios/Podfile.lock
+            printf 'pod_lock_tracked=true\n' >> "$GITHUB_OUTPUT"
+          else
+            test ! -e ios/Podfile.lock
+            printf 'pod_lock_tracked=false\n' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Validate mode and select samples
         id: plan
         shell: bash
@@ -57,9 +75,79 @@ jobs:
             exit 1
           fi
 
+  pod_lock_bootstrap:
+    name: Resolve CocoaPods lockfile without protected credentials
+    needs: plan
+    if: needs.plan.outputs.pod_lock_tracked == 'false'
+    runs-on: macos-15
+    permissions:
+      contents: read
+    env:
+      POD_LOCK_ROOT: ${{ runner.temp }}/core-002-pod-lock
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Select runner Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          developer_dir="/Applications/Xcode_${BOOTSTRAP_XCODE_VERSION}.app/Contents/Developer"
+          if [[ ! -d "$developer_dir" ]]; then
+            printf '::error::Required bootstrap Xcode installation is unavailable on this runner.\n'
+            exit 1
+          fi
+          sudo xcode-select --switch "$developer_dir"
+          xcodebuild -version
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: false
+
+      - name: Resolve CocoaPods lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+          test -s ios/Flutter/Generated.xcconfig
+          test -s .flutter-plugins-dependencies
+          test ! -e ios/Podfile.lock
+          (cd ios && pod install)
+          test -s ios/Podfile.lock
+          rm -rf -- "$POD_LOCK_ROOT"
+          mkdir -p "$POD_LOCK_ROOT"
+          install -m 600 ios/Podfile.lock "$POD_LOCK_ROOT/Podfile.lock"
+
+      - name: Upload generated CocoaPods lockfile for review
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: core-002-ios-podfile-lock-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-002-pod-lock/Podfile.lock
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 1
+
+      - name: Block pilot until the CocoaPods lockfile is committed
+        shell: bash
+        run: |
+          printf '::error::Review and commit the legitimate macOS-generated ios/Podfile.lock before an accepted pilot.\n'
+          exit 1
+
+      - name: Remove transient CocoaPods lockfile
+        if: always()
+        shell: bash
+        run: |
+          rm -rf -- "$POD_LOCK_ROOT"
+          rm -f -- ios/Podfile.lock
+
   build:
     name: Build and sign XCTest bundle once
     needs: plan
+    if: needs.plan.outputs.pod_lock_tracked == 'true'
     runs-on: macos-15
     environment: core-002-ios-lab
     env:
@@ -76,7 +164,6 @@ jobs:
       SIGNING_ROOT: ${{ runner.temp }}/core-002-signing
       DERIVED_DATA: ${{ runner.temp }}/core-002-derived-data
       SAFE_BUILD_ROOT: ${{ runner.temp }}/core-002-safe-build
-      POD_LOCK_ROOT: ${{ runner.temp }}/core-002-pod-lock
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -203,7 +290,6 @@ jobs:
           printf 'TEMP_KEYCHAIN_PATH=%s\n' "$keychain_path" >> "$GITHUB_ENV"
 
       - name: Generate Flutter iOS configuration
-        id: pods
         shell: bash
         run: |
           set -euo pipefail
@@ -224,37 +310,8 @@ jobs:
             build_args+=("--dart-define=FYP_CORE_002_FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET")
           fi
           flutter build "${build_args[@]}"
-
-          rm -rf -- "$POD_LOCK_ROOT"
-          if git ls-files --error-unmatch -- ios/Podfile.lock >/dev/null 2>&1; then
-            test -s ios/Podfile.lock
-            (cd ios && pod install --deployment)
-            printf 'bootstrap=false\n' >> "$GITHUB_OUTPUT"
-          else
-            test ! -e ios/Podfile.lock
-            (cd ios && pod install)
-            test -s ios/Podfile.lock
-            mkdir -p "$POD_LOCK_ROOT"
-            install -m 600 ios/Podfile.lock "$POD_LOCK_ROOT/Podfile.lock"
-            printf 'bootstrap=true\n' >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Upload generated CocoaPods lockfile for review
-        if: steps.pods.outputs.bootstrap == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: core-002-ios-podfile-lock-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/core-002-pod-lock/Podfile.lock
-          if-no-files-found: error
-          include-hidden-files: false
-          retention-days: 1
-
-      - name: Block pilot until the CocoaPods lockfile is committed
-        if: steps.pods.outputs.bootstrap == 'true'
-        shell: bash
-        run: |
-          printf '::error::Review and commit the legitimate macOS-generated ios/Podfile.lock before an accepted pilot.\n'
-          exit 1
+          test -s ios/Podfile.lock
+          (cd ios && pod install --deployment)
 
       - name: Build signed Profile XCTest products
         shell: bash
@@ -386,7 +443,7 @@ jobs:
               fi
             done < "$SIGNING_ROOT/installed-profiles.txt"
           fi
-          rm -rf -- "$SIGNING_ROOT" "$DERIVED_DATA" "$SAFE_BUILD_ROOT" "$POD_LOCK_ROOT"
+          rm -rf -- "$SIGNING_ROOT" "$DERIVED_DATA" "$SAFE_BUILD_ROOT"
           find "$GITHUB_WORKSPACE" -type f -name 'gha-creds-*.json' -delete
 
   sample:
@@ -693,7 +750,7 @@ jobs:
 
   aggregate:
     name: Aggregate marker-only campaign results
-    if: always() && needs.plan.result == 'success'
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.pod_lock_tracked == 'true'
     needs:
       - plan
       - sample

@@ -267,7 +267,21 @@ so the production Market navigation can produce the required cold
      --dart-define=FYP_CORE_002_FIREBASE_API_KEY="$FIREBASE_API_KEY" \
      --dart-define=FYP_CORE_002_FIREBASE_APP_ID="$FIREBASE_APP_ID" \
      --dart-define=FYP_CORE_002_FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID"
-   (cd ios && pod install)
+   rm -rf -- "$POD_LOCK_ROOT"
+   if git ls-files --error-unmatch -- ios/Podfile.lock >/dev/null 2>&1; then
+     test -s ios/Podfile.lock
+     (cd ios && pod install --deployment)
+     printf 'bootstrap=false\n' >> "$GITHUB_OUTPUT"
+   else
+     test ! -e ios/Podfile.lock
+     (cd ios && pod install)
+     test -s ios/Podfile.lock
+     mkdir -p "$POD_LOCK_ROOT"
+     install -m 600 ios/Podfile.lock "$POD_LOCK_ROOT/Podfile.lock"
+     printf 'bootstrap=true\n' >> "$GITHUB_OUTPUT"
+   fi
+   # When bootstrap=true, the next workflow step uploads only Podfile.lock and
+   # the following gate fails. xcodebuild is reached only when bootstrap=false.
    xcodebuild build-for-testing \
      -workspace ios/Runner.xcworkspace \
      -scheme Runner \
@@ -281,14 +295,14 @@ so the production Market navigation can produce the required cold
    When configured, the optional storage bucket define is appended. The macOS
    gate requires exactly one `Profile-iphoneos` product directory and one
    `.xctestrun`, and `codesign --verify --deep --strict` must pass for both
-   `Runner.app` and `RunnerTests.xctest`. The displayed `pod install` is the
-   command in the currently committed workflow, but it is not yet the accepted
-   reproducibility gate. Before an accepted pilot, macOS implementation
-   validation must generate `ios/Podfile.lock` with a legitimate `pod install`,
-   review it, and commit it in a separate scoped change. The workflow must then
-   be changed to consume that lock with `pod install --deployment`. Until both
-   changes exist and pass on macOS, the accepted pilot is blocked. Never
-   fabricate CocoaPods support files or a lockfile.
+   `Runner.app` and `RunnerTests.xctest`. With a tracked nonempty lock, the
+   current workflow already enforces `pod install --deployment`. When the lock
+   is absent, it performs one ordinary macOS `pod install`, uploads only the
+   generated `Podfile.lock` for review, and fails before `xcodebuild`, signing
+   artifact upload, Test Lab, or any other cloud execution. Review that
+   legitimate lock and commit it in a separate scoped change; the accepted
+   pilot remains blocked until a later dispatch consumes the committed lock in
+   deployment mode. Never fabricate CocoaPods support files or a lockfile.
 5. The signed build archive is shared across that dispatch's samples. For each
    sample, the workflow authenticates to Google Cloud with WIF, validates that
    the configured physical phone supports the exact iOS version and that the
@@ -344,7 +358,9 @@ campaign approval and dispatch `campaign` with the exact confirmation token.
 Do not describe the pilot or campaign as evidence until the physical run has
 actually completed and its marker-only artifacts have been reviewed.
 
-`ios/Podfile.lock` is intentionally not ignored. It does not exist yet. Its
-legitimate macOS generation, review, separate commit, and the workflow switch
-to `pod install --deployment` are mandatory prerequisites to an accepted
-pilot, not post-pilot cleanup.
+`ios/Podfile.lock` is intentionally not ignored. While it is absent, the
+workflow is a macOS-only lock bootstrap: it uploads the generated lock and
+stops before build or cloud execution. Legitimate generation, review, and a
+separate lockfile commit are mandatory prerequisites to an accepted pilot; the
+next dispatch then verifies it with the workflow's existing
+`pod install --deployment` path.

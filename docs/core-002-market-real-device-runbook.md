@@ -97,9 +97,26 @@ following outside this repository:
 - one installed-compatible Apple development certificate and provisioning
   profile for `com.mav.fyp`; a separate RunnerTests profile may be supplied if
   the app profile does not cover `com.mav.fyp.RunnerTests`;
-- Google Cloud Workload Identity Federation (WIF), a least-privilege service
-  account, a private Test Lab results bucket, and access to the physical iOS
-  device catalog;
+- a dedicated non-production Google Cloud/Firebase beta project with billing
+  enabled. Enable `testing.googleapis.com` and `toolresults.googleapis.com`,
+  plus the WIF dependencies `iam.googleapis.com`,
+  `cloudresourcemanager.googleapis.com`, `iamcredentials.googleapis.com`, and
+  `sts.googleapis.com`;
+- a dedicated keyless service account. Grant only the Test Lab permissions
+  required by current policy, starting with
+  `roles/cloudtestservice.testAdmin` and `roles/firebase.analyticsViewer`.
+  Grant explicit custom bucket object/list/create/read permissions when those
+  roles do not cover the configured results-bucket operations; re-check the
+  effective permissions against current organization policy before dispatch;
+- a GitHub OIDC WIF provider whose attribute mapping/condition restricts trust
+  with immutable GitHub `repository_id` and `repository_owner_id`, plus the
+  protected `core-002-ios-lab` environment and intended ref. Grant the mapped
+  GitHub principal `roles/iam.workloadIdentityUser` on only the dedicated
+  service account. Do not create, download, or store a service-account JSON
+  key;
+- a private results bucket in that same beta project, with a bounded retention
+  policy/lifecycle and the dedicated service account's required read/write
+  access. It must not be a production or public bucket;
 - a supported physical iPhone model/iOS/Xcode tuple. Keep `MODEL_ID`,
   `IOS_VERSION`, `XCODE_VERSION`, `en_US`, portrait orientation, Flutter
   `3.44.1`, source revision, fixture state, network class, and workflow inputs
@@ -174,9 +191,11 @@ The preflight manifest for that account is:
   maintenance, emergency, or read-only gate). No admin bypass is needed.
 - `config/market` must contain `isMercatoAperto` boolean `true`, a
   `chiusuraAt` Firestore Timestamp later than the entire planned dispatch,
-  `riaperturaTesto` string, and `riaperturaSessione` string. Re-run and verify
-  the open scenario immediately before each approved dispatch so the deadline
-  cannot expire mid-campaign.
+  `riaperturaTesto` string, and `riaperturaSessione` string. The fixture's
+  `scenario open` is only the default seed state: it sets `chiusuraAt` exactly
+  120 minutes after invocation. That can be insufficient for 20 serialized
+  physical-device queues (the XCTest timeouts alone permit 100 minutes), so it
+  does not by itself authorize the campaign.
 - `config/statoBeta` must be absent, expired (`expiresAt` Timestamp not later
   than dispatch start), or explicitly automatic (`marketMode` and
   `lineupMode` strings `automatic`, with supported integer `schemaVersion` at
@@ -205,8 +224,15 @@ enables the account, selects the cheapest valid active 3/7/10/5 roster within
 lineup. It owns neither `config/appMode` nor `config/statoBeta`, so an
 authorized operator must verify those separately. `status` must report the
 expected account/UID, `market: effective=true`, `flag=true`, and a future
-close time before dispatch. Do not use real-user data or include any personal
-data in trace records.
+close time before dispatch. For a campaign, that future time must cover the
+documented maximum queue plus execution window with operational margin. Use
+the existing beta admin capability to extend the window only if it supports
+that operation safely; otherwise an authorized administrator must make a
+controlled beta-only configuration change outside this implementation and
+review it. This runbook deliberately provides no ad hoc mutation command. The
+campaign is blocked until `status` and the authoritative admin view confirm an
+adequate deadline. Do not use real-user data or include any personal data in
+trace records.
 
 The completed roster is part of the cold-trace contract, not merely convenient
 test data. `AppPrefetch` warms the static Market catalogue only while a profile
@@ -255,8 +281,14 @@ so the production Market navigation can produce the required cold
    When configured, the optional storage bucket define is appended. The macOS
    gate requires exactly one `Profile-iphoneos` product directory and one
    `.xctestrun`, and `codesign --verify --deep --strict` must pass for both
-   `Runner.app` and `RunnerTests.xctest`. `pod install` must be real and clean;
-   do not fabricate CocoaPods support files.
+   `Runner.app` and `RunnerTests.xctest`. The displayed `pod install` is the
+   command in the currently committed workflow, but it is not yet the accepted
+   reproducibility gate. Before an accepted pilot, macOS implementation
+   validation must generate `ios/Podfile.lock` with a legitimate `pod install`,
+   review it, and commit it in a separate scoped change. The workflow must then
+   be changed to consume that lock with `pod install --deployment`. Until both
+   changes exist and pass on macOS, the accepted pilot is blocked. Never
+   fabricate CocoaPods support files or a lockfile.
 5. The signed build archive is shared across that dispatch's samples. For each
    sample, the workflow authenticates to Google Cloud with WIF, validates that
    the configured physical phone supports the exact iOS version and that the
@@ -312,6 +344,7 @@ campaign approval and dispatch `campaign` with the exact confirmation token.
 Do not describe the pilot or campaign as evidence until the physical run has
 actually completed and its marker-only artifacts have been reviewed.
 
-`ios/Podfile.lock` is intentionally not ignored. It does not exist yet; a
-legitimate macOS `pod install` must generate it, after which its real resolved
-dependency state should be reviewed and committed in a later scoped change.
+`ios/Podfile.lock` is intentionally not ignored. It does not exist yet. Its
+legitimate macOS generation, review, separate commit, and the workflow switch
+to `pod install --deployment` are mandatory prerequisites to an accepted
+pilot, not post-pilot cleanup.

@@ -303,9 +303,20 @@ so the production Market navigation can produce the required cold
    legitimate lock and commit it in a separate scoped change; the accepted
    pilot remains blocked until a later dispatch consumes the committed lock in
    deployment mode. Never fabricate CocoaPods support files or a lockfile.
-5. The signed build archive is shared across that dispatch's samples. For each
-   sample, the workflow authenticates to Google Cloud with WIF, validates that
-   the configured physical phone supports the exact iOS version and that the
+5. The signed build archive is shared across that dispatch's samples. Its safe
+   `build-provenance.tsv` binds the source SHA and SHA-256 digest of the exact
+   `ios_tests.zip` to `MODEL_ID`, `IOS_VERSION`, `XCODE_VERSION`, locale
+   `en_US`, portrait orientation, Flutter `3.44.1`, dispatch mode, run ID, and
+   run attempt. Each sample validates that manifest and recomputes the archive
+   digest before any paid launch. It then extends only those public fields with
+   its two-digit sample number, stable GCS results directory prefix, and gcloud
+   exit code; it records neither the results bucket nor a local path, secret,
+   credential, or unstable human-readable Test Lab output. The final canonical
+   column order is exactly `sourceSha`, `buildSha256`, `modelId`, `iosVersion`,
+   `xcodeVersion`, `locale`, `orientation`, `flutterVersion`, `mode`, `runId`,
+   `runAttempt`, `sample`, `resultsDir`, and `gcloudExitCode`. For each sample,
+   the workflow authenticates to Google Cloud with WIF, validates that the
+   configured physical phone supports the exact iOS version and that the
    version supports the exact Xcode version, then runs one XCTest execution:
 
    ```bash
@@ -343,14 +354,20 @@ so the production Market navigation can produce the required cold
    phases, no errors, no warm observation, no unmatched span, exactly one
    successful `meaningfulRender`, and an authoritative cold
    `query.firestoreCatalog` observation.
-8. The aggregation job runs the collector again across all sample artifacts,
-   then passes its marker-only output to
+8. The aggregation job requires exactly one canonical provenance row per
+   expected sample, binds every row to its `execution.tsv` gcloud exit code and
+   stable results directory, rejects duplicate/missing samples, and verifies
+   that every sample has the exact same source SHA, signed-build digest, and
+   immutable configuration. It emits the deterministic
+   `provenance-manifest.tsv`, runs the collector again across all sample
+   artifacts, then passes its marker-only output to
    `tool/market_trace_summary.dart`. The only official result artifacts are
    `market-trace.log`, `market-trace-summary.csv`,
-   `market-trace-summary.md`, and `execution-manifest.tsv`. They contain
-   accepted `[market-trace]` records and derived summaries/identity binding,
-   never raw Test Lab logs, Firebase credentials, signing material, or personal
-   data.
+   `market-trace-summary.md`, `execution-manifest.tsv`, and
+   `provenance-manifest.tsv`. They contain accepted `[market-trace]` records,
+   derived summaries/identity binding, and the public provenance fields listed
+   above, never raw Test Lab logs, Firebase credentials, signing material, or
+   personal data.
 
 After a successful pilot, review its one accepted cold trace, configuration
 record, device identity, and cleanup evidence. Then obtain the separate

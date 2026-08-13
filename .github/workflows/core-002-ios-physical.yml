@@ -63,7 +63,12 @@ jobs:
     runs-on: macos-15
     environment: core-002-ios-lab
     env:
+      MODE: ${{ inputs.mode }}
+      MODEL_ID: ${{ vars.MODEL_ID }}
+      IOS_VERSION: ${{ vars.IOS_VERSION }}
       XCODE_VERSION: ${{ vars.XCODE_VERSION }}
+      LOCALE: en_US
+      ORIENTATION: portrait
       FIREBASE_API_KEY: ${{ vars.FYP_CORE_002_IOS_FIREBASE_API_KEY }}
       FIREBASE_APP_ID: ${{ vars.FYP_CORE_002_IOS_FIREBASE_APP_ID }}
       FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FYP_CORE_002_IOS_FIREBASE_MESSAGING_SENDER_ID }}
@@ -88,7 +93,12 @@ jobs:
           set -euo pipefail
           missing=0
           for name in \
+            MODE \
+            MODEL_ID \
+            IOS_VERSION \
             XCODE_VERSION \
+            LOCALE \
+            ORIENTATION \
             FIREBASE_API_KEY \
             FIREBASE_APP_ID \
             FIREBASE_MESSAGING_SENDER_ID \
@@ -300,6 +310,46 @@ jobs:
           )
           test -s "$SAFE_BUILD_ROOT/ios_tests.zip"
 
+          build_digest="$(shasum -a 256 "$SAFE_BUILD_ROOT/ios_tests.zip" | awk '{print $1}')"
+          if [[ ! "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || \
+             [[ ! "$build_digest" =~ ^[0-9a-f]{64}$ ]]; then
+            printf '::error::Unable to establish signed-build provenance.\n'
+            exit 1
+          fi
+          for value in \
+            "$GITHUB_SHA" \
+            "$build_digest" \
+            "$MODEL_ID" \
+            "$IOS_VERSION" \
+            "$XCODE_VERSION" \
+            "$LOCALE" \
+            "$ORIENTATION" \
+            "$FLUTTER_VERSION" \
+            "$MODE" \
+            "$GITHUB_RUN_ID" \
+            "$GITHUB_RUN_ATTEMPT"; do
+            if [[ -z "$value" || "$value" == *$'\t'* || "$value" == *$'\n'* || "$value" == *$'\r'* ]]; then
+              printf '::error::Invalid signed-build provenance value.\n'
+              exit 1
+            fi
+          done
+          provenance="$SAFE_BUILD_ROOT/build-provenance.tsv"
+          printf 'sourceSha\tbuildSha256\tmodelId\tiosVersion\txcodeVersion\tlocale\torientation\tflutterVersion\tmode\trunId\trunAttempt\n' \
+            > "$provenance"
+          printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+            "$GITHUB_SHA" \
+            "$build_digest" \
+            "$MODEL_ID" \
+            "$IOS_VERSION" \
+            "$XCODE_VERSION" \
+            "$LOCALE" \
+            "$ORIENTATION" \
+            "$FLUTTER_VERSION" \
+            "$MODE" \
+            "$GITHUB_RUN_ID" \
+            "$GITHUB_RUN_ATTEMPT" \
+            >> "$provenance"
+
       - name: Upload signed test build
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -362,6 +412,9 @@ jobs:
       MODEL_ID: ${{ vars.MODEL_ID }}
       IOS_VERSION: ${{ vars.IOS_VERSION }}
       XCODE_VERSION: ${{ vars.XCODE_VERSION }}
+      MODE: ${{ inputs.mode }}
+      LOCALE: en_US
+      ORIENTATION: portrait
       SAMPLE: ${{ matrix.sample }}
       BUILD_ROOT: ${{ runner.temp }}/core-002-build
       PRIVATE_ROOT: ${{ runner.temp }}/core-002-private-${{ matrix.sample }}
@@ -436,8 +489,38 @@ jobs:
           shopt -s nullglob
           archives=("$BUILD_ROOT"/ios_tests.zip)
           xctestruns=("$BUILD_ROOT"/*.xctestrun)
-          if [[ "${#archives[@]}" -ne 1 ]] || [[ "${#xctestruns[@]}" -ne 1 ]]; then
-            printf '::error::The build artifact must contain one test archive and one xctestrun file.\n'
+          provenance="$BUILD_ROOT/build-provenance.tsv"
+          if [[ "${#archives[@]}" -ne 1 ]] || [[ "${#xctestruns[@]}" -ne 1 ]] || \
+             [[ ! -s "$provenance" ]]; then
+            printf '::error::The build artifact is incomplete.\n'
+            exit 1
+          fi
+
+          expected_header=$'sourceSha\tbuildSha256\tmodelId\tiosVersion\txcodeVersion\tlocale\torientation\tflutterVersion\tmode\trunId\trunAttempt'
+          if [[ "$(head -n 1 "$provenance")" != "$expected_header" ]] || \
+             ! awk -F '\t' 'NR == 2 && NF == 11 { valid = 1 } END { exit !(NR == 2 && valid) }' "$provenance"; then
+            printf '::error::The signed-build provenance manifest is malformed.\n'
+            exit 1
+          fi
+          IFS=$'\t' read -r \
+            source_sha build_digest model_id ios_version xcode_version \
+            locale orientation flutter_version mode run_id run_attempt \
+            < <(sed -n '2p' "$provenance")
+          actual_digest="$(shasum -a 256 "${archives[0]}" | awk '{print $1}')"
+          if [[ ! "$source_sha" =~ ^[0-9a-f]{40}$ ]] || \
+             [[ ! "$build_digest" =~ ^[0-9a-f]{64}$ ]] || \
+             [[ "$actual_digest" != "$build_digest" ]] || \
+             [[ "$source_sha" != "$GITHUB_SHA" ]] || \
+             [[ "$model_id" != "$MODEL_ID" ]] || \
+             [[ "$ios_version" != "$IOS_VERSION" ]] || \
+             [[ "$xcode_version" != "$XCODE_VERSION" ]] || \
+             [[ "$locale" != "$LOCALE" ]] || \
+             [[ "$orientation" != "$ORIENTATION" ]] || \
+             [[ "$flutter_version" != "$FLUTTER_VERSION" ]] || \
+             [[ "$mode" != "$MODE" ]] || \
+             [[ "$run_id" != "$GITHUB_RUN_ID" ]] || \
+             [[ "$run_attempt" != "$GITHUB_RUN_ATTEMPT" ]]; then
+            printf '::error::The signed-build provenance does not match this sample.\n'
             exit 1
           fi
           printf 'XCTEST_ZIP=%s\n' "${archives[0]}" >> "$GITHUB_ENV"
@@ -535,6 +618,20 @@ jobs:
           exit_code=$?
           set -e
           printf '%s\t%s\t%s\n' "$SAMPLE" "$exit_code" "sample-$SAMPLE" >> "$execution_row"
+          if [[ "$GCS_RESULTS_DIR" != "core-002/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/sample-$SAMPLE" ]] || \
+             [[ ! "$SAMPLE" =~ ^[0-9]{2}$ ]] || [[ ! "$exit_code" =~ ^[0-9]+$ ]]; then
+            printf '::error::Unable to establish sample provenance.\n'
+            exit 1
+          fi
+          sample_provenance="$SAFE_ROOT/sample-$SAMPLE/provenance.tsv"
+          printf 'sourceSha\tbuildSha256\tmodelId\tiosVersion\txcodeVersion\tlocale\torientation\tflutterVersion\tmode\trunId\trunAttempt\tsample\tresultsDir\tgcloudExitCode\n' \
+            > "$sample_provenance"
+          printf '%s\t%s\t%s\t%s\n' \
+            "$(sed -n '2p' "$BUILD_ROOT/build-provenance.tsv")" \
+            "$SAMPLE" \
+            "$GCS_RESULTS_DIR" \
+            "$exit_code" \
+            >> "$sample_provenance"
           printf 'exit_code=%s\n' "$exit_code" >> "$GITHUB_OUTPUT"
           exit "$exit_code"
 
@@ -605,6 +702,9 @@ jobs:
       SAMPLES_ROOT: ${{ runner.temp }}/core-002-samples
       SAFE_AGGREGATE_ROOT: ${{ runner.temp }}/core-002-aggregate
       EXPECTED_RUNS: ${{ needs.plan.outputs.expected_runs }}
+      MODE: ${{ inputs.mode }}
+      LOCALE: en_US
+      ORIENTATION: portrait
     steps:
       - name: Check out summary tools
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -643,6 +743,95 @@ jobs:
             tail -n +2 "$row" >> "$manifest"
           done
 
+          python3 - "$SAMPLES_ROOT" "$SAFE_AGGREGATE_ROOT/provenance-manifest.tsv" "$EXPECTED_RUNS" <<'PY'
+          import os
+          import pathlib
+          import re
+          import sys
+
+          header = [
+              "sourceSha", "buildSha256", "modelId", "iosVersion",
+              "xcodeVersion", "locale", "orientation", "flutterVersion",
+              "mode", "runId", "runAttempt", "sample", "resultsDir",
+              "gcloudExitCode",
+          ]
+          execution_header = ["sample", "exitCode", "resultsDir"]
+          root = pathlib.Path(sys.argv[1])
+          output = pathlib.Path(sys.argv[2])
+          expected_runs = int(sys.argv[3])
+          expected_samples = [f"{value:02d}" for value in range(1, expected_runs + 1)]
+
+          def fail(message):
+              print(f"::error::{message}", file=sys.stderr)
+              raise SystemExit(1)
+
+          def read_single_row(path, expected_header):
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except (OSError, UnicodeError):
+                  fail("A provenance input could not be read safely.")
+              if "\r" in text or not text.endswith("\n"):
+                  fail("A provenance input is not canonical TSV.")
+              lines = text.splitlines()
+              if len(lines) != 2 or lines[0].split("\t") != expected_header:
+                  fail("A provenance input has an unexpected schema or row count.")
+              values = lines[1].split("\t")
+              if len(values) != len(expected_header) or any(not value for value in values):
+                  fail("A provenance input contains an invalid field.")
+              return dict(zip(expected_header, values))
+
+          paths = sorted(root.glob("sample-*/provenance.tsv"))
+          if len(paths) != expected_runs:
+              fail("The provenance sample count does not match the dispatch plan.")
+
+          records = []
+          for path in paths:
+              record = read_single_row(path, header)
+              sample = record["sample"]
+              if path.parent.name != f"sample-{sample}":
+                  fail("A provenance row is not bound to its sample directory.")
+              if not re.fullmatch(r"[0-9a-f]{40}", record["sourceSha"]):
+                  fail("A provenance row contains an invalid source SHA.")
+              if not re.fullmatch(r"[0-9a-f]{64}", record["buildSha256"]):
+                  fail("A provenance row contains an invalid build digest.")
+              if not re.fullmatch(r"[0-9]+", record["gcloudExitCode"]):
+                  fail("A provenance row contains an invalid gcloud exit code.")
+              if record["sourceSha"] != os.environ["GITHUB_SHA"] or \
+                 record["locale"] != os.environ["LOCALE"] or \
+                 record["orientation"] != os.environ["ORIENTATION"] or \
+                 record["flutterVersion"] != os.environ["FLUTTER_VERSION"] or \
+                 record["mode"] != os.environ["MODE"] or \
+                 record["runId"] != os.environ["GITHUB_RUN_ID"] or \
+                 record["runAttempt"] != os.environ["GITHUB_RUN_ATTEMPT"]:
+                  fail("A provenance row does not match this workflow dispatch.")
+              expected_results = (
+                  f"core-002/{os.environ['GITHUB_RUN_ID']}/"
+                  f"{os.environ['GITHUB_RUN_ATTEMPT']}/sample-{sample}"
+              )
+              if record["resultsDir"] != expected_results:
+                  fail("A provenance row contains an unexpected results directory.")
+
+              execution = read_single_row(path.with_name("execution.tsv"), execution_header)
+              if execution["sample"] != sample or \
+                 execution["exitCode"] != record["gcloudExitCode"] or \
+                 execution["resultsDir"] != f"sample-{sample}":
+                  fail("A provenance row does not match its gcloud execution binding.")
+              records.append(record)
+
+          records.sort(key=lambda record: record["sample"])
+          if [record["sample"] for record in records] != expected_samples:
+              fail("The provenance sample set is incomplete or duplicated.")
+          shared_fields = header[:11]
+          baseline = tuple(records[0][field] for field in shared_fields)
+          if any(tuple(record[field] for field in shared_fields) != baseline for record in records[1:]):
+              fail("Samples do not share one source, build, and configuration.")
+
+          with output.open("w", encoding="utf-8", newline="\n") as stream:
+              stream.write("\t".join(header) + "\n")
+              for record in records:
+                  stream.write("\t".join(record[field] for field in header) + "\n")
+          PY
+
           dart run tool/core_002_collect_testlab_results.dart \
             "$SAMPLES_ROOT" \
             --expected-runs "$EXPECTED_RUNS" \
@@ -662,6 +851,7 @@ jobs:
             ${{ runner.temp }}/core-002-aggregate/market-trace-summary.csv
             ${{ runner.temp }}/core-002-aggregate/market-trace-summary.md
             ${{ runner.temp }}/core-002-aggregate/execution-manifest.tsv
+            ${{ runner.temp }}/core-002-aggregate/provenance-manifest.tsv
           if-no-files-found: error
           include-hidden-files: false
           retention-days: 14

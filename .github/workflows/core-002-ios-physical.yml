@@ -1,0 +1,578 @@
+name: CORE-002 iOS physical performance tracing
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Run one pilot sample or the full 20-sample campaign
+        required: true
+        default: pilot
+        type: choice
+        options:
+          - pilot
+          - campaign
+      campaign_confirmation:
+        description: For campaign mode, enter RUN-CORE-002-IOS-20
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: core-002-ios-physical-lab
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.44.1
+
+jobs:
+  plan:
+    name: Validate dispatch
+    runs-on: ubuntu-latest
+    outputs:
+      samples: ${{ steps.plan.outputs.samples }}
+      expected_runs: ${{ steps.plan.outputs.expected_runs }}
+    steps:
+      - name: Validate mode and select samples
+        id: plan
+        shell: bash
+        env:
+          MODE: ${{ inputs.mode }}
+          CAMPAIGN_CONFIRMATION: ${{ inputs.campaign_confirmation }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == "pilot" ]]; then
+            printf 'samples=["01"]\n' >> "$GITHUB_OUTPUT"
+            printf 'expected_runs=1\n' >> "$GITHUB_OUTPUT"
+          elif [[ "$MODE" == "campaign" ]]; then
+            if [[ "$CAMPAIGN_CONFIRMATION" != "RUN-CORE-002-IOS-20" ]]; then
+              printf '::error::Campaign mode requires the exact confirmation token from the dispatch form.\n'
+              exit 1
+            fi
+            printf 'samples=["01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17","18","19","20"]\n' >> "$GITHUB_OUTPUT"
+            printf 'expected_runs=20\n' >> "$GITHUB_OUTPUT"
+          else
+            printf '::error::Unsupported dispatch mode.\n'
+            exit 1
+          fi
+
+  build:
+    name: Build and sign XCTest bundle once
+    needs: plan
+    runs-on: macos-15
+    environment: core-002-ios-lab
+    env:
+      XCODE_VERSION: ${{ vars.XCODE_VERSION }}
+      FIREBASE_API_KEY: ${{ vars.FYP_CORE_002_IOS_FIREBASE_API_KEY }}
+      FIREBASE_APP_ID: ${{ vars.FYP_CORE_002_IOS_FIREBASE_APP_ID }}
+      FIREBASE_MESSAGING_SENDER_ID: ${{ vars.FYP_CORE_002_IOS_FIREBASE_MESSAGING_SENDER_ID }}
+      FIREBASE_STORAGE_BUCKET: ${{ vars.FYP_CORE_002_IOS_FIREBASE_STORAGE_BUCKET }}
+      SIGNING_ROOT: ${{ runner.temp }}/core-002-signing
+      DERIVED_DATA: ${{ runner.temp }}/core-002-derived-data
+      SAFE_BUILD_ROOT: ${{ runner.temp }}/core-002-safe-build
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Validate build configuration
+        shell: bash
+        env:
+          APPLE_DEVELOPMENT_P12_BASE64: ${{ secrets.APPLE_DEVELOPMENT_P12_BASE64 }}
+          APPLE_DEVELOPMENT_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPMENT_P12_PASSWORD }}
+          APPLE_APP_PROVISION_PROFILE_BASE64: ${{ secrets.APPLE_APP_PROVISION_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TEMP_KEYCHAIN_PASSWORD: ${{ secrets.TEMP_KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in \
+            XCODE_VERSION \
+            FIREBASE_API_KEY \
+            FIREBASE_APP_ID \
+            FIREBASE_MESSAGING_SENDER_ID \
+            APPLE_DEVELOPMENT_P12_BASE64 \
+            APPLE_DEVELOPMENT_P12_PASSWORD \
+            APPLE_APP_PROVISION_PROFILE_BASE64 \
+            APPLE_TEAM_ID \
+            TEMP_KEYCHAIN_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              printf '::error::Required configuration %s is missing.\n' "$name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Select the configured Xcode image
+        shell: bash
+        run: |
+          set -euo pipefail
+          developer_dir="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          if [[ ! -d "$developer_dir" ]]; then
+            printf '::error::Configured Xcode installation is unavailable on this runner.\n'
+            exit 1
+          fi
+          sudo xcode-select --switch "$developer_dir"
+          xcodebuild -version
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: false
+
+      - name: Install ephemeral signing identity and profiles
+        shell: bash
+        env:
+          APPLE_DEVELOPMENT_P12_BASE64: ${{ secrets.APPLE_DEVELOPMENT_P12_BASE64 }}
+          APPLE_DEVELOPMENT_P12_PASSWORD: ${{ secrets.APPLE_DEVELOPMENT_P12_PASSWORD }}
+          APPLE_APP_PROVISION_PROFILE_BASE64: ${{ secrets.APPLE_APP_PROVISION_PROFILE_BASE64 }}
+          APPLE_TEST_PROVISION_PROFILE_BASE64: ${{ secrets.APPLE_TEST_PROVISION_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          TEMP_KEYCHAIN_PASSWORD: ${{ secrets.TEMP_KEYCHAIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$SIGNING_ROOT" "$HOME/Library/MobileDevice/Provisioning Profiles"
+
+          p12_path="$SIGNING_ROOT/development.p12"
+          app_profile_source="$SIGNING_ROOT/app.mobileprovision"
+          test_profile_source="$SIGNING_ROOT/test.mobileprovision"
+          keychain_path="$SIGNING_ROOT/core-002.keychain-db"
+          installed_profiles="$SIGNING_ROOT/installed-profiles.txt"
+          : > "$installed_profiles"
+
+          printf '%s' "$APPLE_DEVELOPMENT_P12_BASE64" | base64 --decode -o "$p12_path"
+          printf '%s' "$APPLE_APP_PROVISION_PROFILE_BASE64" | base64 --decode -o "$app_profile_source"
+          if [[ -n "${APPLE_TEST_PROVISION_PROFILE_BASE64:-}" ]]; then
+            printf '%s' "$APPLE_TEST_PROVISION_PROFILE_BASE64" | base64 --decode -o "$test_profile_source"
+          fi
+
+          security create-keychain -p "$TEMP_KEYCHAIN_PASSWORD" "$keychain_path"
+          security set-keychain-settings -lut 21600 "$keychain_path"
+          security unlock-keychain -p "$TEMP_KEYCHAIN_PASSWORD" "$keychain_path"
+          security import "$p12_path" \
+            -k "$keychain_path" \
+            -P "$APPLE_DEVELOPMENT_P12_PASSWORD" \
+            -T /usr/bin/codesign \
+            -T /usr/bin/security
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: \
+            -s \
+            -k "$TEMP_KEYCHAIN_PASSWORD" \
+            "$keychain_path"
+          security list-keychain -d user -s "$keychain_path"
+
+          install_profile() {
+            local source_path="$1"
+            local output_name="$2"
+            local uuid
+            local team
+            uuid="$(security cms -D -i "$source_path" | plutil -extract UUID raw -)"
+            team="$(security cms -D -i "$source_path" | plutil -extract TeamIdentifier.0 raw -)"
+            if [[ ! "$uuid" =~ ^[A-Fa-f0-9-]+$ ]] || [[ "$team" != "$APPLE_TEAM_ID" ]]; then
+              printf '::error::Provisioning profile metadata does not match the configured team.\n'
+              exit 1
+            fi
+            local installed_path="$HOME/Library/MobileDevice/Provisioning Profiles/${uuid}.mobileprovision"
+            install -m 600 "$source_path" "$installed_path"
+            printf '%s\n' "$installed_path" >> "$installed_profiles"
+            printf '%s=%s\n' "$output_name" "$installed_path" >> "$GITHUB_ENV"
+          }
+
+          install_profile "$app_profile_source" APP_PROFILE_PATH
+          if [[ -f "$test_profile_source" ]]; then
+            install_profile "$test_profile_source" TEST_PROFILE_PATH
+          fi
+
+          printf 'P12_PATH=%s\n' "$p12_path" >> "$GITHUB_ENV"
+          printf 'APP_PROFILE_SOURCE=%s\n' "$app_profile_source" >> "$GITHUB_ENV"
+          printf 'TEST_PROFILE_SOURCE=%s\n' "$test_profile_source" >> "$GITHUB_ENV"
+          printf 'TEMP_KEYCHAIN_PATH=%s\n' "$keychain_path" >> "$GITHUB_ENV"
+
+      - name: Generate Flutter iOS configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+
+          build_args=(
+            ios
+            --config-only
+            --profile
+            --target=integration_test/core_002_market_ios_test.dart
+            --dart-define=FYP_MARKET_TRACE=true
+            "--dart-define=FYP_CORE_002_FIREBASE_API_KEY=$FIREBASE_API_KEY"
+            "--dart-define=FYP_CORE_002_FIREBASE_APP_ID=$FIREBASE_APP_ID"
+            "--dart-define=FYP_CORE_002_FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID"
+          )
+          if [[ -n "${FIREBASE_STORAGE_BUCKET:-}" ]]; then
+            build_args+=("--dart-define=FYP_CORE_002_FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET")
+          fi
+          flutter build "${build_args[@]}"
+          (cd ios && pod install)
+
+      - name: Build signed Profile XCTest products
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          rm -rf "$DERIVED_DATA"
+          xcodebuild build-for-testing \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -sdk iphoneos \
+            -configuration Profile \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
+
+      - name: Verify and package signed XCTest products
+        shell: bash
+        run: |
+          set -euo pipefail
+          products_root="$DERIVED_DATA/Build/Products"
+          shopt -s nullglob
+          profile_dirs=("$products_root"/Profile-iphoneos)
+          xctestruns=("$products_root"/*.xctestrun)
+          if [[ "${#profile_dirs[@]}" -ne 1 ]] || [[ "${#xctestruns[@]}" -ne 1 ]]; then
+            printf '::error::Expected exactly one Profile-iphoneos directory and one xctestrun file.\n'
+            exit 1
+          fi
+
+          profile_dir="${profile_dirs[0]}"
+          xctestrun="${xctestruns[0]}"
+          runner_apps=("$profile_dir"/Runner.app)
+          test_bundles=()
+          while IFS= read -r -d '' bundle; do
+            test_bundles+=("$bundle")
+          done < <(find "$profile_dir" -type d -name 'RunnerTests.xctest' -print0)
+          if [[ "${#runner_apps[@]}" -ne 1 ]] || [[ "${#test_bundles[@]}" -ne 1 ]]; then
+            printf '::error::Expected exactly one signed Runner app and RunnerTests bundle.\n'
+            exit 1
+          fi
+          codesign --verify --deep --strict --verbose=2 "${runner_apps[0]}"
+          codesign --verify --deep --strict --verbose=2 "${test_bundles[0]}"
+
+          rm -rf "$SAFE_BUILD_ROOT"
+          mkdir -p "$SAFE_BUILD_ROOT"
+          cp "$xctestrun" "$SAFE_BUILD_ROOT/$(basename "$xctestrun")"
+          (
+            cd "$products_root"
+            /usr/bin/zip -qry "$SAFE_BUILD_ROOT/ios_tests.zip" \
+              "$(basename "$profile_dir")" \
+              "$(basename "$xctestrun")"
+          )
+          test -s "$SAFE_BUILD_ROOT/ios_tests.zip"
+
+      - name: Upload signed test build
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: core-002-ios-signed-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-002-safe-build/
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 3
+
+      - name: Remove signing material and transient build files
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          if [[ -n "${TEMP_KEYCHAIN_PATH:-}" ]]; then
+            security delete-keychain "$TEMP_KEYCHAIN_PATH"
+          elif [[ -f "$SIGNING_ROOT/core-002.keychain-db" ]]; then
+            security delete-keychain "$SIGNING_ROOT/core-002.keychain-db"
+          fi
+          for path in \
+            "${P12_PATH:-}" \
+            "${APP_PROFILE_SOURCE:-}" \
+            "${TEST_PROFILE_SOURCE:-}" \
+            "${APP_PROFILE_PATH:-}" \
+            "${TEST_PROFILE_PATH:-}"; do
+            if [[ -n "$path" ]]; then
+              rm -f -- "$path"
+            fi
+          done
+          if [[ -f "$SIGNING_ROOT/installed-profiles.txt" ]]; then
+            while IFS= read -r profile_path; do
+              if [[ -n "$profile_path" ]]; then
+                rm -f -- "$profile_path"
+              fi
+            done < "$SIGNING_ROOT/installed-profiles.txt"
+          fi
+          rm -rf -- "$SIGNING_ROOT" "$DERIVED_DATA" "$SAFE_BUILD_ROOT"
+          find "$GITHUB_WORKSPACE" -type f -name 'gha-creds-*.json' -delete
+
+  sample:
+    name: Physical iPhone sample ${{ matrix.sample }}
+    needs:
+      - plan
+      - build
+    runs-on: macos-15
+    environment: core-002-ios-lab
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        sample: ${{ fromJSON(needs.plan.outputs.samples) }}
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_WIF_PROVIDER: ${{ vars.GCP_WIF_PROVIDER }}
+      GCP_SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT }}
+      RESULTS_BUCKET: ${{ vars.RESULTS_BUCKET }}
+      IOS_MODEL_ID: ${{ vars.IOS_MODEL_ID }}
+      IOS_VERSION_ID: ${{ vars.IOS_VERSION_ID }}
+      FTL_XCODE_VERSION: ${{ vars.FTL_XCODE_VERSION }}
+      SAMPLE: ${{ matrix.sample }}
+      BUILD_ROOT: ${{ runner.temp }}/core-002-build
+      PRIVATE_ROOT: ${{ runner.temp }}/core-002-private-${{ matrix.sample }}
+      RAW_ROOT: ${{ runner.temp }}/core-002-raw-${{ matrix.sample }}
+      SAFE_ROOT: ${{ runner.temp }}/core-002-safe-${{ matrix.sample }}
+    steps:
+      - name: Check out collector source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Validate Test Lab configuration
+        shell: bash
+        env:
+          FYP_CORE_002_EMAIL: ${{ secrets.FYP_CORE_002_EMAIL }}
+          FYP_CORE_002_PASSWORD: ${{ secrets.FYP_CORE_002_PASSWORD }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for name in \
+            GCP_PROJECT_ID \
+            GCP_WIF_PROVIDER \
+            GCP_SERVICE_ACCOUNT \
+            RESULTS_BUCKET \
+            IOS_MODEL_ID \
+            IOS_VERSION_ID \
+            FTL_XCODE_VERSION \
+            FYP_CORE_002_EMAIL \
+            FYP_CORE_002_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              printf '::error::Required configuration %s is missing.\n' "$name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: false
+
+      - name: Download the shared signed build
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: core-002-ios-signed-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-002-build
+
+      - name: Authenticate to Google Cloud with OIDC
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Install Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+
+      - name: Patch private XCTest environment
+        shell: bash
+        env:
+          FYP_CORE_002_EMAIL: ${{ secrets.FYP_CORE_002_EMAIL }}
+          FYP_CORE_002_PASSWORD: ${{ secrets.FYP_CORE_002_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          rm -rf "$PRIVATE_ROOT" "$RAW_ROOT" "$SAFE_ROOT"
+          mkdir -p "$PRIVATE_ROOT" "$RAW_ROOT/sample-$SAMPLE" "$SAFE_ROOT/sample-$SAMPLE"
+          shopt -s nullglob
+          archives=("$BUILD_ROOT"/ios_tests.zip)
+          xctestruns=("$BUILD_ROOT"/*.xctestrun)
+          if [[ "${#archives[@]}" -ne 1 ]] || [[ "${#xctestruns[@]}" -ne 1 ]]; then
+            printf '::error::The build artifact must contain one test archive and one xctestrun file.\n'
+            exit 1
+          fi
+          printf 'XCTEST_ZIP=%s\n' "${archives[0]}" >> "$GITHUB_ENV"
+          printf 'PATCHED_XCTESTRUN=%s\n' "$PRIVATE_ROOT/core-002-$SAMPLE.xctestrun" >> "$GITHUB_ENV"
+          dart run tool/core_002_patch_xctestrun.dart \
+            "${xctestruns[0]}" \
+            "$PRIVATE_ROOT/core-002-$SAMPLE.xctestrun"
+
+      - name: Run one physical iPhone XCTest execution
+        id: testlab
+        shell: bash
+        env:
+          GCS_RESULTS_DIR: core-002/${{ github.run_id }}/${{ github.run_attempt }}/sample-${{ matrix.sample }}
+        run: |
+          set -uo pipefail
+          execution_row="$SAFE_ROOT/sample-$SAMPLE/execution.tsv"
+          printf 'sample\texitCode\tresultsDir\n' > "$execution_row"
+          set +e
+          gcloud --quiet firebase test ios run \
+            --project="$GCP_PROJECT_ID" \
+            --type=xctest \
+            --test="$XCTEST_ZIP" \
+            --xctestrun-file="$PATCHED_XCTESTRUN" \
+            --device="model=$IOS_MODEL_ID,version=$IOS_VERSION_ID,locale=en_US,orientation=portrait" \
+            --xcode-version="$FTL_XCODE_VERSION" \
+            --timeout=5m \
+            --no-record-video \
+            --num-flaky-test-attempts=0 \
+            --results-bucket="$RESULTS_BUCKET" \
+            --results-dir="$GCS_RESULTS_DIR" \
+            --results-history-name=core-002-ios-process-cold
+          exit_code=$?
+          set -e
+          printf '%s\t%s\t%s\n' "$SAMPLE" "$exit_code" "sample-$SAMPLE" >> "$execution_row"
+          printf 'exit_code=%s\n' "$exit_code" >> "$GITHUB_OUTPUT"
+          exit "$exit_code"
+
+      - name: Refresh Google Cloud OIDC credentials for result download
+        if: always()
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ env.GCP_WIF_PROVIDER }}
+          service_account: ${{ env.GCP_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Download raw Test Lab results privately
+        if: always()
+        shell: bash
+        env:
+          GCS_RESULTS_DIR: core-002/${{ github.run_id }}/${{ github.run_attempt }}/sample-${{ matrix.sample }}
+        run: |
+          set -euo pipefail
+          raw_sample="$RAW_ROOT/sample-$SAMPLE"
+          gcloud storage ls --recursive \
+            "gs://$RESULTS_BUCKET/$GCS_RESULTS_DIR" \
+            > "$raw_sample/object-manifest.txt"
+          gcloud storage rsync --recursive \
+            "gs://$RESULTS_BUCKET/$GCS_RESULTS_DIR" \
+            "$raw_sample"
+
+      - name: Extract the bound marker log
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          execution_row="$SAFE_ROOT/sample-$SAMPLE/execution.tsv"
+          test -s "$execution_row"
+          dart run tool/core_002_collect_testlab_results.dart \
+            "$RAW_ROOT" \
+            --expected-runs 1 \
+            --output "$SAFE_ROOT/sample-$SAMPLE/market-trace.log" \
+            --executions-manifest "$execution_row"
+
+      - name: Upload marker-only sample artifact
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: core-002-ios-sample-${{ matrix.sample }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-002-safe-${{ matrix.sample }}/
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 7
+
+      - name: Remove credentials and private results
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          rm -rf -- "$BUILD_ROOT" "$PRIVATE_ROOT" "$RAW_ROOT" "$SAFE_ROOT"
+          find "$GITHUB_WORKSPACE" -type f -name 'gha-creds-*.json' -delete
+
+  aggregate:
+    name: Aggregate marker-only campaign results
+    if: always() && needs.plan.result == 'success'
+    needs:
+      - plan
+      - sample
+    runs-on: ubuntu-latest
+    env:
+      SAMPLES_ROOT: ${{ runner.temp }}/core-002-samples
+      SAFE_AGGREGATE_ROOT: ${{ runner.temp }}/core-002-aggregate
+      EXPECTED_RUNS: ${{ needs.plan.outputs.expected_runs }}
+    steps:
+      - name: Check out summary tools
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: false
+
+      - name: Download marker-only sample artifacts
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          pattern: core-002-ios-sample-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-002-samples
+          merge-multiple: true
+
+      - name: Bind and aggregate all sample markers
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf "$SAFE_AGGREGATE_ROOT"
+          mkdir -p "$SAFE_AGGREGATE_ROOT"
+          manifest="$SAFE_AGGREGATE_ROOT/execution-manifest.tsv"
+          printf 'sample\texitCode\tresultsDir\n' > "$manifest"
+          mapfile -d '' execution_rows < <(
+            find "$SAMPLES_ROOT" -mindepth 2 -maxdepth 2 -type f -name execution.tsv -print0 | sort -z
+          )
+          if [[ "${#execution_rows[@]}" -ne "$EXPECTED_RUNS" ]]; then
+            printf '::error::Expected %s sample execution rows, found %s.\n' \
+              "$EXPECTED_RUNS" "${#execution_rows[@]}"
+            exit 1
+          fi
+          for row in "${execution_rows[@]}"; do
+            tail -n +2 "$row" >> "$manifest"
+          done
+
+          dart run tool/core_002_collect_testlab_results.dart \
+            "$SAMPLES_ROOT" \
+            --expected-runs "$EXPECTED_RUNS" \
+            --output "$SAFE_AGGREGATE_ROOT/market-trace.log" \
+            --executions-manifest "$manifest"
+          dart run tool/market_trace_summary.dart \
+            --input "$SAFE_AGGREGATE_ROOT/market-trace.log" \
+            --csv "$SAFE_AGGREGATE_ROOT/market-trace-summary.csv" \
+            --markdown "$SAFE_AGGREGATE_ROOT/market-trace-summary.md"
+
+      - name: Upload final marker-only evidence
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: core-002-ios-results-${{ inputs.mode }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/core-002-aggregate/market-trace.log
+            ${{ runner.temp }}/core-002-aggregate/market-trace-summary.csv
+            ${{ runner.temp }}/core-002-aggregate/market-trace-summary.md
+            ${{ runner.temp }}/core-002-aggregate/execution-manifest.tsv
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 14
+
+      - name: Remove downloaded sample artifacts and transient credentials
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          rm -rf -- "$SAMPLES_ROOT" "$SAFE_AGGREGATE_ROOT"
+          find "$GITHUB_WORKSPACE" -type f -name 'gha-creds-*.json' -delete

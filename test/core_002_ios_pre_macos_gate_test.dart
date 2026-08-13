@@ -46,7 +46,7 @@ void main() {
 
     expect(
       bootstrap,
-      contains("if: needs.plan.outputs.pod_lock_tracked == 'false'"),
+      contains("needs.plan.outputs.pod_lock_tracked == 'false'"),
     );
     expect(bootstrap, contains('runs-on: macos-15'));
     expect(workflow, contains('BOOTSTRAP_XCODE_VERSION: "26.2"'));
@@ -84,10 +84,7 @@ void main() {
       lessThan(bootstrap.indexOf('Remove transient CocoaPods lockfile')),
     );
 
-    expect(
-      build,
-      contains("if: needs.plan.outputs.pod_lock_tracked == 'true'"),
-    );
+    expect(build, contains("needs.plan.outputs.pod_lock_tracked == 'true'"));
     expect(build, contains('environment: core-002-ios-lab'));
     expect(build, contains('(cd ios && pod install --deployment)'));
     expect(build, isNot(contains('(cd ios && pod install)')));
@@ -95,5 +92,54 @@ void main() {
       aggregate,
       contains("needs.plan.outputs.pod_lock_tracked == 'true'"),
     );
+  });
+
+  test('feature branch push can reach only the secretless bootstrap', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final plan = _job(workflow, 'plan');
+    final bootstrap = _job(workflow, 'pod_lock_bootstrap');
+    final build = _job(workflow, 'build');
+    final sample = _job(workflow, 'sample');
+    final aggregate = _job(workflow, 'aggregate');
+
+    expect(
+      workflow,
+      contains(
+        '  push:\n'
+        '    branches:\n'
+        '      - feat/core-002-market-performance-tracing-v1\n'
+        '  workflow_dispatch:',
+      ),
+    );
+    expect(plan, contains(r'[[ "$GITHUB_EVENT_NAME" == "push" ]]'));
+    expect(
+      plan,
+      contains(
+        r'[[ "$GITHUB_REF" != "refs/heads/feat/core-002-market-performance-tracing-v1" ]]',
+      ),
+    );
+    expect(
+      plan,
+      contains(r'[[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]'),
+    );
+
+    expect(bootstrap, contains("github.event_name == 'push'"));
+    expect(
+      bootstrap,
+      contains(
+        "github.ref == 'refs/heads/feat/core-002-market-performance-tracing-v1'",
+      ),
+    );
+    expect(bootstrap, contains("github.event_name == 'workflow_dispatch'"));
+
+    for (final protectedJob in <String>[build, sample, aggregate]) {
+      expect(
+        protectedJob,
+        contains("github.event_name == 'workflow_dispatch'"),
+      );
+    }
+    expect(build, contains('environment: core-002-ios-lab'));
+    expect(sample, contains('id-token: write'));
+    expect(aggregate, isNot(contains('id-token: write')));
   });
 }

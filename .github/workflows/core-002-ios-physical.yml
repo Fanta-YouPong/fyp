@@ -1,6 +1,9 @@
 name: CORE-002 iOS physical performance tracing
 
 on:
+  push:
+    branches:
+      - feat/core-002-market-performance-tracing-v1
   workflow_dispatch:
     inputs:
       mode:
@@ -60,25 +63,45 @@ jobs:
           CAMPAIGN_CONFIRMATION: ${{ inputs.campaign_confirmation }}
         run: |
           set -euo pipefail
-          if [[ "$MODE" == "pilot" ]]; then
-            printf 'samples=["01"]\n' >> "$GITHUB_OUTPUT"
-            printf 'expected_runs=1\n' >> "$GITHUB_OUTPUT"
-          elif [[ "$MODE" == "campaign" ]]; then
-            if [[ "$CAMPAIGN_CONFIRMATION" != "RUN-CORE-002-IOS-20" ]]; then
-              printf '::error::Campaign mode requires the exact confirmation token from the dispatch form.\n'
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            if [[ "$GITHUB_REF" != "refs/heads/feat/core-002-market-performance-tracing-v1" ]]; then
+              printf '::error::Push bootstrap is restricted to the CORE-002 feature branch.\n'
               exit 1
             fi
-            printf 'samples=["01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17","18","19","20"]\n' >> "$GITHUB_OUTPUT"
-            printf 'expected_runs=20\n' >> "$GITHUB_OUTPUT"
+            printf 'samples=["01"]\n' >> "$GITHUB_OUTPUT"
+            printf 'expected_runs=1\n' >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            if [[ "$MODE" == "pilot" ]]; then
+              printf 'samples=["01"]\n' >> "$GITHUB_OUTPUT"
+              printf 'expected_runs=1\n' >> "$GITHUB_OUTPUT"
+            elif [[ "$MODE" == "campaign" ]]; then
+              if [[ "$CAMPAIGN_CONFIRMATION" != "RUN-CORE-002-IOS-20" ]]; then
+                printf '::error::Campaign mode requires the exact confirmation token from the dispatch form.\n'
+                exit 1
+              fi
+              printf 'samples=["01","02","03","04","05","06","07","08","09","10","11","12","13","14","15","16","17","18","19","20"]\n' >> "$GITHUB_OUTPUT"
+              printf 'expected_runs=20\n' >> "$GITHUB_OUTPUT"
+            else
+              printf '::error::Unsupported dispatch mode.\n'
+              exit 1
+            fi
           else
-            printf '::error::Unsupported dispatch mode.\n'
+            printf '::error::Unsupported workflow event.\n'
             exit 1
           fi
 
   pod_lock_bootstrap:
     name: Resolve CocoaPods lockfile without protected credentials
     needs: plan
-    if: needs.plan.outputs.pod_lock_tracked == 'false'
+    if: >-
+      needs.plan.outputs.pod_lock_tracked == 'false' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        (
+          github.event_name == 'push' &&
+          github.ref == 'refs/heads/feat/core-002-market-performance-tracing-v1'
+        )
+      )
     runs-on: macos-15
     permissions:
       contents: read
@@ -147,7 +170,7 @@ jobs:
   build:
     name: Build and sign XCTest bundle once
     needs: plan
-    if: needs.plan.outputs.pod_lock_tracked == 'true'
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.pod_lock_tracked == 'true'
     runs-on: macos-15
     environment: core-002-ios-lab
     env:
@@ -448,6 +471,7 @@ jobs:
 
   sample:
     name: Physical iPhone sample ${{ matrix.sample }}
+    if: github.event_name == 'workflow_dispatch'
     needs:
       - plan
       - build
@@ -750,7 +774,7 @@ jobs:
 
   aggregate:
     name: Aggregate marker-only campaign results
-    if: always() && needs.plan.result == 'success' && needs.plan.outputs.pod_lock_tracked == 'true'
+    if: always() && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.pod_lock_tracked == 'true'
     needs:
       - plan
       - sample

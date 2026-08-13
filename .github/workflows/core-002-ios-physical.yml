@@ -71,6 +71,7 @@ jobs:
       SIGNING_ROOT: ${{ runner.temp }}/core-002-signing
       DERIVED_DATA: ${{ runner.temp }}/core-002-derived-data
       SAFE_BUILD_ROOT: ${{ runner.temp }}/core-002-safe-build
+      POD_LOCK_ROOT: ${{ runner.temp }}/core-002-pod-lock
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -192,6 +193,7 @@ jobs:
           printf 'TEMP_KEYCHAIN_PATH=%s\n' "$keychain_path" >> "$GITHUB_ENV"
 
       - name: Generate Flutter iOS configuration
+        id: pods
         shell: bash
         run: |
           set -euo pipefail
@@ -212,7 +214,37 @@ jobs:
             build_args+=("--dart-define=FYP_CORE_002_FIREBASE_STORAGE_BUCKET=$FIREBASE_STORAGE_BUCKET")
           fi
           flutter build "${build_args[@]}"
-          (cd ios && pod install)
+
+          rm -rf -- "$POD_LOCK_ROOT"
+          if git ls-files --error-unmatch -- ios/Podfile.lock >/dev/null 2>&1; then
+            test -s ios/Podfile.lock
+            (cd ios && pod install --deployment)
+            printf 'bootstrap=false\n' >> "$GITHUB_OUTPUT"
+          else
+            test ! -e ios/Podfile.lock
+            (cd ios && pod install)
+            test -s ios/Podfile.lock
+            mkdir -p "$POD_LOCK_ROOT"
+            install -m 600 ios/Podfile.lock "$POD_LOCK_ROOT/Podfile.lock"
+            printf 'bootstrap=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload generated CocoaPods lockfile for review
+        if: steps.pods.outputs.bootstrap == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: core-002-ios-podfile-lock-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/core-002-pod-lock/Podfile.lock
+          if-no-files-found: error
+          include-hidden-files: false
+          retention-days: 1
+
+      - name: Block pilot until the CocoaPods lockfile is committed
+        if: steps.pods.outputs.bootstrap == 'true'
+        shell: bash
+        run: |
+          printf '::error::Review and commit the legitimate macOS-generated ios/Podfile.lock before an accepted pilot.\n'
+          exit 1
 
       - name: Build signed Profile XCTest products
         shell: bash
@@ -304,7 +336,7 @@ jobs:
               fi
             done < "$SIGNING_ROOT/installed-profiles.txt"
           fi
-          rm -rf -- "$SIGNING_ROOT" "$DERIVED_DATA" "$SAFE_BUILD_ROOT"
+          rm -rf -- "$SIGNING_ROOT" "$DERIVED_DATA" "$SAFE_BUILD_ROOT" "$POD_LOCK_ROOT"
           find "$GITHUB_WORKSPACE" -type f -name 'gha-creds-*.json' -delete
 
   sample:

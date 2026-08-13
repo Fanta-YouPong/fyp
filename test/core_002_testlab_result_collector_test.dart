@@ -23,6 +23,8 @@ String _line({
   String? state,
   String? temperature,
   int? totalElapsedMs,
+  int? durationMs,
+  String? errorCategory,
 }) {
   final value = <String, Object?>{
     'schemaVersion': 1,
@@ -35,6 +37,8 @@ String _line({
     if (state != null) 'state': state,
     if (temperature != null) 'temperature': temperature,
     if (totalElapsedMs != null) 'totalElapsedMs': totalElapsedMs,
+    if (durationMs != null) 'durationMs': durationMs,
+    if (errorCategory != null) 'errorCategory': errorCategory,
   };
   return '[market-trace] ${jsonEncode(value)}';
 }
@@ -148,16 +152,272 @@ void main() {
     }
   });
 
-  test('rejects duplicate or conflicting sequences', () async {
+  test('deduplicates identical records repeated across text logs', () async {
     final root = await Directory.systemTemp.createTemp('core-002-results-');
     addTearDown(() => root.delete(recursive: true));
     final records = _validRun('one');
     File(
+      '${root.path}${Platform.pathSeparator}one.log',
+    ).writeAsStringSync(records.join('\n'));
+    File(
+      '${root.path}${Platform.pathSeparator}two.txt',
+    ).writeAsStringSync(records.join('\n'));
+
+    final output = await collectTestLabResults(root.path, expectedRuns: 1);
+
+    expect(output.trim().split('\n'), hasLength(records.length));
+  });
+
+  test('rejects conflicting duplicate sequences', () async {
+    final root = await Directory.systemTemp.createTemp('core-002-results-');
+    addTearDown(() => root.delete(recursive: true));
+    final records = _validRun('one');
+    final conflict = records.first.replaceFirst(
+      '"elapsedMs":1',
+      '"elapsedMs":99',
+    );
+    File(
       '${root.path}${Platform.pathSeparator}trace.log',
-    ).writeAsStringSync([...records, records.first].join('\n'));
+    ).writeAsStringSync([...records, conflict].join('\n'));
+
     await expectLater(
       collectTestLabResults(root.path, expectedRuns: 1),
       throwsFormatException,
     );
+  });
+
+  test(
+    'requires cold query.firestoreCatalog and rejects error records',
+    () async {
+      final arbitraryCold = _validRun('one')
+          .map(
+            (line) => line.replaceAll(
+              '"operation":"firestoreCatalog"',
+              '"operation":"catalog"',
+            ),
+          )
+          .toList();
+      final withErrorEvent = <String>[
+        ..._validRun('one'),
+        _line(
+          run: 'one',
+          sequence: 10,
+          phase: 'query',
+          operation: 'catalog',
+          event: 'start',
+        ),
+        _line(
+          run: 'one',
+          sequence: 11,
+          phase: 'query',
+          operation: 'catalog',
+          event: 'error',
+          durationMs: 1,
+          errorCategory: 'unknown',
+        ),
+      ];
+      final withErrorState = <String>[
+        ..._validRun('one'),
+        _line(
+          run: 'one',
+          sequence: 10,
+          phase: 'bloc',
+          operation: 'blocTransition',
+          state: 'error',
+        ),
+      ];
+      for (final records in [arbitraryCold, withErrorEvent, withErrorState]) {
+        final root = await Directory.systemTemp.createTemp('core-002-results-');
+        addTearDown(() => root.delete(recursive: true));
+        File(
+          '${root.path}${Platform.pathSeparator}trace.log',
+        ).writeAsStringSync(records.join('\n'));
+        await expectLater(
+          collectTestLabResults(root.path, expectedRuns: 1),
+          throwsFormatException,
+        );
+      }
+    },
+  );
+
+  test(
+    'skips binary and oversized files and rejects oversized text lines',
+    () async {
+      final root = await Directory.systemTemp.createTemp('core-002-results-');
+      addTearDown(() => root.delete(recursive: true));
+      final valid = _validRun('one').join('\n');
+      File(
+        '${root.path}${Platform.pathSeparator}valid.log',
+      ).writeAsStringSync(valid);
+      File(
+        '${root.path}${Platform.pathSeparator}binary.bin',
+      ).writeAsBytesSync([0, ...utf8.encode(valid)]);
+      File(
+        '${root.path}${Platform.pathSeparator}large.dat',
+      ).writeAsStringSync('x' * 8192);
+
+      final output = await collectTestLabResults(
+        root.path,
+        expectedRuns: 1,
+        maxFileBytes: 4096,
+        maxLineBytes: 512,
+      );
+      expect(output.trim().split('\n'), hasLength(_validRun('one').length));
+
+      File(
+        '${root.path}${Platform.pathSeparator}long.log',
+      ).writeAsStringSync('${'x' * 513}\n');
+      await expectLater(
+        collectTestLabResults(
+          root.path,
+          expectedRuns: 1,
+          maxFileBytes: 4096,
+          maxLineBytes: 512,
+        ),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
+    'rejects malformed marker JSON instead of treating it as binary',
+    () async {
+      final root = await Directory.systemTemp.createTemp('core-002-results-');
+      addTearDown(() => root.delete(recursive: true));
+      File(
+        '${root.path}${Platform.pathSeparator}valid.log',
+      ).writeAsStringSync(_validRun('one').join('\n'));
+      File(
+        '${root.path}${Platform.pathSeparator}malformed.log',
+      ).writeAsStringSync('[market-trace] {not-json}');
+
+      await expectLater(
+        collectTestLabResults(root.path, expectedRuns: 1),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test('execution manifest requires exact successful unique rows', () {
+    const valid =
+        'sample\texitCode\tresultsDir\n'
+        '1\t0\texecution-001\n'
+        '2\t0\texecution-002\n';
+    expect(validateExecutionsManifest(valid, expectedRuns: 2), hasLength(2));
+
+    for (final invalid in <String>[
+      'wrong\texitCode\tresultsDir\n1\t0\ta\n',
+      'sample\texitCode\tresultsDir\n1\t0\ta\n',
+      'sample\texitCode\tresultsDir\n1\t1\ta\n2\t0\tb\n',
+      'sample\texitCode\tresultsDir\n1\t0\ta\n1\t0\tb\n',
+      'sample\texitCode\tresultsDir\n1\t0\ta\n2\t0\ta\n',
+    ]) {
+      expect(
+        () => validateExecutionsManifest(invalid, expectedRuns: 2),
+        throwsFormatException,
+      );
+    }
+  });
+
+  test(
+    'safe writer preserves existing output and rejects output in input tree',
+    () async {
+      final root = await Directory.systemTemp.createTemp('core-002-results-');
+      final outside = await Directory.systemTemp.createTemp('core-002-output-');
+      addTearDown(() async {
+        await root.delete(recursive: true);
+        await outside.delete(recursive: true);
+      });
+      File(
+        '${root.path}${Platform.pathSeparator}trace.log',
+      ).writeAsStringSync(_validRun('one').join('\n'));
+      final existing = File(
+        '${outside.path}${Platform.pathSeparator}accepted.log',
+      )..writeAsStringSync('keep');
+
+      await expectLater(
+        writeCollectedTestLabResults(
+          inputRoot: root.path,
+          outputPath: existing.path,
+          expectedRuns: 1,
+        ),
+        throwsStateError,
+      );
+      expect(existing.readAsStringSync(), 'keep');
+
+      final inside = '${root.path}${Platform.pathSeparator}accepted.log';
+      await expectLater(
+        writeCollectedTestLabResults(
+          inputRoot: root.path,
+          outputPath: inside,
+          expectedRuns: 1,
+        ),
+        throwsArgumentError,
+      );
+      expect(File(inside).existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'collector CLI validates positive expected runs before writing',
+    () async {
+      final messages = <String>[];
+      final code = await runCollectorCli(const [
+        'input',
+        '--expected-runs',
+        '0',
+        '--output',
+        'output',
+      ], writeError: messages.add);
+      expect(code, 64);
+      expect(messages.single, contains('positive'));
+    },
+  );
+
+  test('collector CLI requires a successful execution manifest', () async {
+    final root = await Directory.systemTemp.createTemp('core-002-results-');
+    final outside = await Directory.systemTemp.createTemp('core-002-output-');
+    addTearDown(() async {
+      await root.delete(recursive: true);
+      await outside.delete(recursive: true);
+    });
+    File(
+      '${root.path}${Platform.pathSeparator}trace.log',
+    ).writeAsStringSync(_validRun('one').join('\n'));
+    final manifest = File(
+      '${outside.path}${Platform.pathSeparator}executions.tsv',
+    )..writeAsStringSync('sample\texitCode\tresultsDir\n1\t1\texecution-001\n');
+    final output = File('${outside.path}${Platform.pathSeparator}accepted.log');
+
+    expect(
+      await runCollectorCli([
+        root.path,
+        '--expected-runs',
+        '1',
+        '--output',
+        output.path,
+        '--executions-manifest',
+        manifest.path,
+      ], writeError: (_) {}),
+      1,
+    );
+    expect(output.existsSync(), isFalse);
+
+    manifest.writeAsStringSync(
+      'sample\texitCode\tresultsDir\n1\t0\texecution-001\n',
+    );
+    expect(
+      await runCollectorCli([
+        root.path,
+        '--expected-runs',
+        '1',
+        '--output',
+        output.path,
+        '--executions-manifest',
+        manifest.path,
+      ], writeError: (_) {}),
+      0,
+    );
+    expect(output.readAsStringSync(), contains('[market-trace] '));
   });
 }

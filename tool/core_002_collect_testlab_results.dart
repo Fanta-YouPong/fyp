@@ -20,6 +20,7 @@ const _requiredPhases = <String>{
 Future<String> collectTestLabResults(
   String rootPath, {
   required int expectedRuns,
+  List<ExecutionManifestRow>? executions,
   int maxFileBytes = _defaultMaxFileBytes,
   int maxLineBytes = _defaultMaxLineBytes,
 }) async {
@@ -33,9 +34,17 @@ Future<String> collectTestLabResults(
   if (!await root.exists()) {
     throw const FormatException('Result directory is missing.');
   }
+  final rootCanonical = await root.resolveSymbolicLinks();
+  final executionDirectories = executions == null
+      ? null
+      : await _resolveExecutionDirectories(
+          rootCanonical,
+          executions,
+          expectedRuns,
+        );
 
   final recordsByIdentity = <String, _RawRecord>{};
-  final files = await root
+  final files = await Directory(rootCanonical)
       .list(recursive: true, followLinks: false)
       .where((entity) => entity is File)
       .cast<File>()
@@ -43,9 +52,30 @@ Future<String> collectTestLabResults(
   files.sort((left, right) => left.path.compareTo(right.path));
   for (final file in files) {
     final stat = await file.stat();
-    if (stat.size > maxFileBytes) continue;
-    final fileRecords = await _streamTextRecords(file, maxLineBytes);
+    if (stat.size > maxFileBytes) {
+      throw const FormatException('Result file exceeds safety limit.');
+    }
+    final fileRecords = await _streamTextRecords(
+      file,
+      maxFileBytes,
+      maxLineBytes,
+    );
     if (fileRecords == null) continue;
+    _ExecutionDirectory? owningExecution;
+    if (fileRecords.isNotEmpty && executionDirectories != null) {
+      final fileCanonical = await file.resolveSymbolicLinks();
+      final matches = executionDirectories
+          .where(
+            (execution) => _isWithin(fileCanonical, execution.canonicalPath),
+          )
+          .toList();
+      if (matches.length != 1) {
+        throw const FormatException(
+          'Marker-bearing file is outside its manifest result directory.',
+        );
+      }
+      owningExecution = matches.single;
+    }
     final identitiesInFile = <String>{};
     for (final record in fileRecords) {
       final identity = '${record.runId}\u0000${record.sequence}';
@@ -62,6 +92,27 @@ Future<String> collectTestLabResults(
           'Conflicting market trace sequence for ${record.runId}.',
         );
       }
+      owningExecution?.runIds.add(record.runId);
+    }
+  }
+  if (executionDirectories != null) {
+    final claimedRunIds = <String>{};
+    for (final execution in executionDirectories) {
+      if (execution.runIds.length != 1) {
+        throw FormatException(
+          'Manifest result directory ${execution.row.resultsDir} must contain exactly one run.',
+        );
+      }
+      if (!claimedRunIds.add(execution.runIds.single)) {
+        throw const FormatException(
+          'A runId is claimed by multiple manifest rows.',
+        );
+      }
+    }
+    if (claimedRunIds.length != expectedRuns) {
+      throw FormatException(
+        'Expected $expectedRuns manifest-bound runs, found ${claimedRunIds.length}.',
+      );
     }
   }
   final records = recordsByIdentity.values.toList();
@@ -131,15 +182,21 @@ Future<String> collectTestLabResults(
 
 Future<List<_RawRecord>?> _streamTextRecords(
   File file,
+  int maxFileBytes,
   int maxLineBytes,
 ) async {
   final records = <_RawRecord>[];
   final line = <int>[];
   final handle = await file.open();
+  var bytesRead = 0;
   try {
     while (true) {
       final chunk = await handle.read(64 * 1024);
       if (chunk.isEmpty) break;
+      bytesRead += chunk.length;
+      if (bytesRead > maxFileBytes) {
+        throw const FormatException('Result file exceeds safety limit.');
+      }
       for (final byte in chunk) {
         if (byte == 0) return null;
         if (byte == 10) {
@@ -214,6 +271,7 @@ List<ExecutionManifestRow> validateExecutionsManifest(
     if (fields.length != 3 || fields.any((field) => field.trim().isEmpty)) {
       throw const FormatException('Invalid execution manifest row.');
     }
+    _safeRelativeSegments(fields[2]);
     final exitCode = int.tryParse(fields[1]);
     if (exitCode != 0) {
       throw const FormatException('Execution manifest contains a failed run.');
@@ -239,6 +297,81 @@ class ExecutionManifestRow {
   final String resultsDir;
 }
 
+class _ExecutionDirectory {
+  _ExecutionDirectory(this.row, this.canonicalPath);
+
+  final ExecutionManifestRow row;
+  final String canonicalPath;
+  final Set<String> runIds = <String>{};
+}
+
+Future<List<_ExecutionDirectory>> _resolveExecutionDirectories(
+  String rootCanonical,
+  List<ExecutionManifestRow> executions,
+  int expectedRuns,
+) async {
+  if (executions.length != expectedRuns) {
+    throw FormatException(
+      'Expected $expectedRuns manifest rows, found ${executions.length}.',
+    );
+  }
+  final resolved = <_ExecutionDirectory>[];
+  final canonicalPaths = <String>{};
+  for (final row in executions) {
+    final segments = _safeRelativeSegments(row.resultsDir);
+    final relative = segments.join(Platform.pathSeparator);
+    final directory = Directory(
+      '$rootCanonical${Platform.pathSeparator}$relative',
+    );
+    if (!await directory.exists()) {
+      throw FormatException(
+        'Manifest result directory ${row.resultsDir} does not exist.',
+      );
+    }
+    final canonical = await directory.resolveSymbolicLinks();
+    if (!_isWithin(canonical, rootCanonical)) {
+      throw const FormatException(
+        'Manifest result directory escapes the input root.',
+      );
+    }
+    if (!canonicalPaths.add(_normalized(canonical))) {
+      throw const FormatException(
+        'Manifest result directories resolve to the same location.',
+      );
+    }
+    for (final previous in resolved) {
+      if (_isWithin(canonical, previous.canonicalPath) ||
+          _isWithin(previous.canonicalPath, canonical)) {
+        throw const FormatException(
+          'Manifest result directories must not overlap.',
+        );
+      }
+    }
+    resolved.add(_ExecutionDirectory(row, canonical));
+  }
+  return resolved;
+}
+
+List<String> _safeRelativeSegments(String path) {
+  final normalized = path.replaceAll('\\', '/');
+  if (normalized.startsWith('/') ||
+      RegExp(r'^[A-Za-z]:').hasMatch(normalized)) {
+    throw const FormatException(
+      'Manifest resultsDir must be a safe relative path.',
+    );
+  }
+  final segments = normalized.split('/');
+  if (segments.isEmpty ||
+      segments.any(
+        (segment) => segment.isEmpty || segment == '.' || segment == '..',
+      )) {
+    throw const FormatException(
+      'Manifest resultsDir must be a safe relative path.',
+    );
+  }
+  return segments;
+}
+
 class _BinaryTextException implements Exception {
   const _BinaryTextException();
 }
@@ -247,6 +380,7 @@ Future<void> writeCollectedTestLabResults({
   required String inputRoot,
   required String outputPath,
   required int expectedRuns,
+  required List<ExecutionManifestRow> executions,
 }) async {
   final root = Directory(inputRoot);
   if (!await root.exists()) {
@@ -265,6 +399,7 @@ Future<void> writeCollectedTestLabResults({
   final collected = await collectTestLabResults(
     rootCanonical,
     expectedRuns: expectedRuns,
+    executions: executions,
   );
   var createdByInvocation = false;
   RandomAccessFile? handle;
@@ -372,7 +507,7 @@ Future<int> runCollectorCli(
         'Execution manifest is missing or too large.',
       );
     }
-    validateExecutionsManifest(
+    final executions = validateExecutionsManifest(
       await manifest.readAsString(),
       expectedRuns: expectedRuns,
     );
@@ -380,6 +515,7 @@ Future<int> runCollectorCli(
       inputRoot: rootPath,
       outputPath: outputPath,
       expectedRuns: expectedRuns,
+      executions: executions,
     );
     return 0;
   } catch (error) {

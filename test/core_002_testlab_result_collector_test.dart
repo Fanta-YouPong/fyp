@@ -240,44 +240,50 @@ void main() {
     },
   );
 
-  test(
-    'skips binary and oversized files and rejects oversized text lines',
-    () async {
-      final root = await Directory.systemTemp.createTemp('core-002-results-');
-      addTearDown(() => root.delete(recursive: true));
-      final valid = _validRun('one').join('\n');
-      File(
-        '${root.path}${Platform.pathSeparator}valid.log',
-      ).writeAsStringSync(valid);
-      File(
-        '${root.path}${Platform.pathSeparator}binary.bin',
-      ).writeAsBytesSync([0, ...utf8.encode(valid)]);
-      File(
-        '${root.path}${Platform.pathSeparator}large.dat',
-      ).writeAsStringSync('x' * 8192);
+  test('skips binary but rejects oversized files and text lines', () async {
+    final root = await Directory.systemTemp.createTemp('core-002-results-');
+    addTearDown(() => root.delete(recursive: true));
+    final valid = _validRun('one').join('\n');
+    File(
+      '${root.path}${Platform.pathSeparator}valid.log',
+    ).writeAsStringSync(valid);
+    File(
+      '${root.path}${Platform.pathSeparator}binary.bin',
+    ).writeAsBytesSync([0, ...utf8.encode(valid)]);
+    final output = await collectTestLabResults(
+      root.path,
+      expectedRuns: 1,
+      maxFileBytes: 4096,
+      maxLineBytes: 512,
+    );
+    expect(output.trim().split('\n'), hasLength(_validRun('one').length));
 
-      final output = await collectTestLabResults(
+    final large = File('${root.path}${Platform.pathSeparator}large.dat')
+      ..writeAsStringSync('x' * 8192);
+    await expectLater(
+      collectTestLabResults(
         root.path,
         expectedRuns: 1,
         maxFileBytes: 4096,
         maxLineBytes: 512,
-      );
-      expect(output.trim().split('\n'), hasLength(_validRun('one').length));
+      ),
+      throwsFormatException,
+    );
+    large.deleteSync();
 
-      File(
-        '${root.path}${Platform.pathSeparator}long.log',
-      ).writeAsStringSync('${'x' * 513}\n');
-      await expectLater(
-        collectTestLabResults(
-          root.path,
-          expectedRuns: 1,
-          maxFileBytes: 4096,
-          maxLineBytes: 512,
-        ),
-        throwsFormatException,
-      );
-    },
-  );
+    File(
+      '${root.path}${Platform.pathSeparator}long.log',
+    ).writeAsStringSync('${'x' * 513}\n');
+    await expectLater(
+      collectTestLabResults(
+        root.path,
+        expectedRuns: 1,
+        maxFileBytes: 4096,
+        maxLineBytes: 512,
+      ),
+      throwsFormatException,
+    );
+  });
 
   test(
     'rejects malformed marker JSON instead of treating it as binary',
@@ -311,12 +317,116 @@ void main() {
       'sample\texitCode\tresultsDir\n1\t1\ta\n2\t0\tb\n',
       'sample\texitCode\tresultsDir\n1\t0\ta\n1\t0\tb\n',
       'sample\texitCode\tresultsDir\n1\t0\ta\n2\t0\ta\n',
+      'sample\texitCode\tresultsDir\n1\t0\t../escape\n2\t0\tb\n',
+      'sample\texitCode\tresultsDir\n1\t0\t/rooted\n2\t0\tb\n',
+      'sample\texitCode\tresultsDir\n1\t0\tC:\\rooted\n2\t0\tb\n',
     ]) {
       expect(
         () => validateExecutionsManifest(invalid, expectedRuns: 2),
         throwsFormatException,
       );
     }
+  });
+
+  test('binds each manifest directory to exactly one unique run', () async {
+    final root = await Directory.systemTemp.createTemp('core-002-results-');
+    addTearDown(() => root.delete(recursive: true));
+    final first = Directory(
+      '${root.path}${Platform.pathSeparator}execution-001',
+    )..createSync();
+    final second = Directory(
+      '${root.path}${Platform.pathSeparator}execution-002',
+    )..createSync();
+    final firstRun = _validRun('run-one');
+    File(
+      '${first.path}${Platform.pathSeparator}console.log',
+    ).writeAsStringSync(firstRun.join('\n'));
+    File(
+      '${first.path}${Platform.pathSeparator}duplicate.txt',
+    ).writeAsStringSync(firstRun.join('\n'));
+    File(
+      '${second.path}${Platform.pathSeparator}console.log',
+    ).writeAsStringSync(_validRun('run-two').join('\n'));
+    final executions = validateExecutionsManifest(
+      'sample\texitCode\tresultsDir\n'
+      '1\t0\texecution-001\n'
+      '2\t0\texecution-002\n',
+      expectedRuns: 2,
+    );
+
+    final output = await collectTestLabResults(
+      root.path,
+      expectedRuns: 2,
+      executions: executions,
+    );
+
+    expect(output.trim().split('\n'), hasLength(18));
+  });
+
+  test('rejects missing, empty, multi-run, and unlisted result dirs', () async {
+    Future<void> expectRejected({
+      required Map<String, List<String>> listedFiles,
+      Map<String, List<String>> unlistedFiles = const {},
+      String manifestDir = 'execution-001',
+    }) async {
+      final root = await Directory.systemTemp.createTemp('core-002-results-');
+      addTearDown(() => root.delete(recursive: true));
+      for (final entry in {...listedFiles, ...unlistedFiles}.entries) {
+        final directory = Directory(
+          '${root.path}${Platform.pathSeparator}${entry.key}',
+        )..createSync(recursive: true);
+        File(
+          '${directory.path}${Platform.pathSeparator}console.log',
+        ).writeAsStringSync(entry.value.join('\n'));
+      }
+      final executions = validateExecutionsManifest(
+        'sample\texitCode\tresultsDir\n1\t0\t$manifestDir\n',
+        expectedRuns: 1,
+      );
+      await expectLater(
+        collectTestLabResults(
+          root.path,
+          expectedRuns: 1,
+          executions: executions,
+        ),
+        throwsFormatException,
+      );
+    }
+
+    await expectRejected(listedFiles: const {}, manifestDir: 'missing');
+    await expectRejected(listedFiles: {'execution-001': const []});
+    await expectRejected(
+      listedFiles: {
+        'execution-001': [..._validRun('one'), ..._validRun('two')],
+      },
+    );
+    await expectRejected(
+      listedFiles: {'execution-001': _validRun('one')},
+      unlistedFiles: {'unlisted': _validRun('two')},
+    );
+  });
+
+  test('rejects the same runId claimed by multiple manifest rows', () async {
+    final root = await Directory.systemTemp.createTemp('core-002-results-');
+    addTearDown(() => root.delete(recursive: true));
+    for (final name in ['execution-001', 'execution-002']) {
+      final directory = Directory('${root.path}${Platform.pathSeparator}$name')
+        ..createSync();
+      File(
+        '${directory.path}${Platform.pathSeparator}console.log',
+      ).writeAsStringSync(_validRun('same-run').join('\n'));
+    }
+    final executions = validateExecutionsManifest(
+      'sample\texitCode\tresultsDir\n'
+      '1\t0\texecution-001\n'
+      '2\t0\texecution-002\n',
+      expectedRuns: 2,
+    );
+
+    await expectLater(
+      collectTestLabResults(root.path, expectedRuns: 2, executions: executions),
+      throwsFormatException,
+    );
   });
 
   test(
@@ -329,8 +439,12 @@ void main() {
         await outside.delete(recursive: true);
       });
       File(
-        '${root.path}${Platform.pathSeparator}trace.log',
+        '${(Directory('${root.path}${Platform.pathSeparator}execution-001')..createSync()).path}${Platform.pathSeparator}trace.log',
       ).writeAsStringSync(_validRun('one').join('\n'));
+      final executions = validateExecutionsManifest(
+        'sample\texitCode\tresultsDir\n1\t0\texecution-001\n',
+        expectedRuns: 1,
+      );
       final existing = File(
         '${outside.path}${Platform.pathSeparator}accepted.log',
       )..writeAsStringSync('keep');
@@ -340,6 +454,7 @@ void main() {
           inputRoot: root.path,
           outputPath: existing.path,
           expectedRuns: 1,
+          executions: executions,
         ),
         throwsStateError,
       );
@@ -351,6 +466,7 @@ void main() {
           inputRoot: root.path,
           outputPath: inside,
           expectedRuns: 1,
+          executions: executions,
         ),
         throwsArgumentError,
       );
@@ -381,8 +497,11 @@ void main() {
       await root.delete(recursive: true);
       await outside.delete(recursive: true);
     });
+    final execution = Directory(
+      '${root.path}${Platform.pathSeparator}execution-001',
+    )..createSync();
     File(
-      '${root.path}${Platform.pathSeparator}trace.log',
+      '${execution.path}${Platform.pathSeparator}trace.log',
     ).writeAsStringSync(_validRun('one').join('\n'));
     final manifest = File(
       '${outside.path}${Platform.pathSeparator}executions.tsv',

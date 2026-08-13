@@ -74,3 +74,244 @@ P50 and P95 are calculated only from completed supplied runs. The cold count abo
 ## iOS
 
 **WAITING FOR REAL IOS DEVICE EVIDENCE** — no simulator substitution.
+
+The procedure below is planned but has **not been executed**. It describes the
+committed `.github/workflows/core-002-ios-physical.yml` workflow; it does not
+claim an iOS result. Run the `pilot` dispatch first. Only after its build,
+physical-device execution, marker extraction, and summary all pass may an
+authorized operator explicitly approve a separate `campaign` dispatch by
+entering `RUN-CORE-002-IOS-20`. Campaign mode creates exactly 20 serial Test
+Lab executions (`max-parallel: 1`) and builds the signed XCTest product once
+for that campaign. Never substitute a simulator.
+
+### External prerequisites and immutable cohort
+
+Before either dispatch, an authorized operator must establish all of the
+following outside this repository:
+
+- a beta Firebase iOS app for bundle ID `com.mav.fyp`, attached to project
+  `fanta-youpong-beta`; this registration and its iOS public options are
+  currently **not proven**;
+- a protected GitHub environment named `core-002-ios-lab`, with required
+  reviewers for the pilot and a new explicit approval before the campaign;
+- one installed-compatible Apple development certificate and provisioning
+  profile for `com.mav.fyp`; a separate RunnerTests profile may be supplied if
+  the app profile does not cover `com.mav.fyp.RunnerTests`;
+- Google Cloud Workload Identity Federation (WIF), a least-privilege service
+  account, a private Test Lab results bucket, and access to the physical iOS
+  device catalog;
+- a supported physical iPhone model/iOS/Xcode tuple. Keep `MODEL_ID`,
+  `IOS_VERSION`, `XCODE_VERSION`, `en_US`, portrait orientation, Flutter
+  `3.44.1`, source revision, fixture state, network class, and workflow inputs
+  fixed from the accepted pilot through the campaign. Every campaign sample
+  uses the campaign's single shared signed build. Record the selected values;
+  do not silently replace an unavailable model or version;
+- online Wi-Fi, recorded as `online-wifi`. This is the operator's network
+  condition, not an inference that every Firestore read came from the server.
+
+Configure these protected environment **secrets** exactly:
+
+- `APPLE_DEVELOPMENT_P12_BASE64`
+- `APPLE_DEVELOPMENT_P12_PASSWORD`
+- `APPLE_APP_PROVISION_PROFILE_BASE64`
+- `APPLE_TEST_PROVISION_PROFILE_BASE64` (optional when the app profile covers
+  the test bundle)
+- `APPLE_TEAM_ID`
+- `TEMP_KEYCHAIN_PASSWORD`
+- `FYP_CORE_002_EMAIL`
+- `FYP_CORE_002_PASSWORD`
+
+Configure these protected environment **variables** exactly:
+
+- `XCODE_VERSION`
+- `FYP_CORE_002_IOS_FIREBASE_API_KEY`
+- `FYP_CORE_002_IOS_FIREBASE_APP_ID`
+- `FYP_CORE_002_IOS_FIREBASE_MESSAGING_SENDER_ID`
+- `FYP_CORE_002_IOS_FIREBASE_STORAGE_BUCKET` (optional)
+- `GCP_PROJECT_ID`
+- `GCP_WIF_PROVIDER`
+- `GCP_SERVICE_ACCOUNT`
+- `RESULTS_BUCKET`
+- `MODEL_ID`
+- `IOS_VERSION`
+
+The Firebase values above are public app configuration, but keeping them in
+protected variables prevents accidental cross-project builds. The test helper
+fixes `projectId` to `fanta-youpong-beta` and `iosBundleId` to `com.mav.fyp`
+and fails closed when required public values are empty. Do not add a
+`GoogleService-Info.plist` or place these values in the production bootstrap.
+No App Store Connect API key is needed: the workflow installs the supplied
+certificate and provisioning profiles in a temporary keychain and uses them
+directly.
+
+### Synthetic beta seed contract
+
+Use only synthetic fixture data. The recommended existing account is
+`test4@test.it`, with stable Auth UID `beta-test-user-4`. Do **not** put its
+password in this document, a command line, an artifact, or a local result
+file. Store the email and password only as the protected
+`FYP_CORE_002_EMAIL` and `FYP_CORE_002_PASSWORD` secrets.
+
+The preflight manifest for that account is:
+
+- Firebase Authentication: Email/Password sign-in enabled for the beta
+  project; account UID `beta-test-user-4`; email `test4@test.it`; email verified
+  `true`; disabled `false`. No admin claim or admin role is required.
+- `users/beta-test-user-4`: `uid` string `beta-test-user-4`, `email` string
+  `test4@test.it`, `username` string `Tester 4`, `teamName` string
+  `Beta Team 4`, `role` string `user`, `punteggioTotale` number `0`,
+  `hasSeenOnboarding` boolean `true`, `roster` array of exactly 25 distinct
+  player-ID strings, and `rosterCompletato` boolean `true`.
+- The roster IDs must all name existing `players/{playerId}` documents with
+  `isActive` boolean `true`, distributed exactly 3/7/10/5 across integer
+  `categoria` values 1/2/3/4, with the sum of integer `prezzo` values at most
+  350. `rosterBozza` must be absent or an empty string array.
+- `users/beta-test-user-4.moderazione` must be absent or a map whose `stato`
+  string is `attivo`; it must not resolve to `sospeso` or `bannato`.
+- `users/beta-test-user-4/lineups/current` may be absent; this is the intended
+  state of fixture user 4 and does not block Market loading.
+- `config/appMode` must exist with `mode` string `normal` (and no effective
+  maintenance, emergency, or read-only gate). No admin bypass is needed.
+- `config/market` must contain `isMercatoAperto` boolean `true`, a
+  `chiusuraAt` Firestore Timestamp later than the entire planned dispatch,
+  `riaperturaTesto` string, and `riaperturaSessione` string. Re-run and verify
+  the open scenario immediately before each approved dispatch so the deadline
+  cannot expire mid-campaign.
+- `config/statoBeta` must be absent, expired (`expiresAt` Timestamp not later
+  than dispatch start), or explicitly automatic (`marketMode` and
+  `lineupMode` strings `automatic`, with supported integer `schemaVersion` at
+  most 1). It must not apply `forcedClosed`.
+- Every referenced and catalog `players/{playerId}` document must deserialize
+  without error: document ID string; `nome` string; `categoria` integer 1–4;
+  `rank` integer; `prezzo` non-negative integer; `punteggioMedio` number;
+  `sesso` string; `dataNascita` Firestore Timestamp; `isActive` boolean `true`;
+  and `avatarUrl` string. Optional supported fields are `fascia` string,
+  `ordineFascia` integer, and `stats` map with numeric `media` and integer
+  `presenzeAVoto`.
+
+Prefer the repository's beta-only fixture capability instead of ad hoc
+Firestore edits. The following are **future manual user actions**; they have
+not been run as part of this runbook update:
+
+```powershell
+node tool/beta_fixtures/cli.js seed
+node tool/beta_fixtures/cli.js scenario open
+node tool/beta_fixtures/cli.js status
+```
+
+The tool refuses non-beta projects, reuses the stable Auth UID, verifies and
+enables the account, selects the cheapest valid active 3/7/10/5 roster within
+350 credits, and removes fixture-owned stale paths such as user 4's current
+lineup. It owns neither `config/appMode` nor `config/statoBeta`, so an
+authorized operator must verify those separately. `status` must report the
+expected account/UID, `market: effective=true`, `flag=true`, and a future
+close time before dispatch. Do not use real-user data or include any personal
+data in trace records.
+
+The completed roster is part of the cold-trace contract, not merely convenient
+test data. `AppPrefetch` warms the static Market catalogue only while a profile
+has `rosterCompletato == false`. Setting it to `true` suppresses that prewarm,
+so the production Market navigation can produce the required cold
+`query.firestoreCatalog` observation rather than racing an untraced warm-up.
+
+### Planned physical Test Lab flow
+
+1. Dispatch `CORE-002 iOS physical performance tracing` in `pilot` mode. The
+   workflow validates configuration without printing values, selects exactly
+   `/Applications/Xcode_${XCODE_VERSION}.app`, and installs Flutter `3.44.1`.
+2. On `macos-15`, it creates a temporary keychain under `runner.temp` with
+   `umask 077`, imports the development identity and profiles, and validates
+   profile UUID/team metadata. Signing material is removed in an `always()`
+   cleanup step.
+3. It runs the test-only bootstrap target
+   `integration_test/core_002_market_ios_test.dart`: this initializes only the
+   fixed beta Firebase app and Firebase Auth, authenticates before mounting
+   the real `FantaYouPongApp`, and never calls production `startApp`, App Check,
+   Crashlytics, or a direct Market BLoC. It then taps the real `Mercato`
+   destination, which creates the production route and dispatches
+   `LoadMarketDraft`.
+4. The build commands are exactly the workflow's Profile path:
+
+   ```bash
+   flutter config --no-enable-swift-package-manager
+   flutter pub get
+   flutter build ios --config-only --profile \
+     --target=integration_test/core_002_market_ios_test.dart \
+     --dart-define=FYP_MARKET_TRACE=true \
+     --dart-define=FYP_CORE_002_FIREBASE_API_KEY="$FIREBASE_API_KEY" \
+     --dart-define=FYP_CORE_002_FIREBASE_APP_ID="$FIREBASE_APP_ID" \
+     --dart-define=FYP_CORE_002_FIREBASE_MESSAGING_SENDER_ID="$FIREBASE_MESSAGING_SENDER_ID"
+   (cd ios && pod install)
+   xcodebuild build-for-testing \
+     -workspace ios/Runner.xcworkspace \
+     -scheme Runner \
+     -sdk iphoneos \
+     -configuration Profile \
+     -derivedDataPath "$DERIVED_DATA" \
+     CODE_SIGN_STYLE=Automatic \
+     DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
+   ```
+
+   When configured, the optional storage bucket define is appended. The macOS
+   gate requires exactly one `Profile-iphoneos` product directory and one
+   `.xctestrun`, and `codesign --verify --deep --strict` must pass for both
+   `Runner.app` and `RunnerTests.xctest`. `pod install` must be real and clean;
+   do not fabricate CocoaPods support files.
+5. The signed build archive is shared across that dispatch's samples. For each
+   sample, the workflow authenticates to Google Cloud with WIF, validates that
+   the configured physical phone supports the exact iOS version and that the
+   version supports the exact Xcode version, then runs one XCTest execution:
+
+   ```bash
+   gcloud --quiet firebase test ios run \
+     --project="$GCP_PROJECT_ID" \
+     --type=xctest \
+     --test="$XCTEST_ZIP" \
+     --xctestrun-file="$PATCHED_XCTESTRUN" \
+     --device="model=$MODEL_ID,version=$IOS_VERSION,locale=en_US,orientation=portrait" \
+     --xcode-version="$XCODE_VERSION" \
+     --timeout=5m \
+     --no-record-video \
+     --num-flaky-test-attempts=0 \
+     --results-bucket="$RESULTS_BUCKET" \
+     --results-dir="$GCS_RESULTS_DIR" \
+     --results-history-name=core-002-ios-process-cold
+   ```
+
+   Each matrix sample is a separate physical execution and therefore a new
+   process. Do not retry a failed execution as if it were an accepted sample;
+   the execution manifest records its nonzero exit code and the collector
+   fails closed.
+6. Before launch, `tool/core_002_patch_xctestrun.dart` creates a new temporary
+   `.xctestrun` under `runner.temp` and injects only
+   `FYP_CORE_002_EMAIL`/`FYP_CORE_002_PASSWORD` into RunnerTests environment
+   variables. This patched plist is plaintext controlled secret transport:
+   keep `umask 077`, never print or upload it, and delete it after use. The
+   workflow's `always()` cleanup removes its private root and transient WIF
+   credential files.
+7. Test Lab raw results are downloaded only to a private `runner.temp`
+   directory. They may contain unrelated console output and must never be
+   uploaded or committed. `tool/core_002_collect_testlab_results.dart` binds
+   each successful execution-manifest row to its relative sample directory,
+   streams local text safely, and accepts only complete marker records: seven
+   phases, no errors, no warm observation, no unmatched span, exactly one
+   successful `meaningfulRender`, and an authoritative cold
+   `query.firestoreCatalog` observation.
+8. The aggregation job runs the collector again across all sample artifacts,
+   then passes its marker-only output to
+   `tool/market_trace_summary.dart`. The only official result artifacts are
+   `market-trace.log`, `market-trace-summary.csv`,
+   `market-trace-summary.md`, and `execution-manifest.tsv`. They contain
+   accepted `[market-trace]` records and derived summaries/identity binding,
+   never raw Test Lab logs, Firebase credentials, signing material, or personal
+   data.
+
+After a successful pilot, review its one accepted cold trace, configuration
+record, device identity, and cleanup evidence. Then obtain the separate
+campaign approval and dispatch `campaign` with the exact confirmation token.
+Do not describe the pilot or campaign as evidence until the physical run has
+actually completed and its marker-only artifacts have been reviewed.
+
+`ios/Podfile.lock` is intentionally not ignored. It does not exist yet; a
+legitimate macOS `pod install` must generate it, after which its real resolved
+dependency state should be reviewed and committed in a later scoped change.

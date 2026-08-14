@@ -176,6 +176,59 @@ test('CLI rejects duplicate commands and flags before creating an adapter', asyn
   }
 });
 
+test('targeted dry-run command performs live reads without password prompt or writes', async () => {
+  const {PINNED_ROSTER} = require('./target_account');
+  const events = [];
+  const players = Object.fromEntries(PINNED_ROSTER.map((player) => [player.id, {
+    ...player,
+    nome: `Synthetic ${player.id}`,
+    rank: 1,
+    isActive: true,
+  }]));
+  const adapter = {
+    async verifyProjectContext() { events.push('verify-project'); return {projectId: PROJECT_ID}; },
+    async findAuthUserByUid() { events.push('find-uid'); return null; },
+    async findAuthUser() { events.push('find-email'); return null; },
+    async getDocument(documentPath) {
+      events.push(`get:${documentPath}`);
+      if (documentPath.startsWith('players/')) return players[documentPath.slice(8)];
+      return null;
+    },
+    async createAuthUser() { events.push('WRITE-AUTH'); },
+    async createDocument() { events.push('WRITE-FIRESTORE'); },
+    async deleteAuthUser() { events.push('DELETE-AUTH'); },
+  };
+  let prompts = 0;
+  const output = [];
+
+  const summary = await runCli(['seed-account', 'beta-test-user-4', '--dry-run'], {
+    adapterFactory: () => adapter,
+    passwordProvider: async () => { prompts += 1; throw new Error('must not prompt'); },
+    output: (line) => output.push(line),
+  });
+
+  assert.equal(summary.action, 'create');
+  assert.equal(summary.writes, 0);
+  assert.equal(prompts, 0);
+  assert.equal(events.some((event) => event.startsWith('WRITE') || event.startsWith('DELETE')), false);
+  assert.match(output.join('\n'), /mutation-eligibility: YES/);
+  assert.doesNotMatch(output.join('\n'), /password|token/i);
+});
+
+test('targeted command accepts no project override or unsupported UID', async () => {
+  for (const args of [
+    ['seed-account', 'beta-test-user-4', '--project', 'fanta-youpong-beta'],
+    ['seed-account', 'beta-test-user-5', '--dry-run'],
+  ]) {
+    let adapterCalls = 0;
+    await assert.rejects(runCli(args, {
+      adapterFactory: () => { adapterCalls += 1; return {}; },
+      output: () => {},
+    }), /usage|unsupported UID/i);
+    assert.equal(adapterCalls, 0);
+  }
+});
+
 test('invalid player inventory fails before auth, backup, state, or Firestore writes', async () => {
   const fake = fakeAdapter({players: syntheticPlayers().filter(({categoria}) => categoria !== 4)});
   const stateStore = memoryStateStore();

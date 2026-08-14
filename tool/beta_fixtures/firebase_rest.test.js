@@ -182,6 +182,85 @@ test('findAuthUser queries by email and normalizes the stable UID', async () => 
   assert.equal(mock.apiKeyCalls, 0);
 });
 
+test('findAuthUserByUid uses a project-scoped read-only lookup', async () => {
+  const mock = createMockClient((call) => {
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:lookup`);
+    assert.deepEqual(call.body, {localId: ['beta-test-user-4']});
+    return jsonResponse(200, {
+      users: [{localId: 'beta-test-user-4', email: 'test4@test.it'}],
+    });
+  });
+
+  assert.deepEqual(await mock.client.findAuthUserByUid('beta-test-user-4'), {
+    uid: 'beta-test-user-4',
+    email: 'test4@test.it',
+  });
+});
+
+test('verifyProjectContext rejects a mismatched authenticated project response', async () => {
+  const mock = createMockClient((call) => {
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}`);
+    return jsonResponse(200, {projectId: 'fanta-youpong'});
+  });
+
+  await assert.rejects(mock.client.verifyProjectContext(), /project context/i);
+});
+
+test('createAuthUser creates only the requested deterministic identity', async () => {
+  const password = 'Strong-Disposable-Password-7!';
+  const mock = createMockClient((call) => {
+    assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts`);
+    assert.deepEqual(call.body, {
+      localId: 'beta-test-user-4',
+      email: 'test4@test.it',
+      password,
+      emailVerified: true,
+      disableUser: false,
+    });
+    return jsonResponse(200, {localId: 'beta-test-user-4', email: 'test4@test.it'});
+  });
+
+  const result = await mock.client.createAuthUser({
+    uid: 'beta-test-user-4',
+    email: 'test4@test.it',
+    password,
+    emailVerified: true,
+    disabled: false,
+  });
+  assert.deepEqual(result, {uid: 'beta-test-user-4', email: 'test4@test.it'});
+});
+
+test('createDocument uses exists=false and server REQUEST_TIME transforms', async () => {
+  const mock = createMockClient((call) => {
+    assert.ok(call.url.pathname.endsWith('/documents:commit'));
+    assert.equal(call.init.method, 'POST');
+    assert.deepEqual(call.body, {
+      writes: [{
+        update: {
+          name: `projects/${projectId}/databases/(default)/documents/users/beta-test-user-4`,
+          fields: {email: {stringValue: 'test4@test.it'}},
+        },
+        currentDocument: {exists: false},
+        updateTransforms: [
+          {fieldPath: 'rosterCompletatoAt', setToServerValue: 'REQUEST_TIME'},
+          {fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME'},
+          {fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'},
+        ],
+      }],
+    });
+    return jsonResponse(200, {writeResults: [{}], commitTime: '2026-08-14T12:00:00Z'});
+  });
+
+  await mock.client.createDocument(
+    'users/beta-test-user-4',
+    {email: 'test4@test.it'},
+    {
+      exists: false,
+      serverTimestampFields: ['rosterCompletatoAt', 'createdAt', 'updatedAt'],
+    },
+  );
+});
+
 test('findAuthUser returns null when the query has no match', async () => {
   const mock = createMockClient((call) => {
     assert.equal(call.url.pathname, `/v1/projects/${projectId}/accounts:lookup`);

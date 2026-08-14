@@ -12,6 +12,12 @@ const {
   selectRoster,
 } = require('./fixture_model');
 const {createFirebaseRest, validateBackup} = require('./firebase_rest');
+const {
+  TARGET,
+  printTargetSummary,
+  promptConfirmedPassword,
+  seedTargetAccount,
+} = require('./target_account');
 
 const PROJECT_ID = 'fanta-youpong-beta';
 const PASSWORD = 'tester';
@@ -565,6 +571,7 @@ function printSummary(summary, output) {
 async function runCli(args, {
   adapterFactory = () => createFirebaseRest({projectId: PROJECT_ID}),
   clock = () => new Date(),
+  passwordProvider = promptConfirmedPassword,
   stateStore = createFileStateStore(),
   output = console.log,
 } = {}) {
@@ -576,11 +583,25 @@ async function runCli(args, {
     && args[0] === 'scenario' && scenarios.has(args[1]);
   const status = Array.isArray(args) && args.length === 1 && args[0] === 'status';
   const restore = Array.isArray(args) && args.length === 1 && args[0] === 'restore';
-  if (!seed && !scenario && !status && !restore) {
-    throw new Error('Usage: node tool/beta_fixtures/cli.js seed [--dry-run] | scenario <open|scheduled|deadline-expired|closed|calculated> | status | restore');
+  const targetCommand = Array.isArray(args) && args[0] === 'seed-account';
+  if (targetCommand && args[1] !== TARGET.uid) {
+    throw new Error(`Unsupported UID: this command supports only ${TARGET.uid}`);
+  }
+  const targetDryRun = targetCommand && args.length === 3 && args[2] === '--dry-run';
+  const targetSeed = targetCommand && args.length === 2;
+  if (!seed && !scenario && !status && !restore && !targetDryRun && !targetSeed) {
+    throw new Error('Usage: node tool/beta_fixtures/cli.js seed-account beta-test-user-4 [--dry-run] | seed [--dry-run] | scenario <open|scheduled|deadline-expired|closed|calculated> | status | restore');
   }
   let summary;
-  if (seed && args.includes('--dry-run')) {
+  if (targetDryRun || targetSeed) {
+    summary = await seedTargetAccount({
+      adapter: adapterFactory(),
+      dryRun: targetDryRun,
+      passwordProvider,
+      projectId: PROJECT_ID,
+      uid: args[1],
+    });
+  } else if (seed && args.includes('--dry-run')) {
     summary = await seedFixtures({dryRun: true, projectId: PROJECT_ID});
   } else if (seed) {
     summary = await seedFixtures({adapter: adapterFactory(), clock, stateStore, projectId: PROJECT_ID});
@@ -591,7 +612,8 @@ async function runCli(args, {
   } else {
     summary = await restoreFixtures({adapter: adapterFactory(), stateStore});
   }
-  printSummary(summary, output);
+  if (targetDryRun || targetSeed) printTargetSummary(summary, output);
+  else printSummary(summary, output);
   return summary;
 }
 

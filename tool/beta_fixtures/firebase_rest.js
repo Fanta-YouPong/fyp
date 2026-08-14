@@ -450,7 +450,8 @@ function createFirebaseRest({
   if (typeof apiKeyProvider !== 'function') throw new Error('An API key provider is required');
 
   const authBase = `https://identitytoolkit.googleapis.com/v1/projects/${projectId}`;
-  const firestoreBase = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
+  const firestoreDocumentRoot = `projects/${projectId}/databases/(default)/documents`;
+  const firestoreBase = `https://firestore.googleapis.com/v1/${firestoreDocumentRoot}`;
 
   async function request({url, method = 'GET', body, operation, allow404 = false, apiKey = false}) {
     let accessToken;
@@ -511,6 +512,60 @@ function createFirebaseRest({
     );
     const user = body.users?.[0];
     return user ? normalizeAuthUser(user) : null;
+  }
+
+  async function findAuthUserByUid(uid) {
+    if (typeof uid !== 'string' || uid.length === 0) throw new Error('Auth UID is required');
+    const body = await authRequest(
+      'accounts:lookup',
+      {localId: [uid]},
+      `Auth UID lookup ${uid}`,
+    );
+    const user = body.users?.[0];
+    return user ? normalizeAuthUser(user) : null;
+  }
+
+  async function verifyProjectContext() {
+    const response = await request({
+      url: new URL(`https://cloudresourcemanager.googleapis.com/v1/projects/${projectId}`),
+      operation: `Firebase project context ${projectId}`,
+    });
+    const actualProjectId = response.body?.projectId;
+    if (actualProjectId !== projectId) {
+      throw new Error(
+        `Firebase project context mismatch: expected ${projectId}, got ${actualProjectId ?? 'missing'}`,
+      );
+    }
+    return {projectId: actualProjectId};
+  }
+
+  async function createAuthUser({
+    uid, email, password, emailVerified = true, disabled = false,
+  } = {}) {
+    if (typeof uid !== 'string' || uid.length === 0 || uid.length > 128) {
+      throw new Error('Auth UID must contain 1 to 128 characters');
+    }
+    if (typeof email !== 'string' || email.length === 0) throw new Error('Auth email is required');
+    if (typeof password !== 'string' || password.length === 0) {
+      throw new Error('Auth password is required');
+    }
+    if (typeof emailVerified !== 'boolean' || typeof disabled !== 'boolean') {
+      throw new Error('Auth verification and disabled flags must be booleans');
+    }
+    try {
+      const response = await authRequest('accounts', {
+        localId: uid,
+        email,
+        password,
+        emailVerified,
+        disableUser: disabled,
+      }, `Auth create ${email}`);
+      const user = normalizeAuthUser(response);
+      if (user.uid !== uid) throw new Error('Auth create changed the deterministic UID');
+      return user;
+    } catch (error) {
+      throw new Error(formatError(error, [password]));
+    }
   }
 
   async function upsertAuthUser(input, passwordArgument) {
@@ -582,6 +637,48 @@ function createFirebaseRest({
     return response.body?.fields ?? {};
   }
 
+  async function createDocument(documentPath, data, {
+    exists = false,
+    serverTimestampFields = [],
+  } = {}) {
+    validateDocumentPath(documentPath);
+    if (exists !== false) throw new Error('Create-only Firestore writes require exists=false');
+    if (
+      !Array.isArray(serverTimestampFields)
+      || new Set(serverTimestampFields).size !== serverTimestampFields.length
+      || serverTimestampFields.some((field) => (
+        typeof field !== 'string'
+        || field.length === 0
+        || Object.prototype.hasOwnProperty.call(data, field)
+      ))
+    ) {
+      throw new Error('Invalid Firestore server timestamp fields');
+    }
+    const encodedPath = encodeResourcePath(documentPath);
+    const response = await request({
+      url: new URL(`${firestoreBase.split('/documents')[0]}/documents:commit`),
+      method: 'POST',
+      body: {
+        writes: [{
+          update: {
+            name: `${firestoreDocumentRoot}/${encodedPath}`,
+            fields: toFirestoreFields(data),
+          },
+          currentDocument: {exists: false},
+          updateTransforms: serverTimestampFields.map((fieldPath) => ({
+            fieldPath,
+            setToServerValue: 'REQUEST_TIME',
+          })),
+        }],
+      },
+      operation: `Firestore create ${documentPath}`,
+    });
+    return {
+      commitTime: response.body?.commitTime ?? null,
+      writeResult: response.body?.writeResults?.[0] ?? null,
+    };
+  }
+
   async function deleteDocument(documentPath) {
     validateDocumentPath(documentPath);
     const encodedPath = encodeResourcePath(documentPath);
@@ -650,9 +747,13 @@ function createFirebaseRest({
 
   return Object.freeze({
     findAuthUser,
+    findAuthUserByUid,
+    verifyProjectContext,
+    createAuthUser,
     upsertAuthUser,
     deleteAuthUser,
     getDocument,
+    createDocument,
     setDocument,
     deleteDocument,
     runQuery,

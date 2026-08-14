@@ -26,6 +26,38 @@ categories 3–4) plus five distinct bench players.
 
 ## Commands
 
+### CORE-002 targeted account
+
+The targeted command supports only `beta-test-user-4` in
+`fanta-youpong-beta`. It pins the approved 25-player roster and re-reads every
+player before any future write. A changed, missing, inactive, or invalid player
+causes a hard failure; the command never substitutes another player.
+
+Run the live, read-only preflight without a password prompt:
+
+```powershell
+node tool/beta_fixtures/cli.js seed-account beta-test-user-4 --dry-run
+```
+
+The non-dry-run form is deliberately interactive and is not part of routine
+fixture seeding:
+
+```powershell
+node tool/beta_fixtures/cli.js seed-account beta-test-user-4
+```
+
+It accepts no project or password flags and no password environment variable.
+For a missing exact pair it prompts twice through hidden TTY input, validates a
+strong disposable password, creates the deterministic Auth UID, and creates
+`users/beta-test-user-4` with an `exists=false` precondition and server-side
+timestamps. An exact existing Auth/Firestore pair is a no-op and never resets
+the password. Partial or conflicting state fails without modification. If the
+Firestore create fails after this invocation created Auth, the command first
+reconciles an ambiguous response, then removes and verifies removal of only
+that newly-created Auth user when rollback is required.
+
+### Broad fixtures
+
 Preview seed scope without loading credentials, constructing the Firebase
 adapter, or making network calls:
 

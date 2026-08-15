@@ -157,6 +157,58 @@ void main() {
     expect(aggregate, isNot(contains('id-token: write')));
   });
 
+  test('sample rejects any non-Test-Lab GCP project before Google auth', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final sample = _job(workflow, 'sample');
+    final validationIndex = sample.indexOf(
+      '- name: Validate Test Lab configuration',
+    );
+    final projectGuardIndex = sample.indexOf(
+      r'if [[ "${GCP_PROJECT_ID:-}" != "fyp-ios-test-lab" ]]; then',
+    );
+    final firstGoogleAuthIndex = sample.indexOf(
+      '- name: Authenticate for Google Cloud CLI setup',
+    );
+
+    expect(validationIndex, isNonNegative);
+    expect(projectGuardIndex, greaterThan(validationIndex));
+    expect(firstGoogleAuthIndex, greaterThan(projectGuardIndex));
+    expect(
+      sample,
+      contains('GCP_PROJECT_ID must exactly equal fyp-ios-test-lab.'),
+    );
+  });
+
+  test('physical XCTest uses a three-minute timeout without retries', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final sample = _job(workflow, 'sample');
+
+    expect(sample, contains(r'--timeout=3m \'));
+    expect(sample, isNot(contains('--timeout=5m')));
+    expect(sample, contains(r'--num-flaky-test-attempts=0 \'));
+    expect(
+      RegExp(r'gcloud --quiet firebase test ios run').allMatches(sample),
+      hasLength(1),
+    );
+  });
+
+  test('protected tuple is sourced from variables and catalog validated', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+    final sample = _job(workflow, 'sample');
+
+    for (final job in <String>[build, sample]) {
+      expect(job, contains(r'MODEL_ID: ${{ vars.MODEL_ID }}'));
+      expect(job, contains(r'IOS_VERSION: ${{ vars.IOS_VERSION }}'));
+      expect(job, contains(r'XCODE_VERSION: ${{ vars.XCODE_VERSION }}'));
+    }
+    expect(sample, contains('model.get("id") != model_id'));
+    expect(sample, contains('version.get("id") != ios_version'));
+    expect(sample, contains('model.get("supportedVersionIds", [])'));
+    expect(sample, contains('version.get("supportedXcodeVersionIds", [])'));
+    expect(sample, contains('str(model.get("formFactor", "")).upper()'));
+  });
+
   test('runner context is absent from unsupported job-level env blocks', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final jobEnvBlocks = _jobLevelEnvBlocks(workflow).toList();

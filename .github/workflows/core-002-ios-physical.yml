@@ -543,6 +543,10 @@ jobs:
               missing=1
             fi
           done
+          if [[ "${GCP_PROJECT_ID:-}" != "fyp-ios-test-lab" ]]; then
+            printf '::error::GCP_PROJECT_ID must exactly equal fyp-ios-test-lab.\n'
+            exit 1
+          fi
           exit "$missing"
 
       - name: Install Flutter
@@ -705,7 +709,7 @@ jobs:
             --xctestrun-file="$PATCHED_XCTESTRUN" \
             --device="model=$MODEL_ID,version=$IOS_VERSION,locale=en_US,orientation=portrait" \
             --xcode-version="$XCODE_VERSION" \
-            --timeout=5m \
+            --timeout=3m \
             --no-record-video \
             --num-flaky-test-attempts=0 \
             --results-bucket="$RESULTS_BUCKET" \

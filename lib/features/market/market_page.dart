@@ -8,6 +8,7 @@ import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
+import '../../core/widgets/error_state.dart';
 import 'widgets/roster_slot_placeholder.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
@@ -264,15 +265,21 @@ class _MarketPageState extends State<MarketPage> {
           prev.currentCategoryIndex != current.currentCategoryIndex ||
           prev.status != current.status,
       listener: (context, state) {
-        if (state.status == MarketStatus.initial ||
-            _pageController.page?.round() != state.currentCategoryIndex) {
-          if (_pageController.hasClients) {
-            _pageController.animateToPage(
-              state.currentCategoryIndex,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-            );
-          }
+        // `hasClients` PRIMA di leggere `page`, non dopo: il getter asserisce
+        // `positions.isNotEmpty`. Lo schermo di `loadError` non contiene la
+        // PageView, quindi al retry riuscito lo stato torna a `initial` un
+        // frame prima che la PageView si riagganci, e la vecchia condizione
+        // leggeva `page` mentre il controller era staccato.
+        // Senza questa guardia il retry di #8 crasha (asserzione di
+        // page_view.dart:176), non è una comodità del test.
+        if (_pageController.hasClients &&
+            (state.status == MarketStatus.initial ||
+                _pageController.page?.round() != state.currentCategoryIndex)) {
+          _pageController.animateToPage(
+            state.currentCategoryIndex,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+          );
         }
 
         if (state.status == MarketStatus.saved) {
@@ -316,6 +323,22 @@ class _MarketPageState extends State<MarketPage> {
         }
       },
       builder: (context, state) {
+        // Caricamento fallito: non c'è rosa né listino da mostrare, quindi lo
+        // schermo lo dice e offre il rimedio, invece di fingere un mercato
+        // vuoto sotto uno snackbar che intanto è già sparito.
+        if (state.status == MarketStatus.loadError) {
+          return Scaffold(
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            appBar: AppBar(title: const Text('Mercato')),
+            body: ErrorState(
+              message: friendlyError(
+                state.errorMessage ?? 'Impossibile caricare il mercato.',
+              ),
+              onRetry: () => context.read<MarketBloc>().add(LoadMarketDraft()),
+            ),
+          );
+        }
+
         final completata =
             state.status == MarketStatus.completed ||
             state.status == MarketStatus.alreadyCompleted;

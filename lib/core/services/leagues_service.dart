@@ -1,0 +1,297 @@
+import 'dart:math';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+
+import '../constants/backend.dart';
+import '../models/league_errors.dart';
+import '../models/league_invite.dart';
+import '../models/league_model.dart';
+import 'sessione_sentinella.dart';
+
+/// UNICA porta d'accesso alle leghe private.
+///
+/// TRUST BOUNDARY. Ogni mutazione (creare, entrare, uscire, invitare,
+/// revocare, rimuovere) passa da una callable in gestfyp: il client non scrive
+/// MAI su `leagues`, `members`, `users/{uid}/leagues` o `leagueInvites`, e le
+/// Security Rules lo vietano comunque. Qui dentro non c'è nessuna logica di
+/// join: i limiti (5 leghe, 50 membri), l'abbonamento e la validità
+/// dell'invito li decide il server, in transazione. Quello che segue serve a
+/// LEGGERE e a MOSTRARE.
+///
+/// Il link d'invito non è un'autorizzazione: è solo un modo di trasportare un
+/// token opaco fino a `resolveLeagueInvite`.
+class LeaguesService {
+  LeaguesService({FirebaseFirestore? firestore, FirebaseFunctions? functions})
+    : _firestore = firestore ?? FirebaseFirestore.instance,
+      _functions =
+          functions ?? FirebaseFunctions.instanceFor(region: kFunctionsRegion);
+
+  final FirebaseFirestore _firestore;
+  final FirebaseFunctions _functions;
+
+  /// Timeout esplicito sulle callable: senza, un backend irraggiungibile
+  /// lascia la UI in attesa fino a ~70s (percepito come blocco infinito).
+  /// Stesso valore di [MarketService], per la stessa ragione.
+  static const _callableTimeout = Duration(seconds: 20);
+
+  /// Firestore accetta al massimo 30 valori in un `whereIn`.
+  static const _maxWhereIn = 30;
+
+  static final Random _random = Random.secure();
+
+  /// Identificativo di richiesta per l'IDEMPOTENZA lato server.
+  ///
+  /// Serve al caso concreto del doppio tocco e del retry di rete: senza,
+  /// «crea lega» premuto due volte crea due leghe e ne consuma due dei cinque
+  /// slot. Il server memorizza l'esito della prima e ripete quello.
+  /// Generato con [Random.secure] per non collidere fra dispositivi; non è un
+  /// segreto e non autorizza nulla.
+  static String nuovoClientRequestId() {
+    const alfabeto = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    return List.generate(
+      24,
+      (_) => alfabeto[_random.nextInt(alfabeto.length)],
+    ).join();
+  }
+
+  // --- LETTURE -------------------------------------------------------------
+
+  /// Le leghe dell'utente, dalla proiezione per-utente scritta dal backend.
+  ///
+  /// Si legge `users/{uid}/leagues` e non `leagues`: il documento lega è
+  /// leggibile solo dai membri, quindi una query su `leagues` sarebbe
+  /// respinta, e una collection group su `members` costerebbe un indice e una
+  /// lettura per lega. La proiezione porta già nome, logo, modalità e numero
+  /// di membri: la lista si disegna con UNA query.
+  Stream<List<LeagueMembershipSummary>> myLeaguesStream(String uid) {
+    if (uid.isEmpty) return Stream.value(const []);
+    return _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('leagues')
+        .orderBy('joinedAt', descending: true)
+        .snapshots()
+        .map(
+          (snap) =>
+              snap.docs.map(LeagueMembershipSummary.fromFirestore).toList(),
+        );
+  }
+
+  /// Documento lega in tempo reale: il numero di membri cambia sotto gli occhi
+  /// di chi sta invitando, ed è esattamente il dato che deve restare fresco
+  /// (una lega che si riempie mentre guardi la pagina).
+  Stream<League?> leagueStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .snapshots()
+      .map((doc) => doc.exists ? League.fromFirestore(doc) : null);
+
+  /// Membri della lega, ordinati per data d'ingresso (il fondatore per primo).
+  Stream<List<LeagueMember>> membersStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .collection('members')
+      .orderBy('joinedAt')
+      .snapshots()
+      .map((snap) => snap.docs.map(LeagueMember.fromFirestore).toList());
+
+  /// Classifica della lega in modalità PUNTI.
+  ///
+  /// NON esiste un secondo punteggio fantasy: si legge la classifica generale
+  /// già pubblicata (`classifiche/generale/entries`, dense ranking calcolato
+  /// dalla pipeline) e la si RESTRINGE ai membri. Cambia la popolazione, non
+  /// il punteggio.
+  ///
+  /// Niente N+1: le entries si prendono a blocchi di 30 per id documento, cioè
+  /// due query per una lega piena da 50, non cinquanta letture.
+  ///
+  /// Un membro senza entry non viene inventato a zero: entra in fondo con
+  /// `punti == null`, e la UI mostra «—». Prima del primo calcolo stagionale
+  /// sono tutti così, ed è la verità.
+  Future<List<LeagueStanding>> pointsStandings(
+    List<LeagueMember> membri,
+  ) async {
+    if (membri.isEmpty) return const [];
+
+    final entries = _firestore
+        .collection('classifiche')
+        .doc('generale')
+        .collection('entries');
+
+    final punti = <String, double>{};
+    for (var i = 0; i < membri.length; i += _maxWhereIn) {
+      final blocco = membri
+          .skip(i)
+          .take(_maxWhereIn)
+          .map((m) => m.uid)
+          .toList(growable: false);
+      final snap = await entries
+          .where(FieldPath.documentId, whereIn: blocco)
+          .get();
+      for (final doc in snap.docs) {
+        final valore = doc.data()['punti'];
+        if (valore is num) punti[doc.id] = valore.toDouble();
+      }
+    }
+
+    return classificaDaPunti(membri, punti);
+  }
+
+  /// Ordinamento e ranking della classifica di lega, ISOLATO dall'I/O per
+  /// essere testabile: punteggio decrescente, chi non ha punteggio in fondo, e
+  /// DENSE RANKING (1,1,2) come la classifica generale — due leghe non possono
+  /// raccontare la stessa parità in due modi diversi.
+  static List<LeagueStanding> classificaDaPunti(
+    List<LeagueMember> membri,
+    Map<String, double> punti,
+  ) {
+    final ordinati = [...membri]
+      ..sort((a, b) {
+        final pa = punti[a.uid];
+        final pb = punti[b.uid];
+        if (pa == null && pb == null) {
+          return a.username.toLowerCase().compareTo(b.username.toLowerCase());
+        }
+        if (pa == null) return 1;
+        if (pb == null) return -1;
+        final cmp = pb.compareTo(pa);
+        return cmp != 0
+            ? cmp
+            : a.username.toLowerCase().compareTo(b.username.toLowerCase());
+      });
+
+    final classifica = <LeagueStanding>[];
+    var rank = 0;
+    double? precedente;
+    var primo = true;
+    for (final m in ordinati) {
+      final p = punti[m.uid];
+      // Dense ranking: si avanza solo quando il punteggio cambia. Chi non ha
+      // punteggio non condivide la posizione con chi ne ha uno.
+      if (primo || p != precedente || p == null) {
+        rank++;
+        precedente = p;
+        primo = false;
+      }
+      classifica.add(
+        LeagueStanding(
+          rank: rank,
+          uid: m.uid,
+          username: m.username,
+          teamName: m.teamName,
+          profileImageUrl: m.profileImageUrl,
+          punti: p,
+        ),
+      );
+    }
+    return classifica;
+  }
+
+  // --- MUTAZIONI TRUSTED ---------------------------------------------------
+
+  /// Crea una lega. Il creatore diventa owner E membro nella stessa
+  /// transazione server: non esiste una lega senza il suo fondatore dentro.
+  ///
+  /// [clientRequestId] va generato UNA volta per tentativo dell'utente e
+  /// riusato nei retry (vedi [nuovoClientRequestId]).
+  Future<String> createLeague({
+    required String name,
+    required LeagueMode mode,
+    required String clientRequestId,
+    String? logoUrl,
+  }) async {
+    final res = await _chiama('createLeague', {
+      'name': name.trim(),
+      'mode': mode.wire,
+      'clientRequestId': clientRequestId,
+      if (logoUrl != null && logoUrl.isNotEmpty) 'logoUrl': logoUrl,
+    });
+    final leagueId = res['leagueId']?.toString() ?? '';
+    if (leagueId.isEmpty) {
+      throw const LeagueException(
+        'Creazione della lega non riuscita. Riprova.',
+      );
+    }
+    return leagueId;
+  }
+
+  /// Genera un invito condivisibile. Riservata a owner/admin: il permesso lo
+  /// riverifica il server, qui si nasconde soltanto il pulsante.
+  Future<LeagueInvite> createInvite({
+    required String leagueId,
+    required String clientRequestId,
+  }) async {
+    final res = await _chiama('createLeagueInvite', {
+      'leagueId': leagueId,
+      'clientRequestId': clientRequestId,
+    });
+    return LeagueInvite.fromCallable(res);
+  }
+
+  Future<void> revokeInvite({
+    required String leagueId,
+    required String inviteId,
+  }) => _chiama('revokeLeagueInvite', {
+    'leagueId': leagueId,
+    'inviteId': inviteId,
+  });
+
+  /// Risolve un token d'invito in un'anteprima.
+  ///
+  /// È il server a dire se chi guarda può entrare: `viewerState` dipende da
+  /// dati che il client non può leggere (quante leghe ha l'utente, se ha
+  /// l'abbonamento, chi c'è già dentro). Il client non deduce nulla.
+  Future<LeagueInvitePreview> resolveInvite(String inviteId) async {
+    final res = await _chiama('resolveLeagueInvite', {'inviteId': inviteId});
+    return LeagueInvitePreview.fromCallable(res);
+  }
+
+  /// Entra nella lega. È QUI che valgono davvero i limiti: l'anteprima può
+  /// essere vecchia di un minuto e il cinquantunesimo membro deve essere
+  /// respinto anche se ha visto «puoi entrare».
+  Future<String> joinLeague({
+    required String inviteId,
+    required String clientRequestId,
+  }) async {
+    final res = await _chiama('joinLeague', {
+      'inviteId': inviteId,
+      'clientRequestId': clientRequestId,
+    });
+    return res['leagueId']?.toString() ?? '';
+  }
+
+  Future<void> leaveLeague(String leagueId) =>
+      _chiama('leaveLeague', {'leagueId': leagueId});
+
+  Future<void> removeMember({required String leagueId, required String uid}) =>
+      _chiama('removeLeagueMember', {'leagueId': leagueId, 'uid': uid});
+
+  /// Invocazione comune: timeout, sentinella di sessione e traduzione
+  /// dell'errore in [LeagueException] con il CODICE preservato, perché la UI
+  /// deve poter distinguere «sei già dentro» da «non ha funzionato».
+  Future<Map<String, dynamic>> _chiama(
+    String nome,
+    Map<String, dynamic> payload,
+  ) async {
+    // Sessione già nota come scaduta: ci si ferma prima di partire, invece di
+    // regalare un'attesa e poi un errore generico.
+    SessioneSentinella.istanza.assicuraSessioneValida();
+    try {
+      final res = await _functions
+          .httpsCallable(
+            nome,
+            options: HttpsCallableOptions(timeout: _callableTimeout),
+          )
+          .call<Map<String, dynamic>>(payload);
+      SessioneSentinella.istanza.registraSuccesso();
+      return Map<String, dynamic>.from(res.data);
+    } on FirebaseFunctionsException catch (e) {
+      SessioneSentinella.istanza.registraCodice(e.code);
+      throw LeagueException(
+        leagueErrorMessage(e.code, e.message, e.details),
+        codice: leagueErrorCode(e.details),
+      );
+    }
+  }
+}

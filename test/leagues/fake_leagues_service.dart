@@ -1,0 +1,210 @@
+import 'dart:async';
+
+import 'package:fyp/core/models/league_invite.dart';
+import 'package:fyp/core/models/league_model.dart';
+import 'package:fyp/core/services/leagues_service.dart';
+
+/// Fake che non tocca Firestore né le Cloud Functions.
+///
+/// Registra le chiamate e i loro argomenti: gran parte di quello che va
+/// verificato qui non è il valore di ritorno ma COSA è stato mandato al server
+/// — per esempio che due tentativi di creazione dopo un guasto di rete
+/// riusino lo stesso `clientRequestId`, che è l'unica cosa che impedisce due
+/// leghe identiche.
+class FakeLeaguesService implements LeaguesService {
+  FakeLeaguesService({
+    this.leghe = const [],
+    this.lega,
+    this.membri = const [],
+    this.standings = const [],
+    this.preview,
+  });
+
+  List<LeagueMembershipSummary> leghe;
+  League? lega;
+  List<LeagueMember> membri;
+  List<LeagueStanding> standings;
+  LeagueInvitePreview? preview;
+
+  /// Errori da sollevare, per operazione.
+  Object? erroreCreate;
+  Object? erroreResolve;
+  Object? erroreJoin;
+  Object? erroreInvite;
+  Object? erroreStandings;
+
+  LeagueInvite invitoDaGenerare = const LeagueInvite(
+    inviteId: 'inv0000000000000001',
+    url: 'https://fantayoupong.it/invito/inv0000000000000001',
+  );
+
+  final List<String> createRequestIds = [];
+  final List<String> joinRequestIds = [];
+  final List<String> revocati = [];
+  final List<String> rimossi = [];
+  int usciteChiamate = 0;
+  int chiamateStandings = 0;
+
+  final _legaController = StreamController<League?>.broadcast();
+  final _membriController = StreamController<List<LeagueMember>>.broadcast();
+
+  /// Emette una nuova versione della lega, per provare gli aggiornamenti in
+  /// tempo reale (un membro entra e il conteggio si muove).
+  void emettiLega(League? l) {
+    lega = l;
+    _legaController.add(l);
+  }
+
+  void emettiMembri(List<LeagueMember> m) {
+    membri = m;
+    _membriController.add(m);
+  }
+
+  @override
+  Stream<List<LeagueMembershipSummary>> myLeaguesStream(String uid) =>
+      Stream.value(leghe);
+
+  @override
+  Stream<League?> leagueStream(String leagueId) async* {
+    yield lega;
+    yield* _legaController.stream;
+  }
+
+  @override
+  Stream<List<LeagueMember>> membersStream(String leagueId) async* {
+    yield membri;
+    yield* _membriController.stream;
+  }
+
+  @override
+  Future<List<LeagueStanding>> pointsStandings(List<LeagueMember> m) async {
+    chiamateStandings++;
+    if (erroreStandings != null) throw erroreStandings!;
+    return standings;
+  }
+
+  @override
+  Future<String> createLeague({
+    required String name,
+    required LeagueMode mode,
+    required String clientRequestId,
+    String? logoUrl,
+  }) async {
+    createRequestIds.add(clientRequestId);
+    if (erroreCreate != null) throw erroreCreate!;
+    return 'lega-nuova';
+  }
+
+  @override
+  Future<LeagueInvite> createInvite({
+    required String leagueId,
+    required String clientRequestId,
+  }) async {
+    if (erroreInvite != null) throw erroreInvite!;
+    return invitoDaGenerare;
+  }
+
+  @override
+  Future<void> revokeInvite({
+    required String leagueId,
+    required String inviteId,
+  }) async {
+    revocati.add(inviteId);
+  }
+
+  @override
+  Future<LeagueInvitePreview> resolveInvite(String inviteId) async {
+    if (erroreResolve != null) throw erroreResolve!;
+    return preview!;
+  }
+
+  @override
+  Future<String> joinLeague({
+    required String inviteId,
+    required String clientRequestId,
+  }) async {
+    joinRequestIds.add(clientRequestId);
+    if (erroreJoin != null) throw erroreJoin!;
+    return preview?.leagueId ?? 'lega-1';
+  }
+
+  @override
+  Future<void> leaveLeague(String leagueId) async => usciteChiamate++;
+
+  @override
+  Future<void> removeMember({
+    required String leagueId,
+    required String uid,
+  }) async => rimossi.add(uid);
+
+  void dispose() {
+    _legaController.close();
+    _membriController.close();
+  }
+}
+
+// --- Costruttori di comodo per i test ------------------------------------
+
+League legaDiProva({
+  String id = 'lega-1',
+  String name = 'Amici del ping pong',
+  LeagueMode mode = LeagueMode.points,
+  LeagueStatus status = LeagueStatus.active,
+  int memberCount = 3,
+  String ownerUid = 'u1',
+}) => League(
+  id: id,
+  name: name,
+  mode: mode,
+  status: status,
+  memberCount: memberCount,
+  ownerUid: ownerUid,
+);
+
+LeagueMember membroDiProva(
+  String uid, {
+  LeagueRole role = LeagueRole.member,
+  String? username,
+}) => LeagueMember(
+  uid: uid,
+  role: role,
+  username: username ?? uid.toUpperCase(),
+  teamName: 'Team $uid',
+);
+
+LeagueMembershipSummary sommarioDiProva(
+  String id, {
+  String name = 'Lega',
+  LeagueMode mode = LeagueMode.points,
+  LeagueStatus status = LeagueStatus.active,
+  LeagueRole role = LeagueRole.member,
+  int memberCount = 4,
+}) => LeagueMembershipSummary(
+  leagueId: id,
+  name: name,
+  mode: mode,
+  status: status,
+  role: role,
+  memberCount: memberCount,
+);
+
+LeagueInvitePreview anteprimaDiProva({
+  InviteViewerState viewerState = InviteViewerState.joinable,
+  LeagueMode mode = LeagueMode.points,
+  LeagueStatus status = LeagueStatus.active,
+  int memberCount = 3,
+  String? inviterUsername = 'Marco',
+  List<LeagueStanding> standingsPreview = const [],
+}) => LeagueInvitePreview(
+  leagueId: 'lega-1',
+  name: 'Amici del ping pong',
+  mode: mode,
+  status: status,
+  viewerState: viewerState,
+  memberCount: memberCount,
+  inviterUsername: inviterUsername,
+  standingsPreview: standingsPreview,
+);
+
+/// Token con la forma giusta (16–64 caratteri base64url), come quelli veri.
+const String tokenValido = 'aB3dE5fG7hJ9kL1mN3pQ5r';

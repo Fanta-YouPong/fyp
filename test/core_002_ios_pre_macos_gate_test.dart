@@ -192,6 +192,89 @@ void main() {
     );
   });
 
+  test('signing profiles are installed and cleaned from both Xcode paths', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+
+    expect(
+      build,
+      contains(r'$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles'),
+    );
+    expect(
+      build,
+      contains(r'$HOME/Library/MobileDevice/Provisioning Profiles'),
+    );
+    expect(build, contains(r'install -m 600 "$source_path" "$installed_path"'));
+    expect(
+      build,
+      contains(r'''printf '%s\n' "$installed_path" >> "$installed_profiles"'''),
+    );
+    expect(build, contains(r'done < "$SIGNING_ROOT/installed-profiles.txt"'));
+  });
+
+  test('app profile eligibility is validated before xcodebuild', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+    final validationIndex = build.indexOf('validate_app_profile()');
+    final xcodebuildIndex = build.indexOf('xcodebuild build-for-testing');
+
+    expect(validationIndex, isNonNegative);
+    expect(xcodebuildIndex, greaterThan(validationIndex));
+    expect(build, contains('TH3W7L75QT.com.mav.fyp'));
+    expect(build, contains('Entitlements.application-identifier'));
+    expect(build, contains('Entitlements.get-task-allow'));
+    expect(build, contains('Platform'));
+    expect(build, contains('ExpirationDate'));
+    expect(build, contains('DeveloperCertificates'));
+    expect(build, contains('profile certificate does not match'));
+  });
+
+  test('Apple Development identity and effective settings are gated', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+    final identityIndex = build.indexOf(
+      'security find-identity -v -p codesigning',
+    );
+    final settingsIndex = build.indexOf('xcodebuild -showBuildSettings');
+    final buildIndex = build.indexOf('xcodebuild build-for-testing');
+
+    expect(identityIndex, isNonNegative);
+    expect(settingsIndex, greaterThan(identityIndex));
+    expect(buildIndex, greaterThan(settingsIndex));
+    expect(build, contains('Apple Development:'));
+    for (final setting in <String>[
+      'PRODUCT_BUNDLE_IDENTIFIER',
+      'CODE_SIGN_STYLE',
+      'DEVELOPMENT_TEAM',
+      'CODE_SIGN_IDENTITY',
+      'PROVISIONING_PROFILE_SPECIFIER',
+      'PROVISIONING_PROFILE',
+      'CODE_SIGNING_ALLOWED',
+      'CODE_SIGNING_REQUIRED',
+    ]) {
+      expect(build, contains(setting));
+    }
+    expect(build, contains('com.mav.fyp.RunnerTests'));
+    expect(build, contains('target_name = header_match.group(1)'));
+    expect(
+      build,
+      contains(
+        'current_target = '
+        'target_name if target_name in expected_bundles else None',
+      ),
+    );
+  });
+
+  test('aggregation skips when the physical sample job was skipped', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final aggregate = _job(workflow, 'aggregate');
+
+    expect(aggregate, contains('      - build'));
+    expect(aggregate, contains("needs.build.result == 'success'"));
+    expect(aggregate, contains("needs.sample.result != 'skipped'"));
+    expect(aggregate, contains("github.event_name == 'workflow_dispatch'"));
+  });
+
   test('protected tuple is sourced from variables and catalog validated', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final build = _job(workflow, 'build');

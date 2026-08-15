@@ -264,11 +264,15 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          mkdir -p "$SIGNING_ROOT" "$HOME/Library/MobileDevice/Provisioning Profiles"
+          modern_profiles_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          legacy_profiles_dir="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$SIGNING_ROOT" "$modern_profiles_dir" "$legacy_profiles_dir"
 
           p12_path="$SIGNING_ROOT/development.p12"
           app_profile_source="$SIGNING_ROOT/app.mobileprovision"
           test_profile_source="$SIGNING_ROOT/test.mobileprovision"
+          app_profile_plist="$SIGNING_ROOT/app-profile.plist"
+          app_profile_certificates="$SIGNING_ROOT/app-profile-certificates"
           keychain_path="$SIGNING_ROOT/core-002.keychain-db"
           installed_profiles="$SIGNING_ROOT/installed-profiles.txt"
           : > "$installed_profiles"
@@ -294,9 +298,135 @@ jobs:
             "$keychain_path"
           security list-keychain -d user -s "$keychain_path"
 
+          identity_output="$(security find-identity -v -p codesigning "$keychain_path")"
+          identity_hashes=()
+          while IFS= read -r identity_hash; do
+            identity_hashes+=("$(printf '%s' "$identity_hash" | tr '[:lower:]' '[:upper:]')")
+          done < <(
+            printf '%s\n' "$identity_output" |
+              sed -nE '/"Apple Development:/s/.*([[:xdigit:]]{40}).*/\1/p'
+          )
+          if [[ "${#identity_hashes[@]}" -lt 1 ]]; then
+            printf '::error::No valid Apple Development signing identity was imported.\n'
+            exit 1
+          fi
+
+          validate_app_profile() {
+            security cms -D -i "$app_profile_source" > "$app_profile_plist"
+            plutil -lint "$app_profile_plist" > /dev/null
+
+            local team
+            local application_identifier
+            local get_task_allow
+            local platforms
+            local expiration
+            team="$(plutil -extract TeamIdentifier.0 raw -o - "$app_profile_plist")"
+            application_identifier="$(
+              plutil -extract Entitlements.application-identifier raw -o - "$app_profile_plist"
+            )"
+            get_task_allow="$(
+              plutil -extract Entitlements.get-task-allow raw -o - "$app_profile_plist"
+            )"
+            platforms="$(plutil -extract Platform json -o - "$app_profile_plist")"
+            expiration="$(plutil -extract ExpirationDate raw -o - "$app_profile_plist")"
+
+            if [[ "$APPLE_TEAM_ID" != "TH3W7L75QT" ]] || \
+               [[ "$team" != "TH3W7L75QT" ]]; then
+              printf '::error::App provisioning profile TeamIdentifier is not the approved team.\n'
+              exit 1
+            fi
+            if [[ "$application_identifier" != "TH3W7L75QT.com.mav.fyp" ]]; then
+              printf '::error::App provisioning profile application identifier is not approved.\n'
+              exit 1
+            fi
+            if [[ "$get_task_allow" != "true" ]]; then
+              printf '::error::App provisioning profile is not development-eligible.\n'
+              exit 1
+            fi
+            if [[ "$platforms" != *'"iOS"'* ]]; then
+              printf '::error::App provisioning profile does not support iOS.\n'
+              exit 1
+            fi
+            if [[ -z "$expiration" ]]; then
+              printf '::error::App provisioning profile has no ExpirationDate.\n'
+              exit 1
+            fi
+
+            rm -rf "$app_profile_certificates"
+            mkdir -p "$app_profile_certificates"
+            local certificate_count
+            certificate_count="$(python3 - "$app_profile_plist" "$app_profile_certificates" <<'PY'
+          import datetime
+          import pathlib
+          import plistlib
+          import sys
+
+          profile_path = pathlib.Path(sys.argv[1])
+          certificates_path = pathlib.Path(sys.argv[2])
+          with profile_path.open("rb") as stream:
+              profile = plistlib.load(stream)
+
+          expiration = profile.get("ExpirationDate")
+          if not isinstance(expiration, datetime.datetime):
+              raise SystemExit("::error::App provisioning profile ExpirationDate is invalid.")
+          if expiration.tzinfo is None:
+              expiration = expiration.replace(tzinfo=datetime.timezone.utc)
+          if expiration <= datetime.datetime.now(datetime.timezone.utc):
+              raise SystemExit("::error::App provisioning profile is expired.")
+
+          certificates = profile.get("DeveloperCertificates")
+          if not isinstance(certificates, list) or not certificates:
+              raise SystemExit("::error::App provisioning profile has no DeveloperCertificates.")
+          for index, certificate in enumerate(certificates):
+              if not isinstance(certificate, bytes) or not certificate:
+                  raise SystemExit("::error::App provisioning profile contains an invalid developer certificate.")
+              (certificates_path / f"{index}.cer").write_bytes(certificate)
+          print(len(certificates))
+          PY
+            )"
+            if [[ ! "$certificate_count" =~ ^[1-9][0-9]*$ ]]; then
+              printf '::error::App provisioning profile certificate count is invalid.\n'
+              exit 1
+            fi
+
+            local matched_identity=""
+            local matched_serial=""
+            local embedded_certificate
+            for embedded_certificate in "$app_profile_certificates"/*.cer; do
+              local certificate_hash
+              local certificate_serial
+              certificate_hash="$(
+                openssl x509 -inform DER -in "$embedded_certificate" -noout -fingerprint -sha1 |
+                  sed 's/^.*=//; s/://g' |
+                  tr '[:lower:]' '[:upper:]'
+              )"
+              certificate_serial="$(
+                openssl x509 -inform DER -in "$embedded_certificate" -noout -serial |
+                  sed 's/^serial=//'
+              )"
+              local identity_hash
+              for identity_hash in "${identity_hashes[@]}"; do
+                if [[ "$certificate_hash" == "$identity_hash" ]]; then
+                  matched_identity="$identity_hash"
+                  matched_serial="$certificate_serial"
+                  break 2
+                fi
+              done
+            done
+            if [[ -z "$matched_identity" ]]; then
+              printf '::error::Provisioning profile certificate does not match an imported Apple Development identity.\n'
+              exit 1
+            fi
+            printf 'Validated Apple Development identity: SHA-1 %s, certificate serial %s.\n' \
+              "$matched_identity" "$matched_serial"
+          }
+
+          validate_app_profile
+
           install_profile() {
             local source_path="$1"
             local output_name="$2"
+            local uuid_output_name="$3"
             local uuid
             local team
             uuid="$(security cms -D -i "$source_path" | plutil -extract UUID raw -)"
@@ -305,15 +435,21 @@ jobs:
               printf '::error::Provisioning profile metadata does not match the configured team.\n'
               exit 1
             fi
-            local installed_path="$HOME/Library/MobileDevice/Provisioning Profiles/${uuid}.mobileprovision"
-            install -m 600 "$source_path" "$installed_path"
-            printf '%s\n' "$installed_path" >> "$installed_profiles"
-            printf '%s=%s\n' "$output_name" "$installed_path" >> "$GITHUB_ENV"
+            local installed_path
+            local profile_directory
+            for profile_directory in "$modern_profiles_dir" "$legacy_profiles_dir"; do
+              installed_path="$profile_directory/${uuid}.mobileprovision"
+              install -m 600 "$source_path" "$installed_path"
+              printf '%s\n' "$installed_path" >> "$installed_profiles"
+            done
+            printf '%s=%s\n' \
+              "$output_name" "$modern_profiles_dir/${uuid}.mobileprovision" >> "$GITHUB_ENV"
+            printf '%s=%s\n' "$uuid_output_name" "$uuid" >> "$GITHUB_ENV"
           }
 
-          install_profile "$app_profile_source" APP_PROFILE_PATH
+          install_profile "$app_profile_source" APP_PROFILE_PATH APP_PROFILE_UUID
           if [[ -f "$test_profile_source" ]]; then
-            install_profile "$test_profile_source" TEST_PROFILE_PATH
+            install_profile "$test_profile_source" TEST_PROFILE_PATH TEST_PROFILE_UUID
           fi
 
           printf 'P12_PATH=%s\n' "$p12_path" >> "$GITHUB_ENV"
@@ -344,6 +480,87 @@ jobs:
           flutter build "${build_args[@]}"
           test -s ios/Podfile.lock
           (cd ios && pod install --deployment)
+
+      - name: Validate Xcode signing discovery
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          for profile_directory in \
+            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+            "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+            installed_profile="$profile_directory/${APP_PROFILE_UUID}.mobileprovision"
+            if [[ ! -f "$installed_profile" ]] || \
+               [[ "$(stat -f '%Lp' "$installed_profile")" != "600" ]] || \
+               ! cmp -s "$APP_PROFILE_SOURCE" "$installed_profile"; then
+              printf '::error::Expected app provisioning profile copy is missing or invalid.\n'
+              exit 1
+            fi
+          done
+
+          settings_path="$SIGNING_ROOT/xcode-build-settings.txt"
+          xcodebuild -showBuildSettings \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -sdk iphoneos \
+            -configuration Profile \
+            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            > "$settings_path"
+
+          python3 - "$settings_path" "$APPLE_TEAM_ID" <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          settings_path = pathlib.Path(sys.argv[1])
+          expected_team = sys.argv[2]
+          allowed_settings = (
+              "PRODUCT_BUNDLE_IDENTIFIER",
+              "CODE_SIGN_STYLE",
+              "DEVELOPMENT_TEAM",
+              "CODE_SIGN_IDENTITY",
+              "PROVISIONING_PROFILE_SPECIFIER",
+              "PROVISIONING_PROFILE",
+              "CODE_SIGNING_ALLOWED",
+              "CODE_SIGNING_REQUIRED",
+          )
+          expected_bundles = {
+              "Runner": "com.mav.fyp",
+              "RunnerTests": "com.mav.fyp.RunnerTests",
+          }
+          target_header = re.compile(
+              r"^Build settings for action .* and target (.+):$"
+          )
+          setting_line = re.compile(r"^\s+([A-Z0-9_]+) = (.*)$")
+          targets = {}
+          current_target = None
+          for line in settings_path.read_text(encoding="utf-8").splitlines():
+              header_match = target_header.match(line)
+              if header_match:
+                  target_name = header_match.group(1)
+                  current_target = target_name if target_name in expected_bundles else None
+                  if current_target:
+                      targets.setdefault(current_target, {})
+                  continue
+              setting_match = setting_line.match(line)
+              if current_target and setting_match and setting_match.group(1) in allowed_settings:
+                  targets[current_target][setting_match.group(1)] = setting_match.group(2)
+
+          for target, expected_bundle in expected_bundles.items():
+              if target not in targets:
+                  raise SystemExit(f"::error::Missing effective build settings for {target}.")
+              values = targets[target]
+              if values.get("PRODUCT_BUNDLE_IDENTIFIER") != expected_bundle:
+                  raise SystemExit(f"::error::{target} has an unexpected bundle identifier.")
+              if values.get("CODE_SIGN_STYLE") != "Automatic":
+                  raise SystemExit(f"::error::{target} is not using automatic signing.")
+              if values.get("DEVELOPMENT_TEAM") != expected_team:
+                  raise SystemExit(f"::error::{target} has an unexpected development team.")
+              for setting in allowed_settings:
+                  print(f"{target} {setting}={values.get(setting, '<unset>')}")
+          PY
 
       - name: Build signed Profile XCTest products
         shell: bash
@@ -793,9 +1010,16 @@ jobs:
 
   aggregate:
     name: Aggregate marker-only campaign results
-    if: always() && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' && needs.plan.outputs.pod_lock_tracked == 'true'
+    if: >-
+      always() &&
+      github.event_name == 'workflow_dispatch' &&
+      needs.plan.result == 'success' &&
+      needs.plan.outputs.pod_lock_tracked == 'true' &&
+      needs.build.result == 'success' &&
+      needs.sample.result != 'skipped'
     needs:
       - plan
+      - build
       - sample
     runs-on: ubuntu-latest
     env:

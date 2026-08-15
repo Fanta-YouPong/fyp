@@ -8,7 +8,9 @@ import 'scaffold_with_nav_bar.dart';
 import '../account_status/account_status_notifier.dart';
 import '../app_mode/app_mode_notifier.dart';
 import '../services/auth_service.dart';
+import '../services/invite_link.dart';
 import '../services/market_service.dart';
+import '../services/pending_invite_coordinator.dart';
 import '../theme/app_colors.dart';
 import '../widgets/dismiss_keyboard.dart';
 
@@ -28,6 +30,10 @@ import '../../features/calendar/calendar_page.dart';
 import '../../features/notifications/notification_center_page.dart';
 import '../../features/maintenance/maintenance_page.dart';
 import '../../features/account_blocked/blocked_account_page.dart';
+import '../../features/leagues/create_league_page.dart';
+import '../../features/leagues/invite_confirmation_page.dart';
+import '../../features/leagues/league_detail_page.dart';
+import '../../features/leagues/my_leagues_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
 
@@ -36,6 +42,13 @@ String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 /// Logica di guardia pura (senza Firebase/BuildContext), isolata per essere
 /// testabile in unità. Restituisce la location verso cui reindirizzare, oppure
 /// `null` per restare sulla location corrente.
+///
+/// [pendingInviteId] è il token d'invito che l'utente ha aperto prima di poter
+/// usarlo (non autenticato, onboarding non finito, ritorno dal sito). Quando
+/// c'è, prende il posto di `/home` come destinazione di rientro: senza,
+/// registrarsi per accettare un invito finirebbe in home, con l'invito perso e
+/// nessun modo di ritrovarlo. Non concede nulla — porta solo alla pagina che
+/// chiederà al server se quell'invito vale ancora.
 String? resolveRedirect({
   required bool initialized,
   required bool isLoggedIn,
@@ -43,6 +56,7 @@ String? resolveRedirect({
   required bool accountBlocked,
   required String appMode,
   required String location,
+  String? pendingInviteId,
 }) {
   // Finché non conosciamo lo stato di auth mostriamo lo splash: niente flash
   // di /login per chi è già autenticato all'avvio a freddo.
@@ -83,6 +97,12 @@ String? resolveRedirect({
       location == '/splash' ||
       location == '/maintenance' ||
       location == '/blocked') {
+    // Un invito in sospeso vince su /home: è il motivo per cui l'utente ha
+    // aperto l'app. Vale solo qui, cioè all'uscita da uno stato speciale: a
+    // navigazione libera nessuno viene strappato dalla pagina che sta usando.
+    if (pendingInviteId != null && inviteIdBenFormato(pendingInviteId)) {
+      return leagueInviteLocation(pendingInviteId);
+    }
     return '/home';
   }
   return null;
@@ -96,9 +116,11 @@ String? resolveRedirect({
 GoRouter createRouter(
   AuthNotifier auth,
   AppModeNotifier appMode,
-  AccountStatusNotifier accountStatus,
-) {
+  AccountStatusNotifier accountStatus, {
+  PendingInviteCoordinator? inviti,
+}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
+  final invitiPendenti = inviti ?? PendingInviteCoordinator();
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -111,20 +133,38 @@ GoRouter createRouter(
     // schermata con un campo attivo la tastiera restava aperta sopra quella
     // nuova, che spesso non ha nemmeno campi.
     observers: [KeyboardDismissOnRouteChange()],
-    redirect: (context, state) => resolveRedirect(
-      initialized: auth.initialized,
-      isLoggedIn: auth.isLoggedIn,
-      needsOnboarding: auth.needsOnboarding,
-      accountBlocked: accountStatus.bloccato,
-      // Un admin con bypass abilitato "vede" normal anche in manutenzione, così
-      // può usare l'app per collaudarla. La sicurezza resta server-side.
-      appMode: modoConBypassAdmin(
-        appMode.mode,
-        adminBypass: appMode.adminBypass,
-        isAdmin: auth.isAdmin,
-      ),
-      location: state.matchedLocation,
-    ),
+    redirect: (context, state) {
+      // Unico punto impuro della guardia, e sta qui di proposito: la rotta
+      // d'invito viene osservata PRIMA che il redirect la cancelli. Da fuori
+      // (deep link, ritorno dal sito) l'utente arriva quasi sempre in uno
+      // stato che lo manda altrove, e senza questa cattura il token sarebbe
+      // già perso quando torna in condizione di usarlo.
+      invitiPendenti.osservaRotta(state.uri);
+      final destinazione = resolveRedirect(
+        initialized: auth.initialized,
+        isLoggedIn: auth.isLoggedIn,
+        needsOnboarding: auth.needsOnboarding,
+        accountBlocked: accountStatus.bloccato,
+        // Un admin con bypass abilitato "vede" normal anche in manutenzione, così
+        // può usare l'app per collaudarla. La sicurezza resta server-side.
+        appMode: modoConBypassAdmin(
+          appMode.mode,
+          adminBypass: appMode.adminBypass,
+          isAdmin: auth.isAdmin,
+        ),
+        location: state.matchedLocation,
+        pendingInviteId: invitiPendenti.pendente,
+      );
+      // Il rientro sull'invito è avvenuto: l'intento si esaurisce qui,
+      // altrimenti ogni successiva uscita da splash/login riporterebbe
+      // l'utente sulla stessa pagina. Il token resta comunque su disco: il
+      // giro dal sito per l'abbonamento non è ancora finito.
+      if (destinazione != null &&
+          destinazione.startsWith('$kInvitePathPrefix/')) {
+        invitiPendenti.redirectEseguito();
+      }
+      return destinazione;
+    },
     routes: [
       // Rotta di sosta mentre lo stato di auth non è noto. Sopra di essa il
       // FypBootstrapGate disegna il loader, quindi questa schermata non è di
@@ -178,6 +218,36 @@ GoRouter createRouter(
       GoRoute(
         path: '/notifications',
         builder: (context, state) => const NotificationCenterPage(),
+      ),
+
+      // Leghe private: schermo intero fuori dalla shell, raggiungibile dal
+      // Profilo. NON è una sesta scheda in fondo — vedi il commento in
+      // ScaffoldWithNavBar sul perché cinque sono già il limite.
+      GoRoute(
+        path: '/leghe',
+        builder: (context, state) => const MyLeaguesPage(),
+        routes: [
+          GoRoute(
+            path: 'nuova',
+            builder: (context, state) => const CreateLeaguePage(),
+          ),
+          GoRoute(
+            path: ':leagueId',
+            builder: (context, state) =>
+                LeagueDetailPage(leagueId: state.pathParameters['leagueId']!),
+          ),
+        ],
+      ),
+
+      // Conferma invito. Rotta di primo livello e non figlia di /leghe: ci si
+      // arriva da FUORI (link condiviso, ritorno dal sito) e chi la apre
+      // spesso non è ancora membro di niente.
+      GoRoute(
+        path: '$kInvitePathPrefix/:inviteId',
+        builder: (context, state) => InviteConfirmationPage(
+          inviteId: state.pathParameters['inviteId']!,
+          coordinator: invitiPendenti,
+        ),
       ),
 
       StatefulShellRoute.indexedStack(

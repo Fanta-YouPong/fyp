@@ -34,6 +34,21 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Inviti alle leghe private: fyp://invite/<token>.
+                 SCHEMA CUSTOM e non App Link su dominio: un App Link richiede
+                 assetlinks.json pubblicato sul dominio di produzione e le
+                 impronte del certificato di firma, cioe' configurazione di
+                 rilascio che qui non si tocca. Lo schema custom funziona
+                 subito, e' sufficiente per il collaudo del flusso e non
+                 preclude l'aggiunta dell'App Link piu' avanti: il router
+                 riconosce gia' entrambe le forme (vedi inviteIdFromUri).
+                 Il token non e' un'autorizzazione: lo risolve il server. -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="fyp" android:host="invite"/>
+            </intent-filter>
         </activity>
         <!-- Richiesta da image_cropper (crop foto profilo): senza questa
              dichiarazione il crop lancia ActivityNotFoundException e

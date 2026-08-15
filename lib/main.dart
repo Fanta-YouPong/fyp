@@ -13,6 +13,7 @@ import 'core/router/app_router.dart';
 import 'core/router/auth_notifier.dart';
 import 'core/services/auth_service.dart';
 import 'core/services/connectivity_notifier.dart';
+import 'core/services/pending_invite_coordinator.dart';
 import 'core/theme/app_theme.dart';
 import 'core/widgets/connection_gate.dart';
 import 'core/widgets/dismiss_keyboard.dart';
@@ -92,11 +93,18 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
   late final ConnectivityNotifier _connectivity;
   late final NotificationsCoordinator _notifications;
   late final NotificationNavigationService _notificationNavigation;
+  late final PendingInviteCoordinator _invitiPendenti;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Il contesto d'invito si ripristina PRIMA di tutto: chi torna dal sito
+    // dopo il pagamento riapre l'app in un processo nuovo, e il token deve
+    // essere già in memoria quando la guardia del router valuta la prima
+    // rotta. Non blocca l'avvio — la lettura da disco arriva entro i primi
+    // frame, e finché non arriva l'app si comporta come sempre.
+    _invitiPendenti = PendingInviteCoordinator();
     // Autenticazione e precaricamento si iscrivono entrambi allo stream degli
     // uid: partono insieme, quindi il costo in tempo è il maggiore dei due e
     // non la somma.
@@ -106,7 +114,20 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     _appMode = AppModeNotifier();
     _accountStatus = AccountStatusNotifier();
     _authService = AuthService();
-    _router = createRouter(_authNotifier, _appMode, _accountStatus);
+    _router = createRouter(
+      _authNotifier,
+      _appMode,
+      _accountStatus,
+      inviti: _invitiPendenti,
+    );
+    // Il contesto d'invito sopravvive alla chiusura dell'app: chi torna dal
+    // sito dopo il pagamento riparte da un processo nuovo. La lettura da disco
+    // è asincrona, quindi al suo arrivo si chiede al router di rivalutare la
+    // rotta — senza, il token arriverebbe un istante dopo la decisione e
+    // l'utente resterebbe in home con l'invito ignorato.
+    _invitiPendenti.ripristina().then((_) {
+      if (mounted && _invitiPendenti.pendente != null) _router.refresh();
+    });
     _connectivity = ConnectivityNotifier()..avvia();
     _notifications = NotificationsCoordinator();
     // La navigazione al tap passa dal router: il servizio tipizzato conserva la

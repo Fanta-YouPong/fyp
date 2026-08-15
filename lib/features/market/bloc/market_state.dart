@@ -8,7 +8,16 @@ enum MarketStatus {
   saved,
   completed,
   alreadyCompleted,
+
+  /// Fallimento di un'AZIONE dell'utente (salvataggio, conferma, annullamento)
+  /// mentre la rosa è già a schermo: si segnala con uno snackbar e la schermata
+  /// resta dov'è, perché il lavoro in corso non deve sparire.
   error,
+
+  /// Fallimento del CARICAMENTO iniziale: non c'è nulla da mostrare, quindi
+  /// la schermata diventa un errore con "Riprova". Distinto da [error] perché
+  /// i due casi hanno rimedi diversi (FYP-CORE-B02-FIX).
+  loadError,
 }
 
 class MarketState extends Equatable {

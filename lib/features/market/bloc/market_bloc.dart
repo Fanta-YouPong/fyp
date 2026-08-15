@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'market_event.dart';
 import 'market_state.dart';
@@ -20,8 +22,29 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
   /// pulisce anche la bozza.
   MarketDraft? _rosaOriginale;
 
-  MarketBloc({required this.marketService, required this.authService})
-    : super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
+  /// Tetto all'INTERO caricamento del mercato.
+  ///
+  /// Le tre letture di [_onLoadMarketDraft] erano attese senza alcun limite.
+  /// Il `try/catch` intercetta le eccezioni, non una Future che non completa:
+  /// bastava che una lettura restasse pendente (sessione in refresh, socket
+  /// che non si chiude) perché lo stato restasse `loading` per sempre — e
+  /// perché `close()`, che attende gli handler ancora in volo, non terminasse
+  /// più, lasciando il bloc appeso anche dopo l'uscita dalla rotta.
+  /// Diagnosi FYP-CORE-B02.
+  ///
+  /// Copre la sequenza intera e non la singola lettura: la garanzia che serve
+  /// è che il CARICAMENTO termini, non che termini ogni suo pezzo.
+  static const kLoadTimeout = Duration(seconds: 15);
+
+  /// Iniettabile nei test, come `AppPrefetch.budget` e
+  /// `AuthNotifier.profileTimeout`.
+  final Duration loadTimeout;
+
+  MarketBloc({
+    required this.marketService,
+    required this.authService,
+    this.loadTimeout = kLoadTimeout,
+  }) : super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
     on<LoadMarketDraft>(_onLoadMarketDraft);
     on<AddPlayer>(_onAddPlayer);
     on<RemovePlayer>(_onRemovePlayer);
@@ -48,28 +71,51 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
       final user = authService.currentUser;
       if (user == null) throw Exception("Utente non autenticato");
 
-      final existingPlayers = await marketService.getUserRoster(user.uid);
-      final allPlayers = await marketService.getAllActivePlayers();
-
-      final isCompleted = await marketService.isRosterCompleted(user.uid);
+      final dati = await _leggiMercato(user.uid).timeout(loadTimeout);
 
       emit(
         state.copyWith(
-          draft: MarketDraft(players: existingPlayers),
-          allPlayers: allPlayers,
+          draft: MarketDraft(players: dati.roster),
+          allPlayers: dati.catalogo,
           // FIX: Usiamo 'alreadyCompleted' al caricamento iniziale se la rosa è completa
-          status: isCompleted
+          status: dati.completata
               ? MarketStatus.alreadyCompleted
               : MarketStatus.initial,
           isDirty: false,
           isEditMode: false,
         ),
       );
+    } on TimeoutException {
+      // Stessa frase già usata da `rosterSaveErrorMessage` per un backend
+      // irraggiungibile: all'utente il caso è lo stesso.
+      emit(
+        state.copyWith(
+          status: MarketStatus.loadError,
+          errorMessage:
+              'Server non raggiungibile. Controlla la connessione e riprova.',
+        ),
+      );
     } catch (e) {
       emit(
-        state.copyWith(status: MarketStatus.error, errorMessage: e.toString()),
+        state.copyWith(
+          status: MarketStatus.loadError,
+          errorMessage: e.toString(),
+        ),
       );
     }
+  }
+
+  /// Le tre letture del mercato come UNA operazione, così il tetto vale sulla
+  /// somma. Restano sequenziali: `isRosterCompleted` e `getUserRoster` leggono
+  /// lo stesso documento e il catalogo è servito dalla cache di sessione.
+  Future<
+    ({List<PlayerModel> roster, List<PlayerModel> catalogo, bool completata})
+  >
+  _leggiMercato(String uid) async {
+    final roster = await marketService.getUserRoster(uid);
+    final catalogo = await marketService.getAllActivePlayers();
+    final completata = await marketService.isRosterCompleted(uid);
+    return (roster: roster, catalogo: catalogo, completata: completata);
   }
 
   Future<void> _onAddPlayer(AddPlayer event, Emitter<MarketState> emit) async {

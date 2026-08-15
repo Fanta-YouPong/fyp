@@ -250,27 +250,43 @@ class _EnabledMarketLoadTrace extends MarketLoadTrace {
     MarketTraceErrorCategory? errorCategory,
     bool includeTotalElapsed = false,
   }) {
-    final elapsedMs = _elapsedMs();
-    final record = <String, Object>{
-      'schemaVersion': MarketLoadTrace.schemaVersion,
-      'runId': _runId,
-      'sequence': ++_sequence,
-      'phase': phase.name,
-      'operation': operation.name,
-      'event': event.name,
-      'elapsedMs': elapsedMs,
-    };
-    if (durationMs != null) record['durationMs'] = durationMs;
-    if (includeTotalElapsed) record['totalElapsedMs'] = elapsedMs;
-    if (documentCount != null) record['documentCount'] = documentCount;
-    if (athleteCount != null) record['athleteCount'] = athleteCount;
-    if (temperature != null) record['temperature'] = temperature.name;
-    if (source != null) record['source'] = source.name;
-    if (state != null) record['state'] = state.name;
-    if (errorCategory != null) {
-      record['errorCategory'] = errorCategory.name;
+    // Il tracing e' OSSERVATIVO: non partecipa al risultato del caricamento.
+    // Un sink non scrivibile (log chiuso, output rediretto) non deve poter
+    // propagare nel percorso del mercato. Se lo facesse la prima chiamata di
+    // trace, che in `_onLoadMarketDraft` sta fuori dal `try`, l'eccezione
+    // uscirebbe dall'handler e lo stato resterebbe `loading`: il failure mode
+    // di FYP-CORE-B02 ricreato dall'osservazione stessa.
+    //
+    // Il fallback resta l'ultimo tempo noto, che e' monotono: uno span aperto
+    // con questo valore riporta durata 0, mai negativa.
+    var elapsedMs = _lastElapsedMs;
+    try {
+      elapsedMs = _elapsedMs();
+      final record = <String, Object>{
+        'schemaVersion': MarketLoadTrace.schemaVersion,
+        'runId': _runId,
+        'sequence': ++_sequence,
+        'phase': phase.name,
+        'operation': operation.name,
+        'event': event.name,
+        'elapsedMs': elapsedMs,
+      };
+      if (durationMs != null) record['durationMs'] = durationMs;
+      if (includeTotalElapsed) record['totalElapsedMs'] = elapsedMs;
+      if (documentCount != null) record['documentCount'] = documentCount;
+      if (athleteCount != null) record['athleteCount'] = athleteCount;
+      if (temperature != null) record['temperature'] = temperature.name;
+      if (source != null) record['source'] = source.name;
+      if (state != null) record['state'] = state.name;
+      if (errorCategory != null) {
+        record['errorCategory'] = errorCategory.name;
+      }
+      _writeLine('[market-trace] ${jsonEncode(record)}');
+    } catch (_) {
+      // Silenzioso di proposito: segnalare il guasto richiederebbe a sua
+      // volta di scrivere da qualche parte. Una traccia mancante si vede
+      // dall'aggregazione (record incompleti), un caricamento rotto no.
     }
-    _writeLine('[market-trace] ${jsonEncode(record)}');
     return elapsedMs;
   }
 

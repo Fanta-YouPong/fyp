@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/diagnostics/market_load_trace.dart';
 import 'market_event.dart';
 import 'market_state.dart';
 import '../models/market_draft.dart';
@@ -11,6 +13,7 @@ import '../../../core/services/auth_service.dart';
 class MarketBloc extends Bloc<MarketEvent, MarketState> {
   final MarketService marketService;
   final AuthService authService;
+  final MarketLoadTrace trace;
 
   /// Rosa completata PRIMA di entrare in modifica: serve ad "Annulla" per
   /// ripristinare lo stato originale.
@@ -44,7 +47,9 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     required this.marketService,
     required this.authService,
     this.loadTimeout = kLoadTimeout,
-  }) : super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
+    MarketLoadTrace? trace,
+  }) : trace = trace ?? MarketLoadTrace.disabled,
+       super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
     on<LoadMarketDraft>(_onLoadMarketDraft);
     on<AddPlayer>(_onAddPlayer);
     on<RemovePlayer>(_onRemovePlayer);
@@ -66,13 +71,36 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     LoadMarketDraft event,
     Emitter<MarketState> emit,
   ) async {
+    // Lo span del caricamento apre PRIMA di tutto e chiude su ogni uscita:
+    // e' l'evento terminale della trace, uno solo per load (lo span si
+    // autoprotegge dalla doppia chiusura).
+    final loadSpan = trace.start(
+      MarketTracePhase.bloc,
+      MarketTraceOperation.loadMarketDraft,
+    );
+    trace.snapshot(
+      MarketTracePhase.bloc,
+      MarketTraceOperation.blocTransition,
+      state: MarketTraceState.loading,
+    );
     emit(state.copyWith(status: MarketStatus.loading));
     try {
       final user = authService.currentUser;
       if (user == null) throw Exception("Utente non autenticato");
 
+      // Il tetto sta FUORI dalla sequenza osservata: gli span delle singole
+      // letture restano dentro `_leggiMercato`, così il limite vale sulla
+      // somma e non per chiamata (FYP-CORE-B02-FIX), mentre la timeline per
+      // fase resta intera (FYP-CORE-002).
       final dati = await _leggiMercato(user.uid).timeout(loadTimeout);
 
+      trace.snapshot(
+        MarketTracePhase.bloc,
+        MarketTraceOperation.blocTransition,
+        state: dati.completata
+            ? MarketTraceState.alreadyCompleted
+            : MarketTraceState.initial,
+      );
       emit(
         state.copyWith(
           draft: MarketDraft(players: dati.roster),
@@ -85,24 +113,44 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
           isEditMode: false,
         ),
       );
+      loadSpan.end(athleteCount: dati.catalogo.length);
     } on TimeoutException {
       // Stessa frase già usata da `rosterSaveErrorMessage` per un backend
       // irraggiungibile: all'utente il caso è lo stesso.
-      emit(
-        state.copyWith(
-          status: MarketStatus.loadError,
-          errorMessage:
-              'Server non raggiungibile. Controlla la connessione e riprova.',
-        ),
+      _terminaInErroreDiCaricamento(
+        emit,
+        loadSpan,
+        MarketTraceErrorCategory.timeout,
+        'Server non raggiungibile. Controlla la connessione e riprova.',
       );
     } catch (e) {
-      emit(
-        state.copyWith(
-          status: MarketStatus.loadError,
-          errorMessage: e.toString(),
-        ),
+      _terminaInErroreDiCaricamento(
+        emit,
+        loadSpan,
+        _traceErrorCategory(e),
+        e.toString(),
       );
     }
+  }
+
+  /// Unica uscita di errore del caricamento: emette lo stato recuperabile e
+  /// chiude la trace con la categoria. Tenerla in un solo punto è ciò che
+  /// garantisce "un solo evento terminale per load".
+  void _terminaInErroreDiCaricamento(
+    Emitter<MarketState> emit,
+    MarketTraceSpan loadSpan,
+    MarketTraceErrorCategory categoria,
+    String messaggio,
+  ) {
+    trace.snapshot(
+      MarketTracePhase.bloc,
+      MarketTraceOperation.blocTransition,
+      state: MarketTraceState.loadError,
+    );
+    emit(
+      state.copyWith(status: MarketStatus.loadError, errorMessage: messaggio),
+    );
+    loadSpan.error(categoria);
   }
 
   /// Le tre letture del mercato come UNA operazione, così il tetto vale sulla
@@ -112,9 +160,45 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     ({List<PlayerModel> roster, List<PlayerModel> catalogo, bool completata})
   >
   _leggiMercato(String uid) async {
-    final roster = await marketService.getUserRoster(uid);
-    final catalogo = await marketService.getAllActivePlayers();
-    final completata = await marketService.isRosterCompleted(uid);
+    final rosterSpan = trace.start(
+      MarketTracePhase.query,
+      MarketTraceOperation.userRoster,
+    );
+    late final List<PlayerModel> roster;
+    try {
+      roster = await marketService.getUserRoster(uid);
+      rosterSpan.end(athleteCount: roster.length);
+    } catch (error) {
+      rosterSpan.error(_traceErrorCategory(error));
+      rethrow;
+    }
+
+    final catalogSpan = trace.start(
+      MarketTracePhase.query,
+      MarketTraceOperation.catalog,
+    );
+    late final List<PlayerModel> catalogo;
+    try {
+      catalogo = await marketService.getAllActivePlayers();
+      catalogSpan.end(athleteCount: catalogo.length);
+    } catch (error) {
+      catalogSpan.error(_traceErrorCategory(error));
+      rethrow;
+    }
+
+    final completedSpan = trace.start(
+      MarketTracePhase.query,
+      MarketTraceOperation.rosterCompleted,
+    );
+    late final bool completata;
+    try {
+      completata = await marketService.isRosterCompleted(uid);
+      completedSpan.end();
+    } catch (error) {
+      completedSpan.error(_traceErrorCategory(error));
+      rethrow;
+    }
+
     return (roster: roster, catalogo: catalogo, completata: completata);
   }
 
@@ -217,6 +301,32 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
         state.copyWith(status: MarketStatus.error, errorMessage: e.toString()),
       );
     }
+  }
+
+  /// Classifica un errore in una categoria CHIUSA. Il messaggio dell'eccezione
+  /// non entra mai nella trace: solo il codice diventa un valore di enum.
+  static MarketTraceErrorCategory _traceErrorCategory(Object error) {
+    if (error is TimeoutException) return MarketTraceErrorCategory.timeout;
+    if (error is! FirebaseException) return MarketTraceErrorCategory.unknown;
+
+    return switch (error.code) {
+      'unavailable' => MarketTraceErrorCategory.unavailable,
+      'permission-denied' => MarketTraceErrorCategory.permissionDenied,
+      'unauthenticated' => MarketTraceErrorCategory.unauthenticated,
+      'cancelled' => MarketTraceErrorCategory.cancelled,
+      'invalid-argument' => MarketTraceErrorCategory.invalidArgument,
+      'deadline-exceeded' => MarketTraceErrorCategory.deadlineExceeded,
+      'not-found' => MarketTraceErrorCategory.notFound,
+      'already-exists' => MarketTraceErrorCategory.alreadyExists,
+      'resource-exhausted' => MarketTraceErrorCategory.resourceExhausted,
+      'failed-precondition' => MarketTraceErrorCategory.failedPrecondition,
+      'aborted' => MarketTraceErrorCategory.aborted,
+      'out-of-range' => MarketTraceErrorCategory.outOfRange,
+      'unimplemented' => MarketTraceErrorCategory.unimplemented,
+      'internal' => MarketTraceErrorCategory.internal,
+      'data-loss' => MarketTraceErrorCategory.dataLoss,
+      _ => MarketTraceErrorCategory.unknown,
+    };
   }
 
   void _onEditMarket(EditMarket event, Emitter<MarketState> emit) {

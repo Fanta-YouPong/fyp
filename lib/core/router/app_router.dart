@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import 'scaffold_with_nav_bar.dart';
 
 import '../account_status/account_status_notifier.dart';
 import '../app_mode/app_mode_notifier.dart';
+import '../diagnostics/market_load_trace.dart';
 import '../services/auth_service.dart';
 import '../services/market_service.dart';
 import '../theme/app_colors.dart';
@@ -30,6 +33,14 @@ import '../../features/maintenance/maintenance_page.dart';
 import '../../features/account_blocked/blocked_account_page.dart';
 
 const _authRoutes = {'/login', '/register', '/forgot-password'};
+
+MarketTraceState _marketTraceAppMode(String appMode) => switch (appMode) {
+  'normal' => MarketTraceState.normal,
+  'readOnly' => MarketTraceState.readOnly,
+  'maintenance' => MarketTraceState.maintenance,
+  'emergencyLock' => MarketTraceState.emergencyLock,
+  _ => MarketTraceState.unknown,
+};
 
 String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 
@@ -97,7 +108,33 @@ GoRouter createRouter(
   AuthNotifier auth,
   AppModeNotifier appMode,
   AccountStatusNotifier accountStatus,
-) {
+) => _createRouter(auth, appMode, accountStatus);
+
+@visibleForTesting
+GoRouter createRouterForTest(
+  AuthNotifier auth,
+  AppModeNotifier appMode,
+  AccountStatusNotifier accountStatus, {
+  required MarketLoadTrace Function() marketTraceFactory,
+  required MarketService Function(MarketLoadTrace trace) marketServiceFactory,
+  required Stream<MarketInfo> marketInfoStream,
+}) => _createRouter(
+  auth,
+  appMode,
+  accountStatus,
+  marketRouteTestDependencies: _MarketRouteTestDependencies(
+    traceFactory: marketTraceFactory,
+    serviceFactory: marketServiceFactory,
+    marketInfoStream: marketInfoStream,
+  ),
+);
+
+GoRouter _createRouter(
+  AuthNotifier auth,
+  AppModeNotifier appMode,
+  AccountStatusNotifier accountStatus, {
+  _MarketRouteTestDependencies? marketRouteTestDependencies,
+}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
 
   return GoRouter(
@@ -205,12 +242,11 @@ GoRouter createRouter(
             routes: [
               GoRoute(
                 path: '/market',
-                builder: (context, state) => BlocProvider<MarketBloc>(
-                  create: (_) => MarketBloc(
-                    marketService: MarketService(),
-                    authService: AuthServiceScope.of(context),
-                  )..add(LoadMarketDraft()),
-                  child: const MarketPage(),
+                builder: (context, state) => _MarketRouteLifecycle(
+                  authService: AuthServiceScope.of(context),
+                  authenticated: auth.isLoggedIn,
+                  appMode: appMode.mode,
+                  testDependencies: marketRouteTestDependencies,
                 ),
               ),
             ],
@@ -235,4 +271,97 @@ GoRouter createRouter(
       ),
     ],
   );
+}
+
+class _MarketRouteLifecycle extends StatefulWidget {
+  const _MarketRouteLifecycle({
+    required this.authService,
+    required this.authenticated,
+    required this.appMode,
+    required this.testDependencies,
+  });
+
+  final AuthService authService;
+  final bool authenticated;
+  final String appMode;
+  final _MarketRouteTestDependencies? testDependencies;
+
+  @override
+  State<_MarketRouteLifecycle> createState() => _MarketRouteLifecycleState();
+}
+
+class _MarketRouteLifecycleState extends State<_MarketRouteLifecycle> {
+  late final MarketLoadTrace _trace;
+  late final MarketService _marketService;
+  late final MarketBloc _bloc;
+
+  @override
+  void initState() {
+    super.initState();
+    final testDependencies = widget.testDependencies;
+    if (testDependencies == null) {
+      _trace = MarketLoadTrace.fromEnvironment();
+      _marketService = MarketService(trace: _trace);
+    } else {
+      _trace = testDependencies.traceFactory();
+      _marketService = testDependencies.serviceFactory(_trace);
+    }
+    _trace.snapshot(MarketTracePhase.rendering, MarketTraceOperation.route);
+    _trace.snapshot(
+      MarketTracePhase.auth,
+      MarketTraceOperation.session,
+      state: widget.authenticated
+          ? MarketTraceState.authenticated
+          : MarketTraceState.notAuthenticated,
+    );
+    _trace.snapshot(
+      MarketTracePhase.entitlement,
+      MarketTraceOperation.gate,
+      state: MarketTraceState.notPresentInPath,
+    );
+    _trace.snapshot(
+      MarketTracePhase.entitlement,
+      MarketTraceOperation.appMode,
+      state: _marketTraceAppMode(widget.appMode),
+    );
+    _bloc = MarketBloc(
+      marketService: _marketService,
+      authService: widget.authService,
+      trace: _trace,
+    );
+    _trace.snapshot(
+      MarketTracePhase.bloc,
+      MarketTraceOperation.loadMarketDraft,
+    );
+    _bloc.add(LoadMarketDraft());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_bloc.close());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider<MarketBloc>.value(
+      value: _bloc,
+      child: MarketPage(
+        trace: _trace,
+        marketInfoStream: widget.testDependencies?.marketInfoStream,
+      ),
+    );
+  }
+}
+
+class _MarketRouteTestDependencies {
+  const _MarketRouteTestDependencies({
+    required this.traceFactory,
+    required this.serviceFactory,
+    required this.marketInfoStream,
+  });
+
+  final MarketLoadTrace Function() traceFactory;
+  final MarketService Function(MarketLoadTrace trace) serviceFactory;
+  final Stream<MarketInfo> marketInfoStream;
 }

@@ -284,12 +284,39 @@ jobs:
             -P "$APPLE_DEVELOPMENT_P12_PASSWORD" \
             -T /usr/bin/codesign \
             -T /usr/bin/security
-          security set-key-partition-list \
-            -S apple-tool:,apple:,codesign: \
-            -s \
-            -k "$TEMP_KEYCHAIN_PASSWORD" \
-            "$keychain_path"
-          security list-keychain -d user -s "$keychain_path"
+          # `security set-key-partition-list` stampa gli attributi dell'item e
+          # puo' comunque uscire non-zero su runner macOS ospitati, anche
+          # quando la chiave privata resta perfettamente usabile. Sotto
+          # `set -e` quel codice di uscita uccideva lo step PRIMA di qualunque
+          # validazione, senza emettere alcun `::error::` (pilot 31951368443).
+          #
+          # Non lo ignoriamo: ne catturiamo l'esito e lo lasciamo giudicare
+          # dalla prova di firma piu' sotto, che e' l'unica cosa che conta
+          # davvero — se codesign puo' usare la chiave senza interazione.
+          set +e
+          partition_output="$(
+            security set-key-partition-list \
+              -S apple-tool:,apple:,codesign: \
+              -s \
+              -k "$TEMP_KEYCHAIN_PASSWORD" \
+              "$keychain_path" 2>&1
+          )"
+          partition_rc=$?
+          set -e
+          printf 'partition-list rc=%s\n' "$partition_rc"
+          # Solo le righe diagnostiche di `security`, mai il dump degli
+          # attributi dell'item.
+          printf '%s\n' "$partition_output" \
+            | sed -n 's/^SecKeychain[A-Za-z]*: /security: /p' \
+            | head -n 5
+
+          # `list-keychains` (plurale) e' la forma che imposta la search list:
+          # `list-keychain` esiste come alias ma non e' quella documentata per
+          # `-s`. Il keychain di sistema resta in lista, altrimenti si perde la
+          # trust chain delle CA Apple usata dalla verifica.
+          security list-keychains -d user -s "$keychain_path" \
+            /Library/Keychains/System.keychain
+          security unlock-keychain -p "$TEMP_KEYCHAIN_PASSWORD" "$keychain_path"
 
           identity_output="$(security find-identity -v -p codesigning "$keychain_path")"
           identity_hashes=()
@@ -302,6 +329,56 @@ jobs:
           if [[ "${#identity_hashes[@]}" -lt 1 ]]; then
             printf '::error::No valid Apple Development signing identity was imported.\n'
             exit 1
+          fi
+
+          # PROVA DI FIRMA REALE.
+          #
+          # L'unica domanda che conta e': codesign riesce a usare la chiave
+          # privata importata senza prompt interattivo? Il return code di
+          # `set-key-partition-list` non risponde a questa domanda; una firma
+          # riuscita si'. Si firma una COPIA di un Mach-O innocuo del runner,
+          # mai l'originale, e la si cancella subito dopo.
+          probe_binary="$SIGNING_ROOT/codesign-probe"
+          cp /usr/bin/true "$probe_binary"
+          chmod u+w "$probe_binary"
+          set +e
+          probe_sign_output="$(
+            codesign --force --timestamp=none \
+              --keychain "$keychain_path" \
+              --sign "${identity_hashes[0]}" \
+              "$probe_binary" 2>&1
+          )"
+          probe_sign_rc=$?
+          probe_verify_output=''
+          probe_verify_rc=1
+          if [[ "$probe_sign_rc" -eq 0 ]]; then
+            probe_verify_output="$(codesign --verify --strict "$probe_binary" 2>&1)"
+            probe_verify_rc=$?
+          fi
+          set -e
+          rm -f "$probe_binary"
+          printf 'codesign probe: sign rc=%s verify rc=%s\n' \
+            "$probe_sign_rc" "$probe_verify_rc"
+
+          if [[ "$probe_sign_rc" -ne 0 ]] || [[ "$probe_verify_rc" -ne 0 ]]; then
+            # Classe del guasto, senza materiale sensibile.
+            probe_failure_class='unknown'
+            case "$probe_sign_output$probe_verify_output" in
+              *'User interaction is not allowed'*)
+                probe_failure_class='keychain-acl-requires-interaction' ;;
+              *'no identity found'*|*'Unknown error'*)
+                probe_failure_class='identity-not-usable' ;;
+              *'errSecInternalComponent'*)
+                probe_failure_class='keychain-internal-component' ;;
+            esac
+            printf '::error::Signing capability probe failed: partition-list rc=%s, codesign sign rc=%s, verify rc=%s, class=%s.\n' \
+              "$partition_rc" "$probe_sign_rc" "$probe_verify_rc" \
+              "$probe_failure_class"
+            exit 1
+          fi
+
+          if [[ "$partition_rc" -ne 0 ]]; then
+            printf '::warning::partition-list returned non-zero but signing capability was successfully verified by codesign probe.\n'
           fi
 
           validate_app_profile() {

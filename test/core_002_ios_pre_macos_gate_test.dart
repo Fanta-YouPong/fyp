@@ -196,6 +196,65 @@ void main() {
     );
   });
 
+  test('la capacita di firma e provata da codesign, non dedotta', () {
+    // Il primo pilot e' morto perche' `security set-key-partition-list` esce
+    // non-zero sui runner ospitati anche quando la chiave resta usabile, e
+    // `set -e` uccideva lo step prima di ogni validazione. La correzione non
+    // deve degradare in un `|| true`: il codice di uscita va catturato e la
+    // decisione va presa da una firma reale.
+    final signing = _job(
+      _read('.github/workflows/core-002-ios-physical.yml'),
+      'build',
+    );
+
+    // Il return code e' catturato, non ignorato.
+    expect(signing, contains('partition_rc=\$?'));
+    expect(
+      signing,
+      isNot(
+        contains(
+          'security set-key-partition-list \\\n            -S apple-tool:,apple:,codesign: \\\n            -s \\\n            -k "\$TEMP_KEYCHAIN_PASSWORD" \\\n            "\$keychain_path" || true',
+        ),
+      ),
+    );
+    expect(signing, isNot(contains('set-key-partition-list ... || true')));
+
+    // Esiste una prova di firma reale, verificata.
+    expect(signing, contains('codesign --force --timestamp=none'));
+    expect(signing, contains('codesign --verify --strict'));
+    expect(signing, contains(r'probe_sign_rc=$?'));
+    expect(signing, contains(r'probe_verify_rc=$?'));
+
+    // Il probe e' fail-closed e blocca prima di build/Test Lab.
+    expect(signing, contains('::error::Signing capability probe failed'));
+    final probeGuard = signing.indexOf(
+      '::error::Signing capability probe failed',
+    );
+    final flutterBuild = signing.indexOf('Generate Flutter iOS configuration');
+    expect(probeGuard, isNonNegative);
+    expect(
+      probeGuard,
+      lessThan(flutterBuild),
+      reason: 'il probe deve fallire prima di qualunque build',
+    );
+
+    // Un partition rc non-zero non passa in silenzio.
+    expect(
+      signing,
+      contains(
+        '::warning::partition-list returned non-zero but signing capability '
+        'was successfully verified by codesign probe.',
+      ),
+    );
+
+    // Il file firmato e' una copia temporanea, rimossa.
+    expect(signing, contains('cp /usr/bin/true "\$probe_binary"'));
+    expect(signing, contains('rm -f "\$probe_binary"'));
+
+    // Il cleanup del materiale di firma resta.
+    expect(signing, contains('Remove signing material'));
+  });
+
   test('sample rejects any non-Test-Lab GCP project before Google auth', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final sample = _job(workflow, 'sample');

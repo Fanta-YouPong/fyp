@@ -49,6 +49,41 @@ abstract final class LeagueErrorCodes {
 
   /// Modalità non riconosciuta.
   static const String modeInvalid = 'MODE_INVALID';
+
+  // --- Codici AGGIUNTIVI del backend ---------------------------------------
+  //
+  // Non erano nel contratto iniziale: l'implementazione di gestfyp li ha
+  // introdotti per casi che il contratto lasciava indefiniti e che, senza un
+  // codice, sarebbero arrivati come `internal` — indistinguibili da un guasto
+  // vero. Sono additivi: nessuno dei codici sopra cambia significato.
+  //
+  // Tradurli qui non è pedanteria. Senza, il client ripeterebbe la stringa
+  // del server: un testo scritto per un log, non per chi lo legge.
+
+  /// L'utente non fa (più) parte della lega.
+  static const String notMember = 'NOT_MEMBER';
+
+  /// Il fondatore non può uscire dalla propria lega.
+  static const String ownerCannotLeave = 'OWNER_CANNOT_LEAVE';
+
+  /// Il fondatore non può essere rimosso.
+  static const String ownerCannotBeRemoved = 'OWNER_CANNOT_BE_REMOVED';
+
+  /// Rimozione a competizione avviata: comportamento non ancora definito.
+  static const String removalUndefinedAfterStart =
+      'REMOVAL_UNDEFINED_AFTER_START';
+
+  /// `clientRequestId` assente o malformato.
+  static const String requestIdInvalid = 'REQUEST_ID_INVALID';
+
+  /// La modalità non si cambia dopo l'avvio della competizione.
+  static const String modeLockedAfterStart = 'MODE_LOCKED_AFTER_START';
+
+  /// Transizione di stato non ammessa.
+  static const String statusTransitionInvalid = 'STATUS_TRANSITION_INVALID';
+
+  /// Caricamento dello stemma non ancora disponibile.
+  static const String logoUploadUnavailable = 'LOGO_UPLOAD_UNAVAILABLE';
 }
 
 /// Estrae il codice macchina dal `details` di una `FirebaseFunctionsException`.
@@ -81,6 +116,24 @@ const Map<String, String> _messaggi = {
   LeagueErrorCodes.nameInvalid:
       'Il nome della lega non è valido. Usa da 3 a 30 caratteri.',
   LeagueErrorCodes.modeInvalid: 'Modalità di lega non valida.',
+
+  // Codici aggiuntivi del backend.
+  LeagueErrorCodes.notMember: 'Non fai parte di questa lega.',
+  LeagueErrorCodes.ownerCannotLeave:
+      'Sei il fondatore: non puoi uscire dalla lega che hai creato.',
+  LeagueErrorCodes.ownerCannotBeRemoved:
+      'Il fondatore della lega non può essere rimosso.',
+  LeagueErrorCodes.removalUndefinedAfterStart:
+      'La competizione è iniziata: i membri non si possono più rimuovere.',
+  // Il testo NON dice «identificativo non valido»: è vero e non aiuta
+  // nessuno. Chi legge deve solo sapere che riprovare ha senso.
+  LeagueErrorCodes.requestIdInvalid: 'Richiesta non valida. Riprova.',
+  LeagueErrorCodes.modeLockedAfterStart:
+      'La competizione è iniziata: la modalità non si può più cambiare.',
+  LeagueErrorCodes.statusTransitionInvalid:
+      'Questo cambiamento di stato non è consentito per la lega.',
+  LeagueErrorCodes.logoUploadUnavailable:
+      'Il caricamento dello stemma non è ancora disponibile.',
 };
 
 /// Traduce l'errore di una callable di lega in un messaggio per il giocatore.

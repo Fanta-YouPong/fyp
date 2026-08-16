@@ -534,18 +534,35 @@ jobs:
               local key_path="$2"
               local fmt="$3"
               local rc
+              local err_file="$SIGNING_ROOT/extract-stderr.txt"
+              local failure_class
               set +e
               EXTRACT_VALUE="$(
-                plutil -extract "$key_path" "$fmt" -o - "$app_profile_plist" 2>/dev/null
+                plutil -extract "$key_path" "$fmt" -o - "$app_profile_plist" 2> "$err_file"
               )"
               rc=$?
               set -e
               if [[ "$rc" -ne 0 ]]; then
+                # Lo stderr di plutil riguarda la STRUTTURA, non il valore:
+                # sopprimerlo ha lasciato senza spiegazione il fallimento di
+                # `Platform json` nel pilot 31961944029. Qui viene classificato,
+                # mai riversato integralmente.
+                failure_class='unknown'
+                case "$(cat "$err_file" 2>/dev/null)" in
+                  *'does not exist'*|*'No value at that key path'*)
+                    failure_class='key-path-not-found' ;;
+                  *'Invalid output format'*|*'unrecognized'*|*'usage:'*)
+                    failure_class='output-format-unsupported' ;;
+                  *'not convertible'*|*'cannot be converted'*|*'Invalid object'*)
+                    failure_class='value-not-representable-in-format' ;;
+                esac
+                rm -f "$err_file"
                 # Il valore non viene mai stampato, solo l'esito.
-                printf '::error::Provisioning extraction failed for %s: rc=%s, format=%s.\n' \
-                  "$label" "$rc" "$fmt"
+                printf '::error::Provisioning extraction failed for %s: rc=%s, format=%s, class=%s.\n' \
+                  "$label" "$rc" "$fmt" "$failure_class"
                 exit 1
               fi
+              rm -f "$err_file"
             }
 
             extract_field 'TeamIdentifier.0' 'TeamIdentifier.0' raw

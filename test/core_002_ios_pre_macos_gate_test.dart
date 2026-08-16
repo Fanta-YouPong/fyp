@@ -386,9 +386,15 @@ void main() {
     expect(
       build,
       contains(
-        '::error::Provisioning extraction failed for %s: rc=%s, format=%s.',
+        '::error::Provisioning extraction failed for %s: rc=%s, format=%s, '
+        'class=%s.',
       ),
     );
+    // Lo stderr di plutil va classificato, non soppresso: sopprimerlo aveva
+    // lasciato senza spiegazione il fallimento di `Platform json`.
+    expect(build, isNot(contains(r'"$app_profile_plist" 2>/dev/null')));
+    expect(build, contains(r'2> "$err_file"'));
+    expect(build, contains("failure_class='output-format-unsupported'"));
     expect(build, contains("extract_field 'Entitlements.get-task-allow'"));
 
     // L'helper NON deve essere invocato in command substitution: li' il suo

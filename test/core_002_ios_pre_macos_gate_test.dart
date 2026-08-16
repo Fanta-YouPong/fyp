@@ -377,7 +377,12 @@ void main() {
     // Ogni estrazione ha il proprio rc e fallisce in modo nominativo, senza
     // stampare il valore.
     expect(build, contains('extract_field()'));
-    expect(build, contains(r'extract_rc=$?'));
+    // L'helper cattura il proprio return code invece di lasciarlo a `set -e`.
+    expect(
+      RegExp(r'extract_field\(\) \{[\s\S]{0,600}?rc=\$\?').hasMatch(build),
+      isTrue,
+      reason: 'extract_field deve catturare il rc di plutil',
+    );
     expect(
       build,
       contains(
@@ -385,6 +390,21 @@ void main() {
       ),
     );
     expect(build, contains("extract_field 'Entitlements.get-task-allow'"));
+
+    // L'helper NON deve essere invocato in command substitution: li' il suo
+    // `::error::` finirebbe nel valore catturato e il suo `exit 1` chiuderebbe
+    // solo la subshell, facendo morire lo step in silenzio (pilot
+    // 31959294579). Il valore passa da EXTRACT_VALUE.
+    expect(
+      RegExp(r'=\s*"\$\(\s*\n?\s*extract_field').hasMatch(build),
+      isFalse,
+      reason: 'extract_field non deve girare in una subshell',
+    );
+    expect(
+      RegExp(r'="\$EXTRACT_VALUE"').allMatches(build).length,
+      5,
+      reason: 'le cinque estrazioni leggono il valore dalla variabile',
+    );
 
     // Nessun valore del provisioning finisce nei log.
     for (final leak in <String>[

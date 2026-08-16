@@ -521,38 +521,45 @@ jobs:
             local get_task_allow
             local platforms
             local expiration
-            local extract_rc
 
+            # Il risultato passa da una variabile, NON dallo stdout: invocando
+            # l'helper dentro `$( )` il suo `::error::` finirebbe nel valore
+            # catturato invece che nel log, e il suo `exit 1` chiuderebbe solo
+            # la subshell, lasciando morire lo step in silenzio su `set -e`.
+            # E' esattamente quello che e' successo nel pilot 31959294579.
+            EXTRACT_VALUE=''
             extract_field() {
               # $1 = etichetta, $2 = key path, $3 = formato plutil
               local label="$1"
               local key_path="$2"
               local fmt="$3"
-              local value
+              local rc
               set +e
-              value="$(plutil -extract "$key_path" "$fmt" -o - "$app_profile_plist" 2>/dev/null)"
-              extract_rc=$?
+              EXTRACT_VALUE="$(
+                plutil -extract "$key_path" "$fmt" -o - "$app_profile_plist" 2>/dev/null
+              )"
+              rc=$?
               set -e
-              if [[ "$extract_rc" -ne 0 ]]; then
+              if [[ "$rc" -ne 0 ]]; then
                 # Il valore non viene mai stampato, solo l'esito.
                 printf '::error::Provisioning extraction failed for %s: rc=%s, format=%s.\n' \
-                  "$label" "$extract_rc" "$fmt"
+                  "$label" "$rc" "$fmt"
                 exit 1
               fi
-              printf '%s' "$value"
             }
 
-            team="$(extract_field 'TeamIdentifier.0' 'TeamIdentifier.0' raw)"
-            application_identifier="$(
-              extract_field 'Entitlements.application-identifier' \
-                'Entitlements.application-identifier' raw
-            )"
-            get_task_allow="$(
-              extract_field 'Entitlements.get-task-allow' \
-                'Entitlements.get-task-allow' raw
-            )"
-            platforms="$(extract_field 'Platform' 'Platform' json)"
-            expiration="$(extract_field 'ExpirationDate' 'ExpirationDate' raw)"
+            extract_field 'TeamIdentifier.0' 'TeamIdentifier.0' raw
+            team="$EXTRACT_VALUE"
+            extract_field 'Entitlements.application-identifier' \
+              'Entitlements.application-identifier' raw
+            application_identifier="$EXTRACT_VALUE"
+            extract_field 'Entitlements.get-task-allow' \
+              'Entitlements.get-task-allow' raw
+            get_task_allow="$EXTRACT_VALUE"
+            extract_field 'Platform' 'Platform' json
+            platforms="$EXTRACT_VALUE"
+            extract_field 'ExpirationDate' 'ExpirationDate' raw
+            expiration="$EXTRACT_VALUE"
             printf 'app profile: all five extractions rc=0\n'
 
             if [[ "$APPLE_TEAM_ID" != "TH3W7L75QT" ]] || \

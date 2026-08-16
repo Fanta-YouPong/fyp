@@ -1,0 +1,317 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Normalizza i fine riga: su Windows il checkout puo' produrre CRLF e le
+/// asserzioni sul contratto del workflow ragionano su righe, non su byte.
+String _read(String path) =>
+    File(path).readAsStringSync().replaceAll('\r\n', '\n');
+
+String _job(String workflow, String name) {
+  final lines = workflow.split(RegExp(r'\r?\n'));
+  final start = lines.indexOf('  $name:');
+  expect(start, isNonNegative, reason: 'Expected workflow job $name.');
+  final next = lines.indexWhere(
+    (line) => RegExp(r'^  [a-zA-Z0-9_-]+:$').hasMatch(line),
+    start + 1,
+  );
+  return lines.sublist(start, next < 0 ? lines.length : next).join('\n');
+}
+
+Iterable<String> _jobLevelEnvBlocks(String workflow) sync* {
+  final lines = workflow.split(RegExp(r'\r?\n'));
+  for (var index = 0; index < lines.length; index += 1) {
+    if (lines[index] != '    env:') {
+      continue;
+    }
+    final end = lines.indexWhere(
+      (line) => line.isNotEmpty && !line.startsWith('      '),
+      index + 1,
+    );
+    yield lines.sublist(index, end < 0 ? lines.length : end).join('\n');
+  }
+}
+
+void main() {
+  test('iOS deployment target matches the resolved FlutterFire minimum', () {
+    final podfile = _read('ios/Podfile');
+    final project = _read('ios/Runner.xcodeproj/project.pbxproj');
+    final frameworkInfo = _read('ios/Flutter/AppFrameworkInfo.plist');
+    final deploymentTargets = RegExp(
+      r'IPHONEOS_DEPLOYMENT_TARGET = ([0-9.]+);',
+    ).allMatches(project).map((match) => match.group(1)).toList();
+
+    expect(podfile, startsWith("platform :ios, '15.0'"));
+    expect(deploymentTargets, isNotEmpty);
+    expect(deploymentTargets, everyElement('15.0'));
+    expect(project, isNot(contains('IPHONEOS_DEPLOYMENT_TARGET = 13.0;')));
+    expect(
+      frameworkInfo,
+      matches(RegExp(r'<key>MinimumOSVersion</key>\s*<string>15\.0</string>')),
+    );
+  });
+
+  test('missing Podfile.lock uses an isolated secretless bootstrap job', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final plan = _job(workflow, 'plan');
+    final bootstrap = _job(workflow, 'pod_lock_bootstrap');
+    final build = _job(workflow, 'build');
+    final aggregate = _job(workflow, 'aggregate');
+
+    expect(plan, contains('pod_lock_tracked:'));
+    expect(plan, contains('git ls-files --error-unmatch -- ios/Podfile.lock'));
+
+    expect(
+      bootstrap,
+      contains("needs.plan.outputs.pod_lock_tracked == 'false'"),
+    );
+    expect(bootstrap, contains('runs-on: macos-15'));
+    expect(workflow, contains('BOOTSTRAP_XCODE_VERSION: "26.2"'));
+    expect(
+      bootstrap,
+      contains(r'/Applications/Xcode_${BOOTSTRAP_XCODE_VERSION}.app'),
+    );
+    expect(bootstrap, contains(r'flutter-version: ${{ env.FLUTTER_VERSION }}'));
+    expect(bootstrap, contains('flutter pub get'));
+    expect(bootstrap, contains('(cd ios && pod install)'));
+    expect(
+      bootstrap,
+      contains(r'path: ${{ runner.temp }}/core-002-pod-lock/Podfile.lock'),
+    );
+    expect(bootstrap, isNot(contains('environment:')));
+    expect(bootstrap, isNot(contains('id-token: write')));
+    expect(bootstrap, isNot(contains('secrets.')));
+    expect(bootstrap, isNot(contains('APPLE_')));
+    expect(bootstrap, isNot(contains('GCP_')));
+    expect(bootstrap, isNot(contains('FIREBASE_')));
+    expect(bootstrap, isNot(contains('FYP_CORE_002_EMAIL')));
+    expect(bootstrap, isNot(contains('FYP_CORE_002_PASSWORD')));
+    expect(bootstrap, isNot(contains('google-github-actions/')));
+    expect(bootstrap, isNot(contains('xcodebuild build-for-testing')));
+    expect(
+      bootstrap.indexOf('Resolve CocoaPods lockfile'),
+      lessThan(bootstrap.indexOf('Upload generated CocoaPods lockfile')),
+    );
+    expect(
+      bootstrap.indexOf('Upload generated CocoaPods lockfile'),
+      lessThan(bootstrap.indexOf('Block pilot until')),
+    );
+    expect(
+      bootstrap.indexOf('Block pilot until'),
+      lessThan(bootstrap.indexOf('Remove transient CocoaPods lockfile')),
+    );
+
+    expect(build, contains("needs.plan.outputs.pod_lock_tracked == 'true'"));
+    expect(build, contains('environment: core-002-ios-lab'));
+    expect(build, contains('(cd ios && pod install --deployment)'));
+    expect(build, isNot(contains('(cd ios && pod install)')));
+    expect(
+      aggregate,
+      contains("needs.plan.outputs.pod_lock_tracked == 'true'"),
+    );
+  });
+
+  test('nothing but a manual dispatch can reach the physical pipeline', () {
+    // Contratto piu' stretto del precedente: prima un push sul branch di
+    // feature avviava un campione fisico. Qui il trigger `push` non esiste
+    // proprio, quindi spingere un commit non puo' accendere iPhone reali
+    // ne' consumare quota Test Lab.
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final plan = _job(workflow, 'plan');
+    final bootstrap = _job(workflow, 'pod_lock_bootstrap');
+    final build = _job(workflow, 'build');
+    final sample = _job(workflow, 'sample');
+    final aggregate = _job(workflow, 'aggregate');
+
+    expect(workflow, contains('on:\n  workflow_dispatch:'));
+    expect(workflow, isNot(contains('\n  push:')));
+    expect(workflow, isNot(contains("github.event_name == 'push'")));
+    expect(plan, isNot(contains(r'== "push"')));
+
+    // Il ref dispatchato deve essere il branch di evidence, non il vecchio
+    // branch di tracing isolato.
+    expect(
+      plan,
+      contains(r'[[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]'),
+    );
+    expect(
+      plan,
+      contains(
+        r'[[ "$GITHUB_REF" != "refs/heads/evidence/market-core-002-ios-v1" ]]',
+      ),
+    );
+    expect(
+      workflow,
+      isNot(contains('feat/core-002-market-performance-tracing-v1')),
+    );
+
+    for (final protectedJob in <String>[bootstrap, build, sample, aggregate]) {
+      expect(
+        protectedJob,
+        contains("github.event_name == 'workflow_dispatch'"),
+      );
+    }
+    expect(build, contains('environment: core-002-ios-lab'));
+    expect(sample, contains('id-token: write'));
+    expect(aggregate, isNot(contains('id-token: write')));
+  });
+
+  test('la campagna da 20 richiede il token di conferma esatto', () {
+    final plan = _job(
+      _read('.github/workflows/core-002-ios-physical.yml'),
+      'plan',
+    );
+    expect(
+      plan,
+      contains(r'if [[ "$CAMPAIGN_CONFIRMATION" != "RUN-CORE-002-IOS-20" ]]'),
+    );
+    expect(plan, contains('expected_runs=20'));
+    expect(plan, contains('expected_runs=1'));
+  });
+
+  test('sample rejects any non-Test-Lab GCP project before Google auth', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final sample = _job(workflow, 'sample');
+    final validationIndex = sample.indexOf(
+      '- name: Validate Test Lab configuration',
+    );
+    final projectGuardIndex = sample.indexOf(
+      r'if [[ "${GCP_PROJECT_ID:-}" != "fyp-ios-test-lab" ]]; then',
+    );
+    final firstGoogleAuthIndex = sample.indexOf(
+      '- name: Authenticate for Google Cloud CLI setup',
+    );
+
+    expect(validationIndex, isNonNegative);
+    expect(projectGuardIndex, greaterThan(validationIndex));
+    expect(firstGoogleAuthIndex, greaterThan(projectGuardIndex));
+    expect(
+      sample,
+      contains('GCP_PROJECT_ID must exactly equal fyp-ios-test-lab.'),
+    );
+  });
+
+  test('physical XCTest uses a three-minute timeout without retries', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final sample = _job(workflow, 'sample');
+
+    expect(sample, contains(r'--timeout=3m \'));
+    expect(sample, isNot(contains('--timeout=5m')));
+    expect(sample, contains(r'--num-flaky-test-attempts=0 \'));
+    expect(
+      RegExp(r'gcloud --quiet firebase test ios run').allMatches(sample),
+      hasLength(1),
+    );
+  });
+
+  test('signing profiles are installed and cleaned from both Xcode paths', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+
+    expect(
+      build,
+      contains(r'$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles'),
+    );
+    expect(
+      build,
+      contains(r'$HOME/Library/MobileDevice/Provisioning Profiles'),
+    );
+    expect(build, contains(r'install -m 600 "$source_path" "$installed_path"'));
+    expect(
+      build,
+      contains(r'''printf '%s\n' "$installed_path" >> "$installed_profiles"'''),
+    );
+    expect(build, contains(r'done < "$SIGNING_ROOT/installed-profiles.txt"'));
+  });
+
+  test('app profile eligibility is validated before xcodebuild', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+    final validationIndex = build.indexOf('validate_app_profile()');
+    final xcodebuildIndex = build.indexOf('xcodebuild build-for-testing');
+
+    expect(validationIndex, isNonNegative);
+    expect(xcodebuildIndex, greaterThan(validationIndex));
+    expect(build, contains('TH3W7L75QT.com.mav.fyp'));
+    expect(build, contains('Entitlements.application-identifier'));
+    expect(build, contains('Entitlements.get-task-allow'));
+    expect(build, contains('Platform'));
+    expect(build, contains('ExpirationDate'));
+    expect(build, contains('DeveloperCertificates'));
+    expect(build, contains('profile certificate does not match'));
+  });
+
+  test('Apple Development identity and effective settings are gated', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+    final identityIndex = build.indexOf(
+      'security find-identity -v -p codesigning',
+    );
+    final settingsIndex = build.indexOf('xcodebuild -showBuildSettings');
+    final buildIndex = build.indexOf('xcodebuild build-for-testing');
+
+    expect(identityIndex, isNonNegative);
+    expect(settingsIndex, greaterThan(identityIndex));
+    expect(buildIndex, greaterThan(settingsIndex));
+    expect(build, contains('Apple Development:'));
+    for (final setting in <String>[
+      'PRODUCT_BUNDLE_IDENTIFIER',
+      'CODE_SIGN_STYLE',
+      'DEVELOPMENT_TEAM',
+      'CODE_SIGN_IDENTITY',
+      'PROVISIONING_PROFILE_SPECIFIER',
+      'PROVISIONING_PROFILE',
+      'CODE_SIGNING_ALLOWED',
+      'CODE_SIGNING_REQUIRED',
+    ]) {
+      expect(build, contains(setting));
+    }
+    expect(build, contains('com.mav.fyp.RunnerTests'));
+    expect(build, contains('target_name = header_match.group(1)'));
+    expect(
+      build,
+      contains(
+        'current_target = '
+        'target_name if target_name in expected_bundles else None',
+      ),
+    );
+  });
+
+  test('aggregation skips when the physical sample job was skipped', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final aggregate = _job(workflow, 'aggregate');
+
+    expect(aggregate, contains('      - build'));
+    expect(aggregate, contains("needs.build.result == 'success'"));
+    expect(aggregate, contains("needs.sample.result != 'skipped'"));
+    expect(aggregate, contains("github.event_name == 'workflow_dispatch'"));
+  });
+
+  test('protected tuple is sourced from variables and catalog validated', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+    final sample = _job(workflow, 'sample');
+
+    for (final job in <String>[build, sample]) {
+      expect(job, contains(r'MODEL_ID: ${{ vars.MODEL_ID }}'));
+      expect(job, contains(r'IOS_VERSION: ${{ vars.IOS_VERSION }}'));
+      expect(job, contains(r'XCODE_VERSION: ${{ vars.XCODE_VERSION }}'));
+    }
+    expect(sample, contains('model.get("id") != model_id'));
+    expect(sample, contains('version.get("id") != ios_version'));
+    expect(sample, contains('model.get("supportedVersionIds", [])'));
+    expect(sample, contains('version.get("supportedXcodeVersionIds", [])'));
+    expect(sample, contains('str(model.get("formFactor", "")).upper()'));
+  });
+
+  test('runner context is absent from unsupported job-level env blocks', () {
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final jobEnvBlocks = _jobLevelEnvBlocks(workflow).toList();
+
+    expect(jobEnvBlocks, isNotEmpty);
+    for (final envBlock in jobEnvBlocks) {
+      expect(envBlock, isNot(contains(r'${{ runner.')));
+    }
+    expect(workflow, contains(r'${{ runner.temp }}'));
+  });
+}

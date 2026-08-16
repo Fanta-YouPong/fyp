@@ -573,7 +573,11 @@ jobs:
             extract_field 'Entitlements.get-task-allow' \
               'Entitlements.get-task-allow' raw
             get_task_allow="$EXTRACT_VALUE"
-            extract_field 'Platform' 'Platform' json
+            # `json` non porta a termine l'estrazione di questo array su
+            # questo runner (pilot 31961944029: rc=1). `xml1` e' il formato
+            # documentato da Apple per le proprieta' array dei provisioning
+            # profile e resta qui come GATE DI FORMATO.
+            extract_field 'Platform' 'Platform' xml1
             platforms="$EXTRACT_VALUE"
             extract_field 'ExpirationDate' 'ExpirationDate' raw
             expiration="$EXTRACT_VALUE"
@@ -592,8 +596,35 @@ jobs:
               printf '::error::App provisioning profile is not development-eligible.\n'
               exit 1
             fi
-            if [[ "$platforms" != *'"iOS"'* ]]; then
+            # La verifica "contiene iOS" la fa plistlib sull'array vero, non
+            # una sottostringa dell'XML: un match testuale passerebbe anche se
+            # "iOS" comparisse in un altro campo. Esce solo PASS/FAIL, mai il
+            # contenuto dell'array.
+            set +e
+            python3 - "$app_profile_plist" <<'PY'
+          import plistlib
+          import sys
+
+          with open(sys.argv[1], "rb") as handle:
+              profile = plistlib.load(handle)
+
+          platforms = profile.get("Platform")
+          supported = isinstance(platforms, list) and any(
+              isinstance(entry, str) and entry.strip().lower() == "ios"
+              for entry in platforms
+          )
+          print(f"app profile: platform supports iOS: {'PASS' if supported else 'FAIL'}")
+          raise SystemExit(0 if supported else 1)
+          PY
+            local platform_rc=$?
+            set -e
+            if [[ "$platform_rc" -ne 0 ]]; then
               printf '::error::App provisioning profile does not support iOS.\n'
+              exit 1
+            fi
+            # `platforms` resta valorizzato dal gate di formato xml1 sopra.
+            if [[ -z "$platforms" ]]; then
+              printf '::error::App provisioning profile Platform extraction produced no value.\n'
               exit 1
             fi
             if [[ -z "$expiration" ]]; then

@@ -395,6 +395,35 @@ void main() {
     expect(build, isNot(contains(r'"$app_profile_plist" 2>/dev/null')));
     expect(build, contains(r'2> "$err_file"'));
     expect(build, contains("failure_class='output-format-unsupported'"));
+
+    // Platform: `json` non porta a termine l'estrazione su questo runner
+    // (pilot 31961944029, rc=1). `xml1` e' il formato documentato per gli
+    // array dei provisioning profile.
+    expect(build, contains("extract_field 'Platform' 'Platform' xml1"));
+    expect(build, isNot(contains("'Platform' json")));
+
+    // Gli altri quattro formati restano invariati.
+    expect(
+      build,
+      contains("extract_field 'TeamIdentifier.0' 'TeamIdentifier.0' raw"),
+    );
+    expect(build, contains("'Entitlements.application-identifier' raw"));
+    expect(build, contains("'Entitlements.get-task-allow' raw"));
+    expect(
+      build,
+      contains("extract_field 'ExpirationDate' 'ExpirationDate' raw"),
+    );
+
+    // "contiene iOS" e' verificato sull'array vero, non come sottostringa
+    // dell'XML, e resta fail-closed.
+    expect(build, contains('entry.strip().lower() == "ios"'));
+    expect(build, contains('app profile: platform supports iOS:'));
+    expect(
+      build,
+      contains('::error::App provisioning profile does not support iOS.'),
+    );
+    // Il contenuto dell'array non viene mai stampato.
+    expect(build, isNot(contains(r'echo "$platforms"')));
     expect(build, contains("extract_field 'Entitlements.get-task-allow'"));
 
     // L'helper NON deve essere invocato in command substitution: li' il suo

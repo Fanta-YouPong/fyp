@@ -469,6 +469,33 @@ void main() {
     expect(build, contains('Remove signing material'));
   });
 
+  test('la discovery risolve anche il target di test', () {
+    // `-showBuildSettings` sullo schema emette solo i target della build
+    // action, e Runner.xcscheme ne dichiara uno solo: RunnerTests sta nei
+    // Testables. Senza `build-for-testing` la validazione cercava un target
+    // che xcodebuild non aveva motivo di risolvere (pilot 31962858935).
+    final build = _job(
+      _read('.github/workflows/core-002-ios-physical.yml'),
+      'build',
+    );
+    final scheme = _read(
+      'ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme',
+    );
+
+    // Il presupposto del fix, verificato sul progetto reale.
+    final buildEntries = scheme.substring(
+      scheme.indexOf('<BuildActionEntries>'),
+      scheme.indexOf('</BuildActionEntries>'),
+    );
+    expect(buildEntries, isNot(contains('RunnerTests')));
+    expect(scheme, contains('BlueprintName = "RunnerTests"'));
+
+    expect(build, contains('xcodebuild -showBuildSettings build-for-testing'));
+    expect(build, contains('Missing effective build settings for'));
+    // I nomi dei target risolti vengono riportati: se ne mancasse uno si vede.
+    expect(build, contains('xcode build settings: targets='));
+  });
+
   test('sample rejects any non-Test-Lab GCP project before Google auth', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final sample = _job(workflow, 'sample');

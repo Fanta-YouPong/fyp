@@ -780,7 +780,14 @@ jobs:
           done
 
           settings_path="$SIGNING_ROOT/xcode-build-settings.txt"
-          xcodebuild -showBuildSettings \
+          # `-showBuildSettings` sullo schema emette SOLO i target della sua
+          # build action, e in Runner.xcscheme le BuildActionEntries
+          # contengono il solo `Runner`: `RunnerTests` vive nei Testables della
+          # test action. Senza l'azione `build-for-testing` xcodebuild non ha
+          # motivo di risolverlo, e la validazione lo cercava invano
+          # (pilot 31962858935: "Missing effective build settings for
+          # RunnerTests"). Non e' un problema di provisioning: e' la query.
+          xcodebuild -showBuildSettings build-for-testing \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -sdk iphoneos \
@@ -788,6 +795,13 @@ jobs:
             CODE_SIGN_STYLE=Automatic \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             > "$settings_path"
+
+          # Quali target ha effettivamente risolto: solo i nomi, nessun valore.
+          printf 'xcode build settings: targets='
+          grep -oE '^Build settings for action .* and target (.+):$' \
+            "$settings_path" | sed -E 's/.* and target (.+):$/\1/' \
+            | sort -u | tr '\n' ',' | sed 's/,$//'
+          printf '\n'
 
           python3 - "$settings_path" "$APPLE_TEAM_ID" <<'PY'
           import pathlib

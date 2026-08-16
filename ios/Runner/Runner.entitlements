@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  Universal Links degli inviti alle leghe private.
+
+	  IL DOMINIO NON E' SCRITTO QUI. Arriva da FYP_APPLINK_HOST, definito in
+	  ios/Flutter/AppLinks.xcconfig, e il valore predefinito e' un dominio
+	  RISERVATO che non esiste e non puo' esistere (RFC 2606: `.invalid` non
+	  viene delegato da nessun registro). Cablare un dominio plausibile
+	  significherebbe spedire una build che rivendica un host che non
+	  controlliamo, e Apple validerebbe l'associazione contro quello.
+
+	  Finche' il valore resta quello predefinito, l'associazione semplicemente
+	  non si stabilisce: i link https si aprono nel browser, esattamente come
+	  oggi. Lo schema `fyp://invite/<token>` continua a funzionare comunque,
+	  perche' non dipende da alcuna associazione di dominio.
+
+	  Perche' `applinks:` e basta: `webcredentials:` servirebbe al riempimento
+	  automatico delle password, che qui non c'entra, e chiederlo allargherebbe
+	  l'entitlement senza motivo.
+
+	  Perche' non c'e' `aps-environment`: le notifiche sono gia' configurate
+	  altrove e aggiungerlo qui cambierebbe il comportamento del push.
+	-->
+	<key>com.apple.developer.associated-domains</key>
+	<array>
+		<string>applinks:$(FYP_APPLINK_HOST)</string>
+	</array>
+</dict>
+</plist>

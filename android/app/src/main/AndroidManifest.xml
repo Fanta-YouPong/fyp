@@ -49,6 +49,37 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="fyp" android:host="invite"/>
             </intent-filter>
+            <!-- App Link https: https://<host>/invito/<token>, cioe' il link
+                 che gira davvero nelle chat. Lo schema custom qui sopra resta:
+                 funziona senza associazione di dominio, e non tutti i client
+                 di messaggistica rendono cliccabile un fyp://.
+
+                 L'HOST NON E' CABLATO: `${fypAppLinkHost}` arriva da
+                 build.gradle.kts, dove il predefinito e' un dominio riservato
+                 (RFC 2606) che non esiste, e una build RELEASE senza
+                 -PfypAppLinkHost viene rifiutata. Un host plausibile scritto
+                 qui sarebbe una rivendicazione su un dominio che non
+                 controlliamo, e con autoVerify Android va a chiedere proprio a
+                 quell'host se ci autorizza.
+
+                 autoVerify="true": senza, Android mostra il selettore
+                 dell'app a ogni link. Se la verifica fallisce — dominio non
+                 configurato, assetlinks.json assente o con l'impronta
+                 sbagliata — il link si apre nel browser. E' un ripiego, non un
+                 guasto: la landing web sa comunque rimandare all'app.
+
+                 pathPrefix e non pathPattern: il token e' opaco e non va
+                 filtrato per forma qui. A dire se e' valido e' il server, e
+                 solo lui. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data
+                    android:scheme="https"
+                    android:host="${fypAppLinkHost}"
+                    android:pathPrefix="/invito"/>
+            </intent-filter>
         </activity>
         <!-- Richiesta da image_cropper (crop foto profilo): senza questa
              dichiarazione il crop lancia ActivityNotFoundException e

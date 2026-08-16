@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -46,6 +47,8 @@ class LeagueDetailReady extends LeagueDetailState {
     this.standingsErrore,
     this.invitoInCorso = false,
     this.invitoGenerato,
+    this.logoInCorso = false,
+    this.logoErrore,
     this.errore,
   });
 
@@ -57,6 +60,15 @@ class LeagueDetailReady extends LeagueDetailState {
   final String? standingsErrore;
   final bool invitoInCorso;
   final LeagueInvite? invitoGenerato;
+
+  /// Caricamento del logo in corso: la UI mostra l'avanzamento SOPRA il logo
+  /// attuale, che resta quello buono finché il server non conferma il nuovo.
+  final bool logoInCorso;
+
+  /// Errore del solo logo, separato da [errore]: fallire un caricamento non
+  /// deve far sparire un invito appena generato, e la via d'uscita è diversa
+  /// (qui «Riprova» rispedisce la stessa immagine).
+  final String? logoErrore;
   final String? errore;
 
   LeagueRole get mioRuolo => membri
@@ -104,9 +116,12 @@ class LeagueDetailReady extends LeagueDetailState {
     String? standingsErrore,
     bool? invitoInCorso,
     LeagueInvite? invitoGenerato,
+    bool? logoInCorso,
+    String? logoErrore,
     String? errore,
     bool azzeraErrore = false,
     bool azzeraStandingsErrore = false,
+    bool azzeraLogoErrore = false,
   }) => LeagueDetailReady(
     league: league ?? this.league,
     membri: membri ?? this.membri,
@@ -118,6 +133,8 @@ class LeagueDetailReady extends LeagueDetailState {
         : (standingsErrore ?? this.standingsErrore),
     invitoInCorso: invitoInCorso ?? this.invitoInCorso,
     invitoGenerato: invitoGenerato ?? this.invitoGenerato,
+    logoInCorso: logoInCorso ?? this.logoInCorso,
+    logoErrore: azzeraLogoErrore ? null : (logoErrore ?? this.logoErrore),
     errore: azzeraErrore ? null : (errore ?? this.errore),
   );
 
@@ -131,6 +148,8 @@ class LeagueDetailReady extends LeagueDetailState {
     standingsErrore,
     invitoInCorso,
     invitoGenerato,
+    logoInCorso,
+    logoErrore,
     errore,
   ];
 }
@@ -164,6 +183,11 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
   /// Firma dei membri usata per non ricalcolare la classifica quando cambia
   /// qualcosa che non la riguarda (per esempio il nome della lega).
   String _firmaMembri = '';
+
+  /// Ultima immagine scelta e identificativo del suo tentativo: sopravvivono
+  /// al fallimento perché «Riprova» deve essere lo STESSO invio, non un altro.
+  Uint8List? _bytesLogo;
+  String? _richiestaLogo;
 
   void avvia() {
     emit(const LeagueDetailLoading());
@@ -295,6 +319,83 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
       emit(
         corrente.copyWith(
           errore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  /// Carica un nuovo logo. Il permesso lo riverifica il server.
+  ///
+  /// L'IDENTIFICATIVO DI RICHIESTA SOPRAVVIVE AL FALLIMENTO, ed è il punto:
+  /// [riprovaLogo] riusa lo stesso, così un rinvio dopo una risposta persa
+  /// ritrova il logo già caricato invece di caricarne un secondo e lasciare il
+  /// primo orfano su Storage. Ne nasce uno nuovo solo scegliendo un'altra
+  /// immagine, che è un'altra intenzione.
+  Future<void> cambiaLogo(Uint8List bytes) {
+    _bytesLogo = bytes;
+    _richiestaLogo = LeaguesService.nuovoClientRequestId();
+    return _inviaLogo();
+  }
+
+  /// Rispedisce l'ultima immagine scelta, con lo stesso identificativo.
+  Future<void> riprovaLogo() {
+    if (_bytesLogo == null) return Future<void>.value();
+    return _inviaLogo();
+  }
+
+  Future<void> _inviaLogo() async {
+    final bytes = _bytesLogo;
+    final richiesta = _richiestaLogo;
+    final s = state;
+    if (bytes == null || richiesta == null) return;
+    if (s is! LeagueDetailReady || s.logoInCorso) return;
+
+    emit(s.copyWith(logoInCorso: true, azzeraLogoErrore: true));
+    try {
+      await _service.setLogo(
+        leagueId: _leagueId,
+        bytes: bytes,
+        clientRequestId: richiesta,
+      );
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      // Non si scrive il logo nello stato: il nuovo URL arriva dallo stream
+      // della lega, che è la stessa fonte da cui lo prende ogni altra
+      // superficie. Impostarlo qui a mano vorrebbe dire avere due verità.
+      _bytesLogo = null;
+      _richiestaLogo = null;
+      emit(corrente.copyWith(logoInCorso: false, azzeraLogoErrore: true));
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          logoInCorso: false,
+          logoErrore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  /// Rimuove il logo: la lega torna al ripiego con le iniziali.
+  Future<void> rimuoviLogo() async {
+    final s = state;
+    if (s is! LeagueDetailReady || s.logoInCorso) return;
+    emit(s.copyWith(logoInCorso: true, azzeraLogoErrore: true));
+    try {
+      await _service.removeLogo(_leagueId);
+      _bytesLogo = null;
+      _richiestaLogo = null;
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(corrente.copyWith(logoInCorso: false, azzeraLogoErrore: true));
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          logoInCorso: false,
+          logoErrore: e is LeagueException ? e.messaggio : friendlyError(e),
         ),
       );
     }

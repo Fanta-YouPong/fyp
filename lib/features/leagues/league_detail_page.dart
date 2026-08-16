@@ -17,6 +17,7 @@ import '../../core/widgets/player_avatar_circle.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/skeletons.dart';
 import 'bloc/league_detail_cubit.dart';
+import 'widgets/league_logo_editor.dart';
 import 'widgets/league_visuals.dart';
 
 /// Testo che accompagna l'invito condiviso. Uno solo, in un posto solo: se il
@@ -136,7 +137,11 @@ class _Contenuto extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppLayout.pagePadding),
       children: [
-        _Intestazione(state: state),
+        _Intestazione(state: state, cubit: cubit),
+        if (state.logoErrore != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _ErroreLogo(messaggio: state.logoErrore!, cubit: cubit),
+        ],
         const SizedBox(height: AppSpacing.lg),
         if (state.headToHeadInFormazione) ...[
           _RiquadroFormazione(state: state),
@@ -167,9 +172,10 @@ class _Contenuto extends StatelessWidget {
 }
 
 class _Intestazione extends StatelessWidget {
-  const _Intestazione({required this.state});
+  const _Intestazione({required this.state, required this.cubit});
 
   final LeagueDetailReady state;
+  final LeagueDetailCubit cubit;
 
   @override
   Widget build(BuildContext context) {
@@ -183,7 +189,17 @@ class _Intestazione extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LeagueLogo(name: lega.name, logoUrl: lega.logoUrl, size: 64),
+        LeagueLogoEditor(
+          name: lega.name,
+          logoUrl: lega.logoUrl,
+          // Il comando compare solo a owner e admin. Non è la difesa: il
+          // permesso lo riverifica `setLeagueLogo` a ogni chiamata.
+          modificabile: state.possoAmministrare,
+          inCorso: state.logoInCorso,
+          onImmagineScelta: cubit.cambiaLogo,
+          onRimuovi: cubit.rimuoviLogo,
+          size: 64,
+        ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: Column(
@@ -216,6 +232,53 @@ class _Intestazione extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Esito negativo del solo logo, con il rinvio dello STESSO tentativo.
+///
+/// Separato dall'errore generale della pagina perché la via d'uscita è diversa:
+/// qui «Riprova» non ricarica il dettaglio, rispedisce l'immagine già scelta —
+/// con lo stesso identificativo di richiesta, così un rinvio dopo una risposta
+/// persa non carica una seconda copia.
+class _ErroreLogo extends StatelessWidget {
+  const _ErroreLogo({required this.messaggio, required this.cubit});
+
+  final String messaggio;
+  final LeagueDetailCubit cubit;
+
+  @override
+  Widget build(BuildContext context) {
+    final schema = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: schema.errorContainer,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.error_outline_rounded,
+            size: 18,
+            color: schema.onErrorContainer,
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              messaggio,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: schema.onErrorContainer),
+            ),
+          ),
+          TextButton(
+            onPressed: cubit.riprovaLogo,
+            child: const Text('Riprova'),
+          ),
+        ],
+      ),
     );
   }
 }

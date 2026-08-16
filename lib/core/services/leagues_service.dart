@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
@@ -34,6 +36,11 @@ class LeaguesService {
   /// lascia la UI in attesa fino a ~70s (percepito come blocco infinito).
   /// Stesso valore di [MarketService], per la stessa ragione.
   static const _callableTimeout = Duration(seconds: 20);
+
+  /// Tetto più alto per il caricamento del logo: qui viaggia un'immagine, non
+  /// un payload di poche centinaia di byte, e su rete mobile lenta 20 secondi
+  /// scadono mentre l'invio sta ancora funzionando.
+  static const _uploadTimeout = Duration(seconds: 60);
 
   /// Firestore accetta al massimo 30 valori in un `whereIn`.
   static const _maxWhereIn = 30;
@@ -267,13 +274,50 @@ class LeaguesService {
   Future<void> removeMember({required String leagueId, required String uid}) =>
       _chiama('removeLeagueMember', {'leagueId': leagueId, 'uid': uid});
 
+  /// Carica il logo della lega inviando i BYTE al server.
+  ///
+  /// Il client non scrive su Storage e non compone né percorso né URL: le
+  /// Security Rules gli negano `league_logos/`, e non è una svista. Le rules
+  /// non leggono Firestore, quindi non sanno chi sia owner di quale lega:
+  /// concedere la scrittura significherebbe lasciare sovrascrivere il logo di
+  /// una lega altrui. È `setLeagueLogo` a verificare il ruolo, a riconoscere il
+  /// formato dall'intestazione del file e a restituire l'URL.
+  ///
+  /// La validazione qui sotto è solo UX — evita un viaggio di rete inutile per
+  /// un file palesemente sbagliato. Quella che conta è del server.
+  ///
+  /// [clientRequestId] va riusato nei retry dello STESSO tentativo: senza, un
+  /// invio ripetuto per una risposta persa caricherebbe due immagini.
+  Future<String> setLogo({
+    required String leagueId,
+    required Uint8List bytes,
+    required String clientRequestId,
+  }) async {
+    final res = await _chiama('setLeagueLogo', {
+      'leagueId': leagueId,
+      'image': base64Encode(bytes),
+      'clientRequestId': clientRequestId,
+    }, timeout: _uploadTimeout);
+    final url = res['logoUrl']?.toString() ?? '';
+    if (url.isEmpty) {
+      throw const LeagueException(
+        'Caricamento del logo non riuscito. Riprova.',
+      );
+    }
+    return url;
+  }
+
+  Future<void> removeLogo(String leagueId) =>
+      _chiama('removeLeagueLogo', {'leagueId': leagueId});
+
   /// Invocazione comune: timeout, sentinella di sessione e traduzione
   /// dell'errore in [LeagueException] con il CODICE preservato, perché la UI
   /// deve poter distinguere «sei già dentro» da «non ha funzionato».
   Future<Map<String, dynamic>> _chiama(
     String nome,
-    Map<String, dynamic> payload,
-  ) async {
+    Map<String, dynamic> payload, {
+    Duration? timeout,
+  }) async {
     // Sessione già nota come scaduta: ci si ferma prima di partire, invece di
     // regalare un'attesa e poi un errore generico.
     SessioneSentinella.istanza.assicuraSessioneValida();
@@ -281,7 +325,7 @@ class LeaguesService {
       final res = await _functions
           .httpsCallable(
             nome,
-            options: HttpsCallableOptions(timeout: _callableTimeout),
+            options: HttpsCallableOptions(timeout: timeout ?? _callableTimeout),
           )
           .call<Map<String, dynamic>>(payload);
       SessioneSentinella.istanza.registraSuccesso();

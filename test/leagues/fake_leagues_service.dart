@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:fyp/core/models/league_invite.dart';
 import 'package:fyp/core/models/league_model.dart';
@@ -32,6 +33,13 @@ class FakeLeaguesService implements LeaguesService {
   Object? erroreJoin;
   Object? erroreInvite;
   Object? erroreStandings;
+  Object? erroreLogo;
+
+  /// Identificativi e byte di ogni `setLogo`, in ordine.
+  final List<String> logoRequestIds = [];
+  final List<Uint8List> logoBytesInviati = [];
+  int logoRimozioni = 0;
+  String logoUrlDaRestituire = 'https://esempio.invalid/logo.png';
 
   LeagueInvite invitoDaGenerare = const LeagueInvite(
     inviteId: 'inv0000000000000001',
@@ -129,6 +137,27 @@ class FakeLeaguesService implements LeaguesService {
   }
 
   @override
+  Future<String> setLogo({
+    required String leagueId,
+    required Uint8List bytes,
+    required String clientRequestId,
+  }) async {
+    // Si registrano gli identificativi e non solo il conteggio: quel che va
+    // dimostrato è che un RETRY riusi lo stesso, altrimenti un rinvio dopo una
+    // risposta persa carica una seconda immagine e lascia la prima orfana.
+    logoRequestIds.add(clientRequestId);
+    logoBytesInviati.add(bytes);
+    if (erroreLogo != null) throw erroreLogo!;
+    return logoUrlDaRestituire;
+  }
+
+  @override
+  Future<void> removeLogo(String leagueId) async {
+    logoRimozioni++;
+    if (erroreLogo != null) throw erroreLogo!;
+  }
+
+  @override
   Future<void> leaveLeague(String leagueId) async => usciteChiamate++;
 
   @override
@@ -152,6 +181,7 @@ League legaDiProva({
   LeagueStatus status = LeagueStatus.active,
   int memberCount = 3,
   String ownerUid = 'u1',
+  String? logoUrl,
 }) => League(
   id: id,
   name: name,
@@ -159,6 +189,7 @@ League legaDiProva({
   status: status,
   memberCount: memberCount,
   ownerUid: ownerUid,
+  logoUrl: logoUrl,
 );
 
 LeagueMember membroDiProva(

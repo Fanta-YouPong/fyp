@@ -453,20 +453,107 @@ jobs:
               exit 1
             fi
 
+            # PREFLIGHT SEMANTICO.
+            #
+            # `plutil -extract` esce non-zero sia quando la chiave manca sia
+            # quando esiste ma non e' estraibile nel formato richiesto: sotto
+            # `set -e` i due casi erano indistinguibili e silenziosi (pilot
+            # 31956543393). plistlib guarda il plist gia' decodificato e dice
+            # presenza e TIPO, mai il valore.
+            set +e
+            python3 - "$app_profile_plist" <<'PY'
+          import plistlib
+          import sys
+
+          PATHS = (
+              ("TeamIdentifier.0", ("TeamIdentifier", 0)),
+              ("Entitlements.application-identifier",
+               ("Entitlements", "application-identifier")),
+              ("Entitlements.get-task-allow",
+               ("Entitlements", "get-task-allow")),
+              ("Platform", ("Platform",)),
+              ("ExpirationDate", ("ExpirationDate",)),
+          )
+          KINDS = {
+              str: "string", bool: "bool", list: "list", dict: "dict",
+              int: "int", float: "float", bytes: "data",
+          }
+
+          with open(sys.argv[1], "rb") as handle:
+              profile = plistlib.load(handle)
+
+          missing = []
+          for label, path in PATHS:
+              node = profile
+              found = True
+              for key in path:
+                  try:
+                      node = node[key]
+                  except (KeyError, IndexError, TypeError):
+                      found = False
+                      break
+              if not found:
+                  # Solo il nome della chiave, mai il valore.
+                  print(f"profile key {label}: MISSING")
+                  missing.append(label)
+                  continue
+              kind = KINDS.get(type(node))
+              if kind is None:
+                  kind = "datetime" if hasattr(node, "year") else "other"
+              print(f"profile key {label}: PRESENT type={kind}")
+
+          for label in missing:
+              print(
+                  f"::error::Required provisioning key {label} is missing."
+              )
+          raise SystemExit(1 if missing else 0)
+          PY
+            local preflight_rc=$?
+            set -e
+            if [[ "$preflight_rc" -ne 0 ]]; then
+              exit 1
+            fi
+
+            # Estrazioni: ciascuna con il proprio return code, cosi' un
+            # fallimento di formato non viene confuso con una chiave assente.
             local team
             local application_identifier
             local get_task_allow
             local platforms
             local expiration
-            team="$(plutil -extract TeamIdentifier.0 raw -o - "$app_profile_plist")"
+            local extract_rc
+
+            extract_field() {
+              # $1 = etichetta, $2 = key path, $3 = formato plutil
+              local label="$1"
+              local key_path="$2"
+              local fmt="$3"
+              local value
+              set +e
+              value="$(plutil -extract "$key_path" "$fmt" -o - "$app_profile_plist" 2>/dev/null)"
+              extract_rc=$?
+              set -e
+              if [[ "$extract_rc" -ne 0 ]]; then
+                # Il valore non viene mai stampato, solo l'esito.
+                printf '::error::Provisioning extraction failed for %s: rc=%s, format=%s.\n' \
+                  "$label" "$extract_rc" "$fmt"
+                exit 1
+              fi
+              printf '%s' "$value"
+            }
+
+            team="$(extract_field 'TeamIdentifier.0' 'TeamIdentifier.0' raw)"
             application_identifier="$(
-              plutil -extract Entitlements.application-identifier raw -o - "$app_profile_plist"
+              extract_field 'Entitlements.application-identifier' \
+                'Entitlements.application-identifier' raw
             )"
             get_task_allow="$(
-              plutil -extract Entitlements.get-task-allow raw -o - "$app_profile_plist"
+              extract_field 'Entitlements.get-task-allow' \
+                'Entitlements.get-task-allow' raw
             )"
-            platforms="$(plutil -extract Platform json -o - "$app_profile_plist")"
-            expiration="$(plutil -extract ExpirationDate raw -o - "$app_profile_plist")"
+            platforms="$(extract_field 'Platform' 'Platform' json)"
+            expiration="$(extract_field 'ExpirationDate' 'ExpirationDate' raw)"
+            printf 'app profile: all five extractions rc=0\n'
 
             if [[ "$APPLE_TEAM_ID" != "TH3W7L75QT" ]] || \
                [[ "$team" != "TH3W7L75QT" ]]; then

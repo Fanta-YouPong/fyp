@@ -339,6 +339,81 @@ void main() {
     expect(build, contains('Remove signing material'));
   });
 
+  test('il preflight distingue chiave assente da estrazione fallita', () {
+    // Terzo pilot: cms rc=0, plutil lint rc=0, poi morte muta in una delle
+    // cinque `plutil -extract`. Quel comando esce non-zero sia per chiave
+    // mancante sia per formato non estraibile: i due casi vanno separati,
+    // altrimenti si accusa il profilo sbagliato.
+    final build = _job(
+      _read('.github/workflows/core-002-ios-physical.yml'),
+      'build',
+    );
+
+    // Preflight plistlib sul plist gia' decodificato.
+    expect(build, contains('import plistlib'));
+    expect(build, contains(r'python3 - "$app_profile_plist"'));
+
+    // Tutte e cinque le chiavi sono ispezionate.
+    for (final key in <String>[
+      'TeamIdentifier',
+      'Entitlements.application-identifier',
+      'Entitlements.get-task-allow',
+      'Platform',
+      'ExpirationDate',
+    ]) {
+      expect(build, contains(key));
+    }
+
+    // L'output e' limitato a presenza e tipo, e la chiave mancante e'
+    // nominata esplicitamente.
+    expect(build, contains('profile key {label}: MISSING'));
+    expect(build, contains('profile key {label}: PRESENT type={kind}'));
+    expect(
+      build,
+      contains('::error::Required provisioning key {label} is missing.'),
+    );
+    expect(build, contains(r'local preflight_rc=$?'));
+
+    // Ogni estrazione ha il proprio rc e fallisce in modo nominativo, senza
+    // stampare il valore.
+    expect(build, contains('extract_field()'));
+    expect(build, contains(r'extract_rc=$?'));
+    expect(
+      build,
+      contains(
+        '::error::Provisioning extraction failed for %s: rc=%s, format=%s.',
+      ),
+    );
+    expect(build, contains("extract_field 'Entitlements.get-task-allow'"));
+
+    // Nessun valore del provisioning finisce nei log.
+    for (final leak in <String>[
+      r'echo "$team"',
+      r'echo "$application_identifier"',
+      r'echo "$get_task_allow"',
+      r'echo "$expiration"',
+    ]) {
+      expect(build, isNot(contains(leak)));
+    }
+
+    // Le validazioni semantiche restano fail-closed, nessuna declassata.
+    for (final guard in <String>[
+      'App provisioning profile TeamIdentifier is not the approved team',
+      'App provisioning profile application identifier is not approved',
+      'App provisioning profile is not development-eligible',
+      'App provisioning profile does not support iOS',
+      'Provisioning profile certificate does not match an imported Apple Development identity',
+    ]) {
+      expect(build, contains('::error::$guard'));
+    }
+
+    // La strumentazione precedente resta.
+    expect(build, contains('codesign --verify --strict'));
+    expect(build, contains(r'cms_rc=$?'));
+    expect(build, contains(r'plutil_rc=$?'));
+    expect(build, contains('Remove signing material'));
+  });
+
   test('sample rejects any non-Test-Lab GCP project before Google auth', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final sample = _job(workflow, 'sample');

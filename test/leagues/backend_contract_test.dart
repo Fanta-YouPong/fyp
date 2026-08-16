@@ -71,8 +71,8 @@ const Map<String, dynamic> kLegaRegistrata = {
   'nameLower': 'amici del ping pong',
   'mode': 'points',
   'status': 'forming',
-  'seasonId': '2027-28',
-  'ownerUid': 'CmJLmzFePXgJaWkCS3PO6zWxr5qy',
+  'seasonId': '2026-27',
+  'ownerUid': 'Kfo7XTr07o9EUk2zHNHof6IZv5rD',
   'logoUrl': null,
   'competitionStartedAt': null,
   'memberCount': 2,
@@ -80,7 +80,7 @@ const Map<String, dynamic> kLegaRegistrata = {
 
 /// `leagues/{id}/members/{uid}` — il fondatore.
 const Map<String, dynamic> kMembroOwnerRegistrato = {
-  'uid': 'CmJLmzFePXgJaWkCS3PO6zWxr5qy',
+  'uid': 'Kfo7XTr07o9EUk2zHNHof6IZv5rD',
   'role': 'owner',
   'username': 'Alice',
   'teamName': 'Team Alice',
@@ -89,7 +89,7 @@ const Map<String, dynamic> kMembroOwnerRegistrato = {
 
 /// `users/{uid}/leagues/{leagueId}` — la proiezione di "Le mie leghe".
 const Map<String, dynamic> kMirrorRegistrato = {
-  'leagueId': 'l2xf7mkd4XtspzaZFL8V',
+  'leagueId': 'e35TzoJfphrXforhErR6',
   'name': 'Amici del ping pong',
   'mode': 'points',
   'status': 'forming',
@@ -100,14 +100,14 @@ const Map<String, dynamic> kMirrorRegistrato = {
 
 /// Risposta di `createLeagueInvite`.
 const Map<String, dynamic> kInvitoRegistrato = {
-  'inviteId': 'BObF0AmwJvm5FuqIwEJCi_5fdysRkIz4',
-  'url': 'https://demo-fyp.web.app/invito/BObF0AmwJvm5FuqIwEJCi_5fdysRkIz4',
-  'deepLink': 'fyp://invite/BObF0AmwJvm5FuqIwEJCi_5fdysRkIz4',
+  'inviteId': 'Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih',
+  'url': 'https://demo-fyp.web.app/invito/Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih',
+  'deepLink': 'fyp://invite/Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih',
 };
 
 /// Risposta di `resolveLeagueInvite` per chi può entrare.
 const Map<String, dynamic> kPreviewRegistrata = {
-  'leagueId': 'l2xf7mkd4XtspzaZFL8V',
+  'leagueId': 'e35TzoJfphrXforhErR6',
   'name': 'Amici del ping pong',
   'mode': 'points',
   'status': 'forming',
@@ -118,13 +118,13 @@ const Map<String, dynamic> kPreviewRegistrata = {
   'viewerState': 'joinable',
   'inviteState': 'active',
   'standingsPreview': [
-    {'rank': 1, 'username': 'Alice', 'punti': 87.5},
+    {'rank': 1, 'username': 'Alice', 'punti': 87.5, 'senzaPunteggio': false},
   ],
 };
 
 /// Risposta di `resolveLeagueInvite` per chi è già dentro.
 const Map<String, dynamic> kPreviewGiaMembroRegistrata = {
-  'leagueId': 'l2xf7mkd4XtspzaZFL8V',
+  'leagueId': 'e35TzoJfphrXforhErR6',
   'name': 'Amici del ping pong',
   'mode': 'points',
   'status': 'forming',
@@ -135,8 +135,8 @@ const Map<String, dynamic> kPreviewGiaMembroRegistrata = {
   'viewerState': 'alreadyMember',
   'inviteState': 'active',
   'standingsPreview': [
-    {'rank': 1, 'username': 'Alice', 'punti': 87.5},
-    {'rank': 2, 'username': 'Bob', 'punti': 0},
+    {'rank': 1, 'username': 'Alice', 'punti': 87.5, 'senzaPunteggio': false},
+    {'rank': 2, 'username': 'Bob', 'punti': null, 'senzaPunteggio': true},
   ],
 };
 
@@ -145,31 +145,31 @@ void main() {
 
   setUp(() async {
     db = FakeFirebaseFirestore();
-    await db.collection('leagues').doc('l2xf7mkd4XtspzaZFL8V').set({
+    await db.collection('leagues').doc('e35TzoJfphrXforhErR6').set({
       ...kLegaRegistrata,
       'createdAt': Timestamp.now(),
     });
     await db
         .collection('leagues')
-        .doc('l2xf7mkd4XtspzaZFL8V')
+        .doc('e35TzoJfphrXforhErR6')
         .collection('members')
-        .doc('CmJLmzFePXgJaWkCS3PO6zWxr5qy')
+        .doc('Kfo7XTr07o9EUk2zHNHof6IZv5rD')
         .set({...kMembroOwnerRegistrato, 'joinedAt': Timestamp.now()});
     await db
         .collection('users')
-        .doc('CmJLmzFePXgJaWkCS3PO6zWxr5qy')
+        .doc('Kfo7XTr07o9EUk2zHNHof6IZv5rD')
         .collection('leagues')
-        .doc('l2xf7mkd4XtspzaZFL8V')
+        .doc('e35TzoJfphrXforhErR6')
         .set({...kMirrorRegistrato, 'joinedAt': Timestamp.now()});
   });
 
   group('documento lega', () {
     test('League.fromMap legge il documento reale senza perdere campi', () {
-      final l = League.fromMap('l2xf7mkd4XtspzaZFL8V', kLegaRegistrata);
+      final l = League.fromMap('e35TzoJfphrXforhErR6', kLegaRegistrata);
       expect(l.name, 'Amici del ping pong');
       expect(l.mode, LeagueMode.points);
       expect(l.status, LeagueStatus.forming);
-      expect(l.ownerUid, 'CmJLmzFePXgJaWkCS3PO6zWxr5qy');
+      expect(l.ownerUid, 'Kfo7XTr07o9EUk2zHNHof6IZv5rD');
       expect(l.memberCount, 2);
       expect(l.logoUrl, isNull);
       // Il backend valorizza sempre la stagione: se questo diventasse vuoto
@@ -188,10 +188,10 @@ void main() {
     test('leggendo da Firestore i tipi reggono', () async {
       final doc = await db
           .collection('leagues')
-          .doc('l2xf7mkd4XtspzaZFL8V')
+          .doc('e35TzoJfphrXforhErR6')
           .get();
       final l = League.fromFirestore(doc);
-      expect(l.id, 'l2xf7mkd4XtspzaZFL8V');
+      expect(l.id, 'e35TzoJfphrXforhErR6');
       expect(l.createdAt, isA<DateTime>());
     });
   });
@@ -200,12 +200,12 @@ void main() {
     test('LeagueMember.fromFirestore legge il membro reale', () async {
       final doc = await db
           .collection('leagues')
-          .doc('l2xf7mkd4XtspzaZFL8V')
+          .doc('e35TzoJfphrXforhErR6')
           .collection('members')
-          .doc('CmJLmzFePXgJaWkCS3PO6zWxr5qy')
+          .doc('Kfo7XTr07o9EUk2zHNHof6IZv5rD')
           .get();
       final m = LeagueMember.fromFirestore(doc);
-      expect(m.uid, 'CmJLmzFePXgJaWkCS3PO6zWxr5qy');
+      expect(m.uid, 'Kfo7XTr07o9EUk2zHNHof6IZv5rD');
       expect(m.role, LeagueRole.owner);
       // I campi di display sono denormalizzati dal server: senza, la lista
       // membri sarebbe impossibile (users è leggibile solo dal proprietario).
@@ -217,12 +217,12 @@ void main() {
     test('LeagueMembershipSummary legge la proiezione reale', () async {
       final doc = await db
           .collection('users')
-          .doc('CmJLmzFePXgJaWkCS3PO6zWxr5qy')
+          .doc('Kfo7XTr07o9EUk2zHNHof6IZv5rD')
           .collection('leagues')
-          .doc('l2xf7mkd4XtspzaZFL8V')
+          .doc('e35TzoJfphrXforhErR6')
           .get();
       final s = LeagueMembershipSummary.fromFirestore(doc);
-      expect(s.leagueId, 'l2xf7mkd4XtspzaZFL8V');
+      expect(s.leagueId, 'e35TzoJfphrXforhErR6');
       expect(s.name, 'Amici del ping pong');
       expect(s.mode, LeagueMode.points);
       expect(s.status, LeagueStatus.forming);
@@ -236,7 +236,7 @@ void main() {
   group('invito', () {
     test('LeagueInvite.fromCallable legge la risposta reale', () {
       final i = LeagueInvite.fromCallable(kInvitoRegistrato);
-      expect(i.inviteId, 'BObF0AmwJvm5FuqIwEJCi_5fdysRkIz4');
+      expect(i.inviteId, 'Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih');
       expect(i.url, startsWith('https://'));
     });
 
@@ -277,7 +277,7 @@ void main() {
   group('anteprima dell\'invito', () {
     test('LeagueInvitePreview.fromCallable legge la risposta reale', () {
       final p = LeagueInvitePreview.fromCallable(kPreviewRegistrata);
-      expect(p.leagueId, 'l2xf7mkd4XtspzaZFL8V');
+      expect(p.leagueId, 'e35TzoJfphrXforhErR6');
       expect(p.name, 'Amici del ping pong');
       expect(p.mode, LeagueMode.points);
       expect(p.status, LeagueStatus.forming);
@@ -304,26 +304,23 @@ void main() {
       expect(p.name, isNotEmpty);
     });
 
-    test(
-      'DIVERGENZA NOTA: chi non ha classifica arriva con punti 0, non nullo',
-      () {
-        // Registrato dal vero: Bob si era appena iscritto e non aveva alcuna
-        // entry in `classifiche/generale/entries`, ma l'anteprima lo riporta a
-        // `punti: 0`. Il client non può distinguerlo da chi ha giocato male, e
-        // mostra "0.0" dove altrove mostra "—".
-        //
-        // Riguarda SOLO l'anteprima dell'invito: la classifica del dettaglio
-        // lega la calcola il client dalle entries reali, dove la distinzione
-        // esiste (vedi `classificaDaPunti`). Documentato come
-        // BACKEND_FIX_REQUIRED: PREVIEW_SENZA_PUNTEGGIO — questo test fissa il
-        // comportamento ATTUALE e va aggiornato quando il backend cambierà.
-        final p = LeagueInvitePreview.fromCallable(kPreviewGiaMembroRegistrata);
-        final bob = p.standingsPreview.last;
-        expect(bob.username, 'Bob');
-        expect(bob.punti, 0);
-        expect(bob.punti, isNot(isNull));
-      },
-    );
+    test('chi non ha classifica pubblicata arriva con punti nulli', () {
+      // Registrato dal vero DOPO la correzione del backend: Bob si era appena
+      // iscritto e non aveva alcuna entry in `classifiche/generale/entries`.
+      // Prima arrivava `punti: 0` e la pagina mostrava "0.0"; ora arriva
+      // nullo e la resa è "—".
+      //
+      // Zero e assenza non sono la stessa cosa: uno zero è un risultato,
+      // l'assenza è che non si è ancora giocato. È la stessa distinzione che
+      // il resto dell'app tiene, e ora la tiene anche l'anteprima.
+      final p = LeagueInvitePreview.fromCallable(kPreviewGiaMembroRegistrata);
+      final bob = p.standingsPreview.last;
+      expect(bob.username, 'Bob');
+      expect(bob.punti, isNull);
+
+      final alice = p.standingsPreview.first;
+      expect(alice.punti, 87.5);
+    });
   });
 
   group('classifica di lega dal dato canonico', () {
@@ -332,17 +329,17 @@ void main() {
       final classifica = LeaguesService.classificaDaPunti(
         const [
           LeagueMember(
-            uid: 'CmJLmzFePXgJaWkCS3PO6zWxr5qy',
+            uid: 'Kfo7XTr07o9EUk2zHNHof6IZv5rD',
             role: LeagueRole.owner,
             username: 'Alice',
           ),
           LeagueMember(
-            uid: 'Im3Vcz2QSNDEVVPBpFXyTCLyvajn',
+            uid: 'WBOh34ub0MgHGARoVcCiAqqOc1JC',
             role: LeagueRole.member,
             username: 'Bob',
           ),
         ],
-        const {'CmJLmzFePXgJaWkCS3PO6zWxr5qy': 87.5},
+        const {'Kfo7XTr07o9EUk2zHNHof6IZv5rD': 87.5},
       );
       expect(classifica.first.username, 'Alice');
       expect(classifica.first.punti, 87.5);
@@ -400,6 +397,7 @@ void main() {
         'MODE_LOCKED_AFTER_START',
         'STATUS_TRANSITION_INVALID',
         'LOGO_UPLOAD_UNAVAILABLE',
+        'SEASON_NOT_CONFIGURED',
       ];
       for (final c in aggiunti) {
         final msg = leagueErrorMessage('failed-precondition', 'testo server', {
@@ -444,7 +442,7 @@ void main() {
       await t.tap(cta);
       await t.pumpAndSettle();
       expect(fake.joinRequestIds, hasLength(1));
-      expect(find.text('DETTAGLIO l2xf7mkd4XtspzaZFL8V'), findsOneWidget);
+      expect(find.text('DETTAGLIO e35TzoJfphrXforhErR6'), findsOneWidget);
     });
 
     testWidgets('anteprima reale di chi è già membro: si apre la lega', (
@@ -461,6 +459,14 @@ void main() {
       expect(find.text('Sei già in questa lega'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Apri lega'), findsOneWidget);
       expect(fake.joinRequestIds, isEmpty);
+
+      // L'anteprima reale contiene ora un `punti: null`: la pagina lo rende
+      // come "—" e non inventa uno zero. Se il backend tornasse a mandare 0,
+      // qui comparirebbe "0.0" e il test cadrebbe.
+      expect(find.text('Bob'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('0.0'), findsNothing);
+      expect(find.text('87.5'), findsOneWidget);
     });
   });
 }

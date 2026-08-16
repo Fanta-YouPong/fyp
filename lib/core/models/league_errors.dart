@@ -84,6 +84,14 @@ abstract final class LeagueErrorCodes {
 
   /// Caricamento dello stemma non ancora disponibile.
   static const String logoUploadUnavailable = 'LOGO_UPLOAD_UNAVAILABLE';
+
+  /// La stagione corrente non è configurata sul backend.
+  ///
+  /// Il server rifiuta la creazione invece di indovinare una stagione: il
+  /// campo si scrive una volta sola alla nascita della lega, e una lega
+  /// associata all'annata sbagliata resta sbagliata per sempre. Per il
+  /// giocatore è un'attesa; per i dati sarebbe stato un danno permanente.
+  static const String seasonNotConfigured = 'SEASON_NOT_CONFIGURED';
 }
 
 /// Estrae il codice macchina dal `details` di una `FirebaseFunctionsException`.
@@ -134,6 +142,36 @@ const Map<String, String> _messaggi = {
       'Questo cambiamento di stato non è consentito per la lega.',
   LeagueErrorCodes.logoUploadUnavailable:
       'Il caricamento dello stemma non è ancora disponibile.',
+  // Il testo NON nomina `config/season` né parla di configurazione mancante:
+  // sarebbe il messaggio d'errore di chi gestisce il sistema, letto da chi
+  // voleva solo creare una lega con gli amici. Dice cosa succede e cosa fare.
+  LeagueErrorCodes.seasonNotConfigured:
+      'La stagione FantaYouPong non è ancora aperta. Riprova più tardi.',
+};
+
+/// Tutti i codici noti al client, per le verifiche di copertura: nessuno deve
+/// cadere nel messaggio generico. Cresce insieme a [LeagueErrorCodes].
+const Set<String> kLeagueErrorCodesNoti = {
+  LeagueErrorCodes.entitlementMissing,
+  LeagueErrorCodes.leagueLimitReached,
+  LeagueErrorCodes.leagueFull,
+  LeagueErrorCodes.alreadyMember,
+  LeagueErrorCodes.inviteInvalid,
+  LeagueErrorCodes.inviteRevoked,
+  LeagueErrorCodes.inviteExpired,
+  LeagueErrorCodes.leagueUnavailable,
+  LeagueErrorCodes.notAuthorized,
+  LeagueErrorCodes.nameInvalid,
+  LeagueErrorCodes.modeInvalid,
+  LeagueErrorCodes.notMember,
+  LeagueErrorCodes.ownerCannotLeave,
+  LeagueErrorCodes.ownerCannotBeRemoved,
+  LeagueErrorCodes.removalUndefinedAfterStart,
+  LeagueErrorCodes.requestIdInvalid,
+  LeagueErrorCodes.modeLockedAfterStart,
+  LeagueErrorCodes.statusTransitionInvalid,
+  LeagueErrorCodes.logoUploadUnavailable,
+  LeagueErrorCodes.seasonNotConfigured,
 };
 
 /// Traduce l'errore di una callable di lega in un messaggio per il giocatore.

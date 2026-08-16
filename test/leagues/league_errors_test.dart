@@ -72,27 +72,41 @@ void main() {
     });
 
     test('ogni codice ha un messaggio dedicato, nessuno cade nel generico', () {
-      const tutti = [
-        LeagueErrorCodes.entitlementMissing,
-        LeagueErrorCodes.leagueLimitReached,
-        LeagueErrorCodes.leagueFull,
-        LeagueErrorCodes.alreadyMember,
-        LeagueErrorCodes.inviteInvalid,
-        LeagueErrorCodes.inviteRevoked,
-        LeagueErrorCodes.inviteExpired,
-        LeagueErrorCodes.leagueUnavailable,
-        LeagueErrorCodes.notAuthorized,
-        LeagueErrorCodes.nameInvalid,
-        LeagueErrorCodes.modeInvalid,
-      ];
-      for (final c in tutti) {
+      // L'elenco vive accanto ai codici: aggiungerne uno senza tradurlo fa
+      // fallire questo test, invece di far arrivare all'utente la stringa
+      // grezza del server.
+      for (final c in kLeagueErrorCodesNoti) {
         final msg = leagueErrorMessage('failed-precondition', 'grezzo', {
           'codice': c,
         });
         expect(msg, isNot('grezzo'), reason: 'codice senza messaggio: $c');
-        expect(msg, isNot('Operazione non riuscita. Riprova.'));
+        expect(msg, isNot('Operazione non riuscita. Riprova.'), reason: c);
       }
     });
+
+    test(
+      'stagione non configurata: si dice quando riprovare, non cosa manca',
+      () {
+        final msg = leagueErrorMessage('failed-precondition', null, {
+          'codice': LeagueErrorCodes.seasonNotConfigured,
+        });
+        expect(
+          msg,
+          'La stagione FantaYouPong non è ancora aperta. Riprova più tardi.',
+        );
+        // Il messaggio del server nomina `config/season.currentSeasonId`: è
+        // l'istruzione per chi amministra il sistema, non per chi voleva creare
+        // una lega con gli amici. Non deve trapelare nella UI.
+        final conTestoServer = leagueErrorMessage(
+          'failed-precondition',
+          'La stagione corrente non e\' configurata: imposta '
+              '`config/season.currentSeasonId` prima di creare leghe private.',
+          {'codice': LeagueErrorCodes.seasonNotConfigured},
+        );
+        expect(conTestoServer, isNot(contains('config/season')));
+        expect(conTestoServer, isNot(contains('currentSeasonId')));
+      },
+    );
 
     test('rete irraggiungibile: si dice cosa fare', () {
       expect(leagueErrorMessage('unavailable', null), contains('connessione'));

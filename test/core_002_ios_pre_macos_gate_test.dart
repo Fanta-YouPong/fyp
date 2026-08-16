@@ -255,6 +255,90 @@ void main() {
     expect(signing, contains('Remove signing material'));
   });
 
+  test('la decodifica del provisioning dice quale comando fallisce', () {
+    // Secondo pilot: lo step usciva 1 subito dopo il codesign probe senza
+    // annotazione, perche' `security cms -D` e `plutil -lint` morivano muti
+    // sotto `set -e`. Qui si pretende che l'esito di ciascuno sia catturato e
+    // riportato, senza esporre il contenuto del profilo.
+    final build = _job(
+      _read('.github/workflows/core-002-ios-physical.yml'),
+      'build',
+    );
+
+    // Entrambi i return code sono catturati.
+    expect(build, contains(r'cms_rc=$?'));
+    expect(build, contains(r'plutil_rc=$?'));
+
+    // stdout (plist) e stderr (diagnostica) su destinazioni separate: se
+    // finissero insieme, il plist sarebbe corrotto dai messaggi di security.
+    expect(build, contains('> "\$app_profile_plist" 2> "\$cms_stderr"'));
+    expect(
+      build,
+      isNot(
+        contains(
+          'security cms -D -i "\$app_profile_source" > "\$app_profile_plist"\n',
+        ),
+      ),
+    );
+
+    // plutil parte solo dopo un decode riuscito.
+    final cmsGuard = build.indexOf(
+      'App provisioning profile CMS decode failed',
+    );
+    final plutilRun = build.indexOf(
+      'plutil -lint "\$app_profile_plist" > /dev/null 2>&1',
+    );
+    expect(cmsGuard, isNonNegative);
+    expect(plutilRun, greaterThan(cmsGuard));
+
+    // Entrambi fail-closed.
+    expect(
+      build,
+      contains(
+        '::error::App provisioning profile CMS decode failed: rc=%s, class=%s.',
+      ),
+    );
+    expect(
+      build,
+      contains(
+        '::error::Decoded provisioning profile is not a valid plist: rc=%s.',
+      ),
+    );
+    expect(
+      build,
+      isNot(contains('security cms -D -i "\$app_profile_source" || true')),
+    );
+    expect(
+      build,
+      isNot(contains('plutil -lint "\$app_profile_plist" || true')),
+    );
+
+    // Nessun contenuto del profilo viene stampato: solo metadati e classe.
+    expect(build, contains('app profile: exists=yes bytes=%s kind=%s'));
+    expect(build, contains('Lo stderr integrale NON viene stampato'));
+    expect(build, isNot(contains(r'cat "$app_profile_plist"')));
+    // Lo stderr di security viene classificato, non riversato nel log.
+    expect(build, isNot(contains(r'printf "%s" "$(cat "$cms_stderr")"')));
+    expect(build, contains(r'rm -f "$cms_stderr"'));
+
+    // Le validazioni semantiche successive restano tutte.
+    for (final guard in <String>[
+      'App provisioning profile TeamIdentifier is not the approved team',
+      'App provisioning profile application identifier is not approved',
+      'App provisioning profile is not development-eligible',
+      'App provisioning profile does not support iOS',
+      'App provisioning profile has no ExpirationDate',
+      'App provisioning profile is expired',
+      'Provisioning profile certificate does not match an imported Apple Development identity',
+    ]) {
+      expect(build, contains(guard));
+    }
+
+    // Il probe di firma e il cleanup restano al loro posto.
+    expect(build, contains('codesign --verify --strict'));
+    expect(build, contains('Remove signing material'));
+  });
+
   test('sample rejects any non-Test-Lab GCP project before Google auth', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final sample = _job(workflow, 'sample');

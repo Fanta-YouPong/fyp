@@ -382,8 +382,76 @@ jobs:
           fi
 
           validate_app_profile() {
-            security cms -D -i "$app_profile_source" > "$app_profile_plist"
-            plutil -lint "$app_profile_plist" > /dev/null
+            # Sotto `set -e` questi due comandi morivano senza dire nulla: il
+            # pilot 31952824500 e' uscito 1 subito dopo il codesign probe,
+            # senza annotazione. Qui si cattura l'esito di ciascuno e si dice
+            # QUALE ha fallito, senza mai stampare il contenuto del profilo.
+            local cms_stderr="$SIGNING_ROOT/cms-stderr.txt"
+            local cms_rc
+            local plutil_rc
+            local profile_bytes
+            local profile_kind
+            local failure_class
+
+            if [[ ! -f "$app_profile_source" ]]; then
+              printf '::error::App provisioning profile file is missing.\n'
+              exit 1
+            fi
+            # Solo metadati non sensibili.
+            profile_bytes="$(wc -c < "$app_profile_source" | tr -d '[:space:]')"
+            profile_kind="$(file -b "$app_profile_source" 2>/dev/null || printf 'unknown')"
+            printf 'app profile: exists=yes bytes=%s kind=%s\n' \
+              "$profile_bytes" "$profile_kind"
+            if [[ "$profile_bytes" -eq 0 ]]; then
+              printf '::error::App provisioning profile is empty (0 bytes).\n'
+              exit 1
+            fi
+
+            # stdout (il plist) e stderr (la diagnostica) su destinazioni
+            # SEPARATE: mescolarli corromperebbe il plist con i messaggi di
+            # `security`, e il plist deve restare pulito per plutil.
+            set +e
+            security cms -D -i "$app_profile_source" \
+              > "$app_profile_plist" 2> "$cms_stderr"
+            cms_rc=$?
+            set -e
+
+            if [[ "$cms_rc" -ne 0 ]]; then
+              failure_class='unknown'
+              case "$(cat "$cms_stderr" 2>/dev/null)" in
+                *'not a CMS'*|*'MessageNotSigned'*|*'Unable to decode'*)
+                  failure_class='malformed-or-not-cms' ;;
+                *'ecod'*|*'ncod'*)
+                  failure_class='decode-failed' ;;
+                *'rust'*|*'ertificate'*)
+                  failure_class='trust-or-certificate-validation' ;;
+                *'No such file'*|*'Permission denied'*)
+                  failure_class='file-io' ;;
+              esac
+              # Lo stderr integrale NON viene stampato: puo' citare il profilo.
+              rm -f "$cms_stderr"
+              printf '::error::App provisioning profile CMS decode failed: rc=%s, class=%s.\n' \
+                "$cms_rc" "$failure_class"
+              exit 1
+            fi
+            rm -f "$cms_stderr"
+
+            if [[ ! -s "$app_profile_plist" ]]; then
+              printf '::error::App provisioning profile CMS decode produced an empty plist.\n'
+              exit 1
+            fi
+
+            # plutil parte SOLO dopo un decode riuscito.
+            set +e
+            plutil -lint "$app_profile_plist" > /dev/null 2>&1
+            plutil_rc=$?
+            set -e
+            printf 'app profile: cms rc=%s plutil rc=%s\n' "$cms_rc" "$plutil_rc"
+            if [[ "$plutil_rc" -ne 0 ]]; then
+              printf '::error::Decoded provisioning profile is not a valid plist: rc=%s.\n' \
+                "$plutil_rc"
+              exit 1
+            fi
 
             local team
             local application_identifier

@@ -169,6 +169,33 @@ void main() {
     expect(plan, contains('expected_runs=1'));
   });
 
+  test('Test Lab non registra video del catalogo beta', () {
+    // Il test iOS gira contro `fanta-youpong-beta` REALE, il cui listino
+    // contiene nomi di atleti veri. La evidence CORE-002 e' fatta di durate e
+    // conteggi: un video non aggiunge nulla e creerebbe un artifact visuale di
+    // dati personali. Questo gate impedisce che qualcuno lo riattivi per sbaglio.
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final sample = _job(workflow, 'sample');
+
+    // Una sola invocazione canonica: se ne comparisse una seconda, il flag
+    // andrebbe verificato anche li'.
+    expect(
+      '--type=xctest'.allMatches(sample).length,
+      1,
+      reason: 'il comando Test Lab deve restare unico',
+    );
+    expect(sample, contains(r'--no-record-video \'));
+    expect(sample, isNot(contains('--record-video')));
+
+    // Gli artifact che servono alla evidence non devono essere toccati.
+    expect(sample, contains('--results-bucket='));
+    expect(sample, contains('--results-dir='));
+    expect(
+      sample,
+      contains('--results-history-name=core-002-ios-process-cold'),
+    );
+  });
+
   test('sample rejects any non-Test-Lab GCP project before Google auth', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final sample = _job(workflow, 'sample');

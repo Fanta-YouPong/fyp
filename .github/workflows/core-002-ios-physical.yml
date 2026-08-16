@@ -787,12 +787,20 @@ jobs:
           # motivo di risolverlo, e la validazione lo cercava invano
           # (pilot 31962858935: "Missing effective build settings for
           # RunnerTests"). Non e' un problema di provisioning: e' la query.
+          # Firma MANUALE, con lo stesso profilo gia' installato e validato.
+          # `Automatic` pretende che Xcode risolva o rigeneri il profilo dal
+          # portale Apple: su un runner senza account collegato non puo', e
+          # infatti falliva con "No profiles for 'com.mav.fyp' were found"
+          # (pilot 31964185164). Nessun account, nessun
+          # -allowProvisioningUpdates, nessun secret nuovo.
           xcodebuild -showBuildSettings build-for-testing \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -sdk iphoneos \
             -configuration Profile \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            PROVISIONING_PROFILE_SPECIFIER="$APP_PROFILE_UUID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             > "$settings_path"
 
@@ -803,13 +811,14 @@ jobs:
             | sort -u | tr '\n' ',' | sed 's/,$//'
           printf '\n'
 
-          python3 - "$settings_path" "$APPLE_TEAM_ID" <<'PY'
+          python3 - "$settings_path" "$APPLE_TEAM_ID" "$APP_PROFILE_UUID" <<'PY'
           import pathlib
           import re
           import sys
 
           settings_path = pathlib.Path(sys.argv[1])
           expected_team = sys.argv[2]
+          expected_specifier = sys.argv[3]
           allowed_settings = (
               "PRODUCT_BUNDLE_IDENTIFIER",
               "CODE_SIGN_STYLE",
@@ -848,10 +857,32 @@ jobs:
               values = targets[target]
               if values.get("PRODUCT_BUNDLE_IDENTIFIER") != expected_bundle:
                   raise SystemExit(f"::error::{target} has an unexpected bundle identifier.")
-              if values.get("CODE_SIGN_STYLE") != "Automatic":
-                  raise SystemExit(f"::error::{target} is not using automatic signing.")
+              if values.get("CODE_SIGN_STYLE") != "Manual":
+                  raise SystemExit(f"::error::{target} is not using manual signing.")
               if values.get("DEVELOPMENT_TEAM") != expected_team:
                   raise SystemExit(f"::error::{target} has an unexpected development team.")
+              identity = values.get("CODE_SIGN_IDENTITY", "")
+              if "Apple Development" not in identity and "iPhone Developer" not in identity:
+                  raise SystemExit(
+                      f"::error::{target} is not signed with an Apple Development identity."
+                  )
+              # Il profilo deve essere quello gia' installato e validato: se
+              # restasse vuoto, la firma manuale ricadrebbe in un "compila
+              # comunque" senza provisioning verificato.
+              specifier = values.get("PROVISIONING_PROFILE_SPECIFIER", "")
+              if specifier.strip() in ("", "<unset>"):
+                  raise SystemExit(
+                      f"::error::{target} has no provisioning profile specifier."
+                  )
+              # L'uguaglianza col profilo app si pretende su Runner, che e' il
+              # target di cui quel profilo dichiara il bundle id. Per il target
+              # di test si verifica solo che un profilo ci sia: se Xcode ne
+              # richiedesse davvero uno dedicato lo dira' il build, e sara'
+              # quella l'evidenza per decidere.
+              if target == "Runner" and specifier.strip() != expected_specifier:
+                  raise SystemExit(
+                      f"::error::{target} uses an unexpected provisioning profile."
+                  )
               for setting in allowed_settings:
                   print(f"{target} {setting}={values.get(setting, '<unset>')}")
           PY
@@ -863,13 +894,17 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf "$DERIVED_DATA"
+          # Stessa configurazione di firma validata dalla discovery: manuale,
+          # profilo gia' installato, nessun accesso al portale Apple.
           xcodebuild build-for-testing \
             -workspace ios/Runner.xcworkspace \
             -scheme Runner \
             -sdk iphoneos \
             -configuration Profile \
             -derivedDataPath "$DERIVED_DATA" \
-            CODE_SIGN_STYLE=Automatic \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Development" \
+            PROVISIONING_PROFILE_SPECIFIER="$APP_PROFILE_UUID" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
 
       - name: Verify and package signed XCTest products

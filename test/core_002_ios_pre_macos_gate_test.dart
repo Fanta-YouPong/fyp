@@ -496,6 +496,78 @@ void main() {
     expect(build, contains('xcode build settings: targets='));
   });
 
+  test('la firma e manuale e usa il profilo gia installato', () {
+    // `Automatic` pretende che Xcode risolva o rigeneri il profilo dal portale
+    // Apple: senza account collegato il runner non puo', e il build moriva con
+    // "No profiles for 'com.mav.fyp' were found" (pilot 31964185164). Il
+    // profilo pero' era installato e validato: serve la firma manuale.
+    final workflow = _read('.github/workflows/core-002-ios-physical.yml');
+    final build = _job(workflow, 'build');
+
+    // Nessun ritorno all'automatico e nessun accesso al portale Apple.
+    expect(build, isNot(contains('CODE_SIGN_STYLE=Automatic')));
+    expect(build, isNot(contains('APP_STORE_CONNECT')));
+    // Il flag non deve comparire come ARGOMENTO (nei commenti si', per
+    // spiegare perche' non lo usiamo).
+    final argomenti = workflow
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => !line.startsWith('#'));
+    expect(
+      argomenti.where((line) => line.startsWith('-allowProvisioningUpdates')),
+      isEmpty,
+    );
+
+    // Discovery e build reale devono usare la STESSA configurazione.
+    expect(
+      'CODE_SIGN_STYLE=Manual'.allMatches(build).length,
+      2,
+      reason: 'discovery e build-for-testing devono concordare',
+    );
+    expect(
+      'PROVISIONING_PROFILE_SPECIFIER="\$APP_PROFILE_UUID"'
+          .allMatches(build)
+          .length,
+      2,
+    );
+    expect(
+      'CODE_SIGN_IDENTITY="Apple Development"'.allMatches(build).length,
+      2,
+    );
+
+    // Il profilo usato e' quello gia' validato dal workflow, non un duplicato.
+    expect(
+      build,
+      contains(r'PROVISIONING_PROFILE_SPECIFIER="$APP_PROFILE_UUID"'),
+    );
+
+    // La firma manuale resta fail-closed: non basta che compili.
+    expect(build, contains('is not using manual signing.'));
+    expect(build, contains('has no provisioning profile specifier.'));
+    expect(build, contains('uses an unexpected provisioning profile.'));
+    expect(
+      build,
+      contains('is not signed with an Apple Development identity.'),
+    );
+
+    // Nessun secret nuovo diventa obbligatorio: il profilo di test resta
+    // opzionale finche' un build non ne dimostra la necessita'.
+    expect(
+      build,
+      contains(r'if [[ -n "${APPLE_TEST_PROVISION_PROFILE_BASE64:-}" ]]'),
+    );
+
+    // Lo schema Xcode non viene modificato per far passare la firma.
+    final scheme = _read(
+      'ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme',
+    );
+    final buildEntries = scheme.substring(
+      scheme.indexOf('<BuildActionEntries>'),
+      scheme.indexOf('</BuildActionEntries>'),
+    );
+    expect(buildEntries, isNot(contains('RunnerTests')));
+  });
+
   test('sample rejects any non-Test-Lab GCP project before Google auth', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final sample = _job(workflow, 'sample');

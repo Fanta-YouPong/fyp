@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/app_mode/app_mode_notifier.dart';
+import '../../core/diagnostics/market_load_trace.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
+import '../../core/widgets/error_state.dart';
 import 'widgets/roster_slot_placeholder.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/services/auth_service.dart';
@@ -59,6 +61,7 @@ class MarketPage extends StatefulWidget {
     this.marketInfoStream,
     this.closedNoticeStore,
     this.onExit,
+    this.trace = MarketLoadTrace.disabled,
   });
 
   /// Stato del mercato: apertura E testi configurabili. Serve il record
@@ -71,6 +74,7 @@ class MarketPage extends StatefulWidget {
   /// hanno un GoRouter nell'albero: rende osservabile SE l'uscita avviene,
   /// che è esattamente il punto del difetto FUN-02.
   final VoidCallback? onExit;
+  final MarketLoadTrace trace;
 
   @override
   State<MarketPage> createState() => _MarketPageState();
@@ -87,13 +91,73 @@ class _MarketPageState extends State<MarketPage> {
   /// configurata: i messaggi non devono nominare alcun mese.
   String? _riaperturaSessione;
   StreamSubscription<MarketInfo>? _apertoSub;
+  var _observedInitialLoad = false;
+  var _firstMeaningfulRenderScheduled = false;
+  var _firstMeaningfulRenderRecorded = false;
 
   @override
   void initState() {
     super.initState();
+    widget.trace.snapshot(
+      MarketTracePhase.rendering,
+      MarketTraceOperation.pageEntry,
+    );
     _pageController = PageController();
     _subscribeMarketOpen();
   }
+
+  /// Primo frame utile: il frame che segue il PRIMO stato terminale del
+  /// caricamento iniziale.
+  ///
+  /// `loadError` è terminale quanto `initial` e `alreadyCompleted`: mostra uno
+  /// schermo completo con il rimedio, quindi ha un suo primo frame utile.
+  /// Escluderlo lascerebbe senza `meaningfulRender` proprio gli scenari di
+  /// guasto, che sono quelli che interessa misurare.
+  void _recordFirstMeaningfulRender(MarketState state) {
+    if (state.status == MarketStatus.loading) {
+      _observedInitialLoad = true;
+      return;
+    }
+    if (!_observedInitialLoad ||
+        _firstMeaningfulRenderScheduled ||
+        _firstMeaningfulRenderRecorded ||
+        !_isInitialLoadTerminal(state.status)) {
+      return;
+    }
+    _firstMeaningfulRenderScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _firstMeaningfulRenderRecorded) return;
+      _firstMeaningfulRenderRecorded = true;
+      widget.trace.snapshot(
+        MarketTracePhase.rendering,
+        MarketTraceOperation.meaningfulRender,
+        state: _traceTerminalState(state.status),
+        athleteCount: state.draft.players.length,
+        includeTotalElapsed: true,
+      );
+    });
+  }
+
+  /// Il "Riprova" apre un caricamento nuovo: la pagina deve poter registrare
+  /// di nuovo il primo frame utile, altrimenti il retry resterebbe invisibile
+  /// nella timeline.
+  void _resetFirstMeaningfulRender() {
+    _observedInitialLoad = false;
+    _firstMeaningfulRenderScheduled = false;
+    _firstMeaningfulRenderRecorded = false;
+  }
+
+  bool _isInitialLoadTerminal(MarketStatus status) =>
+      status == MarketStatus.initial ||
+      status == MarketStatus.alreadyCompleted ||
+      status == MarketStatus.loadError;
+
+  MarketTraceState _traceTerminalState(MarketStatus status) => switch (status) {
+    MarketStatus.initial => MarketTraceState.initial,
+    MarketStatus.alreadyCompleted => MarketTraceState.alreadyCompleted,
+    MarketStatus.loadError => MarketTraceState.loadError,
+    _ => throw StateError('Unexpected initial market load status'),
+  };
 
   @override
   void didUpdateWidget(covariant MarketPage oldWidget) {
@@ -264,15 +328,22 @@ class _MarketPageState extends State<MarketPage> {
           prev.currentCategoryIndex != current.currentCategoryIndex ||
           prev.status != current.status,
       listener: (context, state) {
-        if (state.status == MarketStatus.initial ||
-            _pageController.page?.round() != state.currentCategoryIndex) {
-          if (_pageController.hasClients) {
-            _pageController.animateToPage(
-              state.currentCategoryIndex,
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-            );
-          }
+        _recordFirstMeaningfulRender(state);
+        // `hasClients` PRIMA di leggere `page`, non dopo: il getter asserisce
+        // `positions.isNotEmpty`. Lo schermo di `loadError` non contiene la
+        // PageView, quindi al retry riuscito lo stato torna a `initial` un
+        // frame prima che la PageView si riagganci, e la vecchia condizione
+        // leggeva `page` mentre il controller era staccato.
+        // Senza questa guardia il retry di #8 crasha (asserzione di
+        // page_view.dart:176), non è una comodità del test.
+        if (_pageController.hasClients &&
+            (state.status == MarketStatus.initial ||
+                _pageController.page?.round() != state.currentCategoryIndex)) {
+          _pageController.animateToPage(
+            state.currentCategoryIndex,
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+          );
         }
 
         if (state.status == MarketStatus.saved) {
@@ -316,6 +387,25 @@ class _MarketPageState extends State<MarketPage> {
         }
       },
       builder: (context, state) {
+        // Caricamento fallito: non c'è rosa né listino da mostrare, quindi lo
+        // schermo lo dice e offre il rimedio, invece di fingere un mercato
+        // vuoto sotto uno snackbar che intanto è già sparito.
+        if (state.status == MarketStatus.loadError) {
+          return Scaffold(
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            appBar: AppBar(title: const Text('Mercato')),
+            body: ErrorState(
+              message: friendlyError(
+                state.errorMessage ?? 'Impossibile caricare il mercato.',
+              ),
+              onRetry: () {
+                _resetFirstMeaningfulRender();
+                context.read<MarketBloc>().add(LoadMarketDraft());
+              },
+            ),
+          );
+        }
+
         final completata =
             state.status == MarketStatus.completed ||
             state.status == MarketStatus.alreadyCompleted;

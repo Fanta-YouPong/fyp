@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import '../diagnostics/market_load_trace.dart';
 import '../account_status/account_status.dart';
 import '../app_mode/app_mode_errors.dart';
 import '../../features/market/models/market_draft.dart';
@@ -50,7 +51,12 @@ String rosterSaveErrorMessage(String code, String? message, [Object? details]) {
 }
 
 class MarketService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  MarketService({FirebaseFirestore? firestore, MarketLoadTrace? trace})
+    : _firestore = firestore ?? FirebaseFirestore.instance,
+      _trace = trace ?? MarketLoadTrace.disabled;
+
+  final FirebaseFirestore _firestore;
+  final MarketLoadTrace _trace;
 
   /// Timeout esplicito sulle callable: senza, un backend irraggiungibile
   /// lascia la UI in attesa fino a ~70s (percepito come blocco infinito).
@@ -93,7 +99,7 @@ class MarketService {
 
   // Recupera il roster attuale per la modalità "Modifica"
   Future<List<PlayerModel>> getUserRoster(String uid) async {
-    final userDoc = await _firestore.collection('users').doc(uid).get();
+    final userDoc = await _getUserDocument(uid);
     if (!userDoc.exists) return [];
 
     // BLK-04: modificando una rosa GIA' confermata il server non tocca piu'
@@ -102,13 +108,24 @@ class MarketService {
     // l'utente chiudeva l'app senza riconfermare, la rosa attiva restava
     // invalidata. Ora la rosa confermata sopravvive e qui si ripristina la
     // bozza quando esiste, così la modifica in corso non va persa.
-    final data = userDoc.data();
-    final bozzaIds = List<String>.from(data?['rosterBozza'] ?? const []);
-    final rosterIds = bozzaIds.isNotEmpty
-        ? bozzaIds
-        : List<String>.from(data?['roster'] ?? const []);
+    final selectionSpan = _trace.start(
+      MarketTracePhase.mapping,
+      MarketTraceOperation.rosterIdSelection,
+    );
+    late final List<String> rosterIds;
+    try {
+      final data = userDoc.data();
+      final bozzaIds = List<String>.from(data?['rosterBozza'] ?? const []);
+      rosterIds = bozzaIds.isNotEmpty
+          ? bozzaIds
+          : List<String>.from(data?['roster'] ?? const []);
+      selectionSpan.end(athleteCount: rosterIds.length);
+    } catch (_) {
+      selectionSpan.error(MarketTraceErrorCategory.unknown);
+      rethrow;
+    }
     // Lettura mirata per id (no scansione dell'intera collection players).
-    return fetchPlayersByIds(_firestore, rosterIds);
+    return fetchPlayersByIds(_firestore, rosterIds, trace: _trace);
   }
 
   // Cache di sessione del catalogo: il mercato lo richiede a ogni apertura ma
@@ -118,21 +135,65 @@ class MarketService {
   static DateTime? _catalogCacheAt;
   static const _catalogTtl = Duration(minutes: 5);
 
+  @visibleForTesting
+  static void resetCatalogCacheForTest() {
+    _catalogCache = null;
+    _catalogCacheAt = null;
+  }
+
   // Recupera tutti i giocatori attivi (catalogo completo necessario al mercato)
   Future<List<PlayerModel>> getAllActivePlayers() async {
     final cachedAt = _catalogCacheAt;
     if (_catalogCache != null &&
         cachedAt != null &&
         DateTime.now().difference(cachedAt) < _catalogTtl) {
+      _trace.snapshot(
+        MarketTracePhase.query,
+        MarketTraceOperation.catalog,
+        athleteCount: _catalogCache!.length,
+        temperature: MarketTraceTemperature.warm,
+      );
       return _catalogCache!;
     }
-    final playersSnap = await _firestore
-        .collection('players')
-        .where('isActive', isEqualTo: true)
-        .get();
-    final players = playersSnap.docs
-        .map((d) => PlayerModel.fromFirestore(d))
-        .toList();
+    final querySpan = _trace.start(
+      MarketTracePhase.query,
+      MarketTraceOperation.firestoreCatalog,
+    );
+    late final QuerySnapshot<Map<String, dynamic>> playersSnap;
+    try {
+      playersSnap = await _firestore
+          .collection('players')
+          .where('isActive', isEqualTo: true)
+          .get();
+      querySpan.end(
+        documentCount: playersSnap.docs.length,
+        temperature: MarketTraceTemperature.cold,
+        source: _snapshotSource(playersSnap.metadata),
+      );
+    } catch (_) {
+      querySpan.error(MarketTraceErrorCategory.unknown);
+      rethrow;
+    }
+    _trace.snapshot(
+      MarketTracePhase.indices,
+      MarketTraceOperation.firestoreCatalog,
+      state: MarketTraceState.notExposedByClientSdk,
+    );
+    final mappingSpan = _trace.start(
+      MarketTracePhase.mapping,
+      MarketTraceOperation.catalogDeserialization,
+    );
+    late final List<PlayerModel> players;
+    try {
+      players = playersSnap.docs.map(PlayerModel.fromFirestore).toList();
+      mappingSpan.end(
+        athleteCount: players.length,
+        temperature: MarketTraceTemperature.cold,
+      );
+    } catch (_) {
+      mappingSpan.error(MarketTraceErrorCategory.unknown);
+      rethrow;
+    }
     _catalogCache = players;
     _catalogCacheAt = DateTime.now();
     return players;
@@ -268,8 +329,49 @@ class MarketService {
 
   // Controlla se l'utente ha già completato la rosa in precedenza
   Future<bool> isRosterCompleted(String uid) async {
-    final userDoc = await _firestore.collection('users').doc(uid).get();
-    if (!userDoc.exists) return false;
-    return userDoc.data()?['rosterCompletato'] ?? false;
+    final userDoc = await _getUserDocument(uid);
+    final mappingSpan = _trace.start(
+      MarketTracePhase.mapping,
+      MarketTraceOperation.rosterCompletedMapping,
+    );
+    try {
+      final completed = userDoc.exists
+          ? (userDoc.data()?['rosterCompletato'] ?? false)
+          : false;
+      mappingSpan.end(documentCount: userDoc.exists ? 1 : 0);
+      return completed;
+    } catch (_) {
+      mappingSpan.error(MarketTraceErrorCategory.unknown);
+      rethrow;
+    }
+  }
+
+  Future<DocumentSnapshot<Map<String, dynamic>>> _getUserDocument(
+    String uid,
+  ) async {
+    final querySpan = _trace.start(
+      MarketTracePhase.query,
+      MarketTraceOperation.firestoreUser,
+    );
+    late final DocumentSnapshot<Map<String, dynamic>> userDoc;
+    try {
+      userDoc = await _firestore.collection('users').doc(uid).get();
+      querySpan.end(
+        documentCount: userDoc.exists ? 1 : 0,
+        source: _snapshotSource(userDoc.metadata),
+      );
+    } catch (_) {
+      querySpan.error(MarketTraceErrorCategory.unknown);
+      rethrow;
+    }
+    _trace.snapshot(
+      MarketTracePhase.indices,
+      MarketTraceOperation.firestoreUser,
+      state: MarketTraceState.notExposedByClientSdk,
+    );
+    return userDoc;
   }
 }
+
+MarketTraceSource _snapshotSource(SnapshotMetadata metadata) =>
+    metadata.isFromCache ? MarketTraceSource.cache : MarketTraceSource.server;

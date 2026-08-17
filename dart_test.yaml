@@ -1,0 +1,13 @@
+# Tag della suite. Un tag non dichiarato qui fa emettere al runner un warning
+# "unknown tag" a ogni esecuzione, che e' rumore su 810 test.
+tags:
+  golden:
+    # Regressione visiva: confrontano il rendering con le immagini di
+    # riferimento in test/**/goldens/.
+    #
+    # Il rendering del testo dipende dalla piattaforma e dai font disponibili,
+    # quindi questi test possono divergere fra macchine diverse. Per escluderli:
+    #   flutter test --exclude-tags golden
+    # Per rigenerare i riferimenti dopo un cambio di aspetto VOLUTO:
+    #   flutter test --update-goldens --tags golden
+    description: Regressione visiva su immagini di riferimento.

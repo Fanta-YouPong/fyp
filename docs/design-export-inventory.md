@@ -626,6 +626,74 @@ correttamente `'S.V.'`. Da correggere il commento.
 
 ---
 
+### 5.3 Cosa ha trovato la ricostruzione di `VoteBadge` (2026-08-17)
+
+Tre cose emerse implementando il primo widget, tutte da tenere presenti per i
+successivi.
+
+#### Un difetto di layout che c'era già, e che nessun test testuale vedeva
+
+`Container` con `alignment` avvolge il figlio in un `Align`, **che si espande a
+tutta la larghezza disponibile**. Dentro un `Row` non si notava, perché i figli
+ricevono vincoli illimitati sull'asse principale; dentro un `Column` la
+pastiglia diventava larga quanto lo schermo — **776 px misurati**. Il difetto
+era presente anche nella versione precedente del widget: non si era mai visto
+perché l'unico consumatore la metteva in un `Row`.
+
+Correzione: niente `alignment` sul `Container`, la cifra si centra con
+`textAlign`. **Da controllare in ogni widget che usa `Container` con
+`alignment` e una `minWidth`** — la casella dell'indice di §2.6 ha esattamente
+la stessa forma e quindi lo stesso rischio.
+
+#### La `minWidth` dell'export non contiene la fascia ≥ 10
+
+`VoteBadge.jsx` dichiara `minWidth: 46` per la taglia `md`. Ma la scala dei voti
+prevede esplicitamente valori ≥ 10 («i bonus possono superare il 10»), e anche i
+malus possono dare un negativo: l'etichetta più larga è di **quattro** caratteri
+(`10,0`, `−2,0`, `S.V.`), non tre.
+
+Misurato in test: `9,5` → **69 px**, `10,0` → **86 px**, `S.V.` → **86 px**.
+Con Archivo la differenza sarebbe di pochi pixel invece di 17, ma **non zero**:
+la pastiglia si allarga passando da 9,5 a 10,0, ed è lo stesso ballo che le
+cifre tabulari servono a evitare.
+
+Da notare: il valore **precedente** del repo era `minWidth: 52`, che quattro
+caratteri li conteneva. L'export è quindi una regressione su questo punto.
+
+> **DECISIONE APERTA.** Ho implementato il `46` dell'export come da istruzione
+> («ristruttura secondo l'export: geometria»). Se vale invece il principio che i
+> numeri non devono ballare, `md` va portato a ~52 e `sm`/`lg` rimisurati col
+> font definitivo. Non l'ho deciso io perché è un conflitto fra due tue
+> istruzioni, non un dettaglio tecnico.
+
+#### Cosa i golden coprono, e cosa no
+
+Il font di test rende **ogni glifo come un quadrato di 1em**: nelle immagini di
+riferimento le cifre sono rettangoli pieni, non numeri leggibili.
+
+| i golden verificano | i golden NON verificano |
+|---|---|
+| fondo tenue e bordo di ognuna delle sei fasce | la forma delle cifre |
+| l'inchiostro scuro della cifra | le larghezze reali (metriche del font sbagliate) |
+| altezze delle tre taglie (30/34/40) | che ci sia scritto «S.V.» e non «SV» |
+| didascalia fuori dal riquadro | la virgola decimale |
+| che la pastiglia non si stiri | |
+
+La colonna di destra è coperta da asserzioni `find.text` nello stesso file, non
+dalle immagini. **Le due cose sono complementari e servono entrambe.**
+
+Quando Archivo entrerà nel bundle (Fase 3) i quattro riferimenti vanno
+rigenerati: è atteso, non una regressione.
+
+```bash
+flutter test --update-goldens --tags golden
+```
+
+Il tag `golden` è dichiarato in `dart_test.yaml`, quindi la CI può escluderli
+con `--exclude-tags golden` se il rendering divergesse fra macchine.
+
+---
+
 ## 6. Schermate: export ↔ `lib/features/`
 
 L'export descrive **41 schermate** (44 pannelli con le varianti `02b`, `03b`,

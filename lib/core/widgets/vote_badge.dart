@@ -88,7 +88,11 @@ class VoteBadge extends StatelessWidget {
             height: dim.altezza,
             constraints: BoxConstraints(minWidth: dim.largMin),
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            alignment: Alignment.center,
+            // NIENTE `alignment` qui: `Container.alignment` avvolge il figlio in
+            // un `Align`, che si espande a TUTTA la larghezza disponibile. In un
+            // `Row` non si notava (i figli ricevono vincoli illimitati), in un
+            // `Column` la pastiglia diventava larga quanto lo schermo. La cifra
+            // si centra da sola con `textAlign`, che non ha quell'effetto.
             decoration: BoxDecoration(
               color: pastiglia.fondo,
               borderRadius: BorderRadius.circular(AppRadius.xs),
@@ -96,6 +100,7 @@ class VoteBadge extends StatelessWidget {
             ),
             child: Text(
               label,
+              textAlign: TextAlign.center,
               style: AppNumeric.vote.copyWith(
                 fontSize: dim.corpo,
                 color: pastiglia.inchiostro,

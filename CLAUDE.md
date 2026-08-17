@@ -61,16 +61,62 @@ non modificarla da qui, non creare dipendenze tra le due repo.
 flutter pub get
 dart format .
 flutter analyze        # deve restare a zero problemi
-flutter test           # 534 test, devono restare verdi
+flutter test           # devono restare verdi (810 al 2026-08-17)
 dart format --output=none --set-exit-if-changed .   # gate di formattazione
 flutter run -d chrome  # sviluppo web
 flutter build web --release
-flutter build apk --debug
 ```
 
 Emulatori Firebase (backend nella repo gestfyp):
 `flutter run -d web-server --web-port=4444 --dart-define=USE_FIREBASE_EMULATORS=true`
 (host device fisico: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`).
+
+## Build Android: SEMPRE con --flavor
+
+L'app ha **due flavor** sulla dimensione `env`, dichiarati in
+[android/app/build.gradle.kts](android/app/build.gradle.kts):
+
+| Flavor | `applicationId` | Nome visibile |
+|---|---|---|
+| `prod` | `com.mav.fyp` | FantaYouPong |
+| `beta` | `com.mav.fyp.beta` | FYP Beta |
+
+Ogni comando Android va quindi qualificato. Il `--dart-define=FYP_ENV` deve
+corrispondere al flavor, altrimenti l'app punta all'ambiente sbagliato:
+
+```
+flutter run   --profile --flavor prod --dart-define=FYP_ENV=prod -d <device-id>
+flutter build apk --debug   --flavor prod --dart-define=FYP_ENV=prod
+flutter build apk --release --flavor beta --dart-define=FYP_ENV=beta
+```
+
+### ⚠️ Senza --flavor Flutter dice che la build è fallita QUANDO NON LO È
+
+`flutter build apk --debug` (o `--profile`, `--release`) **senza** `--flavor`
+stampa:
+
+```
+Gradle build failed to produce an .apk file. It's likely that this file was
+generated under <progetto>\build, but the tool couldn't find it.
+```
+
+**Non è un errore di build: è un errore di lookup.** Gradle ha costruito
+entrambi i flavor correttamente, ma Flutter non sa quale dei due APK riportare e
+conclude che non ne esiste nessuno.
+
+Gli APK ci sono, in `build/app/outputs/`:
+
+```
+build/app/outputs/flutter-apk/app-prod-<mode>.apk
+build/app/outputs/flutter-apk/app-beta-<mode>.apk
+build/app/outputs/apk/<flavor>/<mode>/app-<flavor>-<mode>.apk
+```
+
+**Regola: prima di concludere che qualcosa è rotto, verificare che i file
+esistano.** Un `ls build/app/outputs/flutter-apk/` distingue in un secondo una
+build fallita da un messaggio fuorviante. Con `--flavor` il messaggio non
+compare e la riga finale è quella giusta:
+`√ Built build\app\outputs\flutter-apk\app-prod-profile.apk`.
 
 ## Git
 

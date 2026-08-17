@@ -144,6 +144,14 @@ Letture dei punteggi: UNICA fonte in `lib/core/services/scores_repository.dart`
   schermate non migrate: non aggiungerne di nuovi, migrare verso i semantici.
 - Tema: `lib/core/theme/app_theme.dart`, cablato in `main.dart`. È l'unico posto
   dove definire stile di AppBar, bottoni, input, card, chip, dialog, sheet.
+
+  **«`app_theme.dart` non si tocca» significa: non si riscrive l'IMPIANTO.**
+  Non si cambia quali sotto-temi Material esistono né come sono cablati, non si
+  converte ad alcuna `ThemeExtension`, non si spezza il file in più file. I
+  **valori** al suo interno invece cambiano: i `TextStyle` del `textTheme`, il
+  `fontFamily`, `scaffoldBackgroundColor`, i colori e i raggi dei sotto-temi.
+  Un redesign che cambia la tipografia **deve** modificare questo file: la
+  scala tipografica vive qui e da nessun'altra parte.
 - Responsive: `lib/core/layout/responsive.dart` (`context.appSize`,
   `ContentWidth`); breakpoint 600/1024, NavigationRail sopra i 600px.
 

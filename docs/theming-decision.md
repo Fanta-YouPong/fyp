@@ -152,8 +152,10 @@ che lo importano vanno aggiornati.
 
 ### 3.2 Eliminazione prevista
 
-- `lib/core/widgets/player_tile.dart` — **solo dopo** aver portato dentro `PlayerRow` quanto
-  elencato in §3.4. È l'ordine che conta: prima si salva la parte buona, poi si cancella.
+- `lib/core/widgets/player_tile.dart` — **solo dopo** aver portato `disabledReason` in `PlayerRow`
+  (§4.1 punto 1). Quella è **l'unica** precondizione bloccante: è l'ordine che conta, prima si
+  salva la funzionalità, poi si cancella il file. **Non** attende invece la tokenizzazione né lo
+  spostamento nel core, che sono lavoro del redesign — vedi §4.2.
 - `SkeletonPlayerTile` in `lib/core/widgets/skeletons.dart` — va **riallineato**, non
   necessariamente eliminato: vedi §5.
 - `test/widgets/player_tile_test.dart` (attualmente untracked, mai committato) — si scarta:
@@ -213,10 +215,10 @@ Prima di implementarlo: **verificare come i 14 call-site gestiscono oggi il caso
 selezionabile"**. Se alcuni lo fanno a modo proprio, quella logica va accentrata qui invece di
 essere duplicata una quindicesima volta.
 
-#### 2. 🔴 Tokenizzare `PlayerRow` — un componente non conforme non si promuove
+#### 2. 🔴 Tokenizzare `PlayerRow` — **DURANTE il redesign, non prima**
 
-**Un componente che va in `lib/core/widgets/` deve rispettare il design system.** Spostarlo così
-com'è significherebbe promuovere codice non conforme e renderlo il riferimento per tutti.
+**Un componente che va in `lib/core/widgets/` deve rispettare il design system.** Ma il momento in
+cui farlo non è adesso, e questo **non blocca la cancellazione di `PlayerTile`**.
 
 Stato attuale:
 
@@ -228,11 +230,25 @@ Stato attuale:
 Da sostituire: `borderRadius: circular(16)`, `EdgeInsets.all(12)`, `margin: bottom: 8`,
 `width: 24` per l'indice d'ordine, e `Colors.white` → `AppColors.surface`.
 
-⚠️ **Questo punto non si chiude senza §7.** Parte di quei numeri **non è esprimibile con i token
-esistenti**: `app_tokens.dart` copre spacing, radius, breakpoint e layout, ma **non** dimensioni di
-icone, avatar e skeleton. Il `width: 24` dell'indice e il raggio dell'avatar non hanno un token in
-cui finire. Quindi: **prima si aggiungono le scale mancanti di §7, poi si tokenizza `PlayerRow`.**
-Sono lo stesso intervento, non due.
+##### ⚠️ Perché va rimandato al redesign, e non anticipato
+
+Parte di quei numeri **non è esprimibile con i token esistenti**: `app_tokens.dart` copre spacing,
+radius, breakpoint e layout, ma **non** dimensioni di icone, avatar, indici e skeleton. Il
+`width: 24` dell'indice e il raggio dell'avatar non hanno oggi un token in cui finire.
+
+La tentazione naturale sarebbe crearli subito partendo dai valori attuali. **Non va fatto.**
+Scrivere `AppIconSize.sm = 24` perché oggi il codice dice `24` **canonizza un numero magico invece
+di eliminarlo**: gli si dà un nome ufficiale, lo si diffonde negli altri widget, e quando il
+design nuovo dirà un valore diverso — cosa probabile — si dovrà disfare una scala già propagata.
+Il risultato sarebbe peggiore del punto di partenza, perché un numero magico con un nome
+autorevole è più difficile da cambiare di un numero magico anonimo.
+
+**Le scale dimensionali mancanti vanno estratte dall'export di Claude Design, non dedotte dal
+codice attuale.** Quindi questo punto si chiude **durante** il redesign, quando esistono i valori
+veri da cui derivarle.
+
+Conseguenza sull'ordine: la tokenizzazione **esce dalla catena di sblocco**. `PlayerRow` verrà
+spostato e riverniciato nel redesign; `PlayerTile` può essere cancellato molto prima.
 
 #### 3. 🟡 `showPrice: bool` — serve al Mercato
 
@@ -259,22 +275,38 @@ classifica») descrive l'intento giusto e va trasferito su `PlayerRow`, aggiorna
 l'unificazione avviene ora là. Costa nulla e spiega al prossimo lettore perché quel componente
 sta nel core.
 
-### 4.2 Ordine di sblocco, in breve
+### 4.2 Ordine di sblocco — le due 🔴 NON sono simultanee
+
+Le due condizioni rosse hanno **natura diversa** e quindi **tempi diversi**. Confonderle
+bloccherebbe la cancellazione di `PlayerTile` per settimane senza motivo.
+
+| | Natura | Quando | Blocca la cancellazione di `PlayerTile`? |
+|---|---|---|---|
+| 1. `disabledReason` | **funzionalità** — indipendente da qualunque valore visivo | **subito** | ✅ **SÌ** |
+| 2. tokenizzazione | **valori** — dipende da una scala che non esiste ancora | **durante il redesign** | ❌ **NO** |
+
+`disabledReason` è codice che si porta e basta: nessun colore, nessuna dimensione, nessuna
+dipendenza dal design nuovo. La tokenizzazione dipende invece da valori che oggi non abbiamo, e
+anticiparla significherebbe canonizzare i numeri magici attuali (vedi punto 2).
 
 ```
-§7 (token mancanti) ──┐
-                      ├──> 2. tokenizzare PlayerRow ──┐
-1. disabledReason ────┘                               │
-                                                      ├──> 5. spostare in core
-3. showPrice ─────────────────────────────────────────┤
-4. _MediaChip -> VoteBadge ───────────────────────────┘
-                                                            │
-                                                            └──> 7. eliminare PlayerTile
+ADESSO
+  1. disabledReason ──> 7. eliminare PlayerTile   ← sbloccato subito
+                        (+ scartare il suo test)
+
+QUANDO SERVE, indipendente
+  3. showPrice                  ← al primo bisogno del Mercato
+  4. _MediaChip -> VoteBadge    ← pulizia, quando si tocca player_row
+
+DURANTE IL REDESIGN
+  export Claude Design ──> 5b. scala dimensionale nuova (§7)
+                                      │
+                                      └──> 2. tokenizzare PlayerRow ──> spostare in lib/core/widgets/
 ```
 
-I due 🔴 (punti 1 e 2) sono i soli bloccanti assoluti: senza di essi la cancellazione di
-`PlayerTile` **perde** funzionalità. I 🟡 (3 e 4) sono dovuti ma non bloccano la promozione, solo
-la completezza.
+**Il solo bloccante assoluto è il punto 1.** Portato `disabledReason`, `PlayerTile` è codice morto
+senza funzionalità residua e si può cancellare, senza attendere né la scala dimensionale né lo
+spostamento nel core. Lo spostamento e la verniciatura di `PlayerRow` sono lavoro del redesign.
 
 ---
 
@@ -372,8 +404,56 @@ il codemod di §1 costoso, e ciò che rende sensato rimandarlo finché non serve
 | Dimensioni skeleton | `skeletons.dart` | `40`, `140`, `14`, `90`, `11` |
 
 Proposta: aggiungere a `app_tokens.dart` scale semantiche per icone, avatar e skeleton, come
-`abstract final class` con `static const` per coerenza con le quattro classi esistenti. Da fare
-**durante** lo spostamento di `PlayerRow`, non come intervento separato: sono gli stessi file.
+`abstract final class` con `static const` per coerenza con le quattro classi esistenti.
+
+⚠️ **I valori NON vanno dedotti dal codice attuale.** Vedi §4.1 punto 2: scrivere
+`AppIconSize.sm = 24` perché oggi il codice dice `24` canonizza un numero magico invece di
+eliminarlo. Le scale si estraggono dall'export di Claude Design.
+
+### 7.1 Nota per la Fase 5 del piano di design: l'estrazione token si divide in due
+
+Quando si arriverà alla Fase 5, va tenuto presente che **non è un lavoro omogeneo**. Sono due
+attività con difficoltà molto diverse, e trattarle come una sola porta a sottostimare la seconda.
+
+#### 5a — Diff dei token esistenti
+
+Riguarda **colore, spacing, radius, tipografia**: categorie che in `app_tokens.dart` e
+`app_colors.dart` **esistono già**, con nomi semantici, struttura e consumatori.
+
+Il lavoro è un **confronto**: per ogni token esistente, il valore dell'export coincide, differisce,
+o non è previsto? L'esito è un diff di valori dentro una struttura stabile. Rischio contenuto,
+perché i punti di consumo non cambiano: cambia ciò che i token contengono, non chi li usa né come
+si chiamano. È anche misurabile in anticipo — la baseline di §1 dice quanti sono e dove stanno.
+
+#### 5b — Estrazione di una scala NUOVA che oggi non esiste
+
+Riguarda le **dimensioni**: icone, avatar, indici d'ordine, skeleton. Vedi la tabella qui sopra.
+
+**Questa è la parte che oggi non ha nulla su cui appoggiarsi.** Non c'è una classe da aggiornare,
+non ci sono nomi semantici da confrontare, non c'è una struttura in cui inserire i valori. Vanno
+decise da zero: quante taglie servono, come si chiamano, quali componenti usano quale, e se la
+scala è unica o separata per categoria (un'icona e un avatar non appartengono necessariamente alla
+stessa progressione).
+
+Differenze pratiche rispetto a 5a:
+
+| | 5a — token esistenti | 5b — scala nuova |
+|---|---|---|
+| Struttura di partenza | ✅ esiste | ❌ da inventare |
+| Nomi semantici | ✅ già decisi | ❌ da decidere |
+| Consumatori noti | ✅ misurati (§1) | ❌ **da censire**: i valori sono sparsi come letterali |
+| Esito | diff di valori | progettazione di una scala |
+| Rischio | contenuto | **il vero rischio della Fase 5** |
+
+Il punto più insidioso è la riga "consumatori noti": i valori dimensionali attuali sono **letterali
+sparsi** (`size: 22`, `radius = 20`, `width: 24`, i cinque numeri di `SkeletonPlayerTile`), non
+riferimenti a un simbolo. Non esiste un `git grep` che li trovi tutti, perché un `24` in un
+`width:` è indistinguibile da qualunque altro `24`. **Il censimento va fatto a mano, componente per
+componente, e va fatto prima di progettare la scala** — altrimenti la scala si scopre incompleta a
+migrazione iniziata.
+
+Raccomandazione: trattare 5b come un'attività a sé, con il censimento come primo passo esplicito e
+non come premessa implicita di 5a.
 
 Nota di stile, minore ma da sanare mentre si tocca quei file: `AppColors` usa `class` +
 costruttore privato `AppColors._()` mentre i token usano `abstract final class`; e
@@ -384,18 +464,36 @@ gratuite.
 
 ## 8. Ordine di esecuzione proposto
 
-Nessuno di questi passi è stato eseguito. L'ordine minimizza il rischio: prima si salva, poi si
-sposta, poi si cancella.
+Nessuno di questi passi è stato eseguito. Diviso in due blocchi, perché §4.2 ha stabilito che la
+tokenizzazione non è un prerequisito della cancellazione.
+
+### Blocco A — indipendente dal redesign, si può fare adesso
 
 | # | Passo | Rischio |
 |---|---|---|
-| 1 | Applicare la correzione del docstring di §2 (solo commenti) | 🟢 nullo |
-| 2 | Verificare come i 14 call-site gestiscono il "non selezionabile" (§4.1 punto 1) | 🟢 nullo, sola lettura |
-| 3 | Portare `disabledReason` e `showPrice` in `PlayerRow`, usare `VoteBadge` al posto di `_MediaChip` | 🟡 medio, tocca 1 widget vivo con 14 call-site |
-| 4 | Tokenizzare `PlayerRow` e aggiungere i token mancanti di §7 | 🟡 medio, cambi visivi possibili |
-| 5 | Spostare `player_row.dart` in `lib/core/widgets/`, aggiornare i 4 import | 🟢 basso, meccanico |
-| 6 | Riallineare `SkeletonPlayerTile` a `PlayerRow` (§5) | 🟢 basso |
-| 7 | **Solo ora:** eliminare `player_tile.dart` e scartare il suo test | 🟢 basso, è codice morto |
-| 8 | Consolidare le duplicazioni #1, #2, #3 di §6 | 🟡 medio, tocca più feature |
+| A1 | Applicare la correzione del docstring di §2 (solo commenti) | 🟢 nullo |
+| A2 | Verificare come i 14 call-site gestiscono il "non selezionabile" (§4.1 punto 1) | 🟢 nullo, sola lettura |
+| A3 | Portare **`disabledReason`** in `PlayerRow` con lo stesso contratto | 🟡 medio, tocca 1 widget vivo con 14 call-site |
+| A4 | **Eliminare `player_tile.dart`** e scartare il suo test untracked | 🟢 basso, è codice morto senza funzionalità residua |
+| A5 | `showPrice` in `PlayerRow`, al primo bisogno del Mercato | 🟢 basso, additivo |
+| A6 | `_MediaChip` → `VoteBadge` | 🟢 basso, dà a `VoteBadge` il primo call-site reale |
 
-Il codemod dei 673 `AppColors` **non è in questa lista**: è rimandato per la decisione di §1.
+**A4 dipende solo da A3.** Non attende né la scala dimensionale né lo spostamento nel core.
+
+### Blocco B — durante il redesign, dipende dall'export di Claude Design
+
+| # | Passo | Rischio |
+|---|---|---|
+| B1 | Censire a mano i valori dimensionali sparsi (§7.1, la parte 5b) | 🟢 nullo, ma laborioso |
+| B2 | Progettare ed estrarre la scala dimensionale nuova dall'export | 🟡 medio, è progettazione |
+| B3 | Tokenizzare `PlayerRow`: 8 numeri magici + `Colors.white` | 🟡 medio, cambi visivi attesi |
+| B4 | Spostare `player_row.dart` in `lib/core/widgets/`, aggiornare i 4 import | 🟢 basso, meccanico |
+| B5 | Riallineare `SkeletonPlayerTile` a `PlayerRow` (§5) | 🟢 basso |
+| B6 | Golden di `PlayerRow`, sul componente spostato e riverniciato | 🟢 basso |
+| B7 | Consolidare le duplicazioni #1 e #3 di §6 (banner, enum di variante) | 🟡 medio, tocca più feature |
+
+La #2 di §6 **non è in nessuno dei due blocchi**: ritirata in §6.1, `score_colors.dart` non va
+toccata.
+
+Il codemod dei 673 `AppColors` **non è in nessuno dei due blocchi**: è rimandato per la decisione
+di §1, e non rientra col redesign perché il design non ha variante dark.

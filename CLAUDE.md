@@ -155,6 +155,25 @@ Letture dei punteggi: UNICA fonte in `lib/core/services/scores_repository.dart`
 - Responsive: `lib/core/layout/responsive.dart` (`context.appSize`,
   `ContentWidth`); breakpoint 600/1024, NavigationRail sopra i 600px.
 
+### Gerarchia delle fonti quando si contraddicono
+
+L'export di Claude Design si è già contraddetto più volte (raggio `xs` 6 nel
+commento del token contro `radius-sm` 9 nel componente, quattro diametri avatar
+diversi, commenti sui diff che non corrispondono ai valori, `size="sm"` nella
+JSX contro una pastiglia più GRANDE nello screenshot). Serve un ordine di
+precedenza, non un caso per caso:
+
+1. **Il REGOLAMENTO DI GIOCO vince su tutto.** Se l'export contraddice una
+   regola di gioco, si segue la regola e si annota lo scostamento. Esempio
+   pagato: il regolamento prevede voti > 10 e malus negativi, quindi
+   l'etichetta della pastiglia può essere di 4 caratteri; una `minWidth`
+   dell'export che ne contiene 3 è una regressione, non una scelta di design.
+2. **Gli SCREENSHOT vincono su CSS e JSX**: `design/screenshots/` è il design
+   come è stato approvato. CSS e JSX sono la sua ricostruzione, e sbagliano.
+3. **L'export vince sui valori estetici** (colori, spaziature, tipografia) dove
+   non c'è contraddizione con 1 e 2.
+4. **I valori si misurano, i commenti dell'export non si citano come diff.**
+
 ## Documentazione redesign
 
 Il redesign UI/UX 2026 è documentato in `docs/ui-ux-redesign/`

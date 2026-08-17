@@ -39,13 +39,81 @@ Nessuna di queste è deducibile dal codice: richiede un responsabile umano.
 |---|---|---|
 | Regolamento | Quale versione è approvata e congelata? Il documento **non è presente su questo PC** | Owner di prodotto |
 | Scoring reale | Da quale fonte arrivano i risultati veri delle partite? | Owner di prodotto |
-| Spareggi §13.2 | Quale criterio a parità di punti? Oggi il rank è deciso **solo** dal punteggio | Owner di prodotto |
+| ~~Spareggi §13.2~~ | ✅ **DECISA il 2026-08-17 — vedi §3.1** | Owner di prodotto |
 | Privacy | Chi approva informativa, termini, retention e consenso telemetria? | Responsabile legale |
 | Supporto | Qual è il contatto di supporto per i tester? | Owner di prodotto |
 | Cancellazione | La policy di conservazione degli `auditLogs` dopo la cancellazione account è accettabile? | Responsabile legale |
 | Distribuzione | APK diretto, Firebase App Distribution o Play Closed Testing? | Owner di prodotto |
 
 **Non ho inventato nessuna di queste risposte.** Una bozza generata automaticamente di informativa privacy non è una validazione legale e non va presentata come tale.
+
+### 3.1 Spareggi §13.2 — DECISA il 2026-08-17: nessuno spareggio, pari merito
+
+**La regola di spareggio è RITIRATA.** A parità di punti gli utenti restano a **pari merito**,
+senza alcun vantaggio per chi ha giocato. Decisione dell'owner di prodotto.
+
+Chiude la domanda aperta di §3 e **risolve BUG-106 come "by design"**, non come difetto: il
+comportamento attuale — il rank dipende solo dal punteggio — era già quello corretto.
+
+#### Conseguenza tecnica positiva
+
+**L'ordinamento della classifica resta a chiave singola.** Nessun `orderBy` composto, e
+soprattutto **nessun indice Firestore aggiuntivo** da creare e mantenere. Un criterio di
+spareggio avrebbe richiesto un secondo campo nell'ordinamento, quindi un indice composto, con
+il rischio di `failed-precondition` in produzione se l'indice non fosse stato creato prima del
+deploy.
+
+Resta valido quanto già documentato in `docs/AI_CONTEXT.md`: la classifica usa **dense rank**,
+due pari merito hanno la *stessa* posizione, e si usa sempre il campo `rank` che arriva dal
+server, mai l'indice nella lista.
+
+#### Il punteggio d'ufficio: cosa serve e cosa esiste già
+
+Il voto d'ufficio **44** (formazione non schierata, oppure iscrizione successiva alla deadline
+della giornata — regolamento §8.7) è indipendente dalla decisione sugli spareggi, ma va
+distinto dal punteggio guadagnato. Serve per tre motivi:
+
+1. mostrare «44 d'ufficio» in UI invece di un punteggio muto;
+2. rendere **idempotente** il backfill retroattivo — senza il flag, rilanciare lo script
+   sommerebbe di nuovo su dati reali;
+3. distinguere un 44 **guadagnato** da un 44 **assegnato**.
+
+⚠️ **Il campo esiste già e non va aggiunto.** È `final bool ufficio` in
+[lib/core/models/giornata_score_model.dart](../../lib/core/models/giornata_score_model.dart),
+con il docstring che cita §8.7 e nota che in quel caso `dettaglio` è vuoto. Le tre esigenze
+sopra sono quindi **già coperte dal modello**: il punto 2 riguarda lo script di backfill, che
+deve leggere quel flag, non il modello.
+
+#### Il valore 44 — costante nominata, e una cautela
+
+Il valore va reso una **costante nominata**, marcata **PROVVISORIA**: va calibrata sotto il
+**25° percentile dei punteggi reali**, che oggi non esistono perché l'algoritmo di scoring reale
+non c'è (vedi `BUG-105`: scoring simulato, beta dichiarata tecnica). **Se 44 fosse superiore
+alla media reale, la regola premierebbe chi non gioca** — l'opposto dell'intento.
+
+⚠️ Due cautele prima di metterla in `lib/core/constants/fyp_rules.dart`:
+
+- Oggi il 44 **non è hardcoded** in `lib/`: nel client compare solo in commenti e docstring, più
+  `officeScore = 44.0` dentro `lib/future_features/head_to_head/contracts/`, che è codice
+  fake-only disattivato. Il valore autoritativo vive nel backend (`scoring.js` in gestfyp).
+- `fyp_rules.dart` è documentato in `AI_CONTEXT.md` come **specchio** di `validators.js` di
+  gestfyp, con l'avvertenza esplicita: «le due copie possono divergere in silenzio: è una
+  lacuna nota, non un invariante garantito». Aggiungere il 44 crea una seconda copia di un
+  valore di dominio del backend, quindi un secondo punto di divergenza possibile. Va fatto
+  sapendo questo, e la costante va marcata come specchio.
+
+Esiste già una protezione da riusare: `test/last_matchday_ufficio_test.dart` costruisce
+deliberatamente uno score d'ufficio con un punteggio **diverso** da 44, perché — come dice il
+suo docstring — «finché il valore d'esempio è 44, una schermata che scrive 44 a mano sembra
+corretta». È lo stesso errore già pagato una volta e documentato in `AI_CONTEXT.md` §«Il 44 come
+stringa».
+
+#### Il backfill retroattivo va tenuto separato da `tool/beta_fixtures/`
+
+Sono due strumenti con rischi diversi e **non vanno mescolati**: `tool/beta_fixtures/` popola
+**dati di test**, il backfill modifica **dati reali di utenti veri**. Condividere codice fra i
+due significa che un errore nel primo può scrivere sui secondi. Vanno in cartelle distinte, con
+il backfill dotato di dry-run e della verifica del flag `ufficio` per l'idempotenza.
 
 ---
 

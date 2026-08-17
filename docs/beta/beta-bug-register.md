@@ -48,7 +48,7 @@ Documentati, non dimenticati. Nessuno è bloccante per una beta interna a dati f
 | BUG-103 | Medium | Callable admin eseguono le fasi senza lease | `eseguiRicalcoloIntegrale` non passa da `claimPhase`. Rischio reale solo con più admin concorrenti |
 | BUG-104 | Medium | `resetBeta full` orfana gli avatar in Storage | Cancella gli account in blocco senza passare dal trigger. Riguarda il reset ambiente |
 | BUG-105 | Medium | Scoring simulato, non conforme al regolamento | Voti pseudocasuali. Decisione esplicita: beta dichiarata tecnica |
-| BUG-106 | Medium | Nessuno spareggio a parità di punti (REG-03) | Il rank dipende solo dal punteggio. Serve la decisione di prodotto |
+| ~~BUG-106~~ | — | ~~Nessuno spareggio a parità di punti (REG-03)~~ | ✅ **CHIUSO by design il 2026-08-17.** Decisione di prodotto presa: nessuno spareggio, a pari punti si resta **pari merito**. Il comportamento attuale era già quello corretto. Vedi `beta-open-decisions.md` §3.1 |
 | BUG-107 | Low | Verifica email non bloccante | Decisione esplicita per questa beta; da riaprire per utenti finali |
 | BUG-108 | Low | N+1 in `publish` e `calcolo` | 2–3 letture seriali per utente. Irrilevante a 10 tester, non a 300 |
 

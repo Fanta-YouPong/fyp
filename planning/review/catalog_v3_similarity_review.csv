@@ -1,0 +1,751 @@
+﻿record_type,version,group,a,b,field,similarity,threshold,automated_outcome,independent_semantic_classification,notes
+field_comparison,v2,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,5_perimetro_incluso,0.8753,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003B,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003B,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003B,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003B,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003B,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003,FYP-SEC-003D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003B,FYP-SEC-003D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003C,FYP-SEC-003D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003C,FYP-SEC-003D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003C,FYP-SEC-003D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003C,FYP-SEC-003D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,App Check,FYP-SEC-003C,FYP-SEC-003D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002B,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002B,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002B,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002B,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002B,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002A,FYP-WEB-002E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002B,FYP-WEB-002E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002C,FYP-WEB-002E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002D,FYP-WEB-002E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002D,FYP-WEB-002E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002D,FYP-WEB-002E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002D,FYP-WEB-002E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Sito,FYP-WEB-002D,FYP-WEB-002E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001B,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001B,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001B,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001B,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001B,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001F,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001F,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001F,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001F,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001A,FYP-UX-001F,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001C,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001C,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001C,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001C,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001C,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001F,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001F,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001F,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001F,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001B,FYP-UX-001F,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001D,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001D,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001D,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001D,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001D,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001F,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001F,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001F,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001F,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001C,FYP-UX-001F,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001E,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001E,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001E,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001E,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001E,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001F,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001F,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001F,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001F,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001D,FYP-UX-001F,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001E,FYP-UX-001F,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001E,FYP-UX-001F,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001E,FYP-UX-001F,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001E,FYP-UX-001F,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,UX,FYP-UX-001E,FYP-UX-001F,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,CI,FYP-TEST-008A,FYP-TEST-008B,4_comportamento_atteso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,CI,FYP-TEST-008A,FYP-TEST-008B,5_perimetro_incluso,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,CI,FYP-TEST-008A,FYP-TEST-008B,12_criteri_accettazione,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,CI,FYP-TEST-008A,FYP-TEST-008B,13_test,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v2,CI,FYP-TEST-008A,FYP-TEST-008B,17_definition_of_done,1,0.8,SOSPETTO,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,1_obiettivo,0.5234,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,4_comportamento_atteso,0.32,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,5_perimetro_incluso,0.4047,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,6_fuori_perimetro,0.1897,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,12_criteri_accettazione,0.0437,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,13_test,0.1671,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Mercato,FYP-CORE-B02,FYP-CORE-B02-FIX,17_definition_of_done,0.1217,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B1,1_obiettivo,0.4816,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B1,4_comportamento_atteso,0.2983,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B1,5_perimetro_incluso,0.5988,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B1,6_fuori_perimetro,0.4014,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B1,12_criteri_accettazione,0.0412,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B1,13_test,0.2675,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B1,17_definition_of_done,0.34,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B2,1_obiettivo,0.4094,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B2,4_comportamento_atteso,0.2105,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B2,5_perimetro_incluso,0.6873,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B2,6_fuori_perimetro,0.449,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B2,12_criteri_accettazione,0.0181,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B2,13_test,0.3366,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008B2,17_definition_of_done,0.2242,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008D,1_obiettivo,0.5,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008D,4_comportamento_atteso,0.3261,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008D,5_perimetro_incluso,0.6588,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008D,6_fuori_perimetro,0.381,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008D,12_criteri_accettazione,0.0099,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008D,13_test,0.1902,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008D,17_definition_of_done,0.3653,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008E,1_obiettivo,0.4118,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008E,4_comportamento_atteso,0.2308,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008E,5_perimetro_incluso,0.6743,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008E,6_fuori_perimetro,0.2847,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008E,12_criteri_accettazione,0.0375,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008E,13_test,0.3626,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008E,17_definition_of_done,0.3128,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008F,1_obiettivo,0.4739,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008F,4_comportamento_atteso,0.2919,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008F,5_perimetro_incluso,0.6687,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008F,6_fuori_perimetro,0.4454,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008F,12_criteri_accettazione,0.0104,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008F,13_test,0.2917,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008F,17_definition_of_done,0.3587,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008G,1_obiettivo,0.5246,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008G,4_comportamento_atteso,0.3556,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008G,5_perimetro_incluso,0.6064,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008G,6_fuori_perimetro,0.3273,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008G,12_criteri_accettazione,0.0076,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008G,13_test,0.2737,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008G,17_definition_of_done,0.1307,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008H,1_obiettivo,0.5191,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008H,4_comportamento_atteso,0.3636,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008H,5_perimetro_incluso,0.6331,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008H,6_fuori_perimetro,0.0521,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008H,12_criteri_accettazione,0.016,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008H,13_test,0.2901,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008A,FYP-PAY-008H,17_definition_of_done,0.141,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,1_obiettivo,0.6609,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,4_comportamento_atteso,0.5325,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,5_perimetro_incluso,0.7186,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,6_fuori_perimetro,0.2366,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,12_criteri_accettazione,0.013,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,13_test,0.3707,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008B2,17_definition_of_done,0.4481,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008D,1_obiettivo,0.6079,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008D,4_comportamento_atteso,0.454,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008D,5_perimetro_incluso,0.7249,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008D,6_fuori_perimetro,0.328,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008D,12_criteri_accettazione,0.0714,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008D,13_test,0.4579,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008D,17_definition_of_done,0.4246,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008E,1_obiettivo,0.51,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008E,4_comportamento_atteso,0.3422,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008E,5_perimetro_incluso,0.6832,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008E,6_fuori_perimetro,0.4038,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008E,12_criteri_accettazione,0.0028,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008E,13_test,0.3185,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008E,17_definition_of_done,0.4561,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008F,1_obiettivo,0.5351,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008F,4_comportamento_atteso,0.3537,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008F,5_perimetro_incluso,0.6443,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008F,6_fuori_perimetro,0.3451,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008F,12_criteri_accettazione,0.0125,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008F,13_test,0.4755,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008F,17_definition_of_done,0.3056,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008G,1_obiettivo,0.4933,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008G,4_comportamento_atteso,0.2893,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008G,5_perimetro_incluso,0.6603,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008G,6_fuori_perimetro,0.1918,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008G,12_criteri_accettazione,0.0068,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008G,13_test,0.2662,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008G,17_definition_of_done,0.4151,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008H,1_obiettivo,0.3817,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008H,4_comportamento_atteso,0.1582,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008H,5_perimetro_incluso,0.729,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008H,6_fuori_perimetro,0.02,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008H,12_criteri_accettazione,0.0213,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008H,13_test,0.3139,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B1,FYP-PAY-008H,17_definition_of_done,0.2674,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008D,1_obiettivo,0.3729,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008D,4_comportamento_atteso,0.1395,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008D,5_perimetro_incluso,0.7361,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008D,6_fuori_perimetro,0.4045,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008D,12_criteri_accettazione,0.0187,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008D,13_test,0.3904,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008D,17_definition_of_done,0.3762,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008E,1_obiettivo,0.4308,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008E,4_comportamento_atteso,0.2449,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008E,5_perimetro_incluso,0.691,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008E,6_fuori_perimetro,0.403,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008E,12_criteri_accettazione,0.0536,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008E,13_test,0.3948,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008E,17_definition_of_done,0.3711,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008F,1_obiettivo,0.5401,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008F,4_comportamento_atteso,0.3699,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008F,5_perimetro_incluso,0.6931,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008F,6_fuori_perimetro,0.4645,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008F,12_criteri_accettazione,0.059,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008F,13_test,0.4199,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008F,17_definition_of_done,0.1796,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008G,1_obiettivo,0.5,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008G,4_comportamento_atteso,0.3095,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008G,5_perimetro_incluso,0.7143,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008G,6_fuori_perimetro,0.3226,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008G,12_criteri_accettazione,0.0499,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008G,13_test,0.2112,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008G,17_definition_of_done,0.3956,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008H,1_obiettivo,0.448,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008H,4_comportamento_atteso,0.2581,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008H,5_perimetro_incluso,0.692,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008H,6_fuori_perimetro,0.0504,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008H,12_criteri_accettazione,0.0488,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008H,13_test,0.2305,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008B2,FYP-PAY-008H,17_definition_of_done,0.2476,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008E,1_obiettivo,0.5906,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008E,4_comportamento_atteso,0.4526,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008E,5_perimetro_incluso,0.6921,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008E,6_fuori_perimetro,0.3533,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008E,12_criteri_accettazione,0.0274,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008E,13_test,0.3055,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008E,17_definition_of_done,0.2842,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008F,1_obiettivo,0.4502,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008F,4_comportamento_atteso,0.2395,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008F,5_perimetro_incluso,0.6942,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008F,6_fuori_perimetro,0.4538,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008F,12_criteri_accettazione,0.051,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008F,13_test,0.4075,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008F,17_definition_of_done,0.2577,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008G,1_obiettivo,0.5044,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008G,4_comportamento_atteso,0.3086,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008G,5_perimetro_incluso,0.6753,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008G,6_fuori_perimetro,0.2963,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008G,12_criteri_accettazione,0.0065,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008G,13_test,0.3226,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008G,17_definition_of_done,0.5281,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008H,1_obiettivo,0.4672,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008H,4_comportamento_atteso,0.2778,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008H,5_perimetro_incluso,0.6931,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008H,6_fuori_perimetro,0.0493,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008H,12_criteri_accettazione,0.0136,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008H,13_test,0.2215,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008D,FYP-PAY-008H,17_definition_of_done,0.2913,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008F,1_obiettivo,0.4314,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008F,4_comportamento_atteso,0.2408,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008F,5_perimetro_incluso,0.6579,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008F,6_fuori_perimetro,0.4138,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008F,12_criteri_accettazione,0.0201,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008F,13_test,0.4286,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008F,17_definition_of_done,0.3871,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008G,1_obiettivo,0.568,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008G,4_comportamento_atteso,0.4194,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008G,5_perimetro_incluso,0.704,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008G,6_fuori_perimetro,0.2282,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008G,12_criteri_accettazione,0.0062,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008G,13_test,0.2905,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008G,17_definition_of_done,0.3059,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008H,1_obiettivo,0.5,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008H,4_comportamento_atteso,0.3431,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008H,5_perimetro_incluso,0.7025,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008H,6_fuori_perimetro,0.0786,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008H,12_criteri_accettazione,0.0097,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008H,13_test,0.216,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008E,FYP-PAY-008H,17_definition_of_done,0.2626,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008G,1_obiettivo,0.5463,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008G,4_comportamento_atteso,0.3681,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008G,5_perimetro_incluso,0.7138,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008G,6_fuori_perimetro,0.3734,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008G,12_criteri_accettazione,0.0068,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008G,13_test,0.3152,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008G,17_definition_of_done,0.2657,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008H,1_obiettivo,0.4653,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008H,4_comportamento_atteso,0.2762,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008H,5_perimetro_incluso,0.6918,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008H,6_fuori_perimetro,0.1029,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008H,12_criteri_accettazione,0.0107,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008H,13_test,0.3581,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008F,FYP-PAY-008H,17_definition_of_done,0.1871,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008G,FYP-PAY-008H,1_obiettivo,0.4833,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008G,FYP-PAY-008H,4_comportamento_atteso,0.2955,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008G,FYP-PAY-008H,5_perimetro_incluso,0.6667,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008G,FYP-PAY-008H,6_fuori_perimetro,0.0413,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008G,FYP-PAY-008H,12_criteri_accettazione,0.0627,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008G,FYP-PAY-008H,13_test,0.3836,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Provisioning,FYP-PAY-008G,FYP-PAY-008H,17_definition_of_done,0.3978,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,1_obiettivo,0.5426,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,4_comportamento_atteso,0.3608,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,5_perimetro_incluso,0.6732,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,6_fuori_perimetro,0.3987,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,12_criteri_accettazione,0.023,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,13_test,0.4415,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013B,17_definition_of_done,0.2696,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,1_obiettivo,0.3904,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,4_comportamento_atteso,0.1818,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,5_perimetro_incluso,0.6821,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,6_fuori_perimetro,0.253,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,12_criteri_accettazione,0.0096,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,13_test,0.3421,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013A,FYP-PAY-013C,17_definition_of_done,0.4057,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,1_obiettivo,0.5679,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,4_comportamento_atteso,0.4134,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,5_perimetro_incluso,0.6606,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,6_fuori_perimetro,0.3311,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,12_criteri_accettazione,0.0642,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,13_test,0.3974,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Pannello entitlement,FYP-PAY-013B,FYP-PAY-013C,17_definition_of_done,0.4951,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003B,1_obiettivo,0.5143,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003B,4_comportamento_atteso,0.3425,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003B,5_perimetro_incluso,0.5788,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003B,6_fuori_perimetro,0.4299,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003B,12_criteri_accettazione,0.0189,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003B,13_test,0.2632,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003B,17_definition_of_done,0.3293,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003C,1_obiettivo,0.5021,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003C,4_comportamento_atteso,0.3158,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003C,5_perimetro_incluso,0.5879,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003C,6_fuori_perimetro,0.3504,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003C,12_criteri_accettazione,0.0514,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003C,13_test,0.2028,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003C,17_definition_of_done,0.3568,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003D,1_obiettivo,0.3909,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003D,4_comportamento_atteso,0.141,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003D,5_perimetro_incluso,0.6444,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003D,6_fuori_perimetro,0.2182,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003D,12_criteri_accettazione,0.0281,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003D,13_test,0.297,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003D,17_definition_of_done,0.3353,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003E,1_obiettivo,0.4202,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003E,4_comportamento_atteso,0.2069,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003E,5_perimetro_incluso,0.6474,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003E,6_fuori_perimetro,0.5098,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003E,12_criteri_accettazione,0.0419,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003E,13_test,0.3025,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003E,17_definition_of_done,0.255,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003F,1_obiettivo,0.4837,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003F,4_comportamento_atteso,0.2649,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003F,5_perimetro_incluso,0.6341,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003F,6_fuori_perimetro,0.4397,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003F,12_criteri_accettazione,0.0228,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003F,13_test,0.3472,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003,FYP-SEC-003F,17_definition_of_done,0.3716,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003C,1_obiettivo,0.6615,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003C,4_comportamento_atteso,0.551,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003C,5_perimetro_incluso,0.6806,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003C,6_fuori_perimetro,0.5728,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003C,12_criteri_accettazione,0.0305,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003C,13_test,0.4371,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003C,17_definition_of_done,0.5813,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003D,1_obiettivo,0.3592,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003D,4_comportamento_atteso,0.1326,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003D,5_perimetro_incluso,0.6465,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003D,6_fuori_perimetro,0.2604,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003D,12_criteri_accettazione,0.0258,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003D,13_test,0.3931,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003D,17_definition_of_done,0.2304,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003E,1_obiettivo,0.3878,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003E,4_comportamento_atteso,0.191,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003E,5_perimetro_incluso,0.6877,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003E,6_fuori_perimetro,0.4091,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003E,12_criteri_accettazione,0.0233,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003E,13_test,0.1824,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003E,17_definition_of_done,0.3353,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003F,1_obiettivo,0.4417,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003F,4_comportamento_atteso,0.2386,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003F,5_perimetro_incluso,0.6622,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003F,6_fuori_perimetro,0.4118,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003F,12_criteri_accettazione,0.0186,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003F,13_test,0.2763,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003B,FYP-SEC-003F,17_definition_of_done,0.3881,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003D,1_obiettivo,0.4766,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003D,4_comportamento_atteso,0.2807,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003D,5_perimetro_incluso,0.6185,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003D,6_fuori_perimetro,0.4245,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003D,12_criteri_accettazione,0.0231,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003D,13_test,0.3171,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003D,17_definition_of_done,0.2075,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003E,1_obiettivo,0.3557,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003E,4_comportamento_atteso,0.1376,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003E,5_perimetro_incluso,0.6807,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003E,6_fuori_perimetro,0.3673,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003E,12_criteri_accettazione,0.017,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003E,13_test,0.2484,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003E,17_definition_of_done,0.3617,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003F,1_obiettivo,0.4348,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003F,4_comportamento_atteso,0.2169,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003F,5_perimetro_incluso,0.6943,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003F,6_fuori_perimetro,0.4643,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003F,12_criteri_accettazione,0.019,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003F,13_test,0.3077,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003C,FYP-SEC-003F,17_definition_of_done,0.3694,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003E,1_obiettivo,0.4874,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003E,4_comportamento_atteso,0.2989,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003E,5_perimetro_incluso,0.6707,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003E,6_fuori_perimetro,0.5824,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003E,12_criteri_accettazione,0.0187,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003E,13_test,0.2131,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003E,17_definition_of_done,0.2955,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003F,1_obiettivo,0.5023,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003F,4_comportamento_atteso,0.2914,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003F,5_perimetro_incluso,0.6387,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003F,6_fuori_perimetro,0.2,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003F,12_criteri_accettazione,0.0146,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003F,13_test,0.3152,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003D,FYP-SEC-003F,17_definition_of_done,0.2571,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003E,FYP-SEC-003F,1_obiettivo,0.412,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003E,FYP-SEC-003F,4_comportamento_atteso,0.1893,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003E,FYP-SEC-003F,5_perimetro_incluso,0.723,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003E,FYP-SEC-003F,6_fuori_perimetro,0.5979,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003E,FYP-SEC-003F,12_criteri_accettazione,0.048,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003E,FYP-SEC-003F,13_test,0.321,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,App Check,FYP-SEC-003E,FYP-SEC-003F,17_definition_of_done,0.3333,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002B,1_obiettivo,0.3789,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002B,4_comportamento_atteso,0.135,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002B,5_perimetro_incluso,0.6549,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002B,6_fuori_perimetro,0.2595,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002B,12_criteri_accettazione,0.0463,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002B,13_test,0.4319,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002B,17_definition_of_done,0.1827,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002C,1_obiettivo,0.5333,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002C,4_comportamento_atteso,0.3288,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002C,5_perimetro_incluso,0.5681,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002C,6_fuori_perimetro,0.242,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002C,12_criteri_accettazione,0.0615,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002C,13_test,0.3322,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002C,17_definition_of_done,0.1801,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002D,1_obiettivo,0.5045,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002D,4_comportamento_atteso,0.3038,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002D,5_perimetro_incluso,0.6582,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002D,6_fuori_perimetro,0.1917,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002D,12_criteri_accettazione,0.0713,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002D,13_test,0.3038,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002D,17_definition_of_done,0.1649,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002E,1_obiettivo,0.4504,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002E,4_comportamento_atteso,0.2727,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002E,5_perimetro_incluso,0.541,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002E,6_fuori_perimetro,0.2781,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002E,12_criteri_accettazione,0.0625,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002E,13_test,0.3107,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002A,FYP-WEB-002E,17_definition_of_done,0.1448,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002C,1_obiettivo,0.5907,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002C,4_comportamento_atteso,0.3876,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002C,5_perimetro_incluso,0.702,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002C,6_fuori_perimetro,0.395,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002C,12_criteri_accettazione,0.0734,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002C,13_test,0.3154,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002C,17_definition_of_done,0.3386,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002D,1_obiettivo,0.4878,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002D,4_comportamento_atteso,0.2553,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002D,5_perimetro_incluso,0.7399,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002D,6_fuori_perimetro,0.3094,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002D,12_criteri_accettazione,0.0875,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002D,13_test,0.2698,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002D,17_definition_of_done,0.3256,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002E,1_obiettivo,0.3592,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002E,4_comportamento_atteso,0.1326,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002E,5_perimetro_incluso,0.6502,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002E,6_fuori_perimetro,0.2235,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002E,12_criteri_accettazione,0.0738,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002E,13_test,0.3025,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002B,FYP-WEB-002E,17_definition_of_done,0.3518,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002D,1_obiettivo,0.5851,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002D,4_comportamento_atteso,0.371,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002D,5_perimetro_incluso,0.724,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002D,6_fuori_perimetro,0.4033,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002D,12_criteri_accettazione,0.0521,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002D,13_test,0.2821,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002D,17_definition_of_done,0.3886,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002E,1_obiettivo,0.5439,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002E,4_comportamento_atteso,0.3659,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002E,5_perimetro_incluso,0.6809,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002E,6_fuori_perimetro,0.341,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002E,12_criteri_accettazione,0.068,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002E,13_test,0.3791,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002C,FYP-WEB-002E,17_definition_of_done,0.4257,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002D,FYP-WEB-002E,1_obiettivo,0.525,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002D,FYP-WEB-002E,4_comportamento_atteso,0.3523,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002D,FYP-WEB-002E,5_perimetro_incluso,0.6667,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002D,FYP-WEB-002E,6_fuori_perimetro,0.4091,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002D,FYP-WEB-002E,12_criteri_accettazione,0.0742,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002D,FYP-WEB-002E,13_test,0.2615,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Sito,FYP-WEB-002D,FYP-WEB-002E,17_definition_of_done,0.3351,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102C,1_obiettivo,0.5374,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102C,4_comportamento_atteso,0.3558,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102C,5_perimetro_incluso,0.6708,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102C,6_fuori_perimetro,0.3851,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102C,12_criteri_accettazione,0.0143,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102C,13_test,0.6016,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102C,17_definition_of_done,0.2222,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,1_obiettivo,0.437,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,4_comportamento_atteso,0.2299,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,5_perimetro_incluso,0.692,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,6_fuori_perimetro,0.3554,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,12_criteri_accettazione,0.0124,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,13_test,0.2542,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102A,FYP-FEAT-102B,17_definition_of_done,0.1279,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102C,FYP-FEAT-102B,1_obiettivo,0.5205,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102C,FYP-FEAT-102B,4_comportamento_atteso,0.3226,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102C,FYP-FEAT-102B,5_perimetro_incluso,0.6076,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102C,FYP-FEAT-102B,6_fuori_perimetro,0.3636,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102C,FYP-FEAT-102B,12_criteri_accettazione,0.0344,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102C,FYP-FEAT-102B,13_test,0.272,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,Leghe private,FYP-FEAT-102C,FYP-FEAT-102B,17_definition_of_done,0.2032,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001B,1_obiettivo,0.5974,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001B,4_comportamento_atteso,0.4431,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001B,5_perimetro_incluso,0.0758,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001B,6_fuori_perimetro,0.5565,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001B,12_criteri_accettazione,0.0702,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001B,13_test,0.3068,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001B,17_definition_of_done,0.2252,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001C,1_obiettivo,0.4735,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001C,4_comportamento_atteso,0.2873,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001C,5_perimetro_incluso,0.5885,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001C,6_fuori_perimetro,0.4901,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001C,12_criteri_accettazione,0.0173,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001C,13_test,0.3366,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001C,17_definition_of_done,0.2747,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001D,1_obiettivo,0.4828,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001D,4_comportamento_atteso,0.3147,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001D,5_perimetro_incluso,0.1084,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001D,6_fuori_perimetro,0.5058,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001D,12_criteri_accettazione,0.0605,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001D,13_test,0.3636,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001D,17_definition_of_done,0.3796,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001E,1_obiettivo,0.5672,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001E,4_comportamento_atteso,0.4314,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001E,5_perimetro_incluso,0.6,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001E,6_fuori_perimetro,0.5084,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001E,12_criteri_accettazione,0.0535,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001E,13_test,0.2759,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001E,17_definition_of_done,0.3498,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001F,1_obiettivo,0.4903,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001F,4_comportamento_atteso,0.3212,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001F,5_perimetro_incluso,0.0795,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001F,6_fuori_perimetro,0.063,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001F,12_criteri_accettazione,0.0263,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001F,13_test,0.2866,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001A,FYP-UX-001F,17_definition_of_done,0.3982,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001C,1_obiettivo,0.4397,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001C,4_comportamento_atteso,0.2262,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001C,5_perimetro_incluso,0.541,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001C,6_fuori_perimetro,0.3462,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001C,12_criteri_accettazione,0.0233,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001C,13_test,0.3193,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001C,17_definition_of_done,0.2684,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001D,1_obiettivo,0.5484,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001D,4_comportamento_atteso,0.3913,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001D,5_perimetro_incluso,0.0888,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001D,6_fuori_perimetro,0.5269,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001D,12_criteri_accettazione,0.0292,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001D,13_test,0.3323,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001D,17_definition_of_done,0.3178,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001E,1_obiettivo,0.3765,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001E,4_comportamento_atteso,0.1675,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001E,5_perimetro_incluso,0.5777,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001E,6_fuori_perimetro,0.5014,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001E,12_criteri_accettazione,0.0541,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001E,13_test,0.4737,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001E,17_definition_of_done,0.2986,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001F,1_obiettivo,0.5082,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001F,4_comportamento_atteso,0.3333,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001F,5_perimetro_incluso,0.0769,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001F,6_fuori_perimetro,0.1179,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001F,12_criteri_accettazione,0.0292,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001F,13_test,0.2961,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001B,FYP-UX-001F,17_definition_of_done,0.2679,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001D,1_obiettivo,0.4351,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001D,4_comportamento_atteso,0.2525,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001D,5_perimetro_incluso,0.1047,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001D,6_fuori_perimetro,0.5797,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001D,12_criteri_accettazione,0.0345,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001D,13_test,0.3123,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001D,17_definition_of_done,0.3111,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001E,1_obiettivo,0.5204,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001E,4_comportamento_atteso,0.3707,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001E,5_perimetro_incluso,0.6557,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001E,6_fuori_perimetro,0.546,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001E,12_criteri_accettazione,0.0356,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001E,13_test,0.2756,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001E,17_definition_of_done,0.2931,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001F,1_obiettivo,0.4806,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001F,4_comportamento_atteso,0.3093,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001F,5_perimetro_incluso,0.1212,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001F,6_fuori_perimetro,0.0785,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001F,12_criteri_accettazione,0.0105,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001F,13_test,0.378,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001C,FYP-UX-001F,17_definition_of_done,0.2979,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001E,1_obiettivo,0.3228,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001E,4_comportamento_atteso,0.1267,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001E,5_perimetro_incluso,0.6134,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001E,6_fuori_perimetro,0.6437,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001E,12_criteri_accettazione,0.083,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001E,13_test,0.3666,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001E,17_definition_of_done,0.3349,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001F,1_obiettivo,0.4015,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001F,4_comportamento_atteso,0.219,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001F,5_perimetro_incluso,0.1064,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001F,6_fuori_perimetro,0.0809,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001F,12_criteri_accettazione,0.0183,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001F,13_test,0.3303,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001D,FYP-UX-001F,17_definition_of_done,0.2294,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001E,FYP-UX-001F,1_obiettivo,0.3772,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001E,FYP-UX-001F,4_comportamento_atteso,0.1935,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001E,FYP-UX-001F,5_perimetro_incluso,0.0874,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001E,FYP-UX-001F,6_fuori_perimetro,0.0623,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001E,FYP-UX-001F,12_criteri_accettazione,0.027,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001E,FYP-UX-001F,13_test,0.142,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,UX,FYP-UX-001E,FYP-UX-001F,17_definition_of_done,0.2578,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008A,1_obiettivo,0.5222,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008A,4_comportamento_atteso,0.3022,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008A,5_perimetro_incluso,0.6234,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008A,6_fuori_perimetro,0.2252,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008A,12_criteri_accettazione,0.0138,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008A,13_test,0.2039,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008A,17_definition_of_done,0.3,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008B,1_obiettivo,0.5024,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008B,4_comportamento_atteso,0.2797,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008B,5_perimetro_incluso,0.6477,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008B,6_fuori_perimetro,0.0292,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008B,12_criteri_accettazione,0.0301,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008B,13_test,0.2586,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-001,FYP-TEST-008B,17_definition_of_done,0.2642,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-008A,FYP-TEST-008B,1_obiettivo,0.76,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-008A,FYP-TEST-008B,4_comportamento_atteso,0.5814,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-008A,FYP-TEST-008B,5_perimetro_incluso,0.6667,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-008A,FYP-TEST-008B,6_fuori_perimetro,0.3714,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-008A,FYP-TEST-008B,12_criteri_accettazione,0.0357,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-008A,FYP-TEST-008B,13_test,0.6129,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+field_comparison,v3,CI,FYP-TEST-008A,FYP-TEST-008B,17_definition_of_done,0.4444,0.8,ok,non determinabile dal solo lessico,SequenceMatcher su un singolo campo normalizzato
+adversarial,adversarial,same_result_synonyms,ADV-A,ADV-B,1_obiettivo,0.3636,0.8,ok,"duplicato semantico reale, che il validatore dovrebbe segnalare",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,same_result_synonyms,ADV-A,ADV-B,4_comportamento_atteso,0.2911,0.8,ok,"duplicato semantico reale, che il validatore dovrebbe segnalare",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,same_result_synonyms,ADV-A,ADV-B,5_perimetro_incluso,0.3411,0.8,ok,"duplicato semantico reale, che il validatore dovrebbe segnalare",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,same_result_synonyms,ADV-A,ADV-B,6_fuori_perimetro,0.3878,0.8,ok,"duplicato semantico reale, che il validatore dovrebbe segnalare",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,same_result_synonyms,ADV-A,ADV-B,12_criteri_accettazione,0.1039,0.8,ok,"duplicato semantico reale, che il validatore dovrebbe segnalare",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,same_result_synonyms,ADV-A,ADV-B,13_test,0.2113,0.8,ok,"duplicato semantico reale, che il validatore dovrebbe segnalare",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,same_result_synonyms,ADV-A,ADV-B,17_definition_of_done,0.3529,0.8,ok,"duplicato semantico reale, che il validatore dovrebbe segnalare",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,different_result_similar_lexicon,ADV-A,ADV-B,1_obiettivo,0.8824,0.8,SOSPETTO,"risultati operativi opposti, che il validatore non dovrebbe chiamare duplicati",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,different_result_similar_lexicon,ADV-A,ADV-B,4_comportamento_atteso,0.7068,0.8,ok,"risultati operativi opposti, che il validatore non dovrebbe chiamare duplicati",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,different_result_similar_lexicon,ADV-A,ADV-B,5_perimetro_incluso,0.7724,0.8,ok,"risultati operativi opposti, che il validatore non dovrebbe chiamare duplicati",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,different_result_similar_lexicon,ADV-A,ADV-B,6_fuori_perimetro,0.7966,0.8,ok,"risultati operativi opposti, che il validatore non dovrebbe chiamare duplicati",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,different_result_similar_lexicon,ADV-A,ADV-B,12_criteri_accettazione,0.6508,0.8,ok,"risultati operativi opposti, che il validatore non dovrebbe chiamare duplicati",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,different_result_similar_lexicon,ADV-A,ADV-B,13_test,0.8302,0.8,SOSPETTO,"risultati operativi opposti, che il validatore non dovrebbe chiamare duplicati",Prova indipendente in memoria; nessun file Claude modificato
+adversarial,adversarial,different_result_similar_lexicon,ADV-A,ADV-B,17_definition_of_done,0.7928,0.8,ok,"risultati operativi opposti, che il validatore non dovrebbe chiamare duplicati",Prova indipendente in memoria; nessun file Claude modificato

@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot": {
+    "gestfyp_commit": "38af1321612a6dbc41fc1ddd86bc3e016a935c0a",
+    "fyp_commit": "da4d43804d97641ea641bb09f043ccfff71f4ee2"
+  },
+  "remote_writes": 0,
+  "claude_local_suite": {
+    "command": "python -m unittest planning.tests.test_catalog_v2 planning.tests.test_importer_v2 -v",
+    "run": 61,
+    "passed": 61,
+    "failed": 0
+  },
+  "independent_suite": {
+    "command": "python -m unittest -v v2_independent_importer_tests.py",
+    "run": 16,
+    "passed": 16,
+    "failed": 0,
+    "note": "I PASS includono assert che dimostrano funzioni assenti o soltanto simulate."
+  },
+  "claude_remote_suite": {
+    "run": 18,
+    "skipped": 18,
+    "implemented_tests": 0,
+    "note": "Tutti i metodi contengono self.fail('da implementare') e sono protetti da skip."
+  },
+  "classification_legend": [
+    "implementato e testato localmente",
+    "implementato ma non testabile senza accesso remoto",
+    "soltanto simulato",
+    "assente"
+  ],
+  "classification_counts": {
+    "implementato e testato localmente": 7,
+    "soltanto simulato": 2,
+    "assente": 6,
+    "implementato ma non testabile senza accesso remoto": 1
+  },
+  "checks": [
+    {
+      "control": "ricerca fallita non crea",
+      "classification": "implementato e testato localmente",
+      "result": "PASS",
+      "evidence": "test indipendente: Abort e gh._run non chiamato"
+    },
+    {
+      "control": "issue manuale non sovrascritta",
+      "classification": "implementato e testato localmente",
+      "result": "PASS",
+      "evidence": "merge_body restituisce conflict/None"
+    },
+    {
+      "control": "rollback non chiude preesistenti",
+      "classification": "soltanto simulato",
+      "result": "PARZIALE",
+      "evidence": "runbook omette close per preexisting; nessun rollback eseguibile"
+    },
+    {
+      "control": "campione massimo cinque",
+      "classification": "implementato e testato localmente",
+      "result": "PASS",
+      "evidence": "allowlist=frozenset di 5 e SAMPLE_MAX=5"
+    },
+    {
+      "control": "--only non aggira campione",
+      "classification": "implementato e testato localmente",
+      "result": "PASS",
+      "evidence": "--apply-sample + --only abortisce"
+    },
+    {
+      "control": "env var non abilita apply",
+      "classification": "implementato e testato localmente",
+      "result": "PASS",
+      "evidence": "main con env=true invoca process_issue apply=False"
+    },
+    {
+      "control": "parent/sub-issue",
+      "classification": "assente",
+      "result": "FAIL",
+      "evidence": "M_ADD_SUBISSUE è definita ma gh.graphql non è mai chiamato"
+    },
+    {
+      "control": "blocked-by/blocking",
+      "classification": "assente",
+      "result": "FAIL",
+      "evidence": "nessuna mutazione addBlockedBy/addBlocking"
+    },
+    {
+      "control": "campi Project v2",
+      "classification": "assente",
+      "result": "FAIL",
+      "evidence": "PROJECT_FIELDS e M_SET_FIELD sono dichiarazioni non eseguite"
+    },
+    {
+      "control": "milestone e label preflight",
+      "classification": "assente",
+      "result": "FAIL",
+      "evidence": "preflight non enumera né verifica label/milestone"
+    },
+    {
+      "control": "scope token project reale",
+      "classification": "implementato ma non testabile senza accesso remoto",
+      "result": "NON ESEGUITO",
+      "evidence": "preflight ispeziona gh auth status; gh e token non disponibili"
+    },
+    {
+      "control": "receipt obbligatoria",
+      "classification": "implementato e testato localmente",
+      "result": "PASS",
+      "evidence": "check_full_gate rifiuta receipt assente/non approvata/hash diverso"
+    },
+    {
+      "control": "resume sicuro",
+      "classification": "assente",
+      "result": "FAIL",
+      "evidence": "--resume è dry-run e crea Journal vuoto con lo stesso ID, sovrascrivendo la storia al flush"
+    },
+    {
+      "control": "secondo apply idempotente",
+      "classification": "soltanto simulato",
+      "result": "PARZIALE",
+      "evidence": "issue layer mock è noop; Project/relazioni e run remoto non esistono"
+    },
+    {
+      "control": "segreti redatti",
+      "classification": "implementato e testato localmente",
+      "result": "PASS",
+      "evidence": "redazione ricorsiva su PAT, Stripe, PEM, header e key sensibili"
+    },
+    {
+      "control": "Project item rollback",
+      "classification": "assente",
+      "result": "FAIL",
+      "evidence": "rollback stampa testo deleteProjectV2Item ma non invoca GraphQL"
+    }
+  ]
+}

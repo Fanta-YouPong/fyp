@@ -1,0 +1,495 @@
+{
+  "schema_version": "1.0.0",
+  "audit": {
+    "title": "Audit indipendente del catalogo task FantaYouPong",
+    "cutoff": "2026-08-04T12:27:23+02:00",
+    "branch": "audit/task-catalog-independent",
+    "worktree": "C:/Users/gabri/FYP/FYPUSer/fyp-main/fyp-main/.claude/worktrees/task-catalog-independent",
+    "fyp_commit": "fbccad0",
+    "gestfyp_commit": "720deb5",
+    "claude_artifact_snapshot": {
+      "build_catalog_sha256": "25E90C86EFC705737FC62406B0645117B037583FEBF82C4BB8B78255C661AC8C",
+      "catalog_data_sha256": "4C586B5B9ABC09C3FA835B977C53C9C311E21230C1E6233E4EB557107FDAA213",
+      "pre_import_report_sha256": "BE35220956E9A92154D9FBE68232FD49ECA84E3204CB8BF9965272EEB1FD131F"
+      ,"task_catalog_json_sha256": "7BF4A81A085D3D1F7662095B13CF893C67AA278025EF045B632A31B1914908B8"
+      ,"task_catalog_csv_sha256": "08D5E2E2025871A2C024B2B16DB76AFD390AF488868E60D96DB052CBC03709AA"
+      ,"importer_sha256": "3895C05697F387ECEEC7BE4AF96A001866E1D206F70B88E9D82417228EBBDE61"
+    },
+    "limitations": [
+      "Il DOCX richiesto non era presente; è stata usata la derivata Markdown FYP_Roadmap_Definitiva_Lancio_Pubblico_2026.md.",
+      "Gli artefatti sono arrivati durante l'audit: il pre-report li dichiarava pronti prima che esistessero; il cutoff finale include JSON, CSV e importer.",
+      "Il catalogo finale contiene 203 elementi e copre strutturalmente tutti i 128 roadmap_id; la copertura semantica e la sicurezza dell'importer restano non approvate.",
+      "Non sono state interrogate o modificate issue e Project remoti; gh non è installato.",
+      "Il repository del sito non è disponibile: C:/Users/gabri/FYP/WEB è vuoto."
+    ]
+  },
+  "summary": {
+    "overall_result": "NO-GO",
+    "go_five_issue_sample": "NO-GO",
+    "go_full_catalog": "NO-GO",
+    "roadmap_backlog_requirements": 128,
+    "p0_requirements": 76,
+    "coverage_matrix_rows": 168,
+    "importable_catalog_items": 203,
+    "draft_source_items": 203,
+    "draft_source_counts": {
+      "Epic": 12,
+      "Feature": 40,
+      "Decisione": 14,
+      "Task": 93,
+      "Ricerca": 4,
+      "Bug": 2,
+      "Operazione": 15,
+      "Documentazione": 14,
+      "Test": 9
+    },
+    "draft_priority_counts": {
+      "P0": 144,
+      "P1": 43,
+      "P2": 16
+    },
+    "flutter_test_baseline": {
+      "result": "pass",
+      "tests": 557,
+      "command": "flutter test",
+      "repository": "fyp",
+      "commit": "fbccad0"
+    }
+  },
+  "findings": [
+    {
+      "id": "F-001",
+      "severity": "critical",
+      "title": "L'importer non importa GitHub Projects, campi, parent o dipendenze",
+      "evidence": [
+        "planning/import_github_tasks.py non contiene chiamate GraphQL o project item/field update; PROJECT_TITLE viene solo stampato.",
+        "link_relations():337-364 costruisce e logga testo ma non chiama gh issue comment né crea relazioni native.",
+        "Il preflight richiede scope project, ma lo script non lo usa."
+      ],
+      "impact": "L'apply creerebbe issue isolate e nessun GitHub Project conforme alla missione, perdendo gerarchia, stato, milestone e dipendenze.",
+      "remediation": "Implementare una fase Project v2 esplicita e idempotente, con mapping item/field/option e relazioni effettive, poi provarla in sandbox."
+    },
+    {
+      "id": "F-002",
+      "severity": "critical",
+      "title": "Un errore nella ricerca delle issue esistenti può creare duplicati",
+      "evidence": [
+        "process():281-286 cattura GhError da find_existing, stampa l'errore e continua con existing=None.",
+        "Subito dopo il ramo create può creare una nuova issue anche se la ricerca è fallita per rete, auth o rate limit.",
+        "La ricerca usa solo il marker; marker rimosso o body non indicizzato produce un falso negativo."
+      ],
+      "impact": "Retry/rilancio può duplicare issue gestite e rendere ambiguo il mapping catalogo→numero.",
+      "remediation": "In apply, qualsiasi search error deve abortire; aggiungere registry locale, ricerca multi-chiave e ambiguity stop."
+    },
+    {
+      "id": "F-003",
+      "severity": "critical",
+      "title": "Il catalogo confonde scoring squadra e formula reale del voto atleta",
+      "evidence": [
+        "planning/catalog_data.py:421-451 presenta FYP-GOV-005 come parzialmente contraddetta da un motore già implementato.",
+        "gestfyp/docs/AI_CONTEXT.md:35-51 afferma invece che il §10 del voto atleta da risultati reali non è implementato e che functions/scoring.js copre solo la composizione squadra.",
+        "gestfyp/functions/votes_gen.js:36-50 genera voti SHA-256 sintetici; functions/phases/votes.js li usa nella pipeline."
+      ],
+      "impact": "Un agente può dichiarare risolto il gate sportivo o costruire ledger e golden test su voti finti.",
+      "remediation": "Correggere lo stato di FYP-GOV-005 e separare esplicitamente formula atleta, composizione squadra e aggregazione classifica."
+    },
+    {
+      "id": "F-004",
+      "severity": "critical",
+      "title": "Il codice consente account Firebase prima del pagamento",
+      "evidence": [
+        "fyp/lib/core/services/auth_service.dart:65-100 crea Firebase Auth, profilo Firestore e invia verifica email.",
+        "Handoff registrazione e pagamento.md:392 vieta account e dati definitivi prima del pagamento.",
+        "Roadmap §4.1 e P0-PAY-02 richiedono preregistrazione temporanea senza Auth."
+      ],
+      "impact": "Bypass del modello economico e incompatibilità diretta con entitlement e paid claim.",
+      "remediation": "Mantenere il bug/gate separato e bloccare il claim UI finché il signup libero non è disabilitato con test di regressione."
+    },
+    {
+      "id": "F-005",
+      "severity": "critical",
+      "title": "Deadline implementata a 15 minuti contro requisito definitivo di 60",
+      "evidence": [
+        "gestfyp/functions/lineup_window.js:42,76 usa 15 minuti.",
+        "gestfyp/functions/scripts/import_fantagiornate.js:107-111 sottrae 15 minuti.",
+        "Handoff calendario:97 (CAL-07) e Roadmap P0-CAL-04 fissano 60 minuti configurabili."
+      ],
+      "impact": "Formazioni accettate per 45 minuti oltre la deadline di prodotto.",
+      "remediation": "Descrivere migrazione dei dati già persistiti, config per stagione, boundary test, DST e override auditato; non cambiare solo una costante."
+    },
+    {
+      "id": "F-006",
+      "severity": "critical",
+      "title": "I voti sintetici sono collegati alla pipeline reale senza guardia fail-closed",
+      "evidence": [
+        "gestfyp/functions/votes_gen.js:36-50 genera valori sintetici deterministici.",
+        "gestfyp/functions/phases/votes.js importa e usa il generatore.",
+        "Roadmap P0-SCO-08 richiede disattivazione automatica del random/synthetic in produzione."
+      ],
+      "impact": "Una configurazione errata può pubblicare classifiche ufficiali basate su voti finti.",
+      "remediation": "Issue dedicata con guardia ambiente fail-closed, fixture CI e prova che production rifiuti ogni sorgente synthetic."
+    },
+    {
+      "id": "F-007",
+      "severity": "critical",
+      "title": "Il rollback proposto può chiudere issue preesistenti",
+      "evidence": [
+        "process() inserisce in created sia issue nuove sia issue esistenti/no-op/aggiornate (:300-317).",
+        "Il generatore rollback itera tutto created e produce gh issue close --reason not planned (:445-459).",
+        "Non conserva un set separato newly_created e non rimuove realmente item Project."
+      ],
+      "impact": "Eseguire il rollback potrebbe chiudere issue canoniche già esistenti e revisionate.",
+      "remediation": "Tracciare created_now separatamente; rollback solo degli item/issue creati in quell'apply, con approval e senza chiusura automatica di issue preesistenti."
+    },
+    {
+      "id": "F-008",
+      "severity": "high",
+      "title": "FYP-GOV-009 contiene un'affermazione GitHub falsa e non verificata",
+      "evidence": [
+        "planning/catalog_data.py:560-570 afferma che un Project personale non si sposta e deve essere ricostruito.",
+        "La documentazione GitHub ufficiale 'Moving your work to an organization' dichiara che repository e projects personali possono essere trasferiti a un'organizzazione: https://docs.github.com/en/account-and-profile/how-tos/account-management/moving-your-work-to-an-organization"
+      ],
+      "impact": "La decisione di ownership viene presentata con un costo tecnico inesistente e può indirizzare il committente verso una scelta errata.",
+      "remediation": "Rimuovere l'affermazione, citare la documentazione ufficiale e distinguere trasferibilità da effetti su permessi, link e automazioni da provare."
+    },
+    {
+      "id": "F-009",
+      "severity": "high",
+      "title": "Il grafo decisioni/task è incompleto e contiene inversioni P1→P0",
+      "evidence": [
+        "FYP-GOV-011 è P1 ma dichiara blocks FYP-SCO-009 P0 (catalog_data.py:621-643).",
+        "FYP-GOV-013 è P1 ma blocca FYP-WEB-001 e FYP-WEB-004 P0; FYP-PAY-003 cita il provider senza blocked_by.",
+        "Audit del JSON: 55 archi non sono reciproci fra blocks e blocked_by.",
+        "Il validatore passa perché non verifica reciprocità o inversioni P0←P1."
+      ],
+      "impact": "Il Project può mostrare P0 pronte mentre le decisioni necessarie sono P1 o invisibili al grafo.",
+      "remediation": "Rendere AP-01/AP-03/provider email P0 quando bloccano P0, codificare tutte le dipendenze e verificare reciprocità blocks/blocked_by."
+    },
+    {
+      "id": "F-010",
+      "severity": "high",
+      "title": "Provisioning 'atomico' cross Firebase Auth/Firestore è ambiguo e ingloba il credito tardivo",
+      "evidence": [
+        "FYP-PAY-008B promette Auth, profilo, entitlement e squadra atomici, ma Firebase Auth non partecipa a una transazione Firestore.",
+        "La stessa issue include il credito tardivo pur dichiarando che la regola è FYP-CAL-008.",
+        "P0-CAL-08 dipende da P0-PAY-08: rendere PAY-008B dipendente da CAL-008 produrrebbe un ciclo."
+      ],
+      "impact": "Un agente può inventare semantica all-or-nothing impossibile o accoppiare PAY e CAL in modo circolare.",
+      "remediation": "Definire consistenza eventuale, punti di ripresa e compensazioni; emettere un evento post-provisioning per il credito tardivo e separare l'operazione CAL."
+    },
+    {
+      "id": "F-011",
+      "severity": "high",
+      "title": "Issue Form generico applica sempre label e titolo Task anche a Epic, Feature, Ricerca e Test",
+      "evidence": [
+        ".github/ISSUE_TEMPLATE/fyp-task.yml:1-4 combina più tipi ma usa title [TASK] e label fyp:task fissi.",
+        "Il form non raccoglie parent, repository primario o rollback esplicito."
+      ],
+      "impact": "Gerarchia, filtri, automazioni e AI readiness diventano incoerenti già alla creazione manuale.",
+      "remediation": "Separare form o usare automazione verificata per riallineare tipo/label; aggiungere parent, repo primario e rollback."
+    },
+    {
+      "id": "F-012",
+      "severity": "high",
+      "title": "La chiusura automatica della issue può bypassare la review delle evidenze",
+      "evidence": [
+        ".github/pull_request_template.md:5 contiene 'Closes #'.",
+        "docs/TASK_MANAGEMENT_STANDARD.md:232-236 dice PR merged→In revisione ma issue closed→Completata."
+      ],
+      "impact": "Il merge chiude la issue e l'automazione può marcarla Completata senza una review indipendente della DoD.",
+      "remediation": "Sostituire con 'Refs #' o impedire che closed implichi Completed finché un check umano/evidence-approved non è presente."
+    },
+    {
+      "id": "F-013",
+      "severity": "high",
+      "title": "Marker-only e body senza delimitatori possono duplicare o sovrascrivere lavoro manuale",
+      "evidence": [
+        "planning/build_catalog.py:219 crea un marker stabile.",
+        "find_existing():193-218 cerca esclusivamente il marker.",
+        "compose_body():236-237 restituisce solo il managed body quando i delimitatori mancano, pur marcando manual=True; issue edit sovrascrive il body completo.",
+        "Non esiste fallback per catalog ID, roadmap_id, titolo o registry."
+      ],
+      "impact": "Un marker rimosso crea un duplicato; un body manuale senza delimitatori viene perso durante l'update.",
+      "remediation": "Abortire su body gestito senza delimitatori oppure preservarlo integralmente; usare registry e ricerca a più chiavi."
+    },
+    {
+      "id": "F-014",
+      "severity": "high",
+      "title": "Un merge su main di gestfyp attiva automaticamente un deploy beta reale",
+      "evidence": [
+        "gestfyp/.github/workflows/deploy-beta-hosting.yml:18-27 si attiva su push main.",
+        "Il job usa FirebaseExtended/action-hosting-deploy@v0 e il service account beta (:55-58)."
+      ],
+      "impact": "Integrare template/catalogo può toccare un ambiente reale anche se la modifica è solo di planning.",
+      "remediation": "Aggiungere path filter o rendere il deploy manuale/protetto; pin dell'action a SHA; non fare merge nell'ambito di questo audit."
+    },
+    {
+      "id": "F-015",
+      "severity": "high",
+      "title": "Mini-classifiche assenti e due decisioni sportive restano aperte",
+      "evidence": [
+        "Nessuna implementazione mini è stata trovata in fyp o gestfyp.",
+        "Handoff calendario:1515-1558 lascia aperti AP-01 e AP-03.",
+        "Roadmap P0-SCO-09 richiede tre mini globali e zero late credit."
+      ],
+      "impact": "Una task P0 può inventare l'inclusione dei 44 NO_LINEUP o lo spareggio finale.",
+      "remediation": "Decisioni canoniche P0 separate, quindi task backend aggregazione, projection client e premi digitali."
+    },
+    {
+      "id": "F-016",
+      "severity": "high",
+      "title": "App Check è integrato ma enforcement spento",
+      "evidence": [
+        "gestfyp/docs/app-check.md:36-37 imposta i flag predefiniti a false.",
+        "gestfyp/docs/AI_CONTEXT.md:150 conferma enforcement spento.",
+        "Roadmap P0-SEC-03 richiede enforcement su build firmate."
+      ],
+      "impact": "La superficie callable resta accessibile a client non attestati.",
+      "remediation": "Issue canary beta per risorsa con metriche, compatibilità console admin, soglie e rollback."
+    },
+    {
+      "id": "F-017",
+      "severity": "high",
+      "title": "Backup esiste solo per beta e non prova il restore production",
+      "evidence": [
+        "gestfyp/docs/backup-restore.md:1-8 e 85 limita gli strumenti al progetto beta.",
+        "Il restore ha dry-run e set idempotente (:92-96,155), ma non è allegato un verbale di prova restore isolata.",
+        "Roadmap P0-SEC-05 e P0-LAUNCH-02 richiedono prova di restore e rollback."
+      ],
+      "impact": "La presenza di un export viene scambiata per ripristinabilità dimostrata.",
+      "remediation": "Definire RTO/RPO/retention, target isolato e allegare conteggi/hash prima-dopo della prova."
+    },
+    {
+      "id": "F-018",
+      "severity": "high",
+      "title": "Le sole tre P0 marcate pronte per implementazione hanno stato CI falso",
+      "evidence": [
+        "FYP-TEST-001/007 dichiarano fyp CI solo su push main; il workflow corrente usa push generico (.github/workflows/ci.yml:7).",
+        "FYP-TEST-001/008 dichiarano build assente in fyp; il job build-beta esiste a .github/workflows/ci.yml:83-129.",
+        "Tutte e tre sono stato Pronta / AI readiness Pronta per implementazione."
+      ],
+      "impact": "Il campione di task più pronto chiederebbe a un agente di modificare una CI sulla base di premesse già false.",
+      "remediation": "Retrocedere a Da chiarire, riauditare fbccad0 e riscrivere il delta effettivo (format/secret scan e build gestfyp, non trigger/build fyp)."
+    },
+    {
+      "id": "F-019",
+      "severity": "high",
+      "title": "Eliminazione account è fisica lato Auth, non anonimizzazione coerente dello storico",
+      "evidence": [
+        "fyp/lib/core/services/auth_service.dart:187-195 elimina currentUser.",
+        "fyp/lib/features/profile/profile_page.dart espone l'azione, ma non è stato trovato un workflow backend di anonimizzazione.",
+        "Roadmap P0-CORE-05 richiede eliminazione/anonimizzazione coerente con policy."
+      ],
+      "impact": "Dati storici possono restare identificabili o diventare orfani.",
+      "remediation": "Separare UX richiesta, callable backend, retention economica e anonimizzazione verificata."
+    },
+    {
+      "id": "F-020",
+      "severity": "high",
+      "title": "Rollback esplicito manca in 133 delle 137 voci actionable",
+      "evidence": [
+        "Lo schema di build_catalog.py ha 18 sezioni ma nessun campo rollback.",
+        "Scansione del JSON: 137 voci actionable, solo 4 contengono una procedura/menzione rollback; 79/81 P0 actionable non la esplicitano.",
+        "fyp-task.yml non raccoglie rollback."
+      ],
+      "impact": "Un agente non sa ripristinare stato o configurazione dopo una modifica fallita, soprattutto su Rules, auth, CI e dati.",
+      "remediation": "Campo rollback obbligatorio o 'non applicabile' motivato per Task/Bug/Test/Operazione."
+    }
+  ],
+  "coverage_by_area": [
+    {"area": "GOV", "roadmap_items": 8, "importable_covered": 8, "draft_represented": 8, "status": "copertura strutturale; decisioni aperte"},
+    {"area": "PAY", "roadmap_items": 15, "importable_covered": 15, "draft_represented": 15, "status": "coperto strutturalmente, 17 task per split"},
+    {"area": "CAL", "roadmap_items": 8, "importable_covered": 8, "draft_represented": 8, "status": "coperto strutturalmente"},
+    {"area": "SCO", "roadmap_items": 10, "importable_covered": 10, "draft_represented": 10, "status": "coperto strutturalmente; stato formula errato"},
+    {"area": "CORE", "roadmap_items": 5, "importable_covered": 5, "draft_represented": 5, "status": "coperto strutturalmente; evidenze fyp stale"},
+    {"area": "WEB", "roadmap_items": 7, "importable_covered": 7, "draft_represented": 7, "status": "coperto strutturalmente; repo assente"},
+    {"area": "LEG", "roadmap_items": 6, "importable_covered": 6, "draft_represented": 6, "status": "coperto strutturalmente"},
+    {"area": "SEC", "roadmap_items": 6, "importable_covered": 6, "draft_represented": 6, "status": "coperto strutturalmente"},
+    {"area": "TEST", "roadmap_items": 6, "importable_covered": 6, "draft_represented": 6, "status": "coperto strutturalmente; tre ready errate"},
+    {"area": "LAUNCH", "roadmap_items": 5, "importable_covered": 5, "draft_represented": 5, "status": "coperto strutturalmente"},
+    {"area": "P1", "roadmap_items": 37, "importable_covered": 37, "draft_represented": 37, "status": "coperto strutturalmente; 52 stati generici P1/P2"},
+    {"area": "P2", "roadmap_items": 15, "importable_covered": 15, "draft_represented": 15, "status": "coperto strutturalmente; non AI-ready"}
+  ],
+  "unresolved_decisions": [
+    "Qualificazione fiscale/contrattuale e politica rimborsi",
+    "Conformità store del modello Stripe esterno e piano B",
+    "Prezzi, finestre, timezone e ultima data di acquisto",
+    "Under 18 e verifica età",
+    "Formula completa del voto atleta/scoring v1",
+    "Fonte, formato e parser FITeT",
+    "44 NO_LINEUP nelle mini-classifiche",
+    "Terzo tie-break mini",
+    "Carry-forward di formazione non più valida",
+    "Giornata annullata e credito tardivo",
+    "Provider email e registrar",
+    "Versioni minime OS/device",
+    "Data di lancio e criteri di stop",
+    "Policy password reset/recovery",
+    "Retention backup e conservazione contabile",
+    "Staging sito, workflow redattori e consulente legale",
+    "Manutenzione post-lancio"
+  ],
+  "duplicates_or_overlaps": [
+    {"items": ["P0-PAY-10", "P0-TEST-03", "criteri concurrency di PAY-05..09"], "action": "Trasformare PAY-10 in invariant/test matrix oppure assorbirlo nei componenti; evitare una terza implementazione."},
+    {"items": ["P0-PAY-15", "P0-LAUNCH-03"], "action": "Unificare pacchetto reviewer/store; mantenere separato solo l'admin_grant dell'account reviewer se richiede codice."},
+    {"items": ["P0-WEB-02", "P0-WEB-06", "P0-WEB-07", "P0-LEG-02..04"], "action": "WEB-02 deve essere shell/navigation e composizione, non reimplementare news, regolamento e legal."},
+    {"items": ["13 decisioni roadmap", "O-PAY-001..012", "AP-01..04", "OA-01..11"], "action": "Creare decisioni canoniche e una tabella alias source-id→decision-id; non creare 40 issue separate."},
+    {"items": ["P0-CORE-01", "P0-CORE-02", "P0-CORE-03"], "action": "Sequenza corretta tracing→root cause→fix/performance; la roadmap attuale rende tracing dipendente dal fix."}
+  ],
+  "tasks_to_split": [
+    {"id": "FYP-GOV-013", "reason": "Provider email e registrar sono decisioni indipendenti con owner, tempi e impatti diversi."},
+    {"id": "FYP-PAY-002", "reason": "API preregistrazione backend e form nel sito/repo da creare non devono condividere una sola PR cross-repo."},
+    {"id": "FYP-PAY-008B", "reason": "Creazione Auth, transazione Firestore, bootstrap rosa e compensation runner non sono atomici nello stesso sistema."},
+    {"id": "FYP-PAY-009", "reason": "Enforcement Rules e enforcement Functions richiedono test e rollout distinti."},
+    {"id": "FYP-PAY-011", "reason": "Refund, dispute, sospensione e riattivazione sono eventi/state transition diversi."},
+    {"id": "FYP-PAY-013", "reason": "Callable autorizzate/audit e UI backoffice devono essere task separate."},
+    {"id": "FYP-PAY-014", "reason": "Preparazione/verifica e cancellazione umana autorizzata sono gate diversi; la seconda è Operazione, non Task AI."},
+    {"id": "P0-CAL-02", "reason": "Ingest raw, normalizzazione, diff/preview e approvazione/import non sono un singolo obiettivo."},
+    {"id": "P0-SCO-09", "reason": "Aggregazione backend, projection UI e premi/badge vanno separati dopo le decisioni."},
+    {"id": "P0-WEB-02", "reason": "Home, come funziona, iscrizione, regole, news, assistenza e legal sono una Feature, non una Task."},
+    {"id": "P0-SEC-05", "reason": "Policy backup, automazione e prova restore isolata sono deliverable distinti."},
+    {"id": "P0-TEST-02", "reason": "Journey commerciale e journey sportivo E2E hanno fixture e oracle diversi."},
+    {"id": "P0-LAUNCH-01", "reason": "Firebase, Stripe, email, dominio, store signing e ownership segreti non possono stare in una sola task."}
+  ],
+  "dependency_errors": [
+    {"item": "FYP-GOV-005", "error": "blocks machine-readable incompleto rispetto al testo; deve bloccare almeno SCO-02/03/04/10, WEB-07, LEG-04 e DOC-02."},
+    {"item": "FYP-GOV-008", "error": "manca blocked_by GOV-001..007 nel grafo."},
+    {"item": "FYP-GOV-011", "error": "P1 blocca SCO-009 P0; promuovere o ridurre esplicitamente il gate."},
+    {"item": "FYP-GOV-013", "error": "P1 e nessun blocks codificato, benché PAY-003 e WEB-04/05 dipendano dal provider."},
+    {"item": "FYP-PAY-003", "error": "manca blocked_by della decisione provider email."},
+    {"item": "FYP-PAY-006", "error": "il criterio 'un paid claim' appartiene a PAY-007; testare evento accettato unico o usare un integration test esplicito."},
+    {"item": "FYP-PAY-008B", "error": "il credito tardivo non deve diventare dipendenza CAL-008 perché CAL-008 dipende da PAY-008; usare evento post-provisioning."},
+    {"item": "FYP-PAY-008C", "error": "manca dipendenza dal bug/rimozione signup libero citato nel testo."},
+    {"item": "P0-CORE-02", "error": "tracing non deve dipendere dal fix CORE-01; invertire l'ordine."},
+    {"item": "P0-LAUNCH-05", "error": "'Tutti P0' include la task stessa e crea un self-cycle se tradotto letteralmente; usare una lista esplicita esclusiva."},
+    {"item": "P0-LAUNCH-01", "error": "'Gate chiusi/P0 completi' è vago e può ciclare con SEC-05/LAUNCH-02; esplicitare prerequisiti."}
+  ],
+  "wrong_repository_assignments": [
+    {"item": "tutte le Feature", "current": "cross-repo, primario gestfyp", "expected": "repo primario per dominio; UX/LOAD→fyp, WEB→fyp-web da creare, decisioni→nessuno, backend/admin→gestfyp"},
+    {"item": "FYP-FEAT-WEB-01..04", "current": "gestfyp primario", "expected": "fyp-web (da creare) o nessuno per decisioni dominio"},
+    {"item": "FYP-FEAT-UX-01..03", "current": "gestfyp primario", "expected": "fyp"},
+    {"item": "FYP-PAY-002", "current": "cross-repo in una task", "expected": "task backend gestfyp + task form fyp-web"},
+    {"item": "FYP-PAY-015", "current": "gestfyp", "expected": "release/operazione senza repo primario, con eventuale sottotask admin_grant gestfyp"},
+    {"item": "Decisioni GOV", "current": "repository 'nessuno (processo/decisione)'", "expected": "valore controllato 'nessuno'; la stringa attuale non è un'opzione Project standard"}
+  ],
+  "p0_code_comparison": [
+    {"id":"P0-GOV-01","status":"non verificabile","evidence":"Roadmap §15.1: qualificazione aperta; nessuna decisione firmata."},
+    {"id":"P0-GOV-02","status":"non verificabile","evidence":"Roadmap §15.1: validazione store aperta."},
+    {"id":"P0-GOV-03","status":"non verificabile","evidence":"Roadmap §2.1/§15.1: importi e finestre aperti."},
+    {"id":"P0-GOV-04","status":"non verificabile","evidence":"Roadmap §15.1: under 18 aperto."},
+    {"id":"P0-GOV-05","status":"non verificabile","evidence":"gestfyp/docs/AI_CONTEXT.md:35-51: formula atleta assente; decisione sportiva aperta."},
+    {"id":"P0-GOV-06","status":"non verificabile","evidence":"gestfyp/docs/AI_CONTEXT.md:176: scraper FITeT da implementare; formato/fonte da confermare."},
+    {"id":"P0-GOV-07","status":"non verificabile","evidence":"Roadmap §15.1: versioni minime OS aperte."},
+    {"id":"P0-GOV-08","status":"non verificabile","evidence":"Roadmap §1.3/§12: Go/No-Go non firmato."},
+    {"id":"P0-PAY-01","status":"assente","evidence":"Nessun modello paymentOrder/paidClaim/entitlement trovato in gestfyp."},
+    {"id":"P0-PAY-02","status":"assente","evidence":"fyp/auth_service.dart:74 crea Auth direttamente; preregistrazione temporanea assente."},
+    {"id":"P0-PAY-03","status":"assente","evidence":"Nessuna otpChallenge/callable OTP trovata."},
+    {"id":"P0-PAY-04","status":"assente","evidence":"Nessun pricing engine backend trovato."},
+    {"id":"P0-PAY-05","status":"assente","evidence":"Zero integrazione Stripe/Payment Link nel codice."},
+    {"id":"P0-PAY-06","status":"assente","evidence":"Nessun endpoint webhook Stripe o verifica firma."},
+    {"id":"P0-PAY-07","status":"assente","evidence":"Nessun paid claim."},
+    {"id":"P0-PAY-08","status":"assente","evidence":"Nessun claim app/provisioning post-pagamento; signup libero presente."},
+    {"id":"P0-PAY-09","status":"assente","evidence":"Rules e Functions non applicano entitlement commerciale."},
+    {"id":"P0-PAY-10","status":"assente","evidence":"Nessun invariant email/stagione/pagamento perché il dominio PAY è assente."},
+    {"id":"P0-PAY-11","status":"assente","evidence":"Nessun flusso refund/dispute/sospensione Stripe."},
+    {"id":"P0-PAY-12","status":"assente","evidence":"Nessun job di riconciliazione Stripe."},
+    {"id":"P0-PAY-13","status":"assente","evidence":"Console admin esiste, ma non pannello entitlement/claim."},
+    {"id":"P0-PAY-14","status":"parziale","evidence":"Script e backup beta esistono; manca prova restore e procedura launch autorizzata."},
+    {"id":"P0-PAY-15","status":"assente","evidence":"Nessun account reviewer/pacchetto store dimostrato."},
+    {"id":"P0-CAL-01","status":"parziale","evidence":"fantagiornate e stati esistono; modello pubblico configurabile non è allineato alla roadmap."},
+    {"id":"P0-CAL-02","status":"parziale","evidence":"functions/scripts/import_fantagiornate.js importa dati beta/manuali; manca pipeline FITeT raw/staging/diff approvata."},
+    {"id":"P0-CAL-03","status":"parziale","evidence":"giornate beta esistono; non dimostrato vincolo fixture≤1 giornata su import FITeT reale."},
+    {"id":"P0-CAL-04","status":"obsoleta","evidence":"lineup_window.js:76 e import_fantagiornate.js:107-111 usano 15m, requisito 60m."},
+    {"id":"P0-CAL-05","status":"parziale","evidence":"scoring.js:28,56 implementa 44 NO_LINEUP e forced lineup esiste; AP-02 e snapshot invalido restano aperti."},
+    {"id":"P0-CAL-06","status":"parziale","evidence":"stati giornata esistono; esclusione rinvio fuori intervallo non dimostrata end-to-end."},
+    {"id":"P0-CAL-07","status":"parziale","evidence":"fasi/sola lettura esistono in parte; forcedLogoutAt/accessEpoch non dimostrati."},
+    {"id":"P0-CAL-08","status":"implementata","evidence":"functions/phases/calcolo.js:65-73 assegna 44 tardivo con motivazione distinta; mini non esistono, quindi esclusione mini resta non esercitabile."},
+    {"id":"P0-SCO-01","status":"assente","evidence":"Nessuna separazione completa raw/normalized/published per risultati reali."},
+    {"id":"P0-SCO-02","status":"assente","evidence":"gestfyp/docs/AI_CONTEXT.md:176,189: scraper/formula reale da implementare."},
+    {"id":"P0-SCO-03","status":"parziale","evidence":"scoring.js è puro per composizione squadra; manca formula atleta reale."},
+    {"id":"P0-SCO-04","status":"parziale","evidence":"pipeline beta ha generationId/versioni parziali; formulaVersion/scoreRun reali non dimostrati."},
+    {"id":"P0-SCO-05","status":"parziale","evidence":"movimenti/totali beta esistono; ledger completo tipizzato e replay non dimostrati."},
+    {"id":"P0-SCO-06","status":"parziale","evidence":"fasi di calcolo/pubblicazione esistono; distinzione provvisorio/definitivo coerente in UI non dimostrata."},
+    {"id":"P0-SCO-07","status":"parziale","evidence":"gestfyp ha audit/correzioni, ma preview delta e supersede end-to-end non provati."},
+    {"id":"P0-SCO-08","status":"assente","evidence":"votes_gen.js è usato dalla pipeline; nessuna guardia production fail-closed."},
+    {"id":"P0-SCO-09","status":"assente","evidence":"Nessuna mini-classifica trovata."},
+    {"id":"P0-SCO-10","status":"parziale","evidence":"Test scoring beta presenti; mancano fixture reali e formula atleta approvata."},
+    {"id":"P0-CORE-01","status":"parziale","evidence":"market_bloc.dart:42-70 può restare loading su future Firestore; callable timeout presente in market_service.dart:77."},
+    {"id":"P0-CORE-02","status":"parziale","evidence":"logging e servizi esistono, ma timeline auth/query/mapping/render non dimostrata."},
+    {"id":"P0-CORE-03","status":"parziale","evidence":"cache e timeout callable presenti; letture Firestore, retry e paginazione non completi."},
+    {"id":"P0-CORE-04","status":"parziale","evidence":"auth/session/logout esistono; entitlement/revoca e test full-page sono incompleti."},
+    {"id":"P0-CORE-05","status":"parziale","evidence":"profile_page.dart espone cancellazione; auth_service.dart:187-195 elimina Auth, anonimizzazione backend assente."},
+    {"id":"P0-WEB-01","status":"non verificabile","evidence":"Nessuna evidenza locale di acquisto/intestazione/2FA dominio."},
+    {"id":"P0-WEB-02","status":"assente","evidence":"C:/Users/gabri/FYP/WEB vuoto; repository sito assente."},
+    {"id":"P0-WEB-03","status":"assente","evidence":"Sito e Stripe assenti."},
+    {"id":"P0-WEB-04","status":"assente","evidence":"Nessun provider email transazionale configurato."},
+    {"id":"P0-WEB-05","status":"non verificabile","evidence":"Nessun dominio/DNS disponibile per test SPF/DKIM/DMARC."},
+    {"id":"P0-WEB-06","status":"assente","evidence":"Nessuna area redazione/news pubblica; news dichiarate fuori v1 in AI_CONTEXT."},
+    {"id":"P0-WEB-07","status":"assente","evidence":"Nessun sito con fonte unica web+PDF versionata."},
+    {"id":"P0-LEG-01","status":"parziale","evidence":"Documenti/handoff elencano dati, ma data map approvata con retention e owner non dimostrata."},
+    {"id":"P0-LEG-02","status":"parziale","evidence":"Privacy/termini sono linkati nell'app; coerenza con fornitori PAY/WEB assenti non verificabile."},
+    {"id":"P0-LEG-03","status":"assente","evidence":"Qualificazione e policy rimborso/dispute ancora aperte."},
+    {"id":"P0-LEG-04","status":"parziale","evidence":"Regole beta esistono, ma formula atleta e mini aperte impediscono regolamento completo."},
+    {"id":"P0-LEG-05","status":"assente","evidence":"Entitlement e consensi versionati non esistono."},
+    {"id":"P0-LEG-06","status":"assente","evidence":"Nessuna evidenza Data Safety/privacy labels aggiornata agli SDK reali."},
+    {"id":"P0-SEC-01","status":"parziale","evidence":"firestore.rules e rules emulator test maturi; paid/unpaid/read-only non esistono."},
+    {"id":"P0-SEC-02","status":"parziale","evidence":"Secret Manager è prescritto e workflow usa secrets; audit completo segreti/log non dimostrato."},
+    {"id":"P0-SEC-03","status":"parziale","evidence":"App Check integrato, enforcement false in docs/app-check.md:36-37."},
+    {"id":"P0-SEC-04","status":"parziale","evidence":"admin roles/audit esistono; immutabilità e escalation test complete non dimostrate."},
+    {"id":"P0-SEC-05","status":"parziale","evidence":"backup/restore beta con dry-run esiste; restore production provato assente."},
+    {"id":"P0-SEC-06","status":"parziale","evidence":"logging presente; dashboard/alert soglie business e incident test non dimostrati."},
+    {"id":"P0-TEST-01","status":"parziale","evidence":"CI analyze/test/build esiste; format/secret scan e gate uniformi cross-repo incompleti."},
+    {"id":"P0-TEST-02","status":"assente","evidence":"Nessun E2E prereg→Stripe→scoring completo possibile perché PAY/real scoring sono assenti."},
+    {"id":"P0-TEST-03","status":"parziale","evidence":"Test deadline/concorrenza beta esistono; replay Stripe impossibile perché webhook assente."},
+    {"id":"P0-TEST-04","status":"assente","evidence":"Nessuna matrice Android/iOS approvata o evidenza device reale completa."},
+    {"id":"P0-TEST-05","status":"assente","evidence":"Nessuna prova carico/security con soglie approvate."},
+    {"id":"P0-TEST-06","status":"parziale","evidence":"rules emulator test esistono; abuse test IDOR/webhook/admin/client manipolato non completo."},
+    {"id":"P0-LAUNCH-01","status":"assente","evidence":"Ambiente production separato e ownership completa non dimostrati."},
+    {"id":"P0-LAUNCH-02","status":"parziale","evidence":"Runbook beta backup/restore esiste; migrazione/rollback production non provati."},
+    {"id":"P0-LAUNCH-03","status":"assente","evidence":"Pacchetti firmati/reviewer/submission non dimostrati."},
+    {"id":"P0-LAUNCH-04","status":"assente","evidence":"Checklist finale firmata non presente."},
+    {"id":"P0-LAUNCH-05","status":"assente","evidence":"Nessun verbale Go/No-Go esterno indipendente."}
+  ],
+  "importer_audit": {
+    "artifact_status": "presente ma non approvato",
+    "checks": [
+      {"control":"dry-run predefinito","status":"coperto","evidence":"Senza flag, apply=false; log dryrun simula cinque senza mutazioni remote."},
+      {"control":"apply esplicito","status":"fallito","evidence":"APPLY_GITHUB_PROJECTS=true abilita apply senza --apply (linea 381)."},
+      {"control":"idempotenza","status":"parziale","evidence":"Marker e managed block esistono; search error viene ignorato e può portare a create."},
+      {"control":"marker stabile","status":"coperto","evidence":"build_catalog.py:219 e find_existing():193-218."},
+      {"control":"ricerca issue esistenti","status":"fallito","evidence":"Solo marker; errore non ambiguo viene catturato e ignorato in process():281-286."},
+      {"control":"deduplicazione","status":"fallito","evidence":"Nessun registry/fallback; marker rimosso o search error può duplicare."},
+      {"control":"gestione errori","status":"parziale","evidence":"GhError globale interrompe, ma errore di search viene degradato a create; tmp body può restare se gh fallisce."},
+      {"control":"retry","status":"coperto parzialmente","evidence":"Tre tentativi e backoff su rate limit/timeout/502/503/504/reset/temporarily."},
+      {"control":"log","status":"parziale","evidence":"Journal JSON e redazione stringhe; valori annidati non redatti ricorsivamente."},
+      {"control":"rollback","status":"fallito","evidence":"created include issue nuove e preesistenti; rollback genera close per tutte e non rimuove item Project."},
+      {"control":"protezione token","status":"parziale","evidence":"Token non passato in args; regex non copre github_pat_ e non redige ricorsivamente strutture annidate."},
+      {"control":"nessuna modifica issue estranee","status":"parziale","evidence":"Issue senza marker non cercate, ma body manuale senza delimitatori viene sovrascritto se l'issue è trovata e rollback può chiudere preesistenti gestite."},
+      {"control":"parent e dipendenze","status":"fallito","evidence":"link_relations logga soltanto; nessun commento o relazione nativa viene applicato."},
+      {"control":"campi Project","status":"fallito","evidence":"Nessuna API Project/GraphQL; PROJECT_TITLE è solo stampato."},
+      {"control":"label e milestone","status":"fallito","evidence":"Non crea/verifica label; update modifica solo titolo/body; milestone non applicate."},
+      {"control":"stop dopo campione iniziale","status":"fallito","evidence":"--only --apply bypassa il guard full; --confirm-full non verifica che un sample sia stato applicato/revisionato."},
+      {"control":"rilancio sicuro","status":"fallito","evidence":"Search failure→create, marker-only e rollback non discriminante impediscono una prova di safe rerun."}
+    ],
+    "generator_security": {
+      "remote_mutations": false,
+      "token_access": false,
+      "writes": ["planning/task_catalog.json", "planning/task_catalog.csv"],
+      "default_mode": "scrittura locale",
+      "check_mode": "--check",
+      "notes": "Il generatore è locale e non espone token. I due log apply del 12:24 mostrano guard/preflight falliti; nessuna mutazione remota è avvenuta perché gh non è installato."
+    }
+  },
+  "mandatory_retest_before_import": [
+    "Congelare nuovi hash dopo le correzioni; rifiutare artefatti che cambiano durante il re-audit.",
+    "Ripetere schema e corrispondenza 1:1 JSON/CSV (203/203 e ID uguali al cutoff corrente).",
+    "Ricalcolare copertura dei 128 backlog item e alias delle 40 decisioni aperte (corrente: 120 coperti, 48 decisioni aperte nella matrice estesa).",
+    "Eseguire duplicate detection semantica e cardinalità roadmap_id con eccezioni di split dichiarate.",
+    "Eseguire validazione parent, reciprocità blocks/blocked_by, priorità, milestone, repository e cycle detection.",
+    "Eseguire l'importer corretto solo in dry-run sandbox e confrontare issue, relazioni e campi Project col catalogo.",
+    "Eseguire dry-run con issue preesistenti, marker rimosso, titolo modificato, match multipli e rate limit simulato.",
+    "Verificare stop obbligatorio dopo cinque issue e assenza di automazioni che chiudano/completino senza review.",
+    "Provare rollback in repository sandbox, mai sui repository/Project FantaYouPong reali.",
+    "Ripetere le 17 simulazioni AI usando i body finali e numeri issue reali del solo campione approvato."
+  ]
+}

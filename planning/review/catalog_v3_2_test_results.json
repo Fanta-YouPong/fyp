@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0",
+  "review_date": "2026-08-05",
+  "snapshot": {
+    "gestfyp": "22d18a08c2a8e27f19eda3c22f32d2b45b3eb700",
+    "fyp": "9d6ba32d5c63c9d1d685aaf7f71fb4a7fafaf3fd"
+  },
+  "official_suite": {
+    "command": "python -m unittest discover -s planning/tests",
+    "executed": 343,
+    "passed": 325,
+    "skipped": 18,
+    "failures": 0,
+    "errors": 0,
+    "remote_tests_executed": false,
+    "unique_test_ids": 343,
+    "duplicate_test_ids": [],
+    "double_discovery_detected": false,
+    "inherited_test_duplication_detected": false,
+    "undeclared_parameterized_tests_detected": false,
+    "inventory": {
+      "test_catalog_v2": 31,
+      "test_importer_v2_out_of_scope": 30,
+      "test_importer_remote_skipped": 18,
+      "catalog_v3": 37,
+      "catalog_v3_1": 61,
+      "catalog_v3_2": 166,
+      "total": 343
+    },
+    "skip_audit": {
+      "expected_remote": 18,
+      "actual": 18,
+      "non_remote_skips": 0,
+      "all_and_only_remote": true
+    }
+  },
+  "builder_check": {
+    "command": "python planning/build_catalog_v3_2.py --check",
+    "valid_items": 240,
+    "failures": 0,
+    "errors": 0
+  },
+  "historical_regression": {
+    "command": "git diff 7fd71d3a86b62226094da01144946f97e100bf27 -- planning/tests/catalog_v3_1/test_catalog_v3_1.py",
+    "output_empty": true,
+    "historical_or_true_preserved": true,
+    "active_v3_2_shortcut_search": {
+      "patterns": ["or True", "and False", "assertTrue(True)", "assertFalse(False)"],
+      "matches": []
+    }
+  },
+  "independent_adversarial_decision_tests": [
+    {"case": 1, "mutation": "missing decision_deadline", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 2, "mutation": "missing decision_maker", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 3, "mutation": "fewer than two concrete options for approved decision", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 4, "mutation": "boolean instead of options list", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 5, "mutation": "extra task in generated unblocks region", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 6, "mutation": "missing task in generated unblocks region", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 7, "mutation": "acceptance criteria ID outside blocks closure", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 8, "mutation": "blocked_by intersects blocks", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 9, "mutation": "same pair has two relation types", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 10, "mutation": "implementation deliverable in Decision", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 11, "mutation": "long pseudo-options with identical outcome_key", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 12, "mutation": "same operational outcome with different self-declared outcome_key", "expected": "reject", "actual": "accept", "result": "FAIL", "finding": "V32-R004"},
+    {"case": 13, "mutation": "approved Decision without selected choice", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 14, "mutation": "nonexistent ID", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 15, "mutation": "tamper inside generated region", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": 16, "mutation": "append unblocks claim after end marker for a related_to ID", "expected": "reject", "actual": "accept", "result": "FAIL", "finding": "V32-R003"}
+  ],
+  "independent_negative_controls": [
+    {"case": "similar lexicon with different outcomes", "expected": "accept", "actual": "accept", "result": "PASS"},
+    {"case": "producer and consumer of same artifact with different mutation", "expected": "accept", "actual": "accept", "result": "PASS"},
+    {"case": "open Decision without selected choice", "expected": "accept", "actual": "accept", "result": "PASS"}
+  ],
+  "independent_ownership_tests": [
+    {"case": "same exact artifact mutation and output", "expected": "reject", "actual": "reject", "result": "PASS"},
+    {"case": "same operational ownership expressed with fully different paraphrases", "expected": "reject", "actual": "accept", "result": "FAIL", "finding": "V32-R006"},
+    {"case": "produce versus consume same artifact", "expected": "accept", "actual": "accept", "result": "PASS"}
+  ],
+  "manifest_tests": {
+    "canonical_manifest_sha256": "c781f22c8d3b74eb1d7bcaa67b5f2056a18867d6f2eb739b01f6ad6964a2b6d7",
+    "expected_sha256_match": true,
+    "entry_count": 33,
+    "entry_oid_mismatches": [],
+    "entry_sha256_mismatches": [],
+    "nonportable_paths": [],
+    "v3_1_manifest_unchanged": true
+  },
+  "graph_tests": {
+    "cycles": 0,
+    "dangling": 0,
+    "non_reciprocal": 0,
+    "dual_relation": 0,
+    "p0_blocked_by_lower_priority": 0,
+    "pay_008_expected_chain_present": true
+  },
+  "fyp_local_static_checks": {
+    "checkout": "C:\\Users\\gabri\\FYP\\FYPUSer\\fyp",
+    "head": "9d6ba32d5c63c9d1d685aaf7f71fb4a7fafaf3fd",
+    "functions_directory_tracked_files": 0,
+    "test_files": 9,
+    "google_services_json_tracked": true,
+    "debug_signing_fallback_present": true,
+    "jdk_version_determined_by_repository": false,
+    "dart_format": {
+      "command": "dart format --output=none --set-exit-if-changed .",
+      "exit_code": 1,
+      "files_total": 74,
+      "files_would_change": 61,
+      "working_tree_modified": false
+    },
+    "flutter_build_apk_debug_executed": false,
+    "remote_contacted": false
+  },
+  "candidate_working_tree_after_tests": {
+    "gestfyp": [],
+    "fyp": ["?? errori.txt"]
+  },
+  "overall_test_gate": "FAIL_SEMANTIC_ADVERSARIAL",
+  "note": "The official suite is green, but independent adversarial failures and static semantic contradictions prevent GO. No remote test was run."
+}

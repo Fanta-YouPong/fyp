@@ -1,0 +1,257 @@
+{
+  "schema_version": "1.0",
+  "kind": "proposal-only; do not apply automatically",
+  "target_snapshot": {
+    "commit": "92ac014193e72423abf61528c248e834fbd53eb7",
+    "catalog_sha256": "7BF4A81A085D3D1F7662095B13CF893C67AA278025EF045B632A31B1914908B8"
+  },
+  "product_decisions_preserved": true,
+  "operations": [
+    {
+      "op": "replace",
+      "target": "FYP-GOV-005.3_stato_attuale",
+      "value": "Formula del voto atleta reale assente; motore squadra esistente e da validare contro fonte autorevole. La decisione resta aperta."
+    },
+    {
+      "op": "merge",
+      "targets": [
+        "FYP-SCO-015",
+        "FYP-DOC-007"
+      ],
+      "into": "FYP-SCO-VALIDATE-001",
+      "type": "Ricerca",
+      "priority": "P0",
+      "note": "Recuperare fonte, documentare formula squadra e istruire GOV-005; non dipendere dalla decisione."
+    },
+    {
+      "op": "add",
+      "target": "FYP-SCO-016",
+      "type": "Task",
+      "priority": "P0",
+      "parent": "FYP-FEAT-SCO-02",
+      "blocked_by": [
+        "FYP-GOV-005",
+        "FYP-SCO-001",
+        "FYP-SCO-002"
+      ],
+      "title": "Implementare la formula del voto atleta reale versionata"
+    },
+    {
+      "op": "replace",
+      "target": "FYP-SCO-014",
+      "changes": {
+        "type": "Test",
+        "objective": "Dimostrare fail-closed di ogni entry point deployato in produzione; implementare una guardia solo se il test fallisce.",
+        "risk": "Alto, non vulnerabilità confermata"
+      }
+    },
+    {
+      "op": "replace",
+      "target": "FYP-CAL-008",
+      "changes": {
+        "state_current": "Parziale: 44 tardivo già applicato in phases/calcolo.js senza ledger dedicato.",
+        "blocked_by_add": [
+          "FYP-GOV-010"
+        ],
+        "remove": [
+          "zero mini come decisione definitiva"
+        ]
+      }
+    },
+    {
+      "op": "replace",
+      "target": "FYP-GOV-010.priority",
+      "value": "P0",
+      "reason": "Blocca una task P0 e il comportamento di lancio."
+    },
+    {
+      "op": "split",
+      "target": "FYP-GOV-013",
+      "into": [
+        "Decisione provider email transazionale P0",
+        "Decisione registrar dominio P0"
+      ]
+    },
+    {
+      "op": "replace",
+      "target": "FYP-PAY-008A/B",
+      "changes": {
+        "atomicity": "saga idempotente, resumable e compensabile",
+        "remove_scope": "credito tardivo",
+        "rollback": "per ogni passo e side effect"
+      }
+    },
+    {
+      "op": "split",
+      "target": "FYP-WEB-002",
+      "into": [
+        "bootstrap repository/build",
+        "home+come funziona",
+        "iscrizione CTA",
+        "assistenza",
+        "integrazione legal/news/regolamento"
+      ]
+    },
+    {
+      "op": "split",
+      "target": "P1-UX-01",
+      "into": [
+        "auth/onboarding",
+        "home",
+        "mercato",
+        "squadra/formazione",
+        "classifiche",
+        "profilo/impostazioni"
+      ]
+    },
+    {
+      "op": "split",
+      "target": "FYP-FEAT-102",
+      "into": [
+        "Decisione/spec leghe private",
+        "Scaffold tecnico dietro flag"
+      ]
+    },
+    {
+      "op": "merge_rebase",
+      "targets": [
+        "FYP-TEST-001",
+        "FYP-TEST-007",
+        "FYP-TEST-008"
+      ],
+      "note": "Rilevare CI corrente su fbccad0; chiudere gap già implementati e mantenere task separate per secret scan/build mancanti."
+    },
+    {
+      "op": "replace",
+      "target": "FYP-CORE-B02",
+      "changes": {
+        "title": "Diagnosticare il caricamento non terminante del mercato",
+        "cause": "ipotesi altamente probabile",
+        "tests": [
+          "Future non completante",
+          "permission-denied",
+          "rete lenta",
+          "query grande"
+        ]
+      }
+    },
+    {
+      "op": "replace",
+      "target": "FYP-SEC-003",
+      "changes": {
+        "type": "Decisione + rollout separato",
+        "blocked": "Riaprire decisione 30/07 per il lancio pubblico",
+        "rollback": "flag admin/utente separati"
+      }
+    },
+    {
+      "op": "repair_graph",
+      "target": "catalog",
+      "requirements": [
+        "reciprocità blocks/blocked_by",
+        "nessun P0 bloccato da P1 senza waiver",
+        "GOV-005 istruita dalla ricerca",
+        "CORE tracing prima della fix"
+      ]
+    },
+    {
+      "op": "fix_package",
+      "target": "All.zip",
+      "note": "Correggere l'inversione FYP/GESTFYP delle config.yml e aggiungere MANIFEST.json con commit per repo e SHA-256 per file."
+    },
+    {
+      "op": "replace",
+      "target": "importer.apply_guard",
+      "requirements": [
+        "solo --apply",
+        "nessuna env alias",
+        "sample exact allowlist",
+        "receipt approvato prima del full",
+        "--only non aggira il gate"
+      ]
+    },
+    {
+      "op": "replace",
+      "target": "importer.search",
+      "requirements": [
+        "qualsiasi errore ricerca = abort",
+        "marker + repository + owner",
+        "nessun create su risposta non parseabile"
+      ]
+    },
+    {
+      "op": "replace",
+      "target": "importer.manual_body",
+      "requirements": [
+        "body senza delimitatori = abort o append non distruttivo",
+        "backup body",
+        "tmp cleanup in finally"
+      ]
+    },
+    {
+      "op": "add",
+      "target": "importer.project_v2",
+      "requirements": [
+        "owner esplicito",
+        "create/find Project",
+        "add item",
+        "fields",
+        "native sub-issues",
+        "blocked-by/blocking",
+        "idempotenza"
+      ]
+    },
+    {
+      "op": "replace",
+      "target": "importer.rollback",
+      "requirements": [
+        "distinguere created/updated/existing",
+        "rollback solo mutazioni della run",
+        "mai chiudere issue preesistenti",
+        "rimuovere Project item aggiunti"
+      ]
+    },
+    {
+      "op": "replace",
+      "target": "importer.secrets",
+      "requirements": [
+        "github_pat_",
+        "redazione ricorsiva",
+        "non loggare command/env/token"
+      ]
+    },
+    {
+      "op": "replace",
+      "target": "Issue Forms",
+      "requirements": [
+        "parent/blocked-by strutturati",
+        "rollback",
+        "fuori perimetro Bug",
+        "label coerenti col tipo",
+        "repository primario"
+      ]
+    },
+    {
+      "op": "replace",
+      "target": "pull_request_template.md",
+      "changes": {
+        "Closes": "Relates to",
+        "completion": "chiusura manuale dopo review evidenze"
+      }
+    },
+    {
+      "op": "decision_gate",
+      "target": "FYP-GOV-009",
+      "note": "Valutare transfer, copy o creazione diretta in organization sulla base di governance/permessi; non assumere ricostruzione obbligatoria."
+    }
+  ],
+  "validation_after_patch": [
+    "128/128 semantic matrix reviewed, not only IDs",
+    "JSON/CSV same 203-or-new count and IDs",
+    "no cycles; reciprocal dependency edges",
+    "no P0 blocked by lower priority without waiver",
+    "all P0 implementation issues have explicit rollback",
+    "18 importer mock tests plus remote sandbox tests",
+    "new manifest includes commit and SHA-256 for every artifact"
+  ]
+}

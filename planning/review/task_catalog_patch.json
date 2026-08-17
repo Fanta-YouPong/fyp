@@ -1,0 +1,346 @@
+{
+  "schema_version": "1.0.0",
+  "kind": "proposed_catalog_patch",
+  "generated_by": "independent-audit",
+  "applies_to": {
+    "catalog_status": "203 elementi, copertura strutturale completa, non approvato semanticamente",
+    "catalog_data_sha256": "4C586B5B9ABC09C3FA835B977C53C9C311E21230C1E6233E4EB557107FDAA213",
+    "build_catalog_sha256": "25E90C86EFC705737FC62406B0645117B037583FEBF82C4BB8B78255C661AC8C",
+    "task_catalog_json_sha256": "7BF4A81A085D3D1F7662095B13CF893C67AA278025EF045B632A31B1914908B8",
+    "task_catalog_csv_sha256": "08D5E2E2025871A2C024B2B16DB76AFD390AF488868E60D96DB052CBC03709AA",
+    "importer_sha256": "3895C05697F387ECEEC7BE4AF96A001866E1D206F70B88E9D82417228EBBDE61"
+  },
+  "automatic_apply_allowed": false,
+  "product_decisions_made": [],
+  "preconditions": [
+    "Congelare una nuova versione dopo le correzioni; il cutoff corrente è completo ma non approvato.",
+    "Non applicare nessuna operazione che richieda un esito di prodotto: creare/chiudere prima una Decisione attribuita.",
+    "Rieseguire la matrice di copertura e la validazione del grafo dopo ogni modifica.",
+    "Non creare issue o Project remoti con questa patch."
+  ],
+  "operations": [
+    {
+      "op": "block_import",
+      "target": "all",
+      "reason": "Catalogo strutturalmente completo ma semantica e importer non sicuri: Project/relazioni assenti, search/rollback/apply gate falliti.",
+      "acceptance": "Il blocco può essere rimosso solo dopo il verde di tutti i gate sample e full descritti in questo file."
+    },
+    {
+      "op": "add_validation_rule",
+      "target": "planning/build_catalog.py",
+      "rule_id": "roadmap_bidirectional_coverage",
+      "spec": "Caricare un manifest dei 128 roadmap_id; ogni ID deve avere almeno una voce actionable o Decisione. Ogni voce Roadmap deve riferire un ID esistente. Gli split 1:N devono dichiarare split_group e part_index."
+    },
+    {
+      "op": "add_validation_rule",
+      "target": "planning/build_catalog.py",
+      "rule_id": "dependency_reciprocity",
+      "spec": "Per ogni A.blocked_by=B deve esistere B.blocks=A; vietare self-edge, dipendenze verso ID assenti e P0 bloccate da P1/P2 salvo waiver scritto."
+    },
+    {
+      "op": "add_validation_rule",
+      "target": "planning/build_catalog.py",
+      "rule_id": "semantic_duplicate_candidates",
+      "spec": "Produrre warning per titoli normalizzati uguali, stesso roadmap_id senza split_group e similarità alta di obiettivo/perimetro; non auto-unificare."
+    },
+    {
+      "op": "add_validation_rule",
+      "target": "planning/build_catalog.py",
+      "rule_id": "controlled_repository_values",
+      "spec": "Valori consentiti: gestfyp, fyp, fyp-web (da creare), nessuno; repository_campo_project: gestfyp, fyp, fyp-web, cross-repo, nessuno."
+    },
+    {
+      "op": "add_field",
+      "target": "catalog item schema and fyp-task.yml",
+      "field": "rollback",
+      "required_for": ["Task", "Bug", "Operazione", "Test"],
+      "spec": "Comando/procedura di rollback oppure motivazione verificabile 'non applicabile'; vietato testo generico."
+    },
+    {
+      "op": "replace_claim",
+      "target": "FYP-GOV-005",
+      "path": "descrizione.3_stato_attuale",
+      "old_summary": "La roadmap sarebbe contraddetta da un motore di scoring completo già implementato.",
+      "new_summary": "functions/scoring.js implementa la composizione squadra; il voto atleta da risultati reali (§10) è assente e i voti correnti sono sintetici. La formula sportiva v1 resta un gate aperto.",
+      "evidence": ["gestfyp/docs/AI_CONTEXT.md:35-51", "gestfyp/functions/votes_gen.js:36-50"]
+    },
+    {
+      "op": "replace_claim",
+      "target": "FYP-GOV-009",
+      "path": "descrizione.2_motivazione, descrizione.5_perimetro_incluso",
+      "old_summary": "Un Project personale non si trasferisce e deve essere ricostruito.",
+      "new_summary": "GitHub documenta il trasferimento di repository e projects personali a un'organizzazione. Verificare separatamente effetti su permessi, link e automazioni.",
+      "evidence": "https://docs.github.com/en/account-and-profile/how-tos/account-management/moving-your-work-to-an-organization"
+    },
+    {
+      "op": "change_priority",
+      "target": "FYP-GOV-011",
+      "from": "P1",
+      "to": "P0",
+      "reason": "Blocca FYP-SCO-009 P0 e AP-03 deve essere chiusa prima di implementare test/aggregazione definitiva. Se il prodotto accetta ex-aequo temporaneo, registrare invece un waiver esplicito."
+    },
+    {
+      "op": "split",
+      "target": "FYP-GOV-013",
+      "into": [
+        {"id": "FYP-GOV-013A", "type": "Decisione", "title": "Scegliere provider email transazionale", "priority": "P0", "blocks": ["FYP-PAY-003", "FYP-WEB-004", "FYP-WEB-005"]},
+        {"id": "FYP-GOV-013B", "type": "Decisione", "title": "Scegliere registrar e DNS", "priority": "P1", "blocks": ["FYP-WEB-001", "P1-WEB-001"]}
+      ],
+      "reason": "Decisioni indipendenti; il provider email blocca P0, il registrar può essere acquistato in un percorso distinto."
+    },
+    {
+      "op": "change_dependency",
+      "target": "FYP-PAY-003",
+      "add_blocked_by": ["FYP-GOV-013A"],
+      "reason": "La issue dichiara il provider fuori perimetro ma non codifica il gate necessario."
+    },
+    {
+      "op": "replace_text",
+      "target": "FYP-PAY-006",
+      "path": "descrizione.11_procedura",
+      "old_summary": "Verificare la firma prima di qualsiasi lettura del corpo.",
+      "new_summary": "Acquisire il raw body byte-for-byte, verificare la firma sul raw body prima del parsing JSON e prima di ogni mutazione; poi validare evento e ordine."
+    },
+    {
+      "op": "change_acceptance",
+      "target": "FYP-PAY-006",
+      "remove": "100 replay producono un solo paid claim",
+      "add": "100 replay producono un solo stripeEvent accettato e una sola richiesta idempotente di transizione; l'integration test PAY-006+PAY-007 dimostra un solo paid claim.",
+      "reason": "PAY-006 non deve dipendere da un deliverable appartenente a PAY-007 per essere testabile isolatamente."
+    },
+    {
+      "op": "split",
+      "target": "FYP-PAY-002",
+      "into": [
+        {"id": "FYP-PAY-002A", "repository": "gestfyp", "title": "Implementare API e storage preregistrazione temporanea"},
+        {"id": "FYP-PAY-002B", "repository": "fyp-web (da creare)", "title": "Implementare form preregistrazione sul sito", "blocked_by": ["FYP-PAY-002A", "FYP-WEB-002A"]}
+      ]
+    },
+    {
+      "op": "split",
+      "target": "FYP-PAY-008B",
+      "into": [
+        {"id": "FYP-PAY-008B1", "title": "Implementare claim lease e creazione Firebase Auth idempotente"},
+        {"id": "FYP-PAY-008B2", "title": "Implementare transazione profilo, entitlement e roster bootstrap", "blocked_by": ["FYP-PAY-008B1"]},
+        {"id": "FYP-PAY-008B3", "title": "Implementare resume e compensazioni della provisioning saga", "blocked_by": ["FYP-PAY-008B1", "FYP-PAY-008B2"]}
+      ],
+      "remove_scope": "credito tardivo generale",
+      "add_followup_event": "ProvisioningCompleted consumato idempotentemente da FYP-CAL-008",
+      "reason": "Firebase Auth e Firestore non condividono una singola transazione; il credito CAL non deve creare ciclo PAY↔CAL."
+    },
+    {
+      "op": "split",
+      "target": "FYP-PAY-009",
+      "into": [
+        {"id": "FYP-PAY-009A", "title": "Applicare entitlement nelle Firestore Rules", "tests": "emulator owner/paid/unpaid/suspended/expired"},
+        {"id": "FYP-PAY-009B", "title": "Applicare entitlement nelle callable Functions", "tests": "direct-call abuse + revoked claims"}
+      ]
+    },
+    {
+      "op": "retype",
+      "target": "FYP-PAY-010",
+      "from": "Task",
+      "to": "Test",
+      "new_title": "Matrice di concorrenza e invariant PAY end-to-end",
+      "reason": "La logica deve stare in PAY-005..009; questa voce dimostra race e doppio tap senza duplicarla."
+    },
+    {
+      "op": "split",
+      "target": "FYP-PAY-011",
+      "into": [
+        {"id": "FYP-PAY-011A", "title": "Gestire refund e revoca entitlement"},
+        {"id": "FYP-PAY-011B", "title": "Gestire dispute e sospensione cautelare"},
+        {"id": "FYP-PAY-011C", "title": "Gestire riattivazione e compensazioni dopo esito favorevole"}
+      ]
+    },
+    {
+      "op": "split",
+      "target": "FYP-PAY-013",
+      "into": [
+        {"id": "FYP-PAY-013A", "repository": "gestfyp", "title": "Implementare callable entitlement admin con RBAC e audit"},
+        {"id": "FYP-PAY-013B", "repository": "gestfyp", "title": "Implementare UI pannello entitlement e coda anomalie", "blocked_by": ["FYP-PAY-013A"]}
+      ]
+    },
+    {
+      "op": "split_and_retype",
+      "target": "FYP-PAY-014",
+      "into": [
+        {"id": "FYP-PAY-014A", "type": "Task", "ai_readiness": "Pronta per analisi", "title": "Preparare inventario, export verificato e procedura dry-run beta"},
+        {"id": "FYP-PAY-014B", "type": "Operazione", "ai_readiness": "Solo review", "title": "Eseguire cancellazione beta con autorizzazione umana", "blocked_by": ["FYP-PAY-014A", "FYP-SEC-005", "FYP-LAUNCH-002"]}
+      ]
+    },
+    {
+      "op": "merge_scope",
+      "targets": ["FYP-PAY-015", "FYP-LAUNCH-003"],
+      "result": "FYP-LAUNCH-003 include pacchetto reviewer e note store; una sottotask gestfyp separata crea solo l'admin_grant auditato.",
+      "reason": "Evitare due owner e due DoD per lo stesso pacchetto di submission."
+    },
+    {
+      "op": "change_order",
+      "targets": ["P0-CORE-01", "P0-CORE-02", "P0-CORE-03"],
+      "new_order": ["P0-CORE-02 tracing", "P0-CORE-01 root cause/fix", "P0-CORE-03 performance/retry/cache/pagination"],
+      "reason": "Il tracing deve precedere il fix, non dipenderne."
+    },
+    {
+      "op": "split",
+      "target": "P0-WEB-02",
+      "into": [
+        {"id": "FYP-WEB-002A", "title": "Creare repository, shell, navigation e deploy preview", "repository": "fyp-web (da creare)"},
+        {"id": "FYP-WEB-002B", "title": "Pubblicare Home e Come funziona da contenuti approvati", "repository": "fyp-web (da creare)"},
+        {"id": "FYP-WEB-002C", "title": "Integrare assistenza e pagine legal versionate", "repository": "fyp-web (da creare)", "blocked_by": ["FYP-LEG-002"]}
+      ],
+      "out_of_scope": ["Stripe flow P0-WEB-03", "news P0-WEB-06", "rulebook P0-WEB-07"]
+    },
+    {
+      "op": "fix_issue_forms",
+      "target": ".github/ISSUE_TEMPLATE/fyp-task.yml",
+      "changes": [
+        "Non usare label fyp:task per Epic/Feature/Ricerca/Test/Operazione.",
+        "Aggiungere parent ID, repository primario e rollback.",
+        "Validare ID catalogo/roadmap e impedire più obiettivi.",
+        "Copiare template coerenti in ciascun repository solo dopo scelta ownership."
+      ]
+    },
+    {
+      "op": "fix_completion_workflow",
+      "targets": [".github/pull_request_template.md", "docs/TASK_MANAGEMENT_STANDARD.md"],
+      "changes": [
+        "Sostituire 'Closes #' con 'Refs #'.",
+        "Issue closed non implica Completed senza evidence-approved/review umana.",
+        "PR merged resta In revisione finché DoD ed evidenze non sono accettate."
+      ]
+    },
+    {
+      "op": "define_importer_contract",
+      "target": "planning/import_github.py (da creare)",
+      "requirements": [
+        "dry-run default e --apply esplicito",
+        "--max-items 5 obbligatorio nel primo apply e stop con exit code dedicato",
+        "token solo da env/gh auth, mai argomento o log",
+        "ricerca marker + catalog ID + registry locale; stop su ambiguità",
+        "create-only di default; update richiede flag separato e allowlist di issue gestite",
+        "retry con backoff per 429/5xx e resume journal",
+        "rollback plan che rimuove solo item Project creati e non chiude/cancella issue",
+        "parent/dependency resolution in seconda fase dopo mapping numeri issue",
+        "verifica campi Project per nome+tipo+option ID",
+        "log JSON redatto con request id, non body completi né segreti"
+      ]
+    },
+    {
+      "op": "fix_importer_project_phase",
+      "target": "planning/import_github_tasks.py",
+      "changes": [
+        "Creare/trovare il Project v2 e i suoi campi/opzioni per ID stabile.",
+        "Aggiungere ogni issue al Project e impostare Tipo, Priorità, Area, Repository, Milestone, Stato, AI readiness, Rischio, Effort, Release e Origine.",
+        "Applicare parent e dipendenze davvero (native sub-issue/dependency o commento API), non limitarsi al Journal.",
+        "Verificare idempotenza della seconda fase Project separatamente dalla creazione issue."
+      ]
+    },
+    {
+      "op": "fix_importer_search_failure",
+      "target": "process():281-286",
+      "changes": [
+        "In apply, propagare ogni GhError da find_existing e abortire prima di create.",
+        "Aggiungere registry catalog ID→repo→issue number e fallback su ID catalogo/roadmap.",
+        "Dry-run senza gh deve terminare con stato PARTIAL/non-zero, non presentarsi come verifica remoto riuscita."
+      ]
+    },
+    {
+      "op": "fix_importer_manual_body",
+      "target": "compose_body()",
+      "changes": [
+        "Se esiste marker ma mancano managed delimiters, non sovrascrivere: abortire e richiedere riconciliazione.",
+        "Se il marker manca, non associare automaticamente l'issue.",
+        "Aggiungere test che preserva byte-for-byte testo manuale prima/dopo il managed block."
+      ]
+    },
+    {
+      "op": "fix_importer_rollback",
+      "target": "process()/rollback_last_apply.md",
+      "changes": [
+        "Separare existing_seen, updated_existing e newly_created.",
+        "Generare rollback solo per newly_created e per item Project aggiunti in quell'apply.",
+        "Non chiudere automaticamente issue preesistenti; ripristinare body/label tramite snapshot solo con approvazione.",
+        "Non dichiarare rimozione dal Project senza relativo comando/API."
+      ]
+    },
+    {
+      "op": "fix_importer_apply_gate",
+      "target": "main():381-410",
+      "changes": [
+        "Rimuovere APPLY_GITHUB_PROJECTS=true: apply solo con --apply esplicito.",
+        "Limitare --only --apply a massimo cinque prima del sample approval.",
+        "Richiedere un receipt firmato/hash del sample revisionato prima di --confirm-full.",
+        "Rifiutare --confirm-full nella stessa esecuzione/sessione del primo sample."
+      ]
+    },
+    {
+      "op": "correct_ready_ci_tasks",
+      "targets": ["FYP-TEST-001", "FYP-TEST-007", "FYP-TEST-008"],
+      "changes": [
+        "Stato=Da chiarire, AI readiness=Pronta per analisi finché lo stato non è riauditato su fyp@fbccad0.",
+        "Rimuovere l'affermazione che fyp gira solo su push main: il trigger push è generico.",
+        "Rimuovere l'affermazione build assente in fyp: build-beta esiste; verificare invece build gestfyp e secret scan.",
+        "FYP-TEST-001 deve essere Feature/analisi oppure avere DoD eseguibile, non duplicare 007/008."
+      ]
+    },
+    {
+      "op": "correct_current_state",
+      "targets": ["FYP-CAL-008", "FYP-CORE-003", "FYP-CORE-005", "FYP-SEC-003"],
+      "changes": [
+        "CAL-008: classificare implementata/parziale con riferimento phases/calcolo.js:65-73, non assente.",
+        "CORE-003: classificare parziale sul commit fbccad0 (cache e timeout callable esistono; letture Firestore/paginazione no).",
+        "CORE-005: includere profile_page e AuthService.deleteAccount corrente; anonimizzazione resta assente.",
+        "SEC-003: dichiarare enforcement spento con docs/app-check.md:36-37, non 'non verificato'."
+      ]
+    },
+    {
+      "op": "fix_hierarchy_metadata",
+      "targets": ["all Epic", "all Feature", "dependency graph"],
+      "changes": [
+        "Non assegnare P0 automaticamente a Epic/Feature post-lancio: derivare priorità dal figlio più urgente e release dal perimetro.",
+        "Correggere repository primario per WEB, UX e LOAD.",
+        "Rendere reciproci i 55 archi blocks/blocked_by o definire una sola direzione canonica derivata automaticamente.",
+        "Vietare P0 bloccate da P1/P2 senza waiver scritto."
+      ]
+    },
+    {
+      "op": "harden_workflow",
+      "target": "gestfyp/.github/workflows/deploy-beta-hosting.yml",
+      "changes": [
+        "Aggiungere paths per escludere planning/**, docs/** e .github/ISSUE_TEMPLATE/** oppure usare workflow_dispatch protetto.",
+        "Pinnare FirebaseExtended/action-hosting-deploy a commit SHA.",
+        "Mantenere permissions contents:read e environment approval per beta reale."
+      ],
+      "note": "Non applicare nell'ambito di questo audit."
+    }
+  ],
+  "sample_import_gate": {
+    "decision": "NO-GO",
+    "required_before_recheck": [
+      "Nuovo JSON/CSV dopo patch, hash stabile e validator esteso verde; il catalogo corrente è solo strutturalmente valido.",
+      "Importer corretto e testato in sandbox, inclusi Project fields, search failure, manual body, resume e rollback.",
+      "F-003, F-008, F-009, F-010, F-011, F-012 e F-013 risolti.",
+      "Le cinque issue devono essere solo Decisioni o task read-only/non-prod; nessuna cancellazione, deploy o account/secret reale.",
+      "Stop automatico dopo cinque non aggirabile da --only/env e receipt di approvazione umana."
+    ],
+    "recommended_sample_after_fix": [
+      "FYP-GOV-001",
+      "FYP-GOV-002",
+      "FYP-GOV-003",
+      "FYP-GOV-005 corretto",
+      "FYP-GOV-006"
+    ]
+  },
+  "full_import_gate": {
+    "decision": "NO-GO",
+    "required_before_recheck": [
+      "Sample di cinque importato e revisionato senza duplicati o campi errati.",
+      "Tutti i 128 roadmap_id e le decisioni cross-source riconciliati.",
+      "Grafo aciclico, reciproco e senza inversioni di priorità non approvate.",
+      "Tutte le P0 AI-ready oppure marcate Non pronta con decisione bloccante.",
+      "Rollback e resume dell'importer provati in sandbox.",
+      "Workflow di deploy non attivabile da sole modifiche di planning/template."
+    ]
+  }
+}

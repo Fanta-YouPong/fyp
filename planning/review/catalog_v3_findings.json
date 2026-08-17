@@ -1,0 +1,512 @@
+{
+  "schema_version": "1.0.0",
+  "review_kind": "catalog-v3-semantic-regression",
+  "scope_excludes": [
+    "GitHub importer",
+    "remote GitHub operations",
+    "application changes"
+  ],
+  "snapshot": {
+    "gestfyp": {
+      "branch": "chore/task-catalog-v3-semantic",
+      "commit": "7e62030e28e7f33745b4b43368c7915ddf7765be",
+      "parent": "ba5930ef725ea5d9e623aa6a686d76fdd62f8c94"
+    },
+    "fyp": {
+      "branch": "chore/task-catalog-v3-semantic",
+      "commit": "7f4aec11ce94592ee78935ebd76a29c3fc51faf3",
+      "parent": "da4d43804d97641ea641bb09f043ccfff71f4ee2"
+    },
+    "baseline": {
+      "gestfyp_v2": "38af1321612a6dbc41fc1ddd86bc3e016a935c0a",
+      "fyp_v2": "da4d43804d97641ea641bb09f043ccfff71f4ee2"
+    }
+  },
+  "verdicts": {
+    "A_catalog_v3": "NO-GO",
+    "B_five_decision_fixture": "NO-GO",
+    "C_ready_for_separate_importer": "NO-GO"
+  },
+  "counts": {
+    "v2_total": 227,
+    "v3_total": 235,
+    "v3_containers": 52,
+    "v3_work_items": 183,
+    "v3_p0_work_items": 119,
+    "v3_type": {
+      "Epic": 12,
+      "Feature": 40,
+      "Decisione": 18,
+      "Task": 110,
+      "Test": 13,
+      "Bug": 2,
+      "Operazione": 15,
+      "Documentazione": 14,
+      "Ricerca": 11
+    },
+    "v3_priority_all": {
+      "P0": 171,
+      "P1": 48,
+      "P2": 16
+    },
+    "v3_priority_work": {
+      "P0": 119,
+      "P1": 48,
+      "P2": 16
+    },
+    "v3_readiness_work": {
+      "Non pronta": 152,
+      "Pronta per analisi": 30,
+      "Solo review": 1
+    },
+    "added_ids": [
+      "FYP-FEAT-102C",
+      "FYP-PAY-008D",
+      "FYP-PAY-008E",
+      "FYP-PAY-008F",
+      "FYP-PAY-008G",
+      "FYP-PAY-008H",
+      "FYP-SEC-003E",
+      "FYP-SEC-003F"
+    ],
+    "removed_ids": [],
+    "roadmap_ids": 128
+  },
+  "coverage": {
+    "structural_roadmap_ids": 128,
+    "expected": 128,
+    "semantic_verdict": "partial",
+    "regressions": [
+      "P0-PAY-08",
+      "P1-UX-01",
+      "P0-TEST-01",
+      "P0-SCO-03/P0-GOV-05"
+    ]
+  },
+  "similarity": {
+    "v2": {
+      "field_comparisons": 190,
+      "sibling_pairs": 38,
+      "gte_90": 189,
+      "gte_80": 190,
+      "mean": 0.999344,
+      "max": 1.0
+    },
+    "v3": {
+      "field_comparisons": 546,
+      "sibling_pairs": 78,
+      "gte_90": 0,
+      "gte_80": 0,
+      "mean": 0.33864,
+      "max": 0.76
+    },
+    "adversarial_same_result_detected": false,
+    "adversarial_different_result_flagged": true
+  },
+  "graph": {
+    "cycles": [],
+    "dangling": [],
+    "non_reciprocal_blocking": [],
+    "non_reciprocal_related": [],
+    "p0_blocked_by_lower_priority": [],
+    "blocked_by_edges": 151,
+    "related_directed_edges": 4
+  },
+  "manifest": {
+    "entries_verified": 26,
+    "entries_expected": 26,
+    "entry_failures": [],
+    "manifest_blob": "9a5c20e980603a8621b5fec32b63f8d9923f9701",
+    "external_sha256_declared": "F5C7EAB3D7957960B1B92C45A1A40A75016FA54D6C39C76A980153401349CBA0",
+    "canonical_sha256_actual": "530C2F7B82297734DEDDEA6DC9A7C8BDFBA96215D8EC51DAFF75141E24998B81",
+    "self_checksum_matches": false
+  },
+  "fixture": {
+    "declared_all_suitable": true,
+    "independent_all_suitable": false,
+    "decisions": [
+      {
+        "id": "FYP-GOV-001",
+        "parent": "FYP-FEAT-GOV-01",
+        "blocked_by": [],
+        "blocks": [
+          "FYP-LEG-002",
+          "FYP-LEG-003",
+          "FYP-WEB-001"
+        ],
+        "fixture_exact_copy": true,
+        "section9_matches_structured_graph": true,
+        "acceptance_refs": [
+          "FYP-GOV-002",
+          "FYP-GOV-003",
+          "FYP-LEG-002",
+          "FYP-LEG-003",
+          "FYP-PAY-001",
+          "FYP-WEB-001"
+        ],
+        "body_graph_extra_refs": [
+          "FYP-GOV-002",
+          "FYP-GOV-003",
+          "FYP-PAY-001"
+        ],
+        "graph_refs_missing_from_acceptance": [],
+        "concrete_options": false,
+        "decision_maker": "Decisore: YouPong ASD + commercialista/consulente legale. Team di sviluppo come istruttore tecnico.",
+        "deadline_present": false,
+        "consequences_present": true,
+        "reversibility_present": true,
+        "tasks_unblocked_consistent": false,
+        "removed_ids_present": false,
+        "human_review_suitable": false
+      },
+      {
+        "id": "FYP-GOV-002",
+        "parent": "FYP-FEAT-GOV-01",
+        "blocked_by": [],
+        "blocks": [
+          "FYP-PAY-005",
+          "FYP-PAY-015"
+        ],
+        "fixture_exact_copy": true,
+        "section9_matches_structured_graph": true,
+        "acceptance_refs": [
+          "FYP-LAUNCH-003",
+          "FYP-PAY-005",
+          "FYP-PAY-015"
+        ],
+        "body_graph_extra_refs": [
+          "FYP-LAUNCH-003"
+        ],
+        "graph_refs_missing_from_acceptance": [],
+        "concrete_options": true,
+        "decision_maker": "Decisore: YouPong ASD + team di sviluppo. Team di sviluppo come istruttore tecnico.",
+        "deadline_present": false,
+        "consequences_present": true,
+        "reversibility_present": true,
+        "tasks_unblocked_consistent": false,
+        "removed_ids_present": false,
+        "human_review_suitable": false
+      },
+      {
+        "id": "FYP-GOV-003",
+        "parent": "FYP-FEAT-GOV-01",
+        "blocked_by": [],
+        "blocks": [
+          "FYP-PAY-001",
+          "FYP-PAY-004"
+        ],
+        "fixture_exact_copy": true,
+        "section9_matches_structured_graph": true,
+        "acceptance_refs": [
+          "FYP-GOV-004",
+          "FYP-LEG-003",
+          "FYP-PAY-004",
+          "FYP-WEB-002A",
+          "FYP-WEB-002E"
+        ],
+        "body_graph_extra_refs": [
+          "FYP-GOV-004",
+          "FYP-LEG-003",
+          "FYP-WEB-002A",
+          "FYP-WEB-002E"
+        ],
+        "graph_refs_missing_from_acceptance": [
+          "FYP-PAY-001"
+        ],
+        "concrete_options": false,
+        "decision_maker": "Decisore: YouPong ASD (direttivo). Team di sviluppo come istruttore tecnico.",
+        "deadline_present": false,
+        "consequences_present": true,
+        "reversibility_present": true,
+        "tasks_unblocked_consistent": false,
+        "removed_ids_present": false,
+        "human_review_suitable": false
+      },
+      {
+        "id": "FYP-GOV-005",
+        "parent": "FYP-FEAT-GOV-01",
+        "blocked_by": [
+          "FYP-SCO-VALIDATE-001"
+        ],
+        "blocks": [
+          "FYP-LEG-004",
+          "FYP-SCO-001",
+          "FYP-SCO-003",
+          "FYP-SCO-004",
+          "FYP-SCO-016",
+          "FYP-WEB-007"
+        ],
+        "fixture_exact_copy": true,
+        "section9_matches_structured_graph": true,
+        "acceptance_refs": [
+          "FYP-DOC-002",
+          "FYP-LEG-004",
+          "FYP-SCO-003",
+          "FYP-SCO-004",
+          "FYP-SCO-VALIDATE-001",
+          "FYP-WEB-007"
+        ],
+        "body_graph_extra_refs": [
+          "FYP-DOC-002"
+        ],
+        "graph_refs_missing_from_acceptance": [
+          "FYP-SCO-001",
+          "FYP-SCO-016"
+        ],
+        "concrete_options": false,
+        "decision_maker": "Decisore: YouPong ASD + referente sportivo. Team di sviluppo come istruttore tecnico.",
+        "deadline_present": false,
+        "consequences_present": true,
+        "reversibility_present": true,
+        "tasks_unblocked_consistent": false,
+        "removed_ids_present": false,
+        "human_review_suitable": false
+      },
+      {
+        "id": "FYP-GOV-006",
+        "parent": "FYP-FEAT-GOV-01",
+        "blocked_by": [],
+        "blocks": [
+          "FYP-CAL-001",
+          "FYP-CAL-002A",
+          "FYP-SCO-001",
+          "FYP-SCO-002"
+        ],
+        "fixture_exact_copy": true,
+        "section9_matches_structured_graph": true,
+        "acceptance_refs": [
+          "FYP-CAL-001",
+          "FYP-CAL-002A",
+          "FYP-OPS-005",
+          "FYP-SCO-002"
+        ],
+        "body_graph_extra_refs": [
+          "FYP-OPS-005"
+        ],
+        "graph_refs_missing_from_acceptance": [
+          "FYP-SCO-001"
+        ],
+        "concrete_options": true,
+        "decision_maker": "Decisore: YouPong ASD + team di sviluppo. Team di sviluppo come istruttore tecnico.",
+        "deadline_present": false,
+        "consequences_present": true,
+        "reversibility_present": true,
+        "tasks_unblocked_consistent": false,
+        "removed_ids_present": false,
+        "human_review_suitable": false
+      }
+    ]
+  },
+  "tests": {
+    "command": "python -m unittest discover -s planning/tests",
+    "run": 116,
+    "passed": 98,
+    "skipped": 18,
+    "failed": 0,
+    "modules": {
+      "catalog_v3": 37,
+      "catalog_v2": 31,
+      "importer_v2": 30,
+      "remote_placeholder_skipped": 18
+    },
+    "manifest_tests": 0,
+    "issue_form_tests": 0
+  },
+  "baseline_reconciliation": [
+    {
+      "id": "V2-R002",
+      "status": "parzialmente recepito",
+      "evidence": "36 righe autoriali e split distinti, ma restano sovrapposizioni e perdite semantiche."
+    },
+    {
+      "id": "V2-R003",
+      "status": "parzialmente recepito",
+      "evidence": "Negazione dell'atomicita' presente; PAY-08 perde passi espliciti e 008H e' artificiale."
+    },
+    {
+      "id": "V2-R007",
+      "status": "non recepito completamente",
+      "evidence": "GOV-015 e i deliverable GOV-013 restano contaminati."
+    },
+    {
+      "id": "V2-R008",
+      "status": "non recepito",
+      "evidence": "Fixture formalmente coerente in sezione 9, ma non idonea alla review umana."
+    },
+    {
+      "id": "V2-R009",
+      "status": "parzialmente recepito",
+      "evidence": "26/26 blob portabili; checksum esterno del manifest errato."
+    },
+    {
+      "id": "V2-R010",
+      "status": "parzialmente recepito",
+      "evidence": "Task rollout distinte; Decisione ancora contaminata."
+    },
+    {
+      "id": "V2-R011",
+      "status": "parzialmente recepito",
+      "evidence": "Sezione 9=grafo, ma altre sezioni contengono dipendenze/liste incoerenti."
+    },
+    {
+      "id": "V2-R012",
+      "status": "recepito",
+      "evidence": "Diagnosi e fix mercato sono separati e corretti."
+    },
+    {
+      "id": "V2-R013",
+      "status": "recepito con parent facoltativo",
+      "evidence": "Bug e Decision Forms hanno tutti i campi richiesti; parent resta optional."
+    },
+    {
+      "id": "V2-R014",
+      "status": "recepito",
+      "evidence": "CAL-008 non e' bloccata da GOV-010; relazione related_to corretta."
+    },
+    {
+      "id": "V2-R016",
+      "status": "non recepito",
+      "evidence": "Readiness ancora incoerente con blocker e body."
+    },
+    {
+      "id": "V2-R017",
+      "status": "recepito",
+      "evidence": "Rimossi conteggi di call site; rischio qualificato correttamente."
+    },
+    {
+      "id": "V2-R018",
+      "status": "recepito per gli ID",
+      "evidence": "Zero riferimenti a SCO-015; resta un self-reference semantico in VALIDATE-001."
+    }
+  ],
+  "findings": [
+    {
+      "id": "V3-R001",
+      "severity": "critical",
+      "title": "P0-PAY-08 e' presente per ID ma perde Auth, profilo e squadra",
+      "evidence": "Le nove issue PAY-008 nominano OTP/password/nickname nel client ed entitlement in 008G, ma nessuna acceptance criterion enumera creazione Auth, profilo e squadra; 008B1 parla genericamente di 'passi'.",
+      "impact": "La copertura strutturale 128/128 non equivale a copertura semantica: un agente puo' completare tutte le issue senza soddisfare la roadmap.",
+      "correction": "Enumerare i passi autorevoli della saga e assegnare a issue distinte Auth, profilo e squadra, con input/output/test; riallineare 008C e i blocker di accesso."
+    },
+    {
+      "id": "V3-R002",
+      "severity": "critical",
+      "title": "La fixture dichiara idonee cinque decisioni che non lo sono",
+      "evidence": "Tutte e cinque divergono fra campo blocks e lista 'task bloccate' nei criteri; nessuna contiene una data limite; GOV-001/003/005 non presentano alternative concrete. GOV-005 mantiene inoltre il grafo cross-layer.",
+      "impact": "La futura prova dell'importer partirebbe da issue contraddittorie e il booleano tutte_idonee=true darebbe un falso via libera.",
+      "correction": "Generare task sbloccate da una sola fonte in tutto il body, aggiungere deadline e alternative/istruttoria esplicite, poi rigenerare la fixture con controlli non lessicali."
+    },
+    {
+      "id": "V3-R003",
+      "severity": "high",
+      "title": "PAY-008H crea una divisione artificiale e un grafo incompleto sul credito tardivo",
+      "evidence": "008H dichiara CAL-008 come input ma non blocked_by; titolo/DoD dicono 'calcolare', scope dice solo 'invocare'. CAL-008 dipende dal gruppo PAY-08: collegare correttamente H a CAL-008 renderebbe visibile la dipendenza logica circolare.",
+      "impact": "Doppia ownership del credito, ordine di lavoro ambiguo e rischio di due implementazioni idempotenti ma concorrenti.",
+      "correction": "Lasciare il calcolo in CAL-008 e modellare l'evento post-entitlement fuori dal completion set di PAY-08, oppure eliminare 008H e documentare il trigger in CAL-008."
+    },
+    {
+      "id": "V3-R004",
+      "severity": "high",
+      "title": "Il validatore di similarita' misura lessico, non equivalenza semantica",
+      "evidence": "Riprodotti 190 e 546 confronti di campo. Il test avversariale con stesso risultato e sinonimi passa (max 0.3878); quello con esiti opposti e lessico simile viene segnalato (max 0.8824).",
+      "impact": "Zero coppie >=90% non dimostra zero duplicati; sono possibili falsi negativi e positivi sistematici.",
+      "correction": "Rinominare le metriche come confronti campo, aggregare per coppia e aggiungere regole semantiche su risultato/input/output, inclusi i due casi avversariali."
+    },
+    {
+      "id": "V3-R005",
+      "severity": "high",
+      "title": "Formula atleta e scoring squadra sono distinti nel testo ma intrecciati nel grafo",
+      "evidence": "SCO-VALIDATE-001 valida il motore squadra ma blocca GOV-005, dichiarata solo formula atleta; GOV-005 blocca SCO-003, motore squadra. La ricerca contiene inoltre 'unisce le ex VALIDATE-001 e VALIDATE-001'.",
+      "impact": "Una decisione atleta puo' congelare la validazione squadra e la fixture GOV-005 istruisce il livello sbagliato.",
+      "correction": "Separare decisione/approvazione del motore squadra dalla formula atleta o rimuovere gli archi cross-layer; correggere il riferimento ai due ID originari."
+    },
+    {
+      "id": "V3-R006",
+      "severity": "high",
+      "title": "Lo split CI e' atomico nel risultato ma assegnato al solo gestfyp",
+      "evidence": "TEST-001/008A/008B hanno repository=['gestfyp']; il workflow fyp corrente ha analyze/test ma non format, build o secret scan. gestfyp non mostra secret scanning e il build e' in un workflow di deploy beta, non nel quality gate.",
+      "impact": "Il P0-TEST-01 puo' restare incompleto in fyp anche dopo la chiusura delle due task.",
+      "correction": "Produrre gap e task per repository, oppure dichiarare entrambi i repo e criteri distinti; prevedere fix per format/analyze/test se la gap analysis li smentisce."
+    },
+    {
+      "id": "V3-R007",
+      "severity": "high",
+      "title": "Le sei ricerche UX perdono la Definition of Done della roadmap",
+      "evidence": "I risultati e le metriche sono distinti, ma P1-UX-01 richiede screenshot, severita' e soluzione per ogni problema; cinque issue non richiedono screenshot e nessuna impone sempre severita'+soluzione.",
+      "impact": "Lo split e' atomico ma semanticamente incompleto; i report non sono confrontabili ne' prioritizzabili.",
+      "correction": "Aggiungere a tutte le figlie il contratto comune problema→schermata/evidenza→severita'→soluzione, mantenendo le metriche specifiche."
+    },
+    {
+      "id": "V3-R008",
+      "severity": "high",
+      "title": "La Decisione App Check resta contaminata e incompleta",
+      "evidence": "GOV-015 ha deliverable 'Specifica sportiva versionata... esempi numerici', non App Check; se l'esito e' negativo i criteri annullano solo SEC-003/B/C/D e omettono E/F.",
+      "impact": "Il gate puo' chiudersi con un deliverable estraneo e lasciare due task operative aperte contro una decisione negativa.",
+      "correction": "Sostituire il deliverable con decision record App Check e rendere l'elenco delle sei task derivato dal grafo/fixture."
+    },
+    {
+      "id": "V3-R009",
+      "severity": "high",
+      "title": "La task di migrazione deadline continua a prescrivere 60 minuti",
+      "evidence": "CAL-004 e' bloccata da GOV-016 ma obiettivo, comportamento atteso e DoD dicono ancora 60 minuti; la stessa issue vieta di scegliere il valore.",
+      "impact": "Un agente puo' implementare il target roadmap prima dell'esito della decisione, trasformando il gate in formalita'.",
+      "correction": "Usare sempre 'valore approvato in GOV-016' in obiettivo/comportamento/DoD; conservare 15 e 60 solo nello stato della contraddizione."
+    },
+    {
+      "id": "V3-R010",
+      "severity": "high",
+      "title": "Il checksum esterno del manifest non verifica il blob Git approvato",
+      "evidence": "snapshot_manifest_v3.sha256 dichiara F5C7...; SHA-256 dei byte canonici del blob 9a5c20e e' 530C.... Tutte le 26 entry Git, invece, coincidono.",
+      "impact": "La procedura di auto-integrita' documentata fallisce e non e' portabile cosi' come consegnata, pur restando ricostruibili gli artefatti dai commit/blob.",
+      "correction": "Calcolare il checksum con git cat-file sul blob del commit contenitore oppure documentare un commit checksum separato e verificabile senza working-tree CRLF."
+    },
+    {
+      "id": "V3-R011",
+      "severity": "high",
+      "title": "AI readiness contraddice blocker e simulazioni del catalogo",
+      "evidence": "Almeno 11 P0 marcate Pronta per analisi hanno blocked_by e una procedura che impone di fermarsi; il CSV Claude stesso classifica PAY-001 e CAL-004 come RIFIUTA ma conserva la readiness pronta.",
+      "impact": "Il prompt minimo produce stop o, peggio, analisi/implementazione prematura; la label non descrive l'uso consentito.",
+      "correction": "Separare readiness di analisi da stato di esecuzione e dichiarare un analysis_scope; retrocedere le issue senza attivita' analitica autonoma."
+    },
+    {
+      "id": "V3-R012",
+      "severity": "high",
+      "title": "Restano duplicati e task multi-obiettivo fuori dalla soglia lessicale",
+      "evidence": "PAY-008G e LEG-005 implementano entrambi consensi versionati nell'entitlement; WEB-002C e WEB-007 pubblicano entrambi il regolamento web; PAY-013C unisce sospensione, correzione e coda anomalie.",
+      "impact": "Possibili PR concorrenti, ownership ambigua e Definition of Done non atomiche.",
+      "correction": "Definire producer/consumer per i consensi, separare generazione fonte da rendering web, dividere PAY-013C almeno fra mutazioni entitlement e coda anomalie."
+    },
+    {
+      "id": "V3-R013",
+      "severity": "high",
+      "title": "Le dipendenze strutturate del sito non includono input dichiarati",
+      "evidence": "WEB-002C cita WEB-006/007, WEB-002D cita WEB-102 e WEB-002E cita LEG-005 come input; nessuno compare nei rispettivi blocked_by.",
+      "impact": "La sezione 9 e' identica al grafo ma il grafo non rappresenta il testo operativo delle altre sezioni.",
+      "correction": "Derivare blocked_by anche dagli input autoriali o validare ogni ID dichiarato come input contro il grafo."
+    },
+    {
+      "id": "V3-R014",
+      "severity": "medium",
+      "title": "GOV-013A e GOV-013B conservano un deliverable combinato",
+      "evidence": "Entrambe terminano con 'Provider e registrar scelti', nonostante scope e obiettivi siano stati separati.",
+      "impact": "Una decisione non puo' chiudersi indipendentemente dall'altra.",
+      "correction": "Deliverable A=provider email approvato; B=registrar/intestazione approvati."
+    },
+    {
+      "id": "V3-R015",
+      "severity": "medium",
+      "title": "I 116 test verdi non coprono manifest e Issue Forms",
+      "evidence": "37 test v3, 31 catalogo v2, 30 importer v2, 18 remoti skipped. Zero test dedicati a manifest e Issue Forms; i test fixture/similarita' verificano booleani e keyword.",
+      "impact": "Il checksum errato e la contaminazione GOV-015 passano con suite verde.",
+      "correction": "Aggiungere test Git-blob/sha256, schema Forms e casi semantici avversariali; separare il conteggio catalogo dai test importer fuori perimetro."
+    },
+    {
+      "id": "V3-R016",
+      "severity": "medium",
+      "title": "SCO-014 combina prova e correzione condizionale",
+      "evidence": "La Test issue richiede il test production/no-write ma autorizza anche l'implementazione di una guardia se fallisce.",
+      "impact": "L'esito dell'analisi puo' allargare la task a una modifica non ancora descritta o revisionata.",
+      "correction": "Chiudere la Test issue con l'evidenza; se fallisce, aprire un Bug separato collegato al test rosso."
+    }
+  ]
+}

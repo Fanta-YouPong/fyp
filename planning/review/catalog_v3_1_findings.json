@@ -1,0 +1,610 @@
+{
+  "schema_version": "1.0",
+  "review_kind": "independent_delta_review_v3_1_vs_v3",
+  "scope_excludes": [
+    "importer",
+    "GraphQL",
+    "GitHub CLI",
+    "application code",
+    "remote resources"
+  ],
+  "snapshots": {
+    "gestfyp": {
+      "requested": "7fd71d3a86b62226094da01144946f97e100bf27",
+      "actual": "7fd71d3a86b62226094da01144946f97e100bf27",
+      "branch": "chore/task-catalog-v3-1-fixes",
+      "parent": "32c6a87d95ef2e2839e2e15af7d3b03775b26463",
+      "status": []
+    },
+    "fyp": {
+      "requested_prefix": "9d6ba32d5c63c9d1d685aaf7f71fb4a7fafaf3",
+      "actual": "9d6ba32d5c63c9d1d685aaf7f71fb4a7fafaf3fd",
+      "branch": "chore/task-catalog-v3-1-fixes",
+      "parent": "7f4aec11ce94592ee78935ebd76a29c3fc51faf3",
+      "status": [
+        "?? errori.txt"
+      ]
+    }
+  },
+  "baseline_sources_loaded_integrally": {
+    "planning/review/catalog_v3_review.md": {
+      "bytes": 15217,
+      "sha256": "A305C8502DCC7739802EB35BF1F7A4237A24A49E319689EF30E66C7AF3D8641A",
+      "lines": 187
+    },
+    "planning/review/catalog_v3_findings.json": {
+      "bytes": 21404,
+      "sha256": "617FC8AB123E90B0ABB20CC798154D35A990225ECBC91184D90361DDF6975B9A",
+      "top_level": [
+        "schema_version",
+        "review_kind",
+        "scope_excludes",
+        "snapshot",
+        "verdicts",
+        "counts",
+        "coverage",
+        "similarity",
+        "graph",
+        "manifest",
+        "fixture",
+        "tests",
+        "baseline_reconciliation",
+        "findings"
+      ]
+    },
+    "planning/review/catalog_v3_split_review.csv": {
+      "bytes": 78362,
+      "sha256": "7DC81C420F3AEC4EAFCEBA302DC7A78997A42642FDD8006053A8AEC782318732",
+      "rows": 37,
+      "columns": [
+        "group",
+        "group_classification",
+        "id",
+        "roadmap_id",
+        "title",
+        "type",
+        "primary_repository",
+        "owner",
+        "unique_result",
+        "specific_input",
+        "specific_output",
+        "included_scope",
+        "out_of_scope",
+        "blocked_by",
+        "acceptance_criteria",
+        "tests",
+        "evidence",
+        "rollback",
+        "definition_of_done",
+        "issue_verdict",
+        "problems"
+      ]
+    },
+    "planning/review/catalog_v3_similarity_review.csv": {
+      "bytes": 130023,
+      "sha256": "9B96812B47C11BCBB3BD44A4AD8E91B0E8564C290FBF91274E2330B68936CD6B",
+      "rows": 750,
+      "columns": [
+        "record_type",
+        "version",
+        "group",
+        "a",
+        "b",
+        "field",
+        "similarity",
+        "threshold",
+        "automated_outcome",
+        "independent_semantic_classification",
+        "notes"
+      ]
+    },
+    "planning/review/catalog_v3_ai_readiness.csv": {
+      "bytes": 33945,
+      "sha256": "78805B63AE7D5F67BA239037ADC8419581D4EBBFD40B4EB4BD8CEC4A1BE11F74",
+      "rows": 119,
+      "columns": [
+        "id",
+        "title",
+        "type",
+        "area",
+        "primary_repository",
+        "initial_state",
+        "claude_ai_readiness",
+        "independent_ai_readiness",
+        "prompt_issue_only_sufficient",
+        "blocked_by",
+        "open_decision_blockers",
+        "baseline_stale",
+        "unique_objective",
+        "current_behavior_present",
+        "expected_behavior_present",
+        "scope_present",
+        "out_of_scope_present",
+        "acceptance_tests_evidence_rollback_present",
+        "internal_contradictions",
+        "requirement_invention_risk",
+        "reason"
+      ]
+    },
+    "planning/review/catalog_v3_fixture_review.md": {
+      "bytes": 3624,
+      "sha256": "B7CE093E969431605800A7077F1C7E002EA73CBC3367E78E104E875793038263",
+      "lines": 67
+    },
+    "planning/review/catalog_v3_manifest_review.md": {
+      "bytes": 2632,
+      "sha256": "1B8895A1E948B00467889DF394A9CB8DCFD9E639125E2CCD942C204A46C16D36",
+      "lines": 41
+    }
+  },
+  "counts": {
+    "v3": {
+      "container": 52,
+      "work_item": 183,
+      "total": 235,
+      "container_types": {
+        "Epic": 12,
+        "Feature": 40
+      },
+      "work_types": {
+        "Decisione": 18,
+        "Task": 110,
+        "Test": 13,
+        "Bug": 2,
+        "Operazione": 15,
+        "Documentazione": 14,
+        "Ricerca": 11
+      },
+      "work_priorities": {
+        "P0": 119,
+        "P1": 48,
+        "P2": 16
+      },
+      "work_readiness": {
+        "Non pronta": 152,
+        "Pronta per analisi": 30,
+        "Solo review": 1
+      },
+      "p0_work_item": 119
+    },
+    "v3_1": {
+      "container": 52,
+      "work_item": 188,
+      "total": 240,
+      "container_types": {
+        "Epic": 12,
+        "Feature": 40
+      },
+      "work_types": {
+        "Decisione": 18,
+        "Task": 114,
+        "Test": 13,
+        "Bug": 2,
+        "Operazione": 15,
+        "Documentazione": 14,
+        "Ricerca": 12
+      },
+      "work_priorities": {
+        "P0": 125,
+        "P1": 47,
+        "P2": 16
+      },
+      "work_readiness": {
+        "Non pronta": 167,
+        "Pronta per analisi": 20,
+        "Solo review": 1
+      },
+      "p0_work_item": 125
+    }
+  },
+  "delta": {
+    "added": [
+      "FYP-PAY-008I",
+      "FYP-PAY-008J",
+      "FYP-PAY-008K",
+      "FYP-PAY-013D",
+      "FYP-TEST-001B",
+      "FYP-TEST-008C"
+    ],
+    "removed": [
+      "FYP-PAY-008H"
+    ],
+    "core_modified_count": 106,
+    "core_modified_ids": [
+      "FYP-CAL-001",
+      "FYP-CAL-002A",
+      "FYP-CAL-002B",
+      "FYP-CAL-002C",
+      "FYP-CAL-003",
+      "FYP-CAL-004",
+      "FYP-CAL-005",
+      "FYP-CAL-008",
+      "FYP-CORE-003",
+      "FYP-CORE-006",
+      "FYP-CORE-B01",
+      "FYP-CORE-B02",
+      "FYP-CORE-B03",
+      "FYP-DOC-002",
+      "FYP-FEAT-102A",
+      "FYP-FEAT-102B",
+      "FYP-FEAT-102C",
+      "FYP-GOV-001",
+      "FYP-GOV-002",
+      "FYP-GOV-003",
+      "FYP-GOV-004",
+      "FYP-GOV-005",
+      "FYP-GOV-006",
+      "FYP-GOV-007",
+      "FYP-GOV-008",
+      "FYP-GOV-009",
+      "FYP-GOV-010",
+      "FYP-GOV-011",
+      "FYP-GOV-012",
+      "FYP-GOV-013A",
+      "FYP-GOV-013B",
+      "FYP-GOV-014",
+      "FYP-GOV-015",
+      "FYP-GOV-016",
+      "FYP-LAUNCH-002",
+      "FYP-LAUNCH-003",
+      "FYP-LAUNCH-005",
+      "FYP-LEG-001",
+      "FYP-LEG-002",
+      "FYP-LEG-003",
+      "FYP-LEG-004",
+      "FYP-LEG-005",
+      "FYP-LEG-006",
+      "FYP-OPS-005",
+      "FYP-OPS-008",
+      "FYP-PAY-001",
+      "FYP-PAY-002",
+      "FYP-PAY-003",
+      "FYP-PAY-004",
+      "FYP-PAY-005",
+      "FYP-PAY-006",
+      "FYP-PAY-007",
+      "FYP-PAY-008A",
+      "FYP-PAY-008B1",
+      "FYP-PAY-008B2",
+      "FYP-PAY-008C",
+      "FYP-PAY-008D",
+      "FYP-PAY-008E",
+      "FYP-PAY-008F",
+      "FYP-PAY-008G",
+      "FYP-PAY-009",
+      "FYP-PAY-011",
+      "FYP-PAY-012",
+      "FYP-PAY-013B",
+      "FYP-PAY-013C",
+      "FYP-PAY-014",
+      "FYP-PAY-015",
+      "FYP-PAY-017",
+      "FYP-SCO-002",
+      "FYP-SCO-003",
+      "FYP-SCO-004",
+      "FYP-SCO-009",
+      "FYP-SCO-010",
+      "FYP-SCO-014",
+      "FYP-SCO-VALIDATE-001",
+      "FYP-SEC-003",
+      "FYP-SEC-003D",
+      "FYP-SEC-003F",
+      "FYP-SEC-004",
+      "FYP-SEC-005",
+      "FYP-SEC-007B",
+      "FYP-SEC-008",
+      "FYP-TEST-001",
+      "FYP-TEST-003",
+      "FYP-TEST-004",
+      "FYP-TEST-008A",
+      "FYP-TEST-008B",
+      "FYP-TEST-009",
+      "FYP-UX-001A",
+      "FYP-UX-001B",
+      "FYP-UX-001C",
+      "FYP-UX-001D",
+      "FYP-UX-001E",
+      "FYP-UX-001F",
+      "FYP-UX-003",
+      "FYP-UX-004",
+      "FYP-WEB-001",
+      "FYP-WEB-002A",
+      "FYP-WEB-002C",
+      "FYP-WEB-002D",
+      "FYP-WEB-002E",
+      "FYP-WEB-004",
+      "FYP-WEB-005",
+      "FYP-WEB-006",
+      "FYP-WEB-007",
+      "FYP-WEB-102"
+    ],
+    "full_modified_count": 109,
+    "readiness_changed": [
+      {
+        "id": "FYP-CAL-002C",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-CAL-002B"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-CAL-004",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-CAL-003",
+          "FYP-GOV-016"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-CAL-008",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-CAL-004",
+          "FYP-PAY-008B1",
+          "FYP-PAY-008B2",
+          "FYP-PAY-008G"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-LAUNCH-002",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-SEC-005"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-LEG-006",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-LEG-001"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-PAY-001",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-GOV-003"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-PAY-002",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-PAY-001"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-PAY-003",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-PAY-002"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-PAY-014",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-LAUNCH-001",
+          "FYP-SEC-005"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-SCO-014",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-SCO-003"
+        ],
+        "analysis_scope": ""
+      },
+      {
+        "id": "FYP-SEC-007B",
+        "v3": "Pronta per analisi",
+        "v3_1": "Non pronta",
+        "blocked_by": [
+          "FYP-PAY-009"
+        ],
+        "analysis_scope": ""
+      }
+    ],
+    "new_p0_work_items": [
+      "FYP-PAY-008I",
+      "FYP-PAY-008J",
+      "FYP-PAY-008K",
+      "FYP-PAY-013D",
+      "FYP-TEST-001B",
+      "FYP-TEST-008C"
+    ]
+  },
+  "verdicts": {
+    "A_catalog_v3_1": {
+      "verdict": "NO-GO",
+      "conditions": [
+        "correggere ordine PAY-008C/I/G",
+        "riallineare fixture e validators",
+        "rimuovere overlap residui"
+      ]
+    },
+    "B_fixture_structural_sandbox": {
+      "verdict": "NO-GO",
+      "conditions": [
+        "criteri e body derivati da blocks",
+        "prove avversariali tutte rosse",
+        "nessun doppio tipo di relazione"
+      ]
+    },
+    "C_fixture_business_review": {
+      "FYP-GOV-001": "istruttoria richiesta",
+      "FYP-GOV-002": "incoerente",
+      "FYP-GOV-003": "istruttoria richiesta",
+      "FYP-GOV-005": "istruttoria richiesta",
+      "FYP-GOV-006": "incoerente"
+    },
+    "D_start_separate_importer_development": {
+      "verdict": "NO-GO",
+      "conditions": [
+        "catalogo e fixture semanticamente stabili",
+        "nuova delta review verde"
+      ],
+      "remote_authorization": false
+    }
+  },
+  "findings": [
+    {
+      "id": "V31-R001",
+      "severity": "critical",
+      "area": "P0-PAY-08",
+      "baseline_finding": "V3-R001/V3-R003",
+      "status": "parzialmente recepito; nuova incoerenza operativa",
+      "title": "Il claim è ordinato dopo l'entitlement che dipende dai dati raccolti dal claim",
+      "evidence": [
+        "FYP-PAY-008C raccoglie email, OTP, password e nickname ma blocked_by=FYP-PAY-008G.",
+        "FYP-PAY-008I crea Auth usando password/email verificate raccolte dal claim; I→J→K→G.",
+        "Il grafo non dichiara C come input di I e rappresenta G→C: nessun ciclo automatico, ma ciclo operativo implicito.",
+        "FYP-PAY-008H è eliminata e CAL-008 è owner unico del credito; CAL-008 contiene però la frase errata che dichiara eliminata una seconda FYP-CAL-008 invece di PAY-008H."
+      ],
+      "impact": "Un agente che segue il grafo non può avviare il claim prima dell'entitlement, ma non può creare l'entitlement senza i dati del claim.",
+      "required_correction": "Rendere PAY-008C eseguibile prima della saga e modellare esplicitamente il suo output come input di PAY-008I; mantenere l'accesso ai flussi di gioco bloccato fino a G senza bloccare la UI di claim. Correggere la frase residua in CAL-008."
+    },
+    {
+      "id": "V31-R002",
+      "severity": "critical",
+      "area": "Fixture Decisioni",
+      "baseline_finding": "V3-R002",
+      "status": "non recepito nel body completo",
+      "title": "La fixture dichiara 5/5 coerenti ma i criteri non coincidono con blocks",
+      "evidence": [
+        "La sezione generata 5 coincide con blocks, ma i criteri di accettazione mantengono liste diverse per tutte e cinque le Decisioni.",
+        "GOV-003 omette PAY-001; GOV-005 omette SCO-001/SCO-016; GOV-006 omette SCO-001.",
+        "Il generatore controlla solo descrizione.5_perimetro_incluso e consente gli ID related_to; la nota della fixture promette invece fonte unica in tutto il body."
+      ],
+      "impact": "La prova sandbox importerebbe relazioni strutturate corrette insieme a testo che istruisce persone e agenti su task diverse.",
+      "required_correction": "Generare ogni elenco semantico di task sbloccate da blocks, inclusi criteri e deliverable, e rigenerare le verifiche preliminari senza booleani auto-dichiarati."
+    },
+    {
+      "id": "V31-R003",
+      "severity": "high",
+      "area": "Validatori Decisioni",
+      "baseline_finding": "V3-R002/V3-R004",
+      "status": "parzialmente recepito",
+      "title": "Tre casi avversariali obbligatori superano ancora il validatore",
+      "evidence": [
+        "Rilevati correttamente: deadline/maker mancanti, meno di due opzioni, booleano, block body divergente, ID extra e ID mancante nel blocco generato.",
+        "Non rilevati: intersezione blocked_by∩blocks, deliverable 'Implementazione del codice applicativo e configurazione backend pronta al deploy', stato alternative concrete con due pseudo-opzioni lunghe.",
+        "test_unblocks_mismatch_rejected termina con 'or True' e quindi non può fallire (planning/tests/catalog_v3_1/test_catalog_v3_1.py)."
+      ],
+      "impact": "Una suite verde non dimostra che una Decisione sia semanticamente valida o non implementativa.",
+      "required_correction": "Validare disgiunzione blocks/blocked_by, stato opzioni e alternative effettivamente distinte, deliverable per intento; rimuovere il no-op test e aggiungere red/green per tutti i casi."
+    },
+    {
+      "id": "V31-R004",
+      "severity": "high",
+      "area": "App Check",
+      "baseline_finding": "V3-R008",
+      "status": "parzialmente recepito",
+      "title": "GOV-015 non contiene ancora un decision contract App Check completo",
+      "evidence": [
+        "Il testo è privo di scoring e le sei attività rollout sono distinte e transitivamente dietro GOV-015.",
+        "Il blocco decision di GOV-015 usa il DEFAULT generico: maker 'Da assegnare', deadline generica, nessuna alternativa App Check, nessuna evidenza con metriche/soglie/compatibilità/kill switch.",
+        "GOV-015 classifica SEC-003 sia blocks sia related_to; il criterio negativo annulla SEC-003/B/C/D ma omette E/F, mentre il DoD parla di sei task."
+      ],
+      "impact": "La decisione non è sufficiente a governare l'enforcement e contiene relazioni/testo reciprocamente ambigui.",
+      "required_correction": "Definire il record decisionale specifico, rimuovere il doppio tipo di relazione e generare dal grafo anche l'esito negativo su tutte le task transitive."
+    },
+    {
+      "id": "V31-R005",
+      "severity": "high",
+      "area": "Duplicati e ownership",
+      "baseline_finding": "V3-R012/V3-R013",
+      "status": "parzialmente recepito",
+      "title": "Restano overlap che il validatore semantico dichiara assenti",
+      "evidence": [
+        "WEB-007 dice ancora di pubblicare sottopagine web, mentre WEB-002C ne è dichiarato renderer unico.",
+        "LEG-005 registra versione/timestamp nell'entitlement; PAY-008G crea l'entitlement e vi scrive il riferimento ai consensi: ownership della scrittura ancora condivisa.",
+        "PAY-013D è una coda autonoma corretta, ma PAY-013C conserva expected/test sullo smaltimento anomalie e combina sospensione+correzione.",
+        "Il catalogo riporta zero duplicati reali; la prova manuale trova questi overlap e una parafrasi operativa equivalente sfugge al validatore."
+      ],
+      "impact": "Agenti diversi possono modificare lo stesso risultato o chiudere una issue usando evidenze appartenenti a una sorella.",
+      "required_correction": "Assegnare in modo univoco source/rendering, consent record/reference e mutazioni/coda; riallineare expected, test e DoD."
+    },
+    {
+      "id": "V31-R006",
+      "severity": "high",
+      "area": "CORE/PAY/SEC/TEST entitlement",
+      "baseline_finding": "V3-R012",
+      "status": "parzialmente recepito",
+      "title": "Le quattro task ex-clone hanno output distinti ma conservano scope clonato e contraddittorio",
+      "evidence": [
+        "CORE-006, PAY-017, SEC-008 e TEST-009 hanno ancora identici perimetro, attori e deliverable generico.",
+        "CORE-006 è una guardia router/UX ma il perimetro include enforcement in Rules e Functions.",
+        "PAY-017 è callable-only ma include Rules; SEC-008 è Rules-only ma include Functions."
+      ],
+      "impact": "Il risultato dichiarato è distinto, ma un agente può invadere le task sorelle seguendo la sezione di scope.",
+      "required_correction": "Riscrivere perimetro, fuori perimetro, owner, test, evidenze e deliverable specifici per ciascuna superficie."
+    },
+    {
+      "id": "V31-R007",
+      "severity": "high",
+      "area": "Formula atleta / scoring squadra",
+      "baseline_finding": "V3-R005",
+      "status": "parzialmente recepito",
+      "title": "I livelli sono separati nel flusso principale ma il testo/grafo resta dual-typed",
+      "evidence": [
+        "VALIDATE-001 è related_to GOV-005, non blocked_by; SCO-016 dipende da GOV-005; nessuna self-reference e nessuna formula inventata.",
+        "GOV-005 classifica LEG-004 e WEB-007 contemporaneamente blocks e related_to.",
+        "I criteri GOV-005 chiamano 'task bloccate' DOC-002, SCO-003, SCO-004 e VALIDATE-001, omettendo SCO-001 e SCO-016.",
+        "SCO-004 continua a mescolare versione formula e score run senza scoring_layer esplicito."
+      ],
+      "impact": "La catena risultati→voto atleta→scoring squadra→ledger→classifica è comprensibile, ma le relazioni non hanno ancora semantica univoca.",
+      "required_correction": "Rendere blocks e related_to disgiunti, generare i criteri da blocks e assegnare SCO-004 al livello corretto o dividerla."
+    },
+    {
+      "id": "V31-R008",
+      "severity": "medium",
+      "area": "AI readiness",
+      "baseline_finding": "V3-R011",
+      "status": "quasi interamente recepito",
+      "title": "Le 17 variazioni sono spiegabili, ma LAUNCH-005 resta Solo review senza artefatto",
+      "evidence": [
+        "11 issue richieste da Codex sono state retrocesse; 6 nuovi P0 spiegano le 17 righe delta.",
+        "Non resta alcuna Pronta per analisi con blocker.",
+        "LAUNCH-005 è Solo review, dichiara di non essere eseguibile e richiede una checklist firmata non esistente; il deliverable è ancora il boilerplate PR."
+      ],
+      "impact": "Il solo prompt Issue su LAUNCH-005 non può eseguire una review reale perché manca l'artefatto da revisionare.",
+      "required_correction": "Impostare Non pronta finché la checklist non esiste; poi usare Solo review con link/hash dell'artefatto reale."
+    },
+    {
+      "id": "V31-R009",
+      "severity": "medium",
+      "area": "CI cross-repository",
+      "baseline_finding": "V3-R006",
+      "status": "recepito con dettaglio operativo incompleto",
+      "title": "La matrice cross-repo è corretta ma i comandi di build restano non determinati",
+      "evidence": [
+        "Esistono baseline separate TEST-001/001B, implementazioni separate TEST-008A/008C e secret scanning comune 008B.",
+        "Repository, workflow, baseline e criterio rosso/verde sono espliciti.",
+        "008A dice 'build Flutter e build Functions' e 008C solo 'build', senza comandi/target esatti."
+      ],
+      "impact": "Un agente può scegliere target o comandi diversi, ampliando il perimetro o producendo un gate non riproducibile.",
+      "required_correction": "Dopo la gap analysis, fissare i comandi e i target di build esatti nelle due issue di implementazione."
+    }
+  ]
+}

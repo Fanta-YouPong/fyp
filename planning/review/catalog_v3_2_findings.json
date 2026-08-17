@@ -1,0 +1,240 @@
+{
+  "schema_version": "1.0",
+  "review_kind": "independent_read_only_delta_review_v3_2_vs_v3_1",
+  "review_date": "2026-08-05",
+  "scope_excludes": [
+    "importer implementation or review",
+    "GitHub API, GraphQL and remote GitHub CLI",
+    "remote tests",
+    "application code changes",
+    "Firebase and Stripe operations"
+  ],
+  "snapshots": {
+    "gestfyp": {
+      "branch": "chore/task-catalog-v3-2-fixes",
+      "head": "22d18a08c2a8e27f19eda3c22f32d2b45b3eb700",
+      "parent": "e00733043eed6cdc62993dc8cf0eeea176cf738d",
+      "baseline": "7fd71d3a86b62226094da01144946f97e100bf27",
+      "working_tree": [],
+      "upstream": null
+    },
+    "fyp": {
+      "branch": "chore/task-catalog-v3-2-fixes",
+      "head": "9d6ba32d5c63c9d1d685aaf7f71fb4a7fafaf3fd",
+      "parent": "7f4aec11ce94592ee78935ebd76a29c3fc51faf3",
+      "working_tree": ["?? errori.txt"],
+      "upstream": null,
+      "authorized_checkout": "C:\\Users\\gabri\\FYP\\FYPUSer\\fyp",
+      "origin_url_local_only": "https://github.com/Giovanni0797/fyp.git",
+      "origin_main_local": "457ca2ca8fe36e5b9bebd4e778c131914ddba34d",
+      "errori_txt": {
+        "bytes": 2141,
+        "sha256": "7ADDB2F81BD9BEDA4B96224785B1B6AF883A15CE67715CFC93ED78D503328B72",
+        "historical_identity_provable": false
+      }
+    }
+  },
+  "verdicts": {
+    "catalog_v3_2": "NO-GO",
+    "decision_fixture_structural": "GO",
+    "business_decisions": {
+      "FYP-GOV-001": "approvata come decisione organizzativa interna",
+      "FYP-GOV-002": "approvata",
+      "FYP-GOV-003": "Da chiarire",
+      "FYP-GOV-005": "Istruttoria richiesta",
+      "FYP-GOV-006": "approvata",
+      "FYP-GOV-015": "approvata"
+    },
+    "ready_to_start_separate_importer_development": "NO-GO",
+    "remote_operations_authorized": false
+  },
+  "counts": {
+    "containers": 52,
+    "epics": 12,
+    "features": 40,
+    "work_items": 188,
+    "total": 240,
+    "work_item_priority": {"P0": 125, "P1": 47, "P2": 16},
+    "work_item_readiness": {"Non pronta": 168, "Pronta per analisi": 20, "Solo review": 0},
+    "ids_added_vs_v3_1": [],
+    "ids_removed_vs_v3_1": [],
+    "rendered_objects_changed": 240,
+    "structured_objects_changed_excluding_rendered_markdown": 108
+  },
+  "coverage": {
+    "canonical_roadmap_ids": 128,
+    "covered": 128,
+    "missing": [],
+    "extra": [],
+    "mapping_fields_unchanged_vs_v3_1": true,
+    "pay_008h_absent": true,
+    "full_historical_semantic_audit_repeated": false
+  },
+  "graph": {
+    "cycles": [],
+    "dangling_references": [],
+    "non_reciprocal_edges": [],
+    "dual_relation_pairs": [],
+    "p0_blocked_by_lower_priority": [],
+    "body_structured_graph_mismatches_in_current_catalog": [],
+    "implicit_operational_cycles": [
+      ["FYP-WEB-007", "FYP-WEB-002C", "web rendering acceptance criterion"],
+      ["FYP-LEG-005", "FYP-PAY-008G", "entitlement consent-reference acceptance criterion"]
+    ]
+  },
+  "manifest": {
+    "contents_commit": "5c748b2c58add3b849da93a8afabb51bcc7a55ed",
+    "container_commit": "e00733043eed6cdc62993dc8cf0eeea176cf738d",
+    "checksum_commit": "22d18a08c2a8e27f19eda3c22f32d2b45b3eb700",
+    "manifest_blob": "802e0522a742b1aa9e5a4d64d4b7a14362e178f7",
+    "canonical_sha256": "c781f22c8d3b74eb1d7bcaa67b5f2056a18867d6f2eb739b01f6ad6964a2b6d7",
+    "entries": 33,
+    "gestfyp_entries": 28,
+    "fyp_entries": 5,
+    "entry_failures": [],
+    "uses_git_cat_file_for_canonical_bytes": true,
+    "v3_1_manifest_unchanged": true,
+    "verdict": "PASS"
+  },
+  "pay_008": {
+    "classification": "completo e atomico",
+    "formal_cycle": false,
+    "implicit_cycle": false,
+    "late_credit_unique_owner": "FYP-CAL-008",
+    "access_grant_unique_owner": "FYP-PAY-008G",
+    "cross_service_atomicity_promised": false,
+    "chain": [
+      "FYP-PAY-007",
+      "FYP-PAY-008C",
+      "FYP-PAY-008I",
+      "FYP-PAY-008J",
+      "FYP-PAY-008K",
+      "FYP-PAY-008G",
+      "FYP-CAL-008"
+    ]
+  },
+  "tests": {
+    "unittest": {"executed": 343, "passed": 325, "skipped": 18, "failures": 0, "errors": 0},
+    "builder_check": {"valid_items": 240, "failures": 0},
+    "unique_unittest_ids": 343,
+    "remote_tests_executed": false,
+    "active_v3_2_shortcuts_found": [],
+    "historical_v3_1_noop_preserved": true
+  },
+  "findings": [
+    {
+      "id": "V32-R001",
+      "severity": "critical",
+      "area": "App Check",
+      "evidence": [
+        "FYP-SEC-003B excludes gestfyp/admin in objective, scope and DoD but its criteria, test and deliverable require administrative callables, console and admin traffic.",
+        "FYP-SEC-003C excludes web in scope and DoD but its procedure, criteria and deliverable require Android, iOS and web.",
+        "FYP-SEC-003E still requires independent admin/client switches.",
+        "GOV-015 generic negative outcome annuls or defers all descendants, while the specific decision contract keeps telemetry active in monitor-only.",
+        "planning/reports/catalog_v3_2_appcheck_coverage.md:28-30 claims admin/web were removed, contradicting the generated issue bodies."
+      ],
+      "impact": "An agent can implement enforcement on expressly excluded surfaces or stop monitor-only telemetry after a negative decision. The decision contract and executable tasks disagree.",
+      "required_correction": "Align every SEC-003 child section with the approved mobile-only contract; remove admin/web requirements and make the negative outcome preserve telemetry while deferring enforcement.",
+      "blocks_catalog": true,
+      "blocks_fixture": false,
+      "blocks_importer": true
+    },
+    {
+      "id": "V32-R002",
+      "severity": "high",
+      "area": "ownership and implicit graph",
+      "evidence": [
+        "planning/task_catalog_v3_2.json:7361 requires WEB and PDF to derive from the same source inside WEB-007, while WEB-002C is the only web renderer and is blocked by WEB-007.",
+        "planning/task_catalog_v3_2.json:7673 requires each entitlement to carry consent version inside LEG-005, while PAY-008G owns that write and is blocked by LEG-005."
+      ],
+      "impact": "Both upstream issues require proof produced only by downstream issues they block; the formal DAG is acyclic but the completion semantics deadlock.",
+      "required_correction": "Keep upstream acceptance limited to source/record production; move consumer integration criteria to WEB-002C and PAY-008G or phrase them as non-blocking downstream evidence.",
+      "blocks_catalog": true,
+      "blocks_fixture": false,
+      "blocks_importer": true
+    },
+    {
+      "id": "V32-R003",
+      "severity": "high",
+      "area": "Decision validator",
+      "evidence": [
+        "Independent in-memory mutation appended `Task sbloccata direttamente: FYP-GOV-002` after `fyp:unblocks:end` in GOV-001; GOV-002 is only related_to and validate_decisions returned no error.",
+        "planning/build_catalog_v3_2.py:395-400 tests whether the expected region is a substring; lines 425-428 whitelist blocks, blocked_by, related_to and transitive blocks in the full perimeter."
+      ],
+      "impact": "`blocks` is not demonstrably the sole source of every unblocks list in the full body; a tampered issue can pass validation.",
+      "required_correction": "Parse unblocks claims across the full body and require exact equality with blocks/transitive blocks, excluding blocked_by and related_to from the unblocks vocabulary.",
+      "blocks_catalog": true,
+      "blocks_fixture": false,
+      "blocks_importer": true
+    },
+    {
+      "id": "V32-R004",
+      "severity": "high",
+      "area": "Decision validator",
+      "evidence": [
+        "Two long options with the same operational outcome and different self-declared outcome_key values passed after regeneration of the options region.",
+        "planning/build_catalog_v3_2.py:367-378 detects only duplicate outcome_key values, not equivalent outcomes."
+      ],
+      "impact": "An approved Decision can satisfy the two-option gate with nominal keys that do not represent real alternatives.",
+      "required_correction": "Add a canonical operational outcome field or human-review gate independent of author-controlled keys; add an adversarial regression with distinct keys and equivalent outcomes.",
+      "blocks_catalog": true,
+      "blocks_fixture": false,
+      "blocks_importer": true
+    },
+    {
+      "id": "V32-R005",
+      "severity": "high",
+      "area": "CI and AI readiness",
+      "evidence": [
+        "FYP-TEST-001B says the authorized source is fixed and clone selection is out of scope.",
+        "planning/task_catalog_v3_2.json:15000 still says `Cloni locali da confrontare`; line 15005 requires comparing clone HEADs; acceptance and deliverable still require declaring the canonical clone."
+      ],
+      "impact": "With the prompt `Lavora sulla GitHub Issue #N`, an agent may inspect non-authoritative clones and reopen a decision explicitly fixed by the snapshot.",
+      "required_correction": "Make the task solely a gap analysis on the authorized checkout; remove clone selection/comparison from components, criteria, tests, deliverable and DoD.",
+      "blocks_catalog": true,
+      "blocks_fixture": false,
+      "blocks_importer": true
+    },
+    {
+      "id": "V32-R006",
+      "severity": "medium",
+      "area": "ownership and scoring layers",
+      "evidence": [
+        "Independent same-result ownership paraphrases with different strings passed validate_ownership; the function compares exact `(artefatto, mutazione)` and `output_unico` strings at build_catalog_v3_2.py:482-492.",
+        "FYP-SCO-004 declares scoring-squadra but acceptance says `Ogni movimento` and the deliverable is a generic PR rather than the unique score-run artifact."
+      ],
+      "impact": "Semantic overlap can evade validation and SCO-004 is not unequivocal in every operative section.",
+      "required_correction": "Use canonical ownership identifiers/enums and align SCO-004 criteria/deliverable to the versioned score run only.",
+      "blocks_catalog": false,
+      "blocks_fixture": false,
+      "blocks_importer": true
+    },
+    {
+      "id": "V32-R007",
+      "severity": "medium",
+      "area": "delta auditability",
+      "evidence": [
+        "catalog_v3_2_patch.py states non-cited tasks remain byte-identical to v3.1.",
+        "Independent object comparison found rendered Markdown changed in 240/240 items and structured differences in 108/240 after excluding descrizione_markdown."
+      ],
+      "impact": "The declared patch scope cannot be used to reconstruct the actual semantic review surface, although the manifest still freezes the resulting bytes.",
+      "required_correction": "Document the global regeneration and publish a reproducible list of structurally changed issue IDs and changed fields.",
+      "blocks_catalog": false,
+      "blocks_fixture": false,
+      "blocks_importer": false
+    },
+    {
+      "id": "V32-R008",
+      "severity": "low",
+      "area": "repository ownership",
+      "evidence": [
+        "The authorized fyp checkout has local remote.origin.url `https://github.com/Giovanni0797/fyp.git`."
+      ],
+      "impact": "Future organization transfer/project linkage can target personal ownership unless governance is resolved first.",
+      "required_correction": "Resolve repository ownership and future remote target before any transfer or remote importer phase; do not change it during this review.",
+      "blocks_catalog": false,
+      "blocks_fixture": false,
+      "blocks_importer": false
+    }
+  ]
+}

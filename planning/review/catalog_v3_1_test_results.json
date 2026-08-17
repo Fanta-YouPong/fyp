@@ -1,0 +1,296 @@
+{
+  "schema_version": "1.0",
+  "snapshot": {
+    "gestfyp": "7fd71d3a86b62226094da01144946f97e100bf27",
+    "fyp": "9d6ba32d5c63c9d1d685aaf7f71fb4a7fafaf3fd"
+  },
+  "suite": {
+    "command": "python -m unittest discover -s planning/tests",
+    "executed": 177,
+    "passed_or_skipped": 177,
+    "skipped": 18,
+    "failures": 0,
+    "errors": 0,
+    "remote_tests_executed": false,
+    "inventory": {
+      "total": 177,
+      "by_module": {
+        "catalog_v3": 37,
+        "catalog_v3_1": 61,
+        "test_catalog_v2": 31,
+        "test_importer_remote": 18,
+        "test_importer_v2": 30
+      },
+      "by_class": {
+        "catalog_v3.test_catalog_v3.TestAiReadiness": 3,
+        "catalog_v3.test_catalog_v3.TestAntiCopy": 4,
+        "catalog_v3.test_catalog_v3.TestAtomicity": 8,
+        "catalog_v3.test_catalog_v3.TestDecisionsNotContaminated": 4,
+        "catalog_v3.test_catalog_v3.TestGraph": 7,
+        "catalog_v3.test_catalog_v3.TestNoRemovedIds": 3,
+        "catalog_v3.test_catalog_v3.TestSampleFixture": 4,
+        "catalog_v3.test_catalog_v3.TestStructuralCoverage": 4,
+        "catalog_v3_1.test_catalog_v3_1.TestBuild": 4,
+        "catalog_v3_1.test_catalog_v3_1.TestCiCrossRepo": 4,
+        "catalog_v3_1.test_catalog_v3_1.TestDeadlineTask": 4,
+        "catalog_v3_1.test_catalog_v3_1.TestDecisions": 11,
+        "catalog_v3_1.test_catalog_v3_1.TestDeclaredInputs": 3,
+        "catalog_v3_1.test_catalog_v3_1.TestFixture": 5,
+        "catalog_v3_1.test_catalog_v3_1.TestIssueForms": 5,
+        "catalog_v3_1.test_catalog_v3_1.TestManifest": 4,
+        "catalog_v3_1.test_catalog_v3_1.TestPay08": 6,
+        "catalog_v3_1.test_catalog_v3_1.TestReadiness": 3,
+        "catalog_v3_1.test_catalog_v3_1.TestScoringLayers": 4,
+        "catalog_v3_1.test_catalog_v3_1.TestSemanticDuplicates": 6,
+        "catalog_v3_1.test_catalog_v3_1.TestUxDoD": 2,
+        "test_catalog_v2.TestAiReadiness": 4,
+        "test_catalog_v2.TestCoverage": 3,
+        "test_catalog_v2.TestDuplicatesAndSplits": 5,
+        "test_catalog_v2.TestGraph": 4,
+        "test_catalog_v2.TestRollback": 2,
+        "test_catalog_v2.TestSemanticCorrections": 8,
+        "test_catalog_v2.TestStructure": 5,
+        "test_importer_remote.TestRemoteAuth": 2,
+        "test_importer_remote.TestRemoteIdempotence": 2,
+        "test_importer_remote.TestRemoteInterruption": 2,
+        "test_importer_remote.TestRemoteLabelsMilestones": 3,
+        "test_importer_remote.TestRemoteProjectV2": 5,
+        "test_importer_remote.TestRemoteRollback": 4,
+        "test_importer_v2.TestJournalTyping": 4,
+        "test_importer_v2.TestManualBody": 4,
+        "test_importer_v2.TestNoTempFiles": 1,
+        "test_importer_v2.TestProjectV2Definitions": 3,
+        "test_importer_v2.TestSampleGuards": 5,
+        "test_importer_v2.TestSearchFailClosed": 5,
+        "test_importer_v2.TestSecretRedaction": 8
+      }
+    },
+    "classification": {
+      "v1": 0,
+      "v2_catalog": 31,
+      "v3_catalog": 37,
+      "v3_1": 61,
+      "importer_v2_out_of_scope": 30,
+      "remote_placeholders_skipped": 18,
+      "v3_1_decisions": 11,
+      "v3_1_duplicates": 6,
+      "v3_1_manifest": 4,
+      "v3_1_issue_forms": 5
+    }
+  },
+  "catalog_check": {
+    "command": "python planning/build_catalog_v3_1.py --check",
+    "exit_code": 0,
+    "message": "OK — 240 elementi v3.1 validi."
+  },
+  "independent_decision_adversarial": [
+    {
+      "name": "deadline mancante",
+      "detected": true,
+      "errors": [
+        "FYP-GOV-002: decision_deadline assente o vuota"
+      ]
+    },
+    {
+      "name": "decision maker mancante",
+      "detected": true,
+      "errors": [
+        "FYP-GOV-002: decision_maker assente"
+      ]
+    },
+    {
+      "name": "meno di due opzioni",
+      "detected": true,
+      "errors": [
+        "FYP-GOV-002: meno di 2 opzioni concrete (>= 60 caratteri ciascuna)"
+      ]
+    },
+    {
+      "name": "booleano al posto delle opzioni",
+      "detected": true,
+      "errors": [
+        "FYP-GOV-002: options e' un booleano, non un elenco"
+      ]
+    },
+    {
+      "name": "blocks diverso dal blocco generato nel body",
+      "detected": true,
+      "errors": [
+        "FYP-GOV-002: la lista delle task sbloccate non coincide con il campo `blocks`"
+      ]
+    },
+    {
+      "name": "ID extra nei criteri",
+      "detected": true,
+      "errors": [
+        "FYP-GOV-002: i criteri citano FYP-SCO-016, assente dal grafo"
+      ]
+    },
+    {
+      "name": "ID mancante nel blocco body",
+      "detected": true,
+      "errors": [
+        "FYP-GOV-002: la lista delle task sbloccate non coincide con il campo `blocks`"
+      ]
+    },
+    {
+      "name": "blocker coincidente con task sbloccata",
+      "detected": false,
+      "errors": []
+    },
+    {
+      "name": "deliverable implementativo improprio",
+      "detected": false,
+      "errors": []
+    },
+    {
+      "name": "stato pronto con pseudo-opzioni lunghe ma non alternative",
+      "detected": false,
+      "errors": []
+    }
+  ],
+  "independent_duplicate_adversarial": [
+    {
+      "name": "sinonimi stesso risultato",
+      "expected_duplicate": true,
+      "flagged": true,
+      "findings": [
+        {
+          "regola": "stesso deliverable dichiarato",
+          "issues": [
+            "FYP-TEST-ADV0",
+            "FYP-TEST-ADV1"
+          ],
+          "chiave": "creare il documento di riconciliazione dei pagamenti mensili"
+        }
+      ]
+    },
+    {
+      "name": "lessico simile esiti opposti",
+      "expected_duplicate": false,
+      "flagged": false,
+      "findings": []
+    },
+    {
+      "name": "stesso file risultati diversi",
+      "expected_duplicate": false,
+      "flagged": false,
+      "findings": []
+    },
+    {
+      "name": "stesso artefatto stesso owner",
+      "expected_duplicate": true,
+      "flagged": true,
+      "findings": [
+        {
+          "regola": "stesso owner sullo stesso artefatto",
+          "issues": [
+            "FYP-TEST-ADV0",
+            "FYP-TEST-ADV1"
+          ],
+          "chiave": "devops release :: snapshot_manifest_v3_1.json"
+        }
+      ]
+    },
+    {
+      "name": "parafrasi operativa non coperta dai sinonimi",
+      "expected_duplicate": true,
+      "flagged": false,
+      "findings": []
+    }
+  ],
+  "manifest": {
+    "command": "git cat-file blob 32c6a87d95ef2e2839e2e15af7d3b03775b26463:planning/snapshot_manifest_v3_1.json | sha256sum",
+    "actual": "81E69E97B085FAE83DDD04FDA10CE62EBFE8A14664F5EEBE0B1C3B10CFFA58C0",
+    "expected": "81E69E97B085FAE83DDD04FDA10CE62EBFE8A14664F5EEBE0B1C3B10CFFA58C0",
+    "sidecar": "81E69E97B085FAE83DDD04FDA10CE62EBFE8A14664F5EEBE0B1C3B10CFFA58C0",
+    "blob": "ab72308f1543048678a0038a64ec5c5eb0b31146",
+    "entries_checked": 28,
+    "entry_failures": []
+  },
+  "issue_forms": {
+    "fyp-bug.yml": {
+      "gestfyp": {
+        "sha256": "C7902C2EF0B0E825C91FAB67A37EE4E5A0CD1F03681B5B4D9A1366084D917F80",
+        "yaml_type": "dict",
+        "ids_unique": true,
+        "duplicate_numbering": [],
+        "fields": {
+          "repository": "required",
+          "componenti": "required",
+          "parent": "optional",
+          "blocked_by": "required",
+          "evidenza": "required",
+          "regression_test": "required",
+          "fuori_perimetro": "required",
+          "rollback": "required"
+        }
+      },
+      "fyp": {
+        "sha256": "C7902C2EF0B0E825C91FAB67A37EE4E5A0CD1F03681B5B4D9A1366084D917F80",
+        "yaml_type": "dict",
+        "ids_unique": true,
+        "duplicate_numbering": [],
+        "fields": {
+          "repository": "required",
+          "componenti": "required",
+          "parent": "optional",
+          "blocked_by": "required",
+          "evidenza": "required",
+          "regression_test": "required",
+          "fuori_perimetro": "required",
+          "rollback": "required"
+        }
+      },
+      "identical_between_repositories": true
+    },
+    "fyp-decision.yml": {
+      "gestfyp": {
+        "sha256": "356CD0A41E04D5E7EA7D26FF9911C230962921D31B151AD927C42C6150A26465",
+        "yaml_type": "dict",
+        "ids_unique": true,
+        "duplicate_numbering": [],
+        "fields": {
+          "repository_or_scope": "required",
+          "parent": "optional",
+          "blocked_by": "required",
+          "options": "required",
+          "decision_maker": "required",
+          "deadline": "required",
+          "consequences": "required",
+          "task_sbloccate": "required",
+          "reversibility": "required"
+        }
+      },
+      "fyp": {
+        "sha256": "356CD0A41E04D5E7EA7D26FF9911C230962921D31B151AD927C42C6150A26465",
+        "yaml_type": "dict",
+        "ids_unique": true,
+        "duplicate_numbering": [],
+        "fields": {
+          "repository_or_scope": "required",
+          "parent": "optional",
+          "blocked_by": "required",
+          "options": "required",
+          "decision_maker": "required",
+          "deadline": "required",
+          "consequences": "required",
+          "task_sbloccate": "required",
+          "reversibility": "required"
+        }
+      },
+      "identical_between_repositories": true
+    }
+  },
+  "graph": {
+    "cycles": [],
+    "dangling": [],
+    "nonreciprocal": [],
+    "p0_blocked_by_lower": []
+  },
+  "limitations": [
+    "I 18 test remoti sono placeholder skipped e non incidono sul verdetto semantico.",
+    "La suite Claude è verde ma contiene un'asserzione resa incondizionatamente vera da `or True`.",
+    "Il test manifest Claude verifica direttamente solo le entry gestfyp e salta path non risolvibili; la review indipendente ha verificato 28/28 entry di entrambi i repository."
+  ]
+}

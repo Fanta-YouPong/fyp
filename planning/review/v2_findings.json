@@ -1,0 +1,781 @@
+{
+  "schema_version": "1.0.0",
+  "review_kind": "v2-regression-only",
+  "snapshot": {
+    "v1": {
+      "gestfyp": "92ac014193e72423abf61528c248e834fbd53eb7",
+      "fyp": "ded7bb9bb35a14497a034c2f3319947589cac669"
+    },
+    "v2": {
+      "gestfyp": "38af1321612a6dbc41fc1ddd86bc3e016a935c0a",
+      "gestfyp_content_parent": "76e1f9547751effbbb2f3dc2a14254d936eddec0",
+      "fyp": "da4d43804d97641ea641bb09f043ccfff71f4ee2"
+    },
+    "archive_sha256": {
+      "gestfyp": "2FCEDE64530D69F454C28D7B73BCB2B850C3E0A34C40F7BA0294B27AC8324C8B",
+      "fyp": "9A254F7ACCFBC0BC6CEC91D48A8D1DDC3CBC00CF0E0E9B2A8F613CAE4A5ED7AE"
+    }
+  },
+  "verdicts": {
+    "A_catalog": "NO-GO",
+    "B_five_sample": "NO-GO",
+    "C_full_project": "NO-GO"
+  },
+  "counts": {
+    "elementi_complessivi": 227,
+    "attivita_implementative_non_container": 175,
+    "container": 52,
+    "per_tipo": {
+      "Epic": 12,
+      "Feature": 40,
+      "Decisione": 18,
+      "Task": 109,
+      "Test": 12,
+      "Ricerca": 5,
+      "Bug": 2,
+      "Operazione": 15,
+      "Documentazione": 14
+    },
+    "per_priorita_tutti": {
+      "P0": 164,
+      "P1": 47,
+      "P2": 16
+    },
+    "per_priorita_non_container": {
+      "P0": 112,
+      "P1": 47,
+      "P2": 16
+    },
+    "per_readiness_non_container": {
+      "Non pronta": 151,
+      "Pronta per analisi": 23,
+      "Solo review": 1
+    },
+    "baseline_stale": 58,
+    "da_verificare": 14,
+    "per_origine": {
+      "Roadmap": 208,
+      "Scoperta da audit": 19
+    }
+  },
+  "delta": {
+    "v1_total": 203,
+    "v2_total": 227,
+    "added": 34,
+    "removed": 10,
+    "net": 24,
+    "added_ids": [
+      "FYP-CORE-006",
+      "FYP-CORE-B02-FIX",
+      "FYP-FEAT-102A",
+      "FYP-FEAT-102B",
+      "FYP-GOV-013A",
+      "FYP-GOV-013B",
+      "FYP-GOV-015",
+      "FYP-GOV-016",
+      "FYP-PAY-008B1",
+      "FYP-PAY-008B2",
+      "FYP-PAY-013A",
+      "FYP-PAY-013B",
+      "FYP-PAY-013C",
+      "FYP-PAY-017",
+      "FYP-SCO-016",
+      "FYP-SCO-VALIDATE-001",
+      "FYP-SEC-003B",
+      "FYP-SEC-003C",
+      "FYP-SEC-003D",
+      "FYP-SEC-008",
+      "FYP-TEST-008A",
+      "FYP-TEST-008B",
+      "FYP-TEST-009",
+      "FYP-UX-001A",
+      "FYP-UX-001B",
+      "FYP-UX-001C",
+      "FYP-UX-001D",
+      "FYP-UX-001E",
+      "FYP-UX-001F",
+      "FYP-WEB-002A",
+      "FYP-WEB-002B",
+      "FYP-WEB-002C",
+      "FYP-WEB-002D",
+      "FYP-WEB-002E"
+    ],
+    "removed_ids": [
+      "FYP-DOC-007",
+      "FYP-FEAT-102",
+      "FYP-GOV-013",
+      "FYP-PAY-008B",
+      "FYP-PAY-013",
+      "FYP-SCO-015",
+      "FYP-TEST-007",
+      "FYP-TEST-008",
+      "FYP-UX-001",
+      "FYP-WEB-002"
+    ]
+  },
+  "coverage": {
+    "roadmap_ids_present": 128,
+    "expected": 128,
+    "regression_sensitive": {
+      "unchanged_in_regression_scope": 116,
+      "fully_corrected": 1,
+      "partial": 4,
+      "incorrect": 7
+    }
+  },
+  "graph": {
+    "cycles": 0,
+    "non_reciprocal_structured_edges": 0,
+    "decision_prose_mismatches": [
+      {
+        "id": "FYP-GOV-001",
+        "structured": [
+          "FYP-LEG-002",
+          "FYP-LEG-003",
+          "FYP-WEB-001"
+        ],
+        "prose": [
+          "FYP-GOV-002",
+          "FYP-GOV-003",
+          "FYP-LEG-002",
+          "FYP-LEG-003",
+          "FYP-PAY-001",
+          "FYP-WEB-001"
+        ]
+      },
+      {
+        "id": "FYP-GOV-002",
+        "structured": [
+          "FYP-PAY-005",
+          "FYP-PAY-015"
+        ],
+        "prose": [
+          "FYP-LAUNCH-003",
+          "FYP-PAY-005",
+          "FYP-PAY-015"
+        ]
+      },
+      {
+        "id": "FYP-GOV-003",
+        "structured": [
+          "FYP-PAY-001",
+          "FYP-PAY-004"
+        ],
+        "prose": [
+          "FYP-GOV-004",
+          "FYP-LEG-003",
+          "FYP-PAY-004",
+          "FYP-WEB-002"
+        ]
+      },
+      {
+        "id": "FYP-GOV-005",
+        "structured": [
+          "FYP-LEG-004",
+          "FYP-SCO-001",
+          "FYP-SCO-003",
+          "FYP-SCO-004",
+          "FYP-SCO-016",
+          "FYP-WEB-007"
+        ],
+        "prose": [
+          "FYP-DOC-002",
+          "FYP-LEG-004",
+          "FYP-SCO-003",
+          "FYP-SCO-004",
+          "FYP-SCO-015",
+          "FYP-WEB-007"
+        ]
+      },
+      {
+        "id": "FYP-GOV-006",
+        "structured": [
+          "FYP-CAL-001",
+          "FYP-CAL-002A",
+          "FYP-SCO-001",
+          "FYP-SCO-002"
+        ],
+        "prose": [
+          "FYP-CAL-001",
+          "FYP-CAL-002",
+          "FYP-OPS-005",
+          "FYP-SCO-002"
+        ]
+      },
+      {
+        "id": "FYP-GOV-007",
+        "structured": [
+          "FYP-LAUNCH-003",
+          "FYP-TEST-004"
+        ],
+        "prose": [
+          "FYP-LAUNCH-003",
+          "FYP-TEST-004",
+          "FYP-UX-003",
+          "FYP-UX-004"
+        ]
+      },
+      {
+        "id": "FYP-GOV-009",
+        "structured": [
+          "FYP-WEB-000"
+        ],
+        "prose": []
+      },
+      {
+        "id": "FYP-GOV-010",
+        "structured": [
+          "FYP-CAL-008",
+          "FYP-SCO-009"
+        ],
+        "prose": [
+          "FYP-SCO-009"
+        ]
+      },
+      {
+        "id": "FYP-GOV-014",
+        "structured": [],
+        "prose": [
+          "FYP-OPS-008"
+        ]
+      },
+      {
+        "id": "FYP-GOV-015",
+        "structured": [
+          "FYP-SEC-003"
+        ],
+        "prose": [
+          "FYP-DOC-002",
+          "FYP-LEG-004",
+          "FYP-SCO-003",
+          "FYP-SCO-004",
+          "FYP-SCO-015",
+          "FYP-WEB-007"
+        ]
+      },
+      {
+        "id": "FYP-GOV-016",
+        "structured": [
+          "FYP-CAL-004"
+        ],
+        "prose": [
+          "FYP-SCO-009"
+        ]
+      },
+      {
+        "id": "FYP-GOV-013A",
+        "structured": [
+          "FYP-WEB-004"
+        ],
+        "prose": [
+          "FYP-WEB-001",
+          "FYP-WEB-004",
+          "FYP-WEB-005"
+        ]
+      },
+      {
+        "id": "FYP-GOV-013B",
+        "structured": [
+          "FYP-WEB-001"
+        ],
+        "prose": [
+          "FYP-WEB-001",
+          "FYP-WEB-004",
+          "FYP-WEB-005"
+        ]
+      },
+      {
+        "id": "FYP-FEAT-102A",
+        "structured": [
+          "FYP-FEAT-102B"
+        ],
+        "prose": []
+      }
+    ],
+    "lower_priority_blockers": 1
+  },
+  "duplicate_groups": [
+    {
+      "roadmap_id": "P0-CORE-01",
+      "ids": [
+        "FYP-CORE-B02",
+        "FYP-CORE-B02-FIX"
+      ],
+      "reason": "diagnosi e fix hanno identici comportamento, perimetro, criteri e DoD"
+    },
+    {
+      "roadmap_id": "P0-PAY-08",
+      "ids": [
+        "FYP-PAY-008B1",
+        "FYP-PAY-008B2"
+      ],
+      "reason": "le due figlie mantengono criteri all-or-none e credito tardivo"
+    },
+    {
+      "roadmap_id": "P0-PAY-13",
+      "ids": [
+        "FYP-PAY-013A",
+        "FYP-PAY-013B",
+        "FYP-PAY-013C"
+      ],
+      "reason": "query, mutazioni e correzione condividono lo stesso intero scope"
+    },
+    {
+      "roadmap_id": "P0-SEC-03",
+      "ids": [
+        "FYP-SEC-003",
+        "FYP-SEC-003B",
+        "FYP-SEC-003C",
+        "FYP-SEC-003D"
+      ],
+      "reason": "piano, rollout admin, rollout client e test hanno identici scope/AC/DoD"
+    },
+    {
+      "roadmap_id": "P0-WEB-02",
+      "ids": [
+        "FYP-WEB-002A",
+        "FYP-WEB-002B",
+        "FYP-WEB-002C",
+        "FYP-WEB-002D",
+        "FYP-WEB-002E"
+      ],
+      "reason": "ogni figlia richiede ancora tutte le pagine del sito"
+    },
+    {
+      "roadmap_id": "P1-FEAT-02",
+      "ids": [
+        "FYP-FEAT-102A",
+        "FYP-FEAT-102B"
+      ],
+      "reason": "decisione e scaffold hanno identici scope/AC/DoD"
+    },
+    {
+      "roadmap_id": "P1-UX-01",
+      "ids": [
+        "FYP-UX-001A",
+        "FYP-UX-001B",
+        "FYP-UX-001C",
+        "FYP-UX-001D",
+        "FYP-UX-001E",
+        "FYP-UX-001F"
+      ],
+      "reason": "sei aree UI hanno identici scope/AC/DoD ombrello"
+    },
+    {
+      "roadmap_id": "audit CI",
+      "ids": [
+        "FYP-TEST-008A",
+        "FYP-TEST-008B"
+      ],
+      "reason": "secret scan e build includono entrambi build + secret scan"
+    }
+  ],
+  "baseline_critical_high": [
+    {
+      "id": "D-001",
+      "severity": "critical",
+      "status": "non recepito",
+      "evidence": "Project v2 non viene mai chiamato."
+    },
+    {
+      "id": "D-002",
+      "severity": "critical",
+      "status": "recepito e testato",
+      "evidence": "Search fail-closed; nessuna create dopo errore."
+    },
+    {
+      "id": "D-003",
+      "severity": "critical",
+      "status": "recepito nel catalogo",
+      "evidence": "Il bypass signup è scomposto in superfici Auth, Rules, callable e UI; nessun fix codice era richiesto."
+    },
+    {
+      "id": "D-004",
+      "severity": "critical",
+      "status": "recepito",
+      "evidence": "Formula atleta e motore squadra sono separati."
+    },
+    {
+      "id": "D-005",
+      "severity": "critical",
+      "status": "parzialmente recepito",
+      "evidence": "Runbook esclude preesistenti, ma rollback eseguibile/restore/Project item sono assenti."
+    },
+    {
+      "id": "D-006",
+      "severity": "high",
+      "status": "recepito con dipendenza errata",
+      "evidence": "Late join e no-lineup distinti; CAL-008 resta inutilmente blocked-by GOV-010."
+    },
+    {
+      "id": "D-007",
+      "severity": "high",
+      "status": "non recepito nei criteri",
+      "evidence": "B1/B2 mantengono tutti-o-nessuno e atomicità."
+    },
+    {
+      "id": "D-008",
+      "severity": "high",
+      "status": "parzialmente recepito",
+      "evidence": "Manifest per repo presente ma non congela esattamente i commit finali in modo portabile."
+    },
+    {
+      "id": "D-009",
+      "severity": "high",
+      "status": "recepito e testato",
+      "evidence": "Il corpo manuale senza delimitatori causa conflitto."
+    },
+    {
+      "id": "D-010",
+      "severity": "high",
+      "status": "recepito",
+      "evidence": "GOV-009 non usa più affermazioni assolute."
+    },
+    {
+      "id": "D-011",
+      "severity": "high",
+      "status": "parzialmente recepito",
+      "evidence": "Campi strutturati coerenti; testo delle decisioni e Form restano incoerenti."
+    },
+    {
+      "id": "D-012",
+      "severity": "high",
+      "status": "recepito con numeri inesatti",
+      "evidence": "Rischio non confermato e test-first; conteggio guardie nel corpo non riproducibile."
+    },
+    {
+      "id": "D-013",
+      "severity": "high",
+      "status": "recepito",
+      "evidence": "Il v2 riporta mapping effettivi; 34 aggiunte, 10 rimozioni, +24 nette."
+    },
+    {
+      "id": "D-014",
+      "severity": "high",
+      "status": "recepito come decision gate",
+      "evidence": "Ownership resta aperta e blocca la strategia Project."
+    },
+    {
+      "id": "D-015",
+      "severity": "high",
+      "status": "parzialmente recepito",
+      "evidence": "Nessuna issue implementativa è pronta, ma i nuovi split CI restano duplicati."
+    },
+    {
+      "id": "D-016",
+      "severity": "high",
+      "status": "recepito e testato",
+      "evidence": "Allowlist fissa di cinque, env ignorata, receipt richiesta; le cinque issue però non sono semanticamente pulite."
+    },
+    {
+      "id": "D-017",
+      "severity": "high",
+      "status": "non recepito",
+      "evidence": "Label/milestone non preflightate; campi Project non applicati."
+    },
+    {
+      "id": "D-018",
+      "severity": "high",
+      "status": "recepito",
+      "evidence": "PR senza keyword auto-close e chiusura manuale."
+    },
+    {
+      "id": "D-019",
+      "severity": "high",
+      "status": "recepito in modo scorretto",
+      "evidence": "Decisione di riapertura esiste, ma il suo corpo e le quattro task rollout sono contaminati/duplicati."
+    },
+    {
+      "id": "D-020",
+      "severity": "high",
+      "status": "recepito solo per ID",
+      "evidence": "Gli split esistono, ma non sono semantici né atomici."
+    },
+    {
+      "id": "D-028",
+      "severity": "high",
+      "status": "recepito",
+      "evidence": "Preflight apply rifiuta main e ricorda il deploy beta; lo script non fa push/deploy."
+    }
+  ],
+  "patch_operations": [
+    {
+      "number": 1,
+      "target": "FYP-GOV-005 stato reale",
+      "status": "parzialmente recepita",
+      "evidence": "Formula atleta e scoring squadra sono separati, ma dipendenze/AC citano ancora FYP-SCO-015 rimosso."
+    },
+    {
+      "number": 2,
+      "target": "merge SCO-015 + DOC-007",
+      "status": "recepita",
+      "evidence": "Esiste FYP-SCO-VALIDATE-001; i due ID sono rimossi e la ricerca istruisce GOV-005."
+    },
+    {
+      "number": 3,
+      "target": "aggiunta FYP-SCO-016",
+      "status": "recepita",
+      "evidence": "Task P0 separata, bloccata dalla decisione formula e dai contratti input."
+    },
+    {
+      "number": 4,
+      "target": "SCO-014 come Test fail-closed",
+      "status": "recepita con evidenza inesatta",
+      "evidence": "Tipo/obiettivo corretti; il corpo dichiara 9+3 chiamate assertBetaProject, mentre il codice ne mostra 5+2."
+    },
+    {
+      "number": 5,
+      "target": "CAL-008 parziale + GOV-010",
+      "status": "recepita ma grafo eccessivo",
+      "evidence": "I due 44 sono distinti; GOV-010 non dovrebbe bloccare il credito tardivo ormai separato."
+    },
+    {
+      "number": 6,
+      "target": "GOV-010 a P0",
+      "status": "recepita",
+      "evidence": "Priorità P0 verificata."
+    },
+    {
+      "number": 7,
+      "target": "split GOV-013 provider/registrar",
+      "status": "recepita in modo scorretto",
+      "evidence": "GOV-013B conserva opzioni Brevo/provider e il deliverable di entrambe le decisioni."
+    },
+    {
+      "number": 8,
+      "target": "saga PAY-008 senza atomicità/credito",
+      "status": "non recepita semanticamente",
+      "evidence": "B1/B2 promettono ancora atomicità, all-or-none e credito tardivo nei criteri/DoD."
+    },
+    {
+      "number": 9,
+      "target": "split WEB-002",
+      "status": "non recepita semanticamente",
+      "evidence": "Cinque ID, ma tutti richiedono ancora tutte le pagine e condividono AC/DoD."
+    },
+    {
+      "number": 10,
+      "target": "split P1-UX-01",
+      "status": "non recepita semanticamente",
+      "evidence": "Sei ID con scope, AC e DoD identici."
+    },
+    {
+      "number": 11,
+      "target": "split FYP-FEAT-102",
+      "status": "non recepita semanticamente",
+      "evidence": "Decisione e scaffold hanno contenuto operativo identico."
+    },
+    {
+      "number": 12,
+      "target": "merge/rebase CI",
+      "status": "recepita in modo scorretto",
+      "evidence": "TEST-007/008 rimossi, ma TEST-008A/B sono duplicati; TEST-001 resta ricerca con obiettivo/DoD implementativo."
+    },
+    {
+      "number": 13,
+      "target": "market come diagnosi",
+      "status": "parzialmente recepita",
+      "evidence": "CORE-B02 è diagnosi corretta, ma CORE-B02-FIX ne duplica integralmente scope e AC e vieta la fix."
+    },
+    {
+      "number": 14,
+      "target": "App Check decisione + rollout",
+      "status": "recepita in modo scorretto",
+      "evidence": "Gate GOV-015 esiste, ma è contaminato da scoring; SEC-003/B/C/D hanno contenuto identico."
+    },
+    {
+      "number": 15,
+      "target": "riparazione grafo",
+      "status": "parzialmente recepita",
+      "evidence": "Grafo strutturato reciproco e aciclico; 14 decisioni divergono nel testo e un blocked-by P1 resta come waiver non bloccante."
+    },
+    {
+      "number": 16,
+      "target": "manifest/package",
+      "status": "parzialmente recepita",
+      "evidence": "Manifest per repo presente, ma punta al parent 76e1f95, omette sé stesso, usa path assoluti e hash dipendenti dal checkout CRLF."
+    },
+    {
+      "number": 17,
+      "target": "apply guard",
+      "status": "recepita e testata localmente",
+      "evidence": "Solo --apply-sample/--apply-full scrivono; env ignorata; allowlist/receipt/gate presenti."
+    },
+    {
+      "number": 18,
+      "target": "search fail-closed",
+      "status": "recepita e testata localmente",
+      "evidence": "Abort su errore, JSON invalido e duplicato ambiguo; nessuna create nel test indipendente."
+    },
+    {
+      "number": 19,
+      "target": "corpo manuale",
+      "status": "recepita e testata localmente",
+      "evidence": "Marker senza delimitatori produce conflitto; update conserva previous.body; nessun temp file."
+    },
+    {
+      "number": 20,
+      "target": "Project v2 reale",
+      "status": "assente",
+      "evidence": "Le query/mutazioni sono costanti mai invocate; niente Project, item, field, sub-issue o blocking."
+    },
+    {
+      "number": 21,
+      "target": "rollback sicuro",
+      "status": "soltanto simulata/parziale",
+      "evidence": "Journal tipizzato e runbook non chiudono preesistenti, ma rollback non esegue; restore-body non è un argomento e Project item non è rimosso."
+    },
+    {
+      "number": 22,
+      "target": "redazione segreti",
+      "status": "recepita e testata localmente",
+      "evidence": "github_pat_, token classici, Stripe, PEM e strutture annidate sono redatti."
+    },
+    {
+      "number": 23,
+      "target": "Issue Forms",
+      "status": "parzialmente recepita",
+      "evidence": "Task/Bug migliorati; Decision invariata, Bug senza repo/blocked-by strutturato, nessun mapping nativo automatico."
+    },
+    {
+      "number": 24,
+      "target": "PR template",
+      "status": "recepita",
+      "evidence": "Related issue sostituisce la keyword di chiusura; checklist impone chiusura manuale."
+    },
+    {
+      "number": 25,
+      "target": "ownership GOV-009",
+      "status": "recepita",
+      "evidence": "Transfer/copy/create sono opzioni di governance, non impossibilità assoluta."
+    }
+  ],
+  "findings": [
+    {
+      "id": "V2-R001",
+      "severity": "critical",
+      "title": "Importer Project v2 non implementato",
+      "evidence": "Otto documenti GraphQL sono costanti; zero chiamate gh.graphql nel modulo.",
+      "impact": "Nessun Project, item, campo, sub-issue o relazione verrebbe creato."
+    },
+    {
+      "id": "V2-R002",
+      "severity": "critical",
+      "title": "Split nominali, non semantici",
+      "evidence": "8 gruppi/26 issue condividono scope, AC e DoD dell'ombrello.",
+      "impact": "Duplicati reali e task non atomiche; un agente eseguirebbe lavoro di altre issue."
+    },
+    {
+      "id": "V2-R003",
+      "severity": "critical",
+      "title": "PAY-008 conserva atomicità e credito tardivo",
+      "evidence": "B1/B2: comportamento e DoD atomici; AC tutti-o-nessuno e credito tardivo.",
+      "impact": "Contraddice la saga compensabile e può produrre implementazioni impossibili/cross-scope."
+    },
+    {
+      "id": "V2-R004",
+      "severity": "critical",
+      "title": "Resume non riprende la run",
+      "evidence": "--resume non abilita apply né carica Journal.load; Journal nuovo usa lo stesso file.",
+      "impact": "La storia può essere sovrascritta e il rollback perde mutazioni precedenti."
+    },
+    {
+      "id": "V2-R005",
+      "severity": "critical",
+      "title": "Rollback non è eseguibile",
+      "evidence": "Genera Markdown; --restore-body non esiste; nessuna deleteProjectV2Item viene invocata.",
+      "impact": "Non dimostra ripristino di update o Project item."
+    },
+    {
+      "id": "V2-R006",
+      "severity": "high",
+      "title": "Label, milestone e fields senza preflight/apply",
+      "evidence": "preflight non contiene label/milestone; field mutations mai chiamate.",
+      "impact": "Apply può fallire su label assenti e non realizza lo schema Project."
+    },
+    {
+      "id": "V2-R007",
+      "severity": "high",
+      "title": "Decisioni nuove contaminate da copy/paste",
+      "evidence": "GOV-015 contiene scoring; GOV-016 blocca SCO-009 nel testo; GOV-013B descrive Brevo.",
+      "impact": "Agenti e reviewer ricevono istruzioni contraddittorie."
+    },
+    {
+      "id": "V2-R008",
+      "severity": "high",
+      "title": "Campione di cinque non AI-ready",
+      "evidence": "Tutte GOV-001/002/003/005/006 divergono tra blocks strutturati e sezione 9.",
+      "impact": "Il primo test remoto importerebbe issue con dipendenze incoerenti."
+    },
+    {
+      "id": "V2-R009",
+      "severity": "high",
+      "title": "Manifest non congela la v2 finale in modo portabile",
+      "evidence": "Commit gestfyp nel manifest=76e1f95, HEAD finale=38af132; 23/34 hash divergono nel git archive LF ma 0 nel checkout CRLF.",
+      "impact": "Un revisore non può riprodurre gli SHA direttamente dal commit su altra piattaforma."
+    },
+    {
+      "id": "V2-R010",
+      "severity": "high",
+      "title": "App Check split inutilizzabile",
+      "evidence": "SEC-003/B/C/D condividono piano+enforcement completo; GOV-015 ha procedure/deliverable scoring.",
+      "impact": "La decisione aperta può essere scavalcata o implementata quattro volte."
+    },
+    {
+      "id": "V2-R011",
+      "severity": "high",
+      "title": "Grafo strutturato corretto, testo incoerente",
+      "evidence": "0 cicli e reciprocità completa, ma 14 decisioni divergono fra sezione 9 e blocks.",
+      "impact": "GitHub relation e prompt della issue raccontano due grafi diversi."
+    },
+    {
+      "id": "V2-R012",
+      "severity": "high",
+      "title": "Market fix duplica la diagnosi",
+      "evidence": "CORE-B02-FIX ha gli stessi scope/AC/DoD della diagnosi e dichiara nessuna correzione.",
+      "impact": "La causa è correttamente non assoluta, ma non esiste una task di fix eseguibile."
+    },
+    {
+      "id": "V2-R013",
+      "severity": "high",
+      "title": "Issue Forms solo parzialmente corretti",
+      "evidence": "Decision form invariato; Bug senza repository_primario/blocked_by strutturato; campi testuali non creano relazioni native.",
+      "impact": "Issue manuali non seguono lo stesso contratto del catalogo."
+    },
+    {
+      "id": "V2-R014",
+      "severity": "high",
+      "title": "CAL-008 bloccata da decisione non pertinente",
+      "evidence": "Dopo aver separato LATE_JOIN_CREDIT da NO_LINEUP_DEFAULT_SCORE, CAL-008 resta blocked_by GOV-010.",
+      "impact": "Una decisione aperta congela lavoro già definito."
+    },
+    {
+      "id": "V2-R015",
+      "severity": "high",
+      "title": "Test remoti Claude sono placeholder",
+      "evidence": "18 test skipped; ciascun corpo eseguibile contiene self.fail('da implementare').",
+      "impact": "Anche con gh/autorizzazione il piano Claude fallirebbe senza testare il sistema."
+    },
+    {
+      "id": "V2-R016",
+      "severity": "high",
+      "title": "AI readiness non rileva contraddizioni interne",
+      "evidence": "0 Pronta per implementazione è prudente, ma 26 split duplicati e decisioni contaminate non sono segnalati come conflitti del body.",
+      "impact": "La label conservativa evita implementazione, non rende le issue assegnabili o revisionabili."
+    },
+    {
+      "id": "V2-R017",
+      "severity": "medium",
+      "title": "SCO-014 usa conteggi di guardia non riproducibili",
+      "evidence": "Catalogo: index 9/admin 3; rg sul commit mostra 5 chiamate in index e 2 in admin_beta.",
+      "impact": "Conclusione fail-closed corretta, evidenza quantitativa da correggere."
+    },
+    {
+      "id": "V2-R018",
+      "severity": "medium",
+      "title": "Riferimenti a ID rimossi nei criteri",
+      "evidence": "GOV-003 e GOV-005 citano WEB-002/SCO-015 rimossi; GOV-015 cita SCO-015.",
+      "impact": "Acceptance criteria non risolvibili dopo import."
+    }
+  ]
+}

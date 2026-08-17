@@ -1,0 +1,677 @@
+{
+  "schema_version": "1.0",
+  "review": {
+    "kind": "incremental Claude delta review",
+    "date": "2026-08-04",
+    "claude_commit": "92ac014193e72423abf61528c248e834fbd53eb7",
+    "claude_parent": "720deb51bebc83c2adea84ccdc3346264257ef81",
+    "fyp_template_commit": "ded7bb9bb35a14497a034c2f3319947589cac669",
+    "zip_sha256": "27D4641958EB990EB634238AC1BCABA71D54CDC42702738E17F722526226A7F1",
+    "snapshot_exactness": "core artifacts match commit; two repo config directories inverted in ZIP",
+    "no_remote_writes": true
+  },
+  "verified_counts": {
+    "roadmap_unique_ids": 128,
+    "catalog_total": 203,
+    "types": {
+      "Epic": 12,
+      "Feature": 40,
+      "Decisione": 14,
+      "Task": 93,
+      "Ricerca": 4,
+      "Bug": 2,
+      "Operazione": 15,
+      "Documentazione": 14,
+      "Test": 9
+    },
+    "priorities": {
+      "P0": 144,
+      "P1": 43,
+      "P2": 16
+    },
+    "states": {
+      "Inbox": 104,
+      "Da chiarire": 36,
+      "Bloccata": 60,
+      "Pronta": 3
+    },
+    "ai_readiness": {
+      "Solo review": 53,
+      "Non pronta": 124,
+      "Pronta per analisi": 23,
+      "Pronta per implementazione": 3
+    },
+    "da_verificare_true": 11,
+    "origin": {
+      "Roadmap": 191,
+      "Scoperta da audit": 12
+    },
+    "repository_primary": {
+      "gestfyp": 135,
+      "nessuno": 26,
+      "fyp": 30,
+      "fyp-web (da creare)": 12
+    },
+    "roadmap_mapping_elements": 138,
+    "roadmap_unique_covered": 128,
+    "hierarchy_containers": 52,
+    "standalone_without_roadmap_id_excluding_hierarchy": 13,
+    "split_roadmap_ids": 7,
+    "split_resulting_elements": 17,
+    "split_net_extra": 10,
+    "dependency_cycles": 0,
+    "non_reciprocal_relations": 55,
+    "p0_blocked_by_lower_priority": [
+      {
+        "p0": "FYP-SCO-009",
+        "blocked_by": "FYP-GOV-011",
+        "blocker_priority": "P1"
+      },
+      {
+        "p0": "FYP-WEB-001",
+        "blocked_by": "FYP-GOV-013",
+        "blocker_priority": "P1"
+      },
+      {
+        "p0": "FYP-WEB-004",
+        "blocked_by": "FYP-GOV-013",
+        "blocker_priority": "P1"
+      }
+    ]
+  },
+  "decomposition_128_to_203": {
+    "canonical_roadmap_slots": 128,
+    "hierarchy_epic_feature": 52,
+    "additional_elements_from_1_to_n_mappings": 10,
+    "standalone_decisions_and_audit_items_without_roadmap_id": 13,
+    "equation": "128 + 52 + 10 + 13 = 203",
+    "audit_origin_12": "8 standalone + 4 attached to existing roadmap IDs",
+    "claimed_7_xl_to_28_children": "not reproducible; final catalog has 17 resulting issues across 7 IDs"
+  },
+  "previous_audit_delta": [
+    {
+      "id": "F-001",
+      "status": "confermato dal catalogo di Claude",
+      "evidence": "Lo script non usa API Project/GraphQL e non applica campi, sub-issue o relazioni."
+    },
+    {
+      "id": "F-002",
+      "status": "confermato dal catalogo di Claude",
+      "evidence": "Test mock: un errore di ricerca non ambiguo prosegue fino a `issue create`."
+    },
+    {
+      "id": "F-003",
+      "status": "confermato e rafforzato",
+      "evidence": "AI_CONTEXT distingue esplicitamente formula atleta assente e scoring squadra esistente."
+    },
+    {
+      "id": "F-004",
+      "status": "confermato e rafforzato",
+      "evidence": "Signup raggiungibile crea Auth+profilo; Rules e callable consentono dati e gioco senza entitlement."
+    },
+    {
+      "id": "F-005",
+      "status": "confermato",
+      "evidence": "Codice, import script e docs usano 15 minuti; roadmap 60 configurabili."
+    },
+    {
+      "id": "F-006",
+      "status": "superato da nuove evidenze",
+      "evidence": "La vulnerabilità non è confermata: tutti gli entry point deployati trovati sono fail-closed via assertBetaProject; manca un test integrato."
+    },
+    {
+      "id": "F-007",
+      "status": "confermato",
+      "evidence": "La mappa `created` include issue nuove, esistenti, noop e aggiornate; il rollback chiude tutte."
+    },
+    {
+      "id": "F-008",
+      "status": "confermato",
+      "evidence": "GitHub documenta trasferimento e copia dei Projects; l'assoluto del catalogo è falso."
+    },
+    {
+      "id": "F-009",
+      "status": "confermato",
+      "evidence": "55 archi non reciproci; tre P0 dipendono da Decisioni P1; nessun ciclo algoritmico."
+    },
+    {
+      "id": "F-010",
+      "status": "parzialmente recepito ma scorretto",
+      "evidence": "Lo split introduce una saga, ma B mantiene `tutti o nessuno` e include credito tardivo."
+    },
+    {
+      "id": "F-011",
+      "status": "non recepito",
+      "evidence": "Issue Form con label statica, senza parent nativo e rollback; Bug senza fuori perimetro."
+    },
+    {
+      "id": "F-012",
+      "status": "non recepito",
+      "evidence": "PR template usa `Closes #`; workflow closed→Completed contraddice la review evidenze."
+    },
+    {
+      "id": "F-013",
+      "status": "confermato",
+      "evidence": "Corpo senza delimitatori viene sostituito integralmente nonostante l'avviso di preservazione."
+    },
+    {
+      "id": "F-014",
+      "status": "confermato come rischio esterno allo snapshot",
+      "evidence": "Push su gestfyp/main attiva deploy Hosting beta reale; il commit planning non modifica il workflow."
+    },
+    {
+      "id": "F-015",
+      "status": "recepito in modo scorretto",
+      "evidence": "Decisioni mini create, ma CAL-008 codifica già zero nelle mini e SCO-009 resta P0 bloccata da P1."
+    },
+    {
+      "id": "F-016",
+      "status": "confermato e non riconciliato",
+      "evidence": "Enforcement App Check è spento per decisione documentata; SEC-003 prescrive attivazione senza riaprire la decisione."
+    },
+    {
+      "id": "F-017",
+      "status": "non recepito",
+      "evidence": "Nessuna nuova prova di restore production; la task resta generica."
+    },
+    {
+      "id": "F-018",
+      "status": "confermato",
+      "evidence": "Le tre sole `Pronta per implementazione` sono CI task con baseline fyp obsoleta e sovrapposta."
+    },
+    {
+      "id": "F-019",
+      "status": "non recepito",
+      "evidence": "Anonimizzazione/retention resta non dimostrata; task correttamente bloccata ma senza policy/rollback."
+    },
+    {
+      "id": "F-020",
+      "status": "non recepito",
+      "evidence": "Rollback esplicito assente in 133 delle 137 voci non-container/non-decisione."
+    }
+  ],
+  "findings": [
+    {
+      "id": "D-001",
+      "severity": "critical",
+      "title": "L'importer non crea né aggiorna GitHub Project v2",
+      "evidence": "Stampa il titolo ma non usa GraphQL/API Project, campi, item, sub-issue o dipendenze."
+    },
+    {
+      "id": "D-002",
+      "severity": "critical",
+      "title": "Errore di ricerca degradato a creazione",
+      "evidence": "Il test locale conferma che rete/auth/rate-limit nella ricerca può portare a una nuova issue duplicata."
+    },
+    {
+      "id": "D-003",
+      "severity": "critical",
+      "title": "Signup pre-pagamento consente anche dati e funzioni di gioco",
+      "evidence": "Non è solo Auth: profilo Firestore, letture autenticate e saveRoster/saveLineup non verificano entitlement."
+    },
+    {
+      "id": "D-004",
+      "severity": "critical",
+      "title": "Formula atleta assente confusa con scoring squadra",
+      "evidence": "Il catalogo rischia di chiudere GOV-05 validando il livello sbagliato."
+    },
+    {
+      "id": "D-005",
+      "severity": "critical",
+      "title": "Rollback può chiudere issue preesistenti",
+      "evidence": "La stessa mappa contiene create/update/noop; il runbook emette `gh issue close` per tutte."
+    },
+    {
+      "id": "D-006",
+      "severity": "high",
+      "title": "Decisione sui 44 nelle mini codificata e aperta insieme",
+      "evidence": "CAL-008 impone zero nelle mini mentre GOV-010 resta Da chiarire."
+    },
+    {
+      "id": "D-007",
+      "severity": "high",
+      "title": "Provisioning descritto come transazione atomica cross-service",
+      "evidence": "Firebase Auth e Firestore richiedono saga idempotente/compensazioni, non un vero all-or-none."
+    },
+    {
+      "id": "D-008",
+      "severity": "high",
+      "title": "Lo ZIP non rappresenta un singolo tree Git esatto",
+      "evidence": "16 artefatti coincidono con 92ac014; le directory FYP/GESTFYP delle config.yml risultano invertite rispetto ai due commit."
+    },
+    {
+      "id": "D-009",
+      "severity": "high",
+      "title": "Corpo manuale senza delimitatori viene perso",
+      "evidence": "Il test mock osserva l'edit con body gestito privo del testo manuale."
+    },
+    {
+      "id": "D-010",
+      "severity": "high",
+      "title": "Affermazione ownership GitHub assoluta e falsa",
+      "evidence": "Projects personali possono essere trasferiti o copiati; copia e trasferimento hanno però contenuti/permessi diversi."
+    },
+    {
+      "id": "D-011",
+      "severity": "high",
+      "title": "Grafo dichiarativo incoerente",
+      "evidence": "55 relazioni blocks/blocked_by non reciproche e tre P0 dipendono da P1; cicli tecnici zero."
+    },
+    {
+      "id": "D-012",
+      "severity": "high",
+      "title": "Rischio random in produzione presentato su evidenza incompleta",
+      "evidence": "Il call graph corrente mostra guardie fail-closed; la vulnerabilità non è dimostrata."
+    },
+    {
+      "id": "D-013",
+      "severity": "high",
+      "title": "Conteggio `7 XL → 28 figlie` non riproducibile",
+      "evidence": "Il report propone aritmetica incoerente; il catalogo finale mappa 7 ID a 17 issue, +10 nette."
+    },
+    {
+      "id": "D-014",
+      "severity": "high",
+      "title": "Ownership non decisa prima dell'architettura Project",
+      "evidence": "Owner, permessi, link repo e continuità operativa restano gate reali, anche se migrazione/copia sono possibili."
+    },
+    {
+      "id": "D-015",
+      "severity": "high",
+      "title": "Le tre issue pronte sono stale e sovrapposte",
+      "evidence": "TEST-001/007/008 non riflettono la CI corrente e duplicano format/build/secret-scan."
+    },
+    {
+      "id": "D-016",
+      "severity": "high",
+      "title": "Campione di cinque non è sicuro né rappresentativo",
+      "evidence": "Include GOV-005 con premessa falsa, CORE-B02 non riprodotto e task bloccate; nessun Project/relazione sarebbe creato."
+    },
+    {
+      "id": "D-017",
+      "severity": "high",
+      "title": "Label, milestone e campi non sono preflightati o aggiornati",
+      "evidence": "Create può fallire a metà per label mancanti; update modifica solo titolo/body."
+    },
+    {
+      "id": "D-018",
+      "severity": "high",
+      "title": "`Closes #` può produrre Completed senza audit DoD",
+      "evidence": "La chiusura automatica della issue attiva il workflow closed→Completed."
+    },
+    {
+      "id": "D-019",
+      "severity": "high",
+      "title": "SEC-003 contraddice una decisione documentata su App Check",
+      "evidence": "Prima di enforcement serve una nuova decisione per il contesto di lancio pubblico e un rollout reversibile."
+    },
+    {
+      "id": "D-020",
+      "severity": "high",
+      "title": "Split promessi ma non applicati",
+      "evidence": "WEB-02 e P1-UX-01 restano task ampie; pre-report e catalogo finale divergono."
+    },
+    {
+      "id": "D-021",
+      "severity": "medium",
+      "title": "Il conteggio 144 P0 è gonfiato dalla gerarchia",
+      "evidence": "Include 12 Epic e 40 Feature marcate tutte P0; le issue P0 non-container sono 92."
+    },
+    {
+      "id": "D-022",
+      "severity": "medium",
+      "title": "Causa dello spinner mercato non dimostrata",
+      "evidence": "Tre await Firestore sequenziali senza timeout rendono la causa altamente probabile, ma manca riproduzione/tracing."
+    },
+    {
+      "id": "D-023",
+      "severity": "medium",
+      "title": "Rollback assente dalle issue operative",
+      "evidence": "133/137 voci non-container/non-decisione non hanno una sezione rollback esplicita."
+    },
+    {
+      "id": "D-024",
+      "severity": "medium",
+      "title": "I worktree prunable sono ora cinque, non quattro",
+      "evidence": "Tutti i commit/branch risultano recuperabili; il finding Claude è già stale."
+    },
+    {
+      "id": "D-025",
+      "severity": "medium",
+      "title": "Branch fyp Claude basato su checkout obsoleto e working tree non pulito",
+      "evidence": "ded7bb9 parte da 457ca2; la baseline corrente è fbccad0; `errori.txt` è untracked."
+    },
+    {
+      "id": "D-026",
+      "severity": "medium",
+      "title": "Redazione segreti incompleta",
+      "evidence": "Regex non copre `github_pat_` e Journal non redige ricorsivamente liste/dizionari."
+    },
+    {
+      "id": "D-027",
+      "severity": "medium",
+      "title": "File temporanei body non garantiti in cleanup",
+      "evidence": "Un errore di gh prima di unlink lascia il body nel log directory."
+    },
+    {
+      "id": "D-028",
+      "severity": "high",
+      "title": "Push su gestfyp/main effettua deploy beta reale",
+      "evidence": "Workflow esistente con permissions contents:read; rischio operativo esterno al commit Claude ma rilevante a merge/push."
+    }
+  ],
+  "semantic_duplicates": [
+    {
+      "items": [
+        "FYP-SCO-015",
+        "FYP-DOC-007"
+      ],
+      "classification": "duplicato reale",
+      "reason": "Entrambe cercano/ricostruiscono il regolamento citato da scoring.js; unificare ricerca ed evidenza."
+    },
+    {
+      "items": [
+        "FYP-TEST-001",
+        "FYP-TEST-007",
+        "FYP-TEST-008"
+      ],
+      "classification": "duplicato reale/parziale",
+      "reason": "Stessa baseline CI; mantenere una verifica dello stato e issue gap-only separate."
+    },
+    {
+      "items": [
+        "FYP-PAY-015",
+        "FYP-LAUNCH-003"
+      ],
+      "classification": "sovrapposizione accettabile da delimitare",
+      "reason": "Reviewer account/backend versus metadati/screenshot store; confini oggi non netti."
+    },
+    {
+      "items": [
+        "FYP-PAY-010",
+        "FYP-TEST-003"
+      ],
+      "classification": "requisito trasversale",
+      "reason": "Implementazione delle race versus test indipendente; evitare doppia ownership dei medesimi test."
+    },
+    {
+      "items": [
+        "FYP-SCO-003",
+        "FYP-SCO-012"
+      ],
+      "classification": "sovrapposizione accettabile",
+      "reason": "Motore versus prova di determinismo; cambiare SCO-012 in Test."
+    },
+    {
+      "items": [
+        "FYP-SEC-001",
+        "FYP-SEC-007B"
+      ],
+      "classification": "parent/child corretto",
+      "reason": "Rules e Functions sono superfici diverse."
+    },
+    {
+      "items": [
+        "FYP-PAY-002",
+        "FYP-CORE-B01"
+      ],
+      "classification": "sovrapposizione accettabile",
+      "reason": "Nuovo flusso e rimozione/regressione signup; coordinare senza fondere."
+    },
+    {
+      "items": [
+        "FYP-CAL-002A",
+        "FYP-CAL-002B",
+        "FYP-CAL-002C"
+      ],
+      "classification": "parent/child corretto",
+      "reason": "Staging, normalizzazione e diff sono split atomico coerente."
+    },
+    {
+      "items": [
+        "FYP-TEST-002A",
+        "FYP-TEST-002B",
+        "FYP-TEST-002C"
+      ],
+      "classification": "parent/child corretto",
+      "reason": "Tre segmenti E2E distinti."
+    },
+    {
+      "items": [
+        "FYP-WEB-002",
+        "FYP-WEB-006",
+        "FYP-WEB-007",
+        "FYP-LEG-002",
+        "FYP-LEG-004"
+      ],
+      "classification": "sovrapposizione non risolta",
+      "reason": "WEB-002 è ancora una task-ombrello che include sezioni con task/autori separati."
+    },
+    {
+      "items": [
+        "Epic/Feature",
+        "Task figlie"
+      ],
+      "classification": "parent/child corretto",
+      "reason": "Contenitori non sono duplicati se non vengono trattati come lavoro implementativo."
+    },
+    {
+      "items": [
+        "Documentazione nelle DoD",
+        "FYP-DOC-*"
+      ],
+      "classification": "requisito trasversale",
+      "reason": "Accettabile solo se la task DOC possiede il documento e le task tecniche lo aggiornano/linkano."
+    }
+  ],
+  "coverage_summary": {
+    "coperta": 109,
+    "alterata": 4,
+    "parziale": 12,
+    "decisione ancora aperta": 3
+  },
+  "importer_tests": [
+    {
+      "test": "dry-run predefinito",
+      "result": "PASS",
+      "evidence": "CLI reale senza gh: exit 0, 5 simulazioni, nessuna rete."
+    },
+    {
+      "test": "necessità di --apply",
+      "result": "FAIL",
+      "evidence": "APPLY_GITHUB_PROJECTS=true abilita apply senza flag."
+    },
+    {
+      "test": "seconda autorizzazione full",
+      "result": "PARZIALE",
+      "evidence": "--apply senza --confirm-full exit 2; --only --apply aggira il gate e non esiste receipt del campione."
+    },
+    {
+      "test": "marker stabile",
+      "result": "PASS",
+      "evidence": "Marker deterministico e ricerca exact nel body."
+    },
+    {
+      "test": "idempotenza",
+      "result": "PARZIALE",
+      "evidence": "Marker funziona se ricerca remota riesce; search failure degrada a create."
+    },
+    {
+      "test": "issue esistente",
+      "result": "PASS con mock",
+      "evidence": "Rilevata per marker; update/noop inseriti nella stessa mappa del rollback."
+    },
+    {
+      "test": "issue modificata manualmente",
+      "result": "FAIL",
+      "evidence": "Fuori delimitatori preservata; body interamente manuale viene sovrascritto."
+    },
+    {
+      "test": "duplicato ambiguo",
+      "result": "PASS con mock",
+      "evidence": "Due marker esatti sollevano GhError e interrompono."
+    },
+    {
+      "test": "token assente / gh assente",
+      "result": "PASS fail-closed in apply",
+      "evidence": "CLI reale exit 3; dry-run continua localmente."
+    },
+    {
+      "test": "token senza scope project",
+      "result": "PASS solo mock",
+      "evidence": "Preflight rifiuta stringa scope senza project; non verificabile su token reale."
+    },
+    {
+      "test": "errore rete e retry",
+      "result": "PARZIALE",
+      "evidence": "3 tentativi solo su pattern selezionati; dopo errore search process() può comunque creare."
+    },
+    {
+      "test": "interruzione parziale e rilancio",
+      "result": "PARZIALE",
+      "evidence": "Journal esiste e marker può riprendere, ma non c'è stato/receipt transazionale né test remoto."
+    },
+    {
+      "test": "log JSON",
+      "result": "PASS",
+      "evidence": "Journal serializzabile e flush anche su vari abort."
+    },
+    {
+      "test": "rollback",
+      "result": "FAIL",
+      "evidence": "Chiude anche issue esistenti; non rimuove davvero Project item e non ripristina update."
+    },
+    {
+      "test": "parent/sub-issue",
+      "result": "FAIL",
+      "evidence": "link_relations non invoca gh anche con apply."
+    },
+    {
+      "test": "blocked-by / blocks",
+      "result": "FAIL",
+      "evidence": "Solo print/journal; 55 relazioni del catalogo non reciproche."
+    },
+    {
+      "test": "campi Project/milestone",
+      "result": "FAIL",
+      "evidence": "Nessuna API Project; milestone ignorate."
+    },
+    {
+      "test": "campione cinque",
+      "result": "PASS cardinalità / FAIL qualità",
+      "evidence": "Sono esattamente cinque, ma il set contiene premesse false e task bloccate."
+    },
+    {
+      "test": "protezione segreti",
+      "result": "FAIL parziale",
+      "evidence": "ghp e Stripe comuni redatti; github_pat_ e strutture annidate no."
+    },
+    {
+      "test": "issue estranee",
+      "result": "PASS condizionato",
+      "evidence": "Issue senza marker non cercate/modificate; una issue marcata ma manuale può essere sovrascritta."
+    }
+  ],
+  "importer_mock_suite": {
+    "tests": 18,
+    "passed": 18,
+    "remote_calls": 0
+  },
+  "technical_findings": {
+    "signup": {
+      "verdict": "critical code-level authorization/product bypass; production deployment not remotely verified",
+      "auth_account": "confirmed",
+      "data_access": "confirmed in rules for authenticated users",
+      "game_functions": "confirmed: saveRoster/saveLineup require auth and moderation/app mode, not entitlement"
+    },
+    "random_votes": {
+      "verdict": "not a confirmed production vulnerability",
+      "guard": "orchestratorTick, adminPreviewVoti, adminGeneraVoti and forced path protected; votes handler itself internal",
+      "remaining_gap": "no dedicated test proving every production entry path performs zero writes"
+    },
+    "scoring": {
+      "team_engine": "implemented and unit-tested; substitution same block, political 4, office 44, sum slots",
+      "athlete_formula": "absent",
+      "rule_version_persisted": false,
+      "authoritative_regulation_file_found": false,
+      "action": [
+        "validation",
+        "versioning",
+        "golden tests",
+        "documentation",
+        "new athlete engine after decision"
+      ]
+    },
+    "market_loading": {
+      "cause": "highly probable, not confirmed",
+      "evidence": "three sequential Firestore awaits without timeout; catch handles errors but not never-completing Futures",
+      "alternative_causes_not_excluded": [
+        "auth",
+        "Firestore query/index",
+        "network",
+        "large mapping/render",
+        "stream state"
+      ]
+    }
+  },
+  "git": {
+    "gestfyp_branch": "chore/github-projects-task-system",
+    "gestfyp_clean": true,
+    "gestfyp_upstream": null,
+    "gestfyp_remote_contains_head": false,
+    "fyp_branch": "chore/github-projects-task-system",
+    "fyp_clean": false,
+    "fyp_untracked": [
+      "errori.txt"
+    ],
+    "fyp_upstream": null,
+    "fyp_remote_contains_head": false,
+    "fyp_original_detached": "457ca2c (confirmed as parent/base of ded7bb9)",
+    "current_code_baseline": "fyp@fbccad0, gestfyp@92ac014 with application code parent 720deb5",
+    "prunable_worktrees_now": 5,
+    "recoverable": true
+  },
+  "ownership": {
+    "current_owner": "Giovanni0797",
+    "recommended_sequence": "decide organization governance first, then create or transfer/copy Project with explicit permission/link plan",
+    "transfer_supported": true,
+    "copy_supported": true,
+    "copy_limitations": "does not copy items, collaborators, team/repository links; auto-add workflow excluded",
+    "repository_link_requirement": "same owner or organization",
+    "sources": [
+      "https://docs.github.com/en/account-and-profile/how-tos/account-management/moving-your-work-to-an-organization",
+      "https://docs.github.com/en/issues/planning-and-tracking-with-projects/creating-projects/copying-an-existing-project",
+      "https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/adding-your-project-to-a-repository",
+      "https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-your-project/managing-access-to-your-projects"
+    ]
+  },
+  "verdicts": {
+    "A_catalog": {
+      "verdict": "GO con correzioni",
+      "conditions": [
+        "apply structured patch",
+        "regenerate and rehash",
+        "semantic re-review of altered rows"
+      ]
+    },
+    "B_five_sample": {
+      "verdict": "GO dopo correzioni",
+      "conditions": [
+        "replace sample with safe decisions",
+        "fix fail-closed/import/body/rollback",
+        "explicit owner and labels",
+        "stop receipt after five"
+      ]
+    },
+    "C_full_import": {
+      "verdict": "NO-GO",
+      "conditions_to_reopen": [
+        "verified five-issue sample",
+        "working Project v2 importer",
+        "ownership decision",
+        "reciprocal graph",
+        "remote sandbox idempotence/resume/rollback tests"
+      ]
+    }
+  }
+}

@@ -1,0 +1,535 @@
+﻿group,group_classification,id,roadmap_id,title,type,primary_repository,owner,unique_result,specific_input,specific_output,included_scope,out_of_scope,blocked_by,acceptance_criteria,tests,evidence,rollback,definition_of_done,issue_verdict,problems
+Mercato,atomico,FYP-CORE-B02,P0-CORE-01,Diagnosticare la causa del caricamento non terminante del mercato,Ricerca,fyp,Sviluppatore client (fyp),"**Unico risultato di questa issue:** Una causa dimostrata e classificata, con evidenza riproducibile.","In `MarketBloc._onLoadMarketDraft` tre `await` sequenziali (`getUserRoster`, `getAllActivePlayers`, `isRosterCompleted`) usano letture Firestore **senza timeout**; il `try/catch` intercetta le eccezioni ma non una Future che non completa.","**Output atteso:** Rapporto di diagnosi con: traccia temporale delle fasi, punto di blocco isolato, classificazione della causa e test che la riproduce.","**Output atteso:** Rapporto di diagnosi con: traccia temporale delle fasi, punto di blocco isolato, classificazione della causa e test che la riproduce.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Correggere il difetto**: e' `FYP-CORE-B02-FIX`, che dipende da questa diagnosi.
+- Introdurre timeout, retry o paginazione: sono `FYP-CORE-003`.
+- Modificare il comportamento osservato prima di averlo misurato.",,"- [ ] Il difetto e' stato riprodotto almeno una volta con procedura scritta.
+- [ ] Esiste una traccia temporale che distingue le fasi: auth, risoluzione entitlement, query, mapping, costruzione dello stato, rendering.
+- [ ] Il punto in cui il tempo si ferma e' isolato a **una** fase.
+- [ ] La causa e' classificata in una categoria esplicita: Future non completante, errore silenziato, query senza indice, stream mai chiuso, o altro documentato.
+- [ ] Esiste un test che riproduce la causa e **fallisce** sul codice corrente.
+- [ ] Le ipotesi scartate sono elencate con il motivo dello scarto.","Il deliverable e' esso stesso una misura. La verifica e' che un secondo sviluppatore, seguendo il rapporto, **riproduca lo stesso blocco** e ottenga la stessa classificazione.","- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Causa dimostrata, classificata e coperta da un test che fallisce sul codice corrente. `FYP-CORE-B02-FIX` puo' partire senza ulteriori indagini.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Mercato,atomico,FYP-CORE-B02-FIX,P0-CORE-01,Correggere la causa dimostrata del caricamento del mercato,Bug,fyp,Sviluppatore client (fyp),"**Unico risultato di questa issue:** Il caricamento del mercato termina sempre, in contenuto, stato vuoto o errore recuperabile.",Bloccata: la causa non e' ancora dimostrata. Questa issue **non vieta** la correzione — la correzione e' il suo scopo — ma non puo' iniziare prima che `FYP-CORE-B02` consegni causa e test.,"**Output atteso:** Correzione della sola causa dimostrata, con il test di `FYP-CORE-B02` che passa e un'azione di recupero offerta all'utente nello stato di errore.","**Output atteso:** Correzione della sola causa dimostrata, con il test di `FYP-CORE-B02` che passa e un'azione di recupero offerta all'utente nello stato di errore.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Diagnosticare**: gia' fatto in `FYP-CORE-B02`. Se la causa risulta diversa, riaprire la diagnosi invece di improvvisare qui.
+- Correggere cause **non** dimostrate: ogni ulteriore difetto richiede la propria issue.
+- Introdurre la resilienza sistematica di rete (timeout, retry, cache, paginazione su tutto il percorso): e' `FYP-CORE-003`.",FYP-CORE-B02,"- [ ] Il test di regressione di `FYP-CORE-B02` passa dopo la correzione.
+- [ ] La correzione agisce sulla causa classificata nella diagnosi, non su un sintomo: la PR indica quale riga della diagnosi risolve.
+- [ ] Lo stato di errore mostra un messaggio comprensibile e offre un'azione di recupero.
+- [ ] Nessuna regressione: `flutter analyze && flutter test` verdi.
+- [ ] Se durante la correzione emerge una seconda causa, viene aperta una issue separata invece di essere corretta qui.","Il test rosso consegnato da `FYP-CORE-B02` deve diventare verde. In aggiunta: `flutter test` completo verde, e prova manuale sugli scenari di roadmap §8.1 (cambio rete, offline, logout/login, pagina lasciata aperta).","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Il test della diagnosi e' verde, il mercato termina sempre in uno dei tre stati previsti, e la PR traccia la correzione alla causa dimostrata.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Provisioning,parzialmente atomico,FYP-PAY-008A,P0-PAY-08,Definire l'orchestrazione della saga di provisioning,Task,gestfyp,Backend — progettazione,"**Unico risultato di questa issue:** Il contratto dell'orchestratore: sequenza dei passi, transizioni ammesse e punto di ripresa di ciascuno.",**Input richiesto per iniziare:** Macchine a stati di `FYP-PAY-001`; paid claim di `FYP-PAY-007`.,**Output atteso:** Documento di contratto in `docs/schema.md` con il diagramma della saga e la tabella dei punti di ripresa.,"**Output atteso:** Documento di contratto in `docs/schema.md` con il diagramma della saga e la tabella dei punti di ripresa.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Implementare i passi: sono `FYP-PAY-008B1`.
+- Persistere lo stato: e' `FYP-PAY-008B2`.
+- Compensazioni, retry, recupero, entitlement e credito tardivo: hanno issue proprie.",FYP-PAY-007,"- [ ] La sequenza dei passi e' ordinata ed esplicita.
+- [ ] Per ogni passo e' documentato il punto di ripresa.
+- [ ] E' documentato cosa NON e' atomico e perche'.
+- [ ] Il contratto non promette in nessun punto «tutto o niente».
+- [ ] Il comportamento di un secondo claim sulla stessa email e' definito.","Nessun test automatico: il deliverable e' un contratto. La verifica e' una review in cui, per ogni passo, il revisore sa dire dove il processo riprenderebbe se si interrompesse subito dopo.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.",Contratto revisionato in cui ogni passo ha un punto di ripresa documentato e nessuna promessa di atomicita' cross-service.,coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Provisioning,parzialmente atomico,FYP-PAY-008B1,P0-PAY-08,Implementare i passi idempotenti della saga,Task,gestfyp,Backend — esecuzione,**Unico risultato di questa issue:** Ogni passo della saga e' eseguibile piu' volte producendo sempre lo stesso effetto.,**Input richiesto per iniziare:** Contratto di `FYP-PAY-008A`; stato persistente di `FYP-PAY-008B2`.,"**Output atteso:** Moduli dei passi, ciascuno con una chiave di idempotenza derivata dal claim.","**Output atteso:** Moduli dei passi, ciascuno con una chiave di idempotenza derivata dal claim.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- La macchina che decide **quale** passo eseguire: e' `FYP-PAY-008A`.
+- Annullare un passo gia' eseguito: e' `FYP-PAY-008D`.
+- Ripetere un passo fallito: e' `FYP-PAY-008E`.
+- Concedere l'entitlement: e' `FYP-PAY-008G`.",FYP-PAY-008A|FYP-PAY-008B2,"- [ ] Ogni passo ha una chiave di idempotenza derivata dal claim, non dall'orario ne' da un contatore.
+- [ ] Eseguire un passo due volte produce lo stesso stato finale: test per ciascun passo.
+- [ ] Nessun passo assume che il precedente sia andato a buon fine: lo verifica.
+- [ ] Nessun passo dichiara atomicita' con passi che tocchino un servizio diverso.",Per ogni passo: eseguirlo due volte di seguito e verificare che il secondo non produca effetti aggiuntivi. Test su emulatore Firestore.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Ogni passo e' idempotente, dimostrato da un test di doppia esecuzione per ciascuno.",da correggere,"I passi non sono enumerati: Auth, profilo e squadra della roadmap restano impliciti e quindi non verificabili."
+Provisioning,parzialmente atomico,FYP-PAY-008B2,P0-PAY-08,Persistere lo stato di avanzamento del provisioning,Task,gestfyp,Backend — dati,**Unico risultato di questa issue:** Lo stato di ogni esecuzione della saga e' leggibile e sopravvive a un riavvio del processo.,**Input richiesto per iniziare:** Contratto di `FYP-PAY-008A`.,"**Output atteso:** Collection `provisioningRuns` con schema, rules e indici.","**Output atteso:** Collection `provisioningRuns` con schema, rules e indici.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Eseguire i passi: e' `FYP-PAY-008B1`.
+- Interpretare lo stato per riprendere: e' `FYP-PAY-008F`.
+- La UI amministrativa che lo mostra: e' `FYP-PAY-013A`.",FYP-PAY-008A,"- [ ] `provisioningRuns` registra, per esecuzione: claim, passo corrente, esito di ciascun passo e timestamp.
+- [ ] Lo stato e' scrivibile solo dal backend: test sulle rules.
+- [ ] Lo stato sopravvive al riavvio del processo: test.
+- [ ] Esiste un indice che permette di trovare le esecuzioni incomplete senza scansione completa.","Scrivere uno stato, terminare il processo, rileggerlo: deve essere identico. Verificare che le rules neghino la scrittura al client.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","La collection esiste, e' protetta dalle rules, e le esecuzioni incomplete sono interrogabili con un indice.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Provisioning,parzialmente atomico,FYP-PAY-008C,P0-PAY-08,Realizzare l'interfaccia di claim nell'app giocatori,Task,fyp,Utente pagante che rivendica il claim.,"Realizzare nell'app il flusso di claim: email, OTP, password e nickname.","**Assente.** L'app `fyp` non ha alcun flusso di claim. Ha invece una registrazione libera (`lib/features/auth/register_page.dart`) che va **sostituita**, non affiancata: vedi `FYP-CORE-B01`.","- Inserimento dell'email, richiesta e verifica dell'OTP.","- Inserimento dell'email, richiesta e verifica dell'OTP.
+- Impostazione di password e nickname.
+- Stati di errore comprensibili: claim inesistente, gia' usato, scaduto, bloccato.
+- Schermata di accesso negato per chi non ha pagato.","- La logica di provisioning: vive nel backend (`FYP-PAY-008B1` e `FYP-PAY-008B2`).
+- La rimozione della registrazione libera: e' `FYP-CORE-B01`, da coordinare.",FYP-PAY-008B1|FYP-PAY-008B2,"- [ ] Il flusso completo e' percorribile su Android e iOS.
+- [ ] Ogni stato di errore mostra un messaggio comprensibile e un'azione possibile.
+- [ ] Il client **non** decide se il claim e' valido: lo chiede al backend.
+- [ ] Nessuna password o OTP finisce nei log.","```bash
+flutter analyze && flutter test
+```
+
+```bash
+dart format --output=none --set-exit-if-changed .
+```","- Output **integrale** dei comandi della sezione 13 (non un riassunto).
+- Diff dei file modificati con motivazione per file.
+- Per i Bug: il test di regressione che **fallisce prima** e passa dopo.
+- Per il client: registrazione o screenshot su device target.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.","1. `git revert` della PR.
+2. Nessuna build e' pubblicata da questa task: non serve rollback di store.
+3. Se la modifica tocca uno stato persistito localmente, documentare come l'app si comporta trovando lo stato nuovo su una build vecchia.
+4. `flutter analyze && flutter test` verdi sul commit precedente.",L'utente completa il claim dall'app e accede. — dimostrata con le evidenze della sezione 14.,da correggere,Non riscritta in v3; DoD promette accesso ma il grafo non attende entitlement/enforcement; profilo e squadra non sono coperti.
+Provisioning,parzialmente atomico,FYP-PAY-008D,P0-PAY-08,Implementare le compensazioni dei passi della saga,Task,gestfyp,Backend — esecuzione,**Unico risultato di questa issue:** Ogni passo eseguito puo' essere annullato lasciando il sistema in uno stato coerente.,**Input richiesto per iniziare:** Passi idempotenti di `FYP-PAY-008B1`; stato di `FYP-PAY-008B2`.,"**Output atteso:** Una funzione di compensazione per ciascun passo, con il proprio test.","**Output atteso:** Una funzione di compensazione per ciascun passo, con il proprio test.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Decidere **quando** compensare: e' l'orchestratore (`FYP-PAY-008A`).
+- Riprovare invece di compensare: e' `FYP-PAY-008E`.
+- Cancellare dati utente: **vietato**. La compensazione disattiva, non cancella.",FYP-PAY-008B1,"- [ ] Esiste una compensazione per ogni passo che produce effetti.
+- [ ] La compensazione e' a sua volta idempotente.
+- [ ] La compensazione **non cancella** dati: disattiva o marca, e lascia traccia in audit.
+- [ ] Compensare un passo mai eseguito e' un'operazione sicura e senza effetti.
+- [ ] E' documentato quali effetti NON sono compensabili (es. una email gia' inviata) e come si gestiscono.","Per ogni passo: eseguirlo, compensarlo, verificare che lo stato risultante sia indistinguibile da quello precedente all'esecuzione, **eccetto** la traccia di audit che resta.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.",Ogni passo ha una compensazione idempotente e testata; gli effetti non compensabili sono documentati.,da correggere,Il test chiede uno stato indistinguibile da quello iniziale pur imponendo audit e disattivazione senza cancellazione.
+Provisioning,parzialmente atomico,FYP-PAY-008E,P0-PAY-08,Definire la politica di retry dei passi falliti,Task,gestfyp,Backend — affidabilita',"**Unico risultato di questa issue:** Un passo fallito viene ritentato secondo una politica esplicita, oppure marcato come definitivamente fallito.",**Input richiesto per iniziare:** Passi idempotenti di `FYP-PAY-008B1`.,"**Output atteso:** Politica di retry con classificazione degli errori: transitori, permanenti, ambigui.","**Output atteso:** Politica di retry con classificazione degli errori: transitori, permanenti, ambigui.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Annullare un passo: e' `FYP-PAY-008D`.
+- Riprendere un'esecuzione interrotta da un crash: e' `FYP-PAY-008F`; qui si tratta di errori, non di interruzioni.
+- Notificare l'utente del fallimento.",FYP-PAY-008B1,"- [ ] Gli errori sono classificati in transitori, permanenti e ambigui.
+- [ ] Solo i transitori vengono ritentati, con backoff.
+- [ ] Esiste un numero massimo di tentativi, oltre il quale l'esecuzione e' marcata fallita e finisce in coda anomalie.
+- [ ] Un errore ambiguo non viene ritentato ciecamente: viene registrato per intervento umano.
+- [ ] Il retry non produce effetti duplicati, perche' i passi sono idempotenti.",Iniettare un errore transitorio e verificare il retry; iniettare un errore permanente e verificare che NON venga ritentato; verificare che il numero massimo di tentativi sia rispettato.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.",Politica implementata e testata con fault injection per ciascuna delle tre classi di errore.,coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Provisioning,parzialmente atomico,FYP-PAY-008F,P0-PAY-08,Recuperare le esecuzioni di provisioning interrotte,Task,gestfyp,Backend — affidabilita',**Unico risultato di questa issue:** Un'esecuzione interrotta da un crash riprende dal punto esatto in cui si era fermata.,**Input richiesto per iniziare:** Stato persistente di `FYP-PAY-008B2`; punti di ripresa di `FYP-PAY-008A`.,**Output atteso:** Job che individua le esecuzioni incomplete e le riprende.,"**Output atteso:** Job che individua le esecuzioni incomplete e le riprende.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Ritentare un passo fallito con errore: e' `FYP-PAY-008E`.
+- Compensare: e' `FYP-PAY-008D`.
+- La riconciliazione dei pagamenti: e' `FYP-PAY-012`.",FYP-PAY-008B2|FYP-PAY-008E,"- [ ] Un'esecuzione interrotta viene rilevata entro un intervallo definito.
+- [ ] La ripresa riparte dal punto di ripresa registrato, non dall'inizio.
+- [ ] Esiste un test di interruzione **per ogni passo** della saga.
+- [ ] Nessun effetto viene duplicato dalla ripresa.
+- [ ] Un'esecuzione che non puo' essere ripresa finisce in coda anomalie con la ragione.","Interrompere il processo dopo ogni passo (uno alla volta), riavviare, verificare che l'esecuzione si completi correttamente e che nessun effetto sia duplicato.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Interruzione e ripresa testate per ogni passo, senza duplicazioni.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Provisioning,parzialmente atomico,FYP-PAY-008G,P0-PAY-08,Concedere l'entitlement al termine del provisioning riuscito,Task,gestfyp,Backend — dominio commerciale,**Unico risultato di questa issue:** L'entitlement viene creato solo quando tutti i passi precedenti sono completati.,**Input richiesto per iniziare:** Saga completata; schema entitlement di `FYP-PAY-001`.,"**Output atteso:** Documento entitlement in stato `ACTIVE`, con versione dei consensi accettati.","**Output atteso:** Documento entitlement in stato `ACTIVE`, con versione dei consensi accettati.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- L'enforcement dell'entitlement: e' `FYP-PAY-009`.
+- L'attivazione manuale da parte di un admin: e' `FYP-PAY-013B`.
+- Il credito tardivo: e' `FYP-PAY-008H`, e viene **dopo** questo passo.",FYP-PAY-008B1|FYP-PAY-008D,"- [ ] L'entitlement non viene creato se un passo precedente non e' completato: test.
+- [ ] L'entitlement creato e' in stato `ACTIVE` e riporta la versione dei consensi.
+- [ ] Un secondo provisioning sulla stessa email e stagione non crea un secondo entitlement: test.
+- [ ] La concessione e' idempotente.",Verificare che l'entitlement non esista se un passo precedente e' fallito; che esista e sia `ACTIVE` quando tutti sono completati; che un secondo provisioning non ne crei un secondo.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Entitlement concesso solo a saga completa, idempotente e con consensi versionati.",da correggere,Duplica FYP-LEG-005 sulla versione dei consensi nell'entitlement.
+Provisioning,parzialmente atomico,FYP-PAY-008H,P0-PAY-08,Calcolare il credito tardivo dopo il provisioning riuscito,Task,gestfyp,Backend — dominio di gioco,**Unico risultato di questa issue:** Il credito da iscrizione tardiva viene calcolato come operazione **successiva e separata** dalla saga.,**Input richiesto per iniziare:** Entitlement concesso da `FYP-PAY-008G`; regola del credito tardivo di `FYP-CAL-008`.,"**Output atteso:** Invocazione del calcolo del credito tardivo, disaccoppiata dalla saga.","**Output atteso:** Invocazione del calcolo del credito tardivo, disaccoppiata dalla saga.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Il calcolo vero e proprio**: e' `FYP-CAL-008`. Qui si definisce solo che avviene dopo e fuori dalla saga.
+- I 44 punti d'ufficio per assenza di formazione: movimento diverso, `FYP-CAL-005`.
+- Includere il credito tardivo fra i passi della saga: era l'errore della v2 (finding D-007).",FYP-PAY-008G,"- [ ] Il credito e' calcolato **dopo** che l'entitlement e' attivo.
+- [ ] Un fallimento del calcolo non compromette il provisioning: l'utente ha comunque accesso.
+- [ ] Il credito non viene applicato due volte: test.
+- [ ] Il credito tardivo non compare fra i passi della saga.","Verificare che un fallimento del calcolo del credito **non** annulli il provisioning gia' completato, e che il credito non venga applicato due volte.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Credito tardivo calcolato fuori dalla saga, non duplicabile, e il suo fallimento non invalida il provisioning.",da correggere,"Scope=invocazione, titolo/obiettivo/DoD=calcolo; sovrapposta a CAL-008 e manca blocked_by CAL-008."
+Pannello entitlement,parzialmente atomico,FYP-PAY-013A,P0-PAY-13,"Consultare claim, ordine ed entitlement di un utente",Task,gestfyp,Operatore di supporto (ruolo minimo),"**Unico risultato di questa issue:** Un operatore di supporto trova un utente e ne legge lo stato commerciale, senza poter modificare nulla.","**Input richiesto per iniziare:** Collection `paidClaims`, `paymentOrders`, `entitlements`.",**Output atteso:** Schermata di sola lettura con ricerca per email e vista aggregata dello stato.,"**Output atteso:** Schermata di sola lettura con ricerca per email e vista aggregata dello stato.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Qualsiasi mutazione**: attivazione, sospensione e correzione sono `FYP-PAY-013B` e `FYP-PAY-013C`.
+- Mostrare dati di pagamento non necessari al supporto: la vista e' minimizzata.
+- La coda anomalie: e' `FYP-PAY-013C`.",FYP-PAY-009,"- [ ] La ricerca per email verificata restituisce claim, ordine ed entitlement in una sola vista.
+- [ ] Il ruolo di supporto **non** puo' modificare nulla da questa schermata: test di autorizzazione.
+- [ ] I dati di pagamento esposti sono limitati a quelli necessari all'assistenza.
+- [ ] La consultazione non produce audit di modifica, ma resta tracciata come accesso.",Verificare che il ruolo di supporto possa leggere e **non** scrivere; che la ricerca per email trovi l'utente; che i campi non necessari non siano esposti.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Vista di sola lettura funzionante per il ruolo di supporto, con esposizione minimizzata e nessuna capacita' di scrittura.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Pannello entitlement,parzialmente atomico,FYP-PAY-013B,P0-PAY-13,Concedere manualmente un entitlement come super-admin,Task,gestfyp,Super-admin,"**Unico risultato di questa issue:** Un super-admin concede un accesso stagionale senza pagamento, con causale obbligatoria e audit.","**Input richiesto per iniziare:** Ruoli amministrativi gia' esistenti (`functions/roles.js`, `functions/admin_roles.js`); schema entitlement di `FYP-PAY-001`.","**Output atteso:** Operazione `admin_grant` con causale, stagione e record di audit.","**Output atteso:** Operazione `admin_grant` con causale, stagione e record di audit.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- La consultazione: e' `FYP-PAY-013A`.
+- Sospensione e correzione: sono `FYP-PAY-013C`.
+- L'account reviewer per gli store: e' `FYP-PAY-015`, che **usa** questa funzione ma non la implementa.",FYP-PAY-009,"- [ ] Solo il ruolo super-admin puo' concedere: un admin normale riceve un rifiuto — test.
+- [ ] Causale e stagione sono obbligatorie: la richiesta senza di esse e' rifiutata lato server, non solo in UI.
+- [ ] L'entitlement concesso ha origine `admin_grant` ed e' distinguibile da uno derivante da pagamento.
+- [ ] Ogni concessione produce un record di audit append-only con autore, causale e timestamp.",Verificare che solo il super-admin possa invocarla; che l'invio senza causale sia rifiutato; che l'entitlement risultante sia distinguibile da uno pagato.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Concessione manuale possibile solo al super-admin, con causale obbligatoria imposta dal server e audit immutabile.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Pannello entitlement,parzialmente atomico,FYP-PAY-013C,P0-PAY-13,"Sospendere, correggere e gestire la coda anomalie",Task,gestfyp,Admin operativo,**Unico risultato di questa issue:** Un admin sospende o corregge un entitlement e smaltisce le anomalie di riconciliazione.,**Input richiesto per iniziare:** Coda `reconciliationIssues` di `FYP-PAY-012`; stati entitlement.,"**Output atteso:** Azioni di sospensione e correzione con motivazione, e vista della coda anomalie con esito per elemento.","**Output atteso:** Azioni di sospensione e correzione con motivazione, e vista della coda anomalie con esito per elemento.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- La consultazione pura: e' `FYP-PAY-013A`.
+- La concessione di nuovi accessi: e' `FYP-PAY-013B`.
+- Il **job** che popola la coda: e' `FYP-PAY-012`; qui se ne consumano i risultati.
+- Refund e dispute: sono `FYP-PAY-011`.",FYP-PAY-009|FYP-PAY-012,"- [ ] Sospensione e correzione richiedono una motivazione, imposta lato server.
+- [ ] Una sospensione produce immediatamente la perdita di accesso: test end-to-end con un account di prova.
+- [ ] Un'anomalia marcata risolta non riappare al ciclo successivo di riconciliazione.
+- [ ] Ogni azione produce audit append-only.",Verificare che sospensione e correzione richiedano motivazione; che un'anomalia risolta non riappaia; che la sospensione produca l'effetto atteso sull'accesso.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Sospensione, correzione e smaltimento anomalie funzionanti, con motivazione obbligatoria e audit.",da correggere,"Tre risultati nella stessa issue: sospensione, correzione e smaltimento coda anomalie."
+App Check,atomico,FYP-SEC-003,P0-SEC-03,Raccogliere la telemetria di App Check in modalita' monitor-only,Task,gestfyp,DevOps — osservabilita',"**Unico risultato di questa issue:** Metriche di traffico attestato e non attestato, senza bloccare alcuna richiesta.","**Input richiesto per iniziare:** Decisione favorevole di `FYP-GOV-015`; `functions/app_check_policy.js`, gia' esistente e testato.","**Output atteso:** Cruscotto con volume di richieste attestate, non attestate e per client, su una finestra temporale definita.","**Output atteso:** Cruscotto con volume di richieste attestate, non attestate e per client, su una finestra temporale definita.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Attivare qualsiasi enforcement**: e' `FYP-SEC-003D`.
+- Estendere App Check a nuove superfici: sono `FYP-SEC-003B` e `FYP-SEC-003C`.
+- Decidere se procedere: e' `FYP-GOV-015`.",FYP-GOV-015,"- [ ] Nessuna richiesta viene rifiutata a causa di App Check: verificato con una chiamata deliberatamente priva di token.
+- [ ] Le metriche distinguono attestato e non attestato per superficie.
+- [ ] La finestra di osservazione minima prima di ogni fase successiva e' definita e documentata.
+- [ ] Le metriche sono leggibili senza accesso alla console Firebase, cosi' restano disponibili anche se l'enforcement chiudesse l'accesso.","Verificare che, con monitor-only attivo, una richiesta priva di token App Check **venga servita** e compaia comunque nelle metriche come non attestata.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Telemetria attiva, nessun blocco, metriche consultabili fuori dalla console.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+App Check,atomico,FYP-SEC-003B,P0-SEC-03,Estendere App Check alle superfici backend e amministrative,Task,gestfyp,Backend + gestfyp,"**Unico risultato di questa issue:** Le callable e la console amministrativa emettono e trasmettono token App Check, ancora senza enforcement.",**Input richiesto per iniziare:** Telemetria di `FYP-SEC-003` con finestra di osservazione completata.,"**Output atteso:** Integrazione del token nelle superfici backend/admin, visibile nelle metriche.","**Output atteso:** Integrazione del token nelle superfici backend/admin, visibile nelle metriche.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Il client giocatori: e' `FYP-SEC-003C`.
+- Rifiutare le richieste prive di token: e' `FYP-SEC-003D`.
+- Il kill switch: e' `FYP-SEC-003E`.",FYP-SEC-003,"- [ ] Le callable amministrative trasmettono il token App Check.
+- [ ] La console amministrativa e' attestata.
+- [ ] La quota di traffico admin attestato supera la soglia definita in `FYP-SEC-003` prima di dichiarare completata la fase.
+- [ ] Nessun rifiuto e' ancora attivo.",Verificare nelle metriche che la quota di traffico attestato proveniente da superfici admin raggiunga la soglia prevista prima di procedere alla fase successiva.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Superfici backend e admin attestate, soglia di copertura raggiunta, enforcement ancora spento.",da correggere,"La formulazione attribuisce a callable/backend l'emissione del token; il token e' ottenuto dai client, il backend lo verifica."
+App Check,atomico,FYP-SEC-003C,P0-SEC-03,Estendere App Check al client giocatori,Task,fyp,Sviluppatore client (fyp),"**Unico risultato di questa issue:** L'app giocatori emette token App Check su tutte le build distribuite, ancora senza enforcement.",**Input richiesto per iniziare:** Fase backend completata (`FYP-SEC-003B`); matrice dei client supportati di `FYP-GOV-007`.,"**Output atteso:** Integrazione client con provider per Android, iOS e web, e copertura misurata per piattaforma.","**Output atteso:** Integrazione client con provider per Android, iOS e web, e copertura misurata per piattaforma.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Le superfici backend e admin: sono `FYP-SEC-003B`.
+- Rifiutare le richieste: e' `FYP-SEC-003D`.
+- Il test sui dispositivi della matrice: e' `FYP-SEC-003F`.",FYP-GOV-007|FYP-SEC-003B,"- [ ] Il token e' emesso su Android, iOS e web.
+- [ ] La copertura e' misurata **per piattaforma**, non aggregata.
+- [ ] Nessuna piattaforma della matrice supportata resta sotto la soglia.
+- [ ] Le build di sviluppo continuano a funzionare senza attestazione.","Misurare la quota di traffico attestato **per piattaforma**: una piattaforma sotto soglia blocca l'avanzamento, perche' l'enforcement la escluderebbe.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Client attestato su tutte le piattaforme supportate, copertura misurata per piattaforma, enforcement ancora spento.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+App Check,atomico,FYP-SEC-003D,P0-SEC-03,Attivare l'enforcement graduale di App Check,Task,gestfyp,DevOps — rilascio,"**Unico risultato di questa issue:** Le richieste prive di attestazione vengono rifiutate, una superficie alla volta.",**Input richiesto per iniziare:** Kill switch gia' funzionante (`FYP-SEC-003E`); copertura raggiunta su backend e client.,"**Output atteso:** Enforcement attivo per superficie, con criterio di avanzamento e di arresto per ciascuna.","**Output atteso:** Enforcement attivo per superficie, con criterio di avanzamento e di arresto per ciascuna.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Costruire il kill switch: e' `FYP-SEC-003E`, ed e' un **prerequisito**.
+- La telemetria: e' `FYP-SEC-003`.
+- Il test sui client: e' `FYP-SEC-003F`.",FYP-SEC-003C|FYP-SEC-003E|FYP-SEC-003F,"- [ ] L'enforcement si attiva per **una** superficie alla volta.
+- [ ] Prima di ogni attivazione la copertura di quella superficie supera la soglia.
+- [ ] Il kill switch e' stato **provato** prima della prima attivazione.
+- [ ] Esiste un criterio numerico di arresto: superata quella soglia di rifiuti legittimi, si torna indietro.
+- [ ] Il traffico legittimo non viene rifiutato: verificato su ogni superficie dopo l'attivazione.","Per ogni superficie: attivare, verificare che il traffico legittimo passi e quello non attestato venga rifiutato, poi attendere la finestra di osservazione prima della superficie successiva.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Enforcement attivo per superficie, con kill switch provato e criterio di arresto numerico documentato.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+App Check,atomico,FYP-SEC-003E,P0-SEC-03,Realizzare il kill switch e la procedura di rollback di App Check,Task,gestfyp,DevOps — continuita',**Unico risultato di questa issue:** L'enforcement puo' essere disattivato in pochi minuti anche se ha reso irraggiungibile la console.,**Input richiesto per iniziare:** Interruttori esistenti in `functions/app_check_policy.js`.,"**Output atteso:** Procedura di disattivazione eseguibile **fuori banda**, provata e cronometrata.","**Output atteso:** Procedura di disattivazione eseguibile **fuori banda**, provata e cronometrata.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Attivare l'enforcement: e' `FYP-SEC-003D`, e questa issue ne e' **prerequisito**.
+- La telemetria: e' `FYP-SEC-003`.",FYP-SEC-003,"- [ ] La disattivazione **non** richiede l'accesso alla console Firebase.
+- [ ] La procedura e' stata eseguita davvero almeno una volta in ambiente non di produzione.
+- [ ] Il tempo di disattivazione e' misurato e documentato.
+- [ ] La procedura e' scritta in modo che una seconda persona possa eseguirla senza assistenza.
+- [ ] Gli interruttori admin e client sono indipendenti: si puo' disattivare uno solo.","Simulare lo scenario peggiore: enforcement attivo con configurazione errata che blocca anche la console. Verificare che la procedura fuori banda funzioni comunque, e misurare il tempo.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Kill switch provato fuori banda, tempo misurato, procedura eseguibile da terzi.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+App Check,atomico,FYP-SEC-003F,P0-SEC-03,Verificare App Check sui client della matrice supportata,Test,fyp,QA,**Unico risultato di questa issue:** Prova che ogni dispositivo della matrice approvata ottiene l'attestazione.,**Input richiesto per iniziare:** Client integrato (`FYP-SEC-003C`); matrice device di `FYP-GOV-007`.,"**Output atteso:** Tabella esito per dispositivo, versione OS e piattaforma.","**Output atteso:** Tabella esito per dispositivo, versione OS e piattaforma.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Integrare il client: e' `FYP-SEC-003C`.
+- Attivare l'enforcement: e' `FYP-SEC-003D`, che dipende da questo esito.
+- Definire la matrice: e' `FYP-GOV-007`.",FYP-SEC-003C,"- [ ] Ogni dispositivo della matrice approvata ottiene l'attestazione.
+- [ ] Il primo avvio senza rete non lascia il dispositivo in uno stato permanentemente non attestato.
+- [ ] I dispositivi che falliscono sono elencati con la ragione.
+- [ ] L'esito e' bloccante per `FYP-SEC-003D`: nessun enforcement se un dispositivo supportato fallisce.","Su ogni dispositivo della matrice: avviare l'app, verificare l'ottenimento del token, e verificare il comportamento anche **senza** rete al primo avvio.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Tabella di esito completa per la matrice approvata, con blocco esplicito dell'enforcement in caso di fallimenti.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Sito,parzialmente atomico,FYP-WEB-002A,P0-WEB-02,"Realizzare shell, routing, layout e design system del sito",Task,fyp-web (da creare),Sviluppatore web — fondamenta,"**Unico risultato di questa issue:** Un guscio navigabile con header, footer, routing e token di design, **senza contenuti di pagina**.",**Input richiesto per iniziare:** Repository creato da `FYP-WEB-000`.,"**Output atteso:** Shell applicativa con una pagina segnaposto raggiungibile, layout responsive e token tipografici e cromatici.","**Output atteso:** Shell applicativa con una pagina segnaposto raggiungibile, layout responsive e token tipografici e cromatici.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Il contenuto di qualunque pagina**: e' delle quattro issue sorelle. Questa task non richiede che esistano.
+- SEO, analytics, news: hanno issue proprie.",FYP-WEB-000,"- [ ] Header, footer e navigazione esistono e sono responsive.
+- [ ] Il routing funziona con almeno due rotte segnaposto.
+- [ ] I token di tipografia, spaziatura e colore sono centralizzati.
+- [ ] **Nessuna pagina di contenuto e' richiesta** perche' questa task sia completa.
+- [ ] La build produce un artefatto pubblicabile.",Navigare fra due rotte segnaposto su viewport mobile e desktop; verificare che i token siano applicati e non ci siano valori cromatici hardcoded.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR nel repository del sito.
+2. Se la pagina era gia' pubblicata, ripubblicare la versione precedente.
+3. Nessun dato utente e' coinvolto da questa task.","Shell navigabile e responsive con design system centralizzato, indipendente dall'esistenza delle pagine di contenuto.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Sito,parzialmente atomico,FYP-WEB-002B,P0-WEB-02,Realizzare le pagine marketing: home e «come funziona»,Task,fyp-web (da creare),Sviluppatore web — contenuti marketing,**Unico risultato di questa issue:** Le due pagine che spiegano il prodotto a un visitatore che non lo conosce.,**Input richiesto per iniziare:** Shell di `FYP-WEB-002A`; testi e immagini forniti dall'ASD.,"**Output atteso:** `/` e `/come-funziona` pubblicate, con call to action verso l'iscrizione.","**Output atteso:** `/` e `/come-funziona` pubblicate, con call to action verso l'iscrizione.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Il **flusso** di iscrizione: e' `FYP-WEB-003`; qui c'e' solo il collegamento.
+- Il regolamento: e' `FYP-WEB-002C`.
+- **Pubblicare un prezzo**: dipende da `FYP-GOV-003`, non approvata. Il segnaposto deve restare visibilmente tale.",FYP-WEB-002A,"- [ ] `/` e `/come-funziona` esistono e spiegano rosa, formazione, punteggi, classifiche e stagione.
+- [ ] La call to action porta a `/iscriviti`.
+- [ ] **Nessun prezzo, data o promessa commerciale non approvata** e' pubblicato: i segnaposto sono espliciti.
+- [ ] Le immagini dell'app mostrano la UI reale, non mockup fuorvianti.","Verificare che le due pagine siano leggibili su mobile e desktop, che la CTA porti alla pagina di iscrizione e che nessun prezzo o data non approvati compaiano.","- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR nel repository del sito.
+2. Se la pagina era gia' pubblicata, ripubblicare la versione precedente.
+3. Nessun dato utente e' coinvolto da questa task.","Le due pagine marketing sono online, leggibili su mobile e desktop, prive di dati non approvati.",coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Sito,parzialmente atomico,FYP-WEB-002C,P0-WEB-02,Realizzare le pagine editoriali: regolamento e news,Task,fyp-web (da creare),Sviluppatore web — editoriale,**Unico risultato di questa issue:** Le pagine che pubblicano contenuto editoriale versionato.,**Input richiesto per iniziare:** Shell di `FYP-WEB-002A`; fonte unica del regolamento di `FYP-WEB-007`; area di redazione di `FYP-WEB-006`.,**Output atteso:** `/regolamento/*` e `/news` che rendono contenuto proveniente dalla fonte unica.,"**Output atteso:** `/regolamento/*` e `/news` che rendono contenuto proveniente dalla fonte unica.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Scrivere le regole sportive**: sono `FYP-GOV-005` e `FYP-LEG-004`.
+- Generare il PDF del regolamento: e' `FYP-WEB-007`.
+- Il workflow di redazione: e' `FYP-WEB-006`.
+- Le pagine legali: sono `FYP-WEB-002E`.",FYP-WEB-002A,"- [ ] Il regolamento e' reso in sottopagine, dalla **stessa fonte** che genera il PDF.
+- [ ] `/news` elenca gli articoli pubblicati con data e autore.
+- [ ] Nessun testo di regolamento e' duplicato nel codice del sito.
+- [ ] La versione di stagione del regolamento e' visibile.",Verificare che il contenuto renda dalla fonte unica e non da testo duplicato nel codice; che una modifica alla fonte si rifletta nella pagina.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR nel repository del sito.
+2. Se la pagina era gia' pubblicata, ripubblicare la versione precedente.
+3. Nessun dato utente e' coinvolto da questa task.","Pagine editoriali che rendono dalla fonte unica, senza duplicazione di testo normativo nel codice.",da correggere,Dipende semanticamente da WEB-006/007 ma il grafo attende solo WEB-002A; si sovrappone a WEB-007 sulle pagine regolamento.
+Sito,parzialmente atomico,FYP-WEB-002D,P0-WEB-02,Realizzare le pagine di assistenza e istituzionali,Task,fyp-web (da creare),Sviluppatore web + ASD per i contenuti,**Unico risultato di questa issue:** Un utente in difficolta' trova una risposta o un contatto funzionante.,**Input richiesto per iniziare:** Shell di `FYP-WEB-002A`; indirizzo di assistenza attivo (`FYP-WEB-102`).,"**Output atteso:** `/assistenza` con FAQ e contatti, e `/chi-siamo`.","**Output atteso:** `/assistenza` con FAQ e contatti, e `/chi-siamo`.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Un sistema di ticketing: e' `P2-WEB-03`, fuori dal lancio.
+- Le pagine legali: sono `FYP-WEB-002E`.
+- Il regolamento: e' `FYP-WEB-002C`.",FYP-WEB-002A,"- [ ] `/assistenza` copre almeno: pagamenti, accesso, cambio email.
+- [ ] L'indirizzo di contatto pubblicato **riceve davvero**: verificato con un invio di prova.
+- [ ] `/chi-siamo` identifica YouPong ASD.
+- [ ] Nessuna promessa di tempi di risposta non concordata.",Inviare un messaggio all'indirizzo pubblicato e verificare che arrivi a una casella monitorata.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR nel repository del sito.
+2. Se la pagina era gia' pubblicata, ripubblicare la versione precedente.
+3. Nessun dato utente e' coinvolto da questa task.","Pagine di assistenza e istituzionali online, con contatto verificato funzionante.",da correggere,Dichiara WEB-102 come input ma non come blocked_by.
+Sito,parzialmente atomico,FYP-WEB-002E,P0-WEB-02,Pubblicare le pagine legali e la raccolta dei consensi,Task,fyp-web (da creare),Sviluppatore web + consulente legale per i testi,"**Unico risultato di questa issue:** Privacy, termini e consensi sono pubblicati nella versione approvata e la versione accettata viene registrata.",**Input richiesto per iniziare:** Testi approvati di `FYP-LEG-002`; schema consensi di `FYP-LEG-005`; shell di `FYP-WEB-002A`.,"**Output atteso:** `/privacy` e `/termini` versionate, e meccanismo che registra quale versione l'utente ha accettato.","**Output atteso:** `/privacy` e `/termini` versionate, e meccanismo che registra quale versione l'utente ha accettato.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Redigere i testi legali**: e' `FYP-LEG-002`, e senza di essa questa task non parte.
+- Le pagine marketing ed editoriali: sono `FYP-WEB-002B` e `FYP-WEB-002C`.
+- L'archiviazione backend del consenso: e' `FYP-LEG-005`.",FYP-LEG-002|FYP-WEB-002A,"- [ ] `/privacy` e `/termini` mostrano la versione approvata, con data.
+- [ ] La versione accettata dall'utente e' registrata insieme al consenso.
+- [ ] Le versioni precedenti restano consultabili.
+- [ ] **Nessun testo legale e' stato scritto o adattato** senza approvazione: il sito pubblica, non redige.",Verificare che la versione mostrata coincida con quella approvata; che il consenso registrato riporti la stessa versione; che una versione precedente resti consultabile.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR nel repository del sito.
+2. Se la pagina era gia' pubblicata, ripubblicare la versione precedente.
+3. Nessun dato utente e' coinvolto da questa task.","Pagine legali pubblicate nella versione approvata, con la versione accettata registrata insieme al consenso.",da correggere,Dichiara LEG-005 come input ma non come blocked_by; il confine client/backend del consenso resta ambiguo.
+Leghe private,parzialmente atomico,FYP-FEAT-102A,P1-FEAT-02,Decidere se e in quale forma introdurre le leghe private,Decisione,nessuno (processo/decisione),YouPong ASD (direttivo),"**Unico risultato di questa issue:** Un esito scritto: leghe private sì o no per la stagione 2026/27, e con quale perimetro minimo.",**Input richiesto per iniziare:** Stato dei P0 (la roadmap §1.2 le ammette solo a P0 verdi).,"**Output atteso:** Decisione datata e attribuita, con perimetro minimo se affermativa.","**Output atteso:** Decisione datata e attribuita, con perimetro minimo se affermativa.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Qualsiasi deliverable implementativo**: schema, scaffold, codice e feature flag non appartengono a una Decisione.
+- Specificare il comportamento di prodotto: e' `FYP-FEAT-102C`, che parte solo se l'esito e' affermativo.
+- Il formato H2H: e' `FYP-FEAT-104`.",,"- [ ] L'esito e' scritto, datato e attribuito a un decisore.
+- [ ] Se affermativo, il perimetro minimo per il lancio e' delimitato.
+- [ ] Se negativo, `FYP-FEAT-102C` e `FYP-FEAT-102B` vengono **annullate**.
+- [ ] La decisione non contiene deliverable tecnici.","Nessun test automatico. La verifica e' che un lettore sappia dire, leggendo l'esito, se la funzione si fa e con quali confini.","- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. Il deliverable e' un documento: il rollback e' la sua **revoca scritta**,
+   con data, autore e motivazione.
+2. Le task sbloccate da questo documento tornano `Non pronta`.
+3. Il documento revocato resta archiviato, non viene cancellato.",Esito scritto e attribuito; le task dipendenti sono abilitate o annullate di conseguenza.,coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Leghe private,parzialmente atomico,FYP-FEAT-102C,P1-FEAT-02,Specificare il comportamento di prodotto delle leghe private,Documentazione,nessuno (processo/decisione),Product,**Unico risultato di questa issue:** Una specifica funzionale che descrive cosa l'utente puo' fare e cosa vede.,**Input richiesto per iniziare:** Esito affermativo di `FYP-FEAT-102A`.,"**Output atteso:** Documento di specifica: creazione lega, inviti, ruoli, visibilita', classifica isolata, casi limite.","**Output atteso:** Documento di specifica: creazione lega, inviti, ruoli, visibilita', classifica isolata, casi limite.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Schema dati e scaffold tecnico**: sono `FYP-FEAT-102B`.
+- Decidere se farle: e' `FYP-FEAT-102A`.
+- Il formato degli scontri diretti: e' `FYP-FEAT-104`.",FYP-FEAT-102A,"- [ ] Sono descritti: creazione, invito, accettazione, uscita e chiusura di una lega.
+- [ ] Sono definiti i ruoli e cosa ciascuno puo' vedere e fare.
+- [ ] E' definito il rapporto fra classifica di lega e classifica generale.
+- [ ] Sono elencati i casi limite: lega vuota, ultimo membro che esce, invito a un utente senza entitlement.
+- [ ] La specifica **non** contiene schema dati ne' nomi di collection.",Nessun test automatico. La verifica e' che uno sviluppatore possa derivare lo schema dati dalla specifica senza porre domande di prodotto.,"- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. Il deliverable e' un documento: il rollback e' la sua **revoca scritta**,
+   con data, autore e motivazione.
+2. Le task sbloccate da questo documento tornano `Non pronta`.
+3. Il documento revocato resta archiviato, non viene cancellato.",Specifica funzionale completa da cui uno sviluppatore puo' derivare lo schema senza domande di prodotto.,coerente nel perimetro v3,nessun difetto specifico ulteriore rilevato
+Leghe private,parzialmente atomico,FYP-FEAT-102B,P1-FEAT-02,Definire schema dati e scaffold tecnico delle leghe private,Task,gestfyp,Backend,"**Unico risultato di questa issue:** Schema, rules e feature flag pronti, senza codice morto e senza funzionalita' visibile.",**Input richiesto per iniziare:** Specifica funzionale di `FYP-FEAT-102C`.,"**Output atteso:** Collection, rules, indici e feature flag spento; nessuna UI.","**Output atteso:** Collection, rules, indici e feature flag spento; nessuna UI.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Decidere** se farle: e' `FYP-FEAT-102A`.
+- **Specificare** il comportamento: e' `FYP-FEAT-102C`.
+- L'MVP utilizzabile: e' `FYP-FEAT-103`.
+- Qualsiasi interfaccia utente.",FYP-FEAT-102C,"- [ ] Le collection derivano dalla specifica, senza entita' inventate.
+- [ ] Le rules negano l'accesso finche' il flag e' spento.
+- [ ] **Nessun codice morto**: cio' che non e' usato non viene scritto.
+- [ ] Il flag e' spento per default e la sua attivazione non e' parte di questa task.
+- [ ] Nessuna schermata e' aggiunta all'app.",Verificare che con il flag spento nulla sia raggiungibile e che le rules neghino ogni accesso alle nuove collection.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Schema e rules in place dietro un flag spento, senza codice morto ne' superficie utente.",da correggere,Scaffold dietro flag spento e requisito 'nessun codice morto' sono in tensione; chiarire quali artefatti sono realmente consumati.
+UX,atomico ma con perdita di DoD roadmap,FYP-UX-001A,P1-UX-01,Audit UX — Home: comprensione dell'azione prioritaria,Ricerca,fyp,Design + sviluppatore client,"**Unico risultato di questa issue:** La misura di quanto tempo serve a un utente per capire, dalla sola Home, cosa deve fare oggi.","La roadmap §8.2 chiede che giornata, deadline, stato della formazione, mini attiva e azione prioritaria siano in primo piano. Oggi non e' misurato se ci riescano.","**Output atteso:** Tempo medio di comprensione, elenco degli elementi che distraggono dall'azione prioritaria, e proposta di gerarchia visiva.","**Output atteso:** Tempo medio di comprensione, elenco degli elementi che distraggono dall'azione prioritaria, e proposta di gerarchia visiva.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Le altre schermate: hanno issue propria.
+- Ridisegnare la Home: e' `FYP-UX-006`.
+- Problemi di responsive o contrasto **anche se osservati qui**: vanno segnalati a `FYP-UX-001F`, non risolti in questo rapporto.",,"- [ ] Il tempo di comprensione e' misurato su almeno tre persone e riportato come intervallo, non come media sola.
+- [ ] E' documentato se la deadline sia leggibile **senza scorrere**, su device piccolo.
+- [ ] Gli elementi che competono con l'azione prioritaria sono elencati in ordine di distrazione osservata.
+- [ ] E' proposta una gerarchia visiva alternativa, senza implementarla.",Prova cronometrata su tre persone che non conoscono l'app: mostrare la Home e registrare i secondi impiegati a dichiarare cosa devono fare. Nessun aiuto verbale.,"- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Tempo di comprensione misurato su tre soggetti, elementi di distrazione elencati e gerarchia alternativa proposta.",da correggere,"Manca il DoD roadmap comune: screenshot, severita' e soluzione per ogni problema."
+UX,atomico ma con perdita di DoD roadmap,FYP-UX-001B,P1-UX-01,Audit UX — squadra e formazione: comprensibilita' dei vincoli,Ricerca,fyp,Design + sviluppatore client,**Unico risultato di questa issue:** L'elenco dei punti in cui l'utente scopre un vincolo solo dopo averlo violato.,"La roadmap §8.2 chiede gerarchia chiara, vincoli comprensibili, carry-forward, conferma e uscita sicura.","**Output atteso:** Mappa dei vincoli (11 titolari, 5 di 1ª/2ª + 6 di 3ª/4ª, panchina ordinata) confrontata con il momento in cui l'interfaccia li comunica, piu' il comportamento all'uscita con modifiche non salvate.","**Output atteso:** Mappa dei vincoli (11 titolari, 5 di 1ª/2ª + 6 di 3ª/4ª, panchina ordinata) confrontata con il momento in cui l'interfaccia li comunica, piu' il comportamento all'uscita con modifiche non salvate.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Le altre schermate: hanno issue propria.
+- Migliorare la schermata: e' `FYP-UX-007`.
+- La **regola sportiva** del carry-forward quando la formazione non e' piu' valida: e' la decisione `FYP-GOV-012`, non un problema di UX.",,"- [ ] Per ogni vincolo e' documentato se sia comunicato **prima** della violazione, **durante**, o solo **dopo**.
+- [ ] E' documentato cosa accade uscendo dalla schermata con modifiche non salvate.
+- [ ] E' documentato se l'utente capisca che, non inviando nulla, verra' riportata la formazione precedente.
+- [ ] Le violazioni comunicate solo dopo sono ordinate per frequenza osservata.",Prova di errore indotto: chiedere a un tester di comporre una formazione deliberatamente non valida e registrare in quale momento l'interfaccia glielo comunica e se capisce il perche'.,"- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Mappa vincolo→momento di comunicazione completa, con il comportamento di uscita e del carry-forward documentati.",da correggere,"Manca il DoD roadmap comune: screenshot, severita' e soluzione per ogni problema."
+UX,atomico ma con perdita di DoD roadmap,FYP-UX-001C,P1-UX-01,Audit UX — mercato: leggibilita' di ricerca e filtri,Ricerca,fyp,Design + sviluppatore client,**Unico risultato di questa issue:** La separazione fra i problemi di interfaccia del mercato e i difetti tecnici di caricamento.,"La roadmap §8.2 chiede ricerca e filtri leggibili, feedback e stati di errore chiari. Il mercato ha anche un difetto tecnico noto, che va tenuto distinto.","**Output atteso:** Due elenchi distinti: problemi di UX di ricerca e filtri, e osservazioni tecniche da girare a `FYP-CORE-B02`.","**Output atteso:** Due elenchi distinti: problemi di UX di ricerca e filtri, e osservazioni tecniche da girare a `FYP-CORE-B02`.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Le altre schermate: hanno issue propria.
+- **Diagnosticare il caricamento che non termina**: e' `FYP-CORE-B02`. Qui si osserva l'effetto sull'utente, non si cerca la causa.
+- Migliorare il mercato: e' `FYP-UX-008`.",,"- [ ] E' documentato se ricerca e filtri siano utilizzabili con una sola mano su device piccolo.
+- [ ] E' documentato quale feedback l'utente riceve durante un'attesa lunga, e se puo' annullarla.
+- [ ] Ogni osservazione e' classificata come **UX** o **tecnica**: le tecniche sono girate a `FYP-CORE-B02` senza essere risolte qui.
+- [ ] Gli stati pieno, vuoto ed errore sono documentati con screenshot.",Uso a una mano su device piccolo con banda limitata: registrare quali filtri risultano irraggiungibili e quale feedback riceve l'utente durante l'attesa.,"- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.",Due elenchi separati — UX e tecnico — con le osservazioni tecniche trasferite alla diagnosi e non trattate in questo rapporto.,da correggere,"Gli screenshot sono richiesti, ma severita' e soluzione per ogni problema non lo sono."
+UX,atomico ma con perdita di DoD roadmap,FYP-UX-001D,P1-UX-01,Audit UX — classifiche: distinzione fra provvisorio e definitivo,Ricerca,fyp,Design + sviluppatore client,**Unico risultato di questa issue:** La verifica che un utente distingua un punteggio provvisorio da uno definitivo senza che gli venga spiegato.,"La roadmap §8.2 chiede che generale, mini attuale, mini concluse, stato provvisorio/definitivo e dettaglio punti siano chiari.","**Output atteso:** Esito della prova di interpretazione, piu' la mappa di quanto sia scopribile il passaggio fra classifica generale e mini.","**Output atteso:** Esito della prova di interpretazione, piu' la mappa di quanto sia scopribile il passaggio fra classifica generale e mini.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Le altre schermate: hanno issue propria.
+- Migliorare le classifiche: e' `FYP-UX-009`.
+- **Il modello dati** di provvisorio/definitivo: e' `FYP-SCO-006`; qui si verifica solo se l'utente lo percepisce.",,"- [ ] La prova e' stata eseguita su entrambi gli stati e l'esito e' riportato per ciascuno.
+- [ ] E' documentato se il passaggio fra generale e mini sia scopribile senza istruzioni.
+- [ ] E' documentato se il dettaglio dei punti spieghi come si e' arrivati al totale, o mostri solo il totale.
+- [ ] Gli errori di interpretazione dei tester sono riportati testualmente, non riassunti.",Prova di interpretazione: mostrare una classifica **provvisoria** senza dirlo e chiedere al tester se il risultato e' definitivo. Ripetere con una definitiva.,"- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Prova di interpretazione eseguita su entrambi gli stati, con gli errori dei tester riportati testualmente.",da correggere,"Manca il DoD roadmap comune: screenshot, severita' e soluzione per ogni problema."
+UX,atomico ma con perdita di DoD roadmap,FYP-UX-001E,P1-UX-01,Audit UX — profilo e impostazioni: reperibilita' delle voci,Ricerca,fyp,Design + sviluppatore client,"**Unico risultato di questa issue:** Il numero di passaggi necessari per raggiungere ciascuna voce richiesta dalla roadmap, e l'elenco di quelle assenti.","La roadmap §8.2 chiede che stato del pass, trofei, notifiche, privacy, regolamento, supporto e logout siano trovabili.","**Output atteso:** Tabella voce → numero di passaggi → esito, con le voci mancanti marcate come assenti anziche' come difficili.","**Output atteso:** Tabella voce → numero di passaggi → esito, con le voci mancanti marcate come assenti anziche' come difficili.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- Le altre schermate: hanno issue propria.
+- Completare profilo e impostazioni: e' `FYP-UX-010`.
+- **Implementare** l'eliminazione account: e' `FYP-CORE-005`; qui si verifica solo se il percorso esista e sia trovabile.",,"- [ ] Per ogni voce di §8.2 e' riportato il numero di passaggi necessari.
+- [ ] Le voci **inesistenti** sono marcate come assenti, non come difficili da trovare: sono problemi diversi.
+- [ ] E' documentato se lo stato del pass stagionale sia comprensibile senza aprire altre schermate.
+- [ ] Le voci non trovate dal tester entro un limite dichiarato sono elencate.","Prova di reperimento: chiedere a un tester di trovare stato del pass, privacy, supporto, eliminazione account e logout. Cronometrare e contare i passaggi per ciascuna.","- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Tabella completa voce→passaggi→esito, con distinzione esplicita fra voci assenti e voci difficili da raggiungere.",da correggere,"Manca il DoD roadmap comune: screenshot, severita' e soluzione per ogni problema."
+UX,atomico ma con perdita di DoD roadmap,FYP-UX-001F,P1-UX-01,"Audit trasversale — responsive, contrasto e Reduce Motion",Ricerca,fyp,Design + sviluppatore client,"**Unico risultato di questa issue:** L'elenco dei difetti di adattamento e accessibilita', organizzato **per tipo di difetto** e non per schermata.","La roadmap §8.2 e §10.2 chiedono nessun overflow con font grandi, contrasto adeguato, semantica e Reduce Motion.","**Output atteso:** Elenco per tipo: overflow, contrasto insufficiente, elemento privo di etichetta semantica, animazione che ignora Reduce Motion. Ogni voce cita le schermate in cui ricorre.","**Output atteso:** Elenco per tipo: overflow, contrasto insufficiente, elemento privo di etichetta semantica, animazione che ignora Reduce Motion. Ogni voce cita le schermate in cui ricorre.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- I problemi **specifici di una schermata** che non riguardino adattamento o accessibilita': appartengono alle cinque issue per schermata.
+- Il design system: e' `FYP-UX-002`.
+- Correggere i difetti trovati: sono `FYP-UX-003`, `FYP-UX-004` e `FYP-UX-011`.",,"- [ ] I difetti sono raggruppati **per tipo**, con l'elenco delle schermate in cui ciascuno ricorre.
+- [ ] Il contrasto e' misurato con uno strumento e riportato come valore numerico, non come giudizio.
+- [ ] L'overflow e' verificato con il font di sistema al **massimo**, non a un valore intermedio.
+- [ ] E' documentato il comportamento con Reduce Motion attivo.
+- [ ] Un difetto che ricorre in piu' schermate compare **una volta sola**, con l'elenco delle occorrenze.","Percorrere l'app su device piccolo e grande con font di sistema al massimo, poi con Reduce Motion attivo; misurare il contrasto dei testi principali con uno strumento, non a occhio.","- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Nessuna build viene pubblicata da questa task: non serve rollback di store.
+3. `flutter analyze && flutter test` verdi sul commit precedente.","Elenco organizzato per tipo di difetto, con contrasto misurato strumentalmente e nessuna duplicazione per schermata.",da correggere,"Metriche specifiche corrette, ma manca la soluzione proposta per ogni difetto come richiesto dalla roadmap."
+CI,parzialmente atomico,FYP-TEST-001,P0-TEST-01,Rilevare la baseline della CI e produrre la gap analysis,Ricerca,gestfyp,DevOps — rilevazione,"**Unico risultato di questa issue:** Una tabella dei gate realmente presenti in ciascun repository, con l'elenco delle lacune confermate.","**Input richiesto per iniziare:** Workflow dei repository correnti, sul commit corrente.","**Output atteso:** Tabella per repository e per gate, con hash del commit ispezionato, e elenco delle lacune.","**Output atteso:** Tabella per repository e per gate, con hash del commit ispezionato, e elenco delle lacune.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Modificare qualsiasi workflow**: le correzioni sono `FYP-TEST-008A` e `FYP-TEST-008B`.
+- Dedurre lo stato da un clone non canonico: va prima stabilito quale lo sia.",,"- [ ] E' documentato quale clone e' canonico per `fyp` e su quale commit e' stata fatta la rilevazione.
+- [ ] La tabella copre: trigger, formattazione, analyze, test, build, secret scanning.
+- [ ] Ogni riga cita il file e la riga che la sostiene.
+- [ ] Le lacune sono elencate; quelle smentite sono dichiarate tali.
+- [ ] **Nessun workflow e' stato modificato.**","La verifica e' la riproducibilita': un secondo revisore, dallo stesso commit, deve ottenere la stessa tabella.","- Documento finale allegato o linkato, con data e autore.
+- Elenco delle issue sbloccate, con il nuovo valore di `AI readiness`.
+- Se l'esito diverge da una raccomandazione della roadmap, motivazione scritta.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Tabella riproducibile dei gate esistenti con hash del commit, e elenco delle sole lacune confermate.",da correggere,Analizza entrambi i repository ma repository=['gestfyp']; se trova gap format/analyze/test non esistono task di correzione dedicate.
+CI,parzialmente atomico,FYP-TEST-008A,P0-TEST-01,Aggiungere il gate di build alla CI,Task,gestfyp,DevOps — build,**Unico risultato di questa issue:** La CI fallisce se il progetto non compila.,**Input richiesto per iniziare:** Gap analysis di `FYP-TEST-001` che conferma l'assenza del gate.,**Output atteso:** Job di build nei workflow dove la lacuna e' confermata.,"**Output atteso:** Job di build nei workflow dove la lacuna e' confermata.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Il secret scanning**: e' `FYP-TEST-008B`. Questa issue non lo richiede ne' lo verifica.
+- Formattazione, analyze e test: gia' presenti secondo la rilevazione.
+- Qualsiasi passo di deploy: vietato.",FYP-TEST-001,"- [ ] Il job di build esiste dove la gap analysis ne ha confermato l'assenza.
+- [ ] Un errore di compilazione rende la CI rossa: dimostrato su un branch di prova.
+- [ ] Il job **non** esegue deploy e non tocca alcun progetto Firebase reale.
+- [ ] Il tempo aggiunto alla pipeline e' misurato e accettabile.",Introdurre deliberatamente un errore di compilazione in un branch di prova e verificare che la CI diventi rossa; rimuoverlo e verificare che torni verde.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.","Gate di build attivo e dimostrato con un errore di compilazione deliberato, senza alcun passo di deploy.",da correggere,"Repository solo gestfyp, mentre fyp non ha un build gate nel workflow corrente."
+CI,parzialmente atomico,FYP-TEST-008B,P0-TEST-01,Aggiungere il secret scanning alla CI,Task,gestfyp,DevOps — sicurezza,**Unico risultato di questa issue:** La CI fallisce se un segreto viene introdotto.,**Input richiesto per iniziare:** Gap analysis di `FYP-TEST-001` che conferma l'assenza del gate.,"**Output atteso:** Job di scansione dei segreti su file e storia, con gestione esplicita di eventuali segreti storici.","**Output atteso:** Job di scansione dei segreti su file e storia, con gestione esplicita di eventuali segreti storici.
+
+Il perimetro comprende esclusivamente il lavoro necessario a produrlo.","- **Il gate di build**: e' `FYP-TEST-008A`. Questa issue non lo richiede ne' lo verifica.
+- Ruotare i segreti eventualmente trovati: e' un'operazione separata e urgente, con issue propria.
+- Silenziare i risultati con un'eccezione generica.",FYP-TEST-001,"- [ ] Un segreto fittizio introdotto in un branch di prova rende la CI rossa.
+- [ ] La scansione copre anche la **storia**, non solo i file correnti.
+- [ ] Se emergono segreti storici, sono **elencati e segnalati**, non silenziati con un'eccezione generica.
+- [ ] I falsi positivi sono gestiti con eccezioni puntuali e motivate.",Introdurre un segreto fittizio in un branch di prova e verificare che la CI lo intercetti; verificare che un file legittimo non produca falsi positivi bloccanti.,"- Output **integrale** dei comandi della sezione 13.
+- Diff dei file modificati, con motivazione per file.
+- Riferimenti `file:riga` per ogni affermazione sullo stato del codice.
+- Per il client: registrazione o screenshot su device target.","1. `git revert` della PR.
+2. Ridistribuire la versione precedente delle Functions coinvolte: operazione
+   **umana autorizzata**, non delegabile a un agente.
+3. I documenti gia' scritti **non** vengono cancellati: restano inerti.
+4. Se la task introduce un job schedulato, disattivarlo prima del revert.",Secret scanning attivo e dimostrato con un segreto fittizio; eventuali segreti storici segnalati anziche' silenziati.,da correggere,"Repository solo gestfyp, mentre entrambi i repository non mostrano secret scanning nel workflow corrente."

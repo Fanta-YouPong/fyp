@@ -155,6 +155,25 @@ Letture dei punteggi: UNICA fonte in `lib/core/services/scores_repository.dart`
 - Responsive: `lib/core/layout/responsive.dart` (`context.appSize`,
   `ContentWidth`); breakpoint 600/1024, NavigationRail sopra i 600px.
 
+### Gerarchia delle fonti quando si contraddicono
+
+L'export di Claude Design si è già contraddetto più volte (raggio `xs` 6 nel
+commento del token contro `radius-sm` 9 nel componente, quattro diametri avatar
+diversi, commenti sui diff che non corrispondono ai valori, `size="sm"` nella
+JSX contro una pastiglia più GRANDE nello screenshot). Serve un ordine di
+precedenza, non un caso per caso:
+
+1. **Il REGOLAMENTO DI GIOCO vince su tutto.** Se l'export contraddice una
+   regola di gioco, si segue la regola e si annota lo scostamento. Esempio
+   pagato: il regolamento prevede voti > 10 e malus negativi, quindi
+   l'etichetta della pastiglia può essere di 4 caratteri; una `minWidth`
+   dell'export che ne contiene 3 è una regressione, non una scelta di design.
+2. **Gli SCREENSHOT vincono su CSS e JSX**: `design/screenshots/` è il design
+   come è stato approvato. CSS e JSX sono la sua ricostruzione, e sbagliano.
+3. **L'export vince sui valori estetici** (colori, spaziature, tipografia) dove
+   non c'è contraddizione con 1 e 2.
+4. **I valori si misurano, i commenti dell'export non si citano come diff.**
+
 ## Documentazione redesign
 
 Il redesign UI/UX 2026 è documentato in `docs/ui-ux-redesign/`
@@ -177,3 +196,31 @@ Regola per le schermate migrate: niente `Colors.*` né `Color(0x…)` diretti,
 niente `TextStyle` inline, spaziature da `AppSpacing`, stati vuoto/errore/
 caricamento dai componenti condivisi, errori all'utente sempre via
 `friendlyError()`.
+
+### Debito `AppColors` — CONGELATO, con baseline datata
+
+**Nessun NUOVO riferimento `AppColors.` in codice nuovo o modificato, fuori da
+`lib/core/theme/`.** I riferimenti dentro `app_theme.dart` sono corretti per
+costruzione: è il posto dove i colori vanno riferiti. I **635 usi fuori da
+`lib/core/theme/`** sono **debito congelato, non un modello da seguire**: in un
+widget nuovo il colore si prende da `Theme.of(context)` / `colorScheme` /
+`textTheme`.
+
+Baseline misurata: **724 usi in 66 file al 2026-08-17**, così ripartiti:
+**82** in `app_theme.dart`, **7** negli altri file di `lib/core/theme/`
+(`app_colors.dart` 1, `score_colors.dart` 6), **635** fuori dal tema — che sono
+quelli che la regola congela. Comando:
+
+```bash
+grep -rc 'AppColors\.' lib/ | awk -F: '{n+=$2; if($2>0) f++} END {print n" usi in "f" file"}'
+```
+
+**Rimisurare a fine redesign: se il numero è salito, la regola non ha
+funzionato.** Il debito è già cresciuto da 673/60 a 724/66 durante il
+consolidamento, cioè mentre nessuno lo stava guardando — per questo la regola
+vale da subito e non dalla fase di riverniciamento.
+
+Contesto e conseguenze: [docs/theming-decision.md](docs/theming-decision.md) e
+[docs/design-export-inventory.md](docs/design-export-inventory.md) §3.5, dove è
+annotato che la scala tipografica dentro `buildAppTheme()` soffre dello stesso
+vizio — valori di design cablati dove non sono token.

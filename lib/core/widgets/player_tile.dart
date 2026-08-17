@@ -136,7 +136,7 @@ class PlayerTile extends StatelessWidget {
                   VoteBadge(
                     value: player.media,
                     caption: 'Media',
-                    compact: true,
+                    size: VoteBadgeSize.sm,
                   ),
                 ],
                 ...trailing,

@@ -626,6 +626,74 @@ correttamente `'S.V.'`. Da correggere il commento.
 
 ---
 
+### 5.3 Cosa ha trovato la ricostruzione di `VoteBadge` (2026-08-17)
+
+Tre cose emerse implementando il primo widget, tutte da tenere presenti per i
+successivi.
+
+#### Un difetto di layout che c'era già, e che nessun test testuale vedeva
+
+`Container` con `alignment` avvolge il figlio in un `Align`, **che si espande a
+tutta la larghezza disponibile**. Dentro un `Row` non si notava, perché i figli
+ricevono vincoli illimitati sull'asse principale; dentro un `Column` la
+pastiglia diventava larga quanto lo schermo — **776 px misurati**. Il difetto
+era presente anche nella versione precedente del widget: non si era mai visto
+perché l'unico consumatore la metteva in un `Row`.
+
+Correzione: niente `alignment` sul `Container`, la cifra si centra con
+`textAlign`. **Da controllare in ogni widget che usa `Container` con
+`alignment` e una `minWidth`** — la casella dell'indice di §2.6 ha esattamente
+la stessa forma e quindi lo stesso rischio.
+
+#### La `minWidth` dell'export non contiene la fascia ≥ 10
+
+`VoteBadge.jsx` dichiara `minWidth: 46` per la taglia `md`. Ma la scala dei voti
+prevede esplicitamente valori ≥ 10 («i bonus possono superare il 10»), e anche i
+malus possono dare un negativo: l'etichetta più larga è di **quattro** caratteri
+(`10,0`, `−2,0`, `S.V.`), non tre.
+
+Misurato in test: `9,5` → **69 px**, `10,0` → **86 px**, `S.V.` → **86 px**.
+Con Archivo la differenza sarebbe di pochi pixel invece di 17, ma **non zero**:
+la pastiglia si allarga passando da 9,5 a 10,0, ed è lo stesso ballo che le
+cifre tabulari servono a evitare.
+
+Da notare: il valore **precedente** del repo era `minWidth: 52`, che quattro
+caratteri li conteneva. L'export è quindi una regressione su questo punto.
+
+> **DECISIONE APERTA.** Ho implementato il `46` dell'export come da istruzione
+> («ristruttura secondo l'export: geometria»). Se vale invece il principio che i
+> numeri non devono ballare, `md` va portato a ~52 e `sm`/`lg` rimisurati col
+> font definitivo. Non l'ho deciso io perché è un conflitto fra due tue
+> istruzioni, non un dettaglio tecnico.
+
+#### Cosa i golden coprono, e cosa no
+
+Il font di test rende **ogni glifo come un quadrato di 1em**: nelle immagini di
+riferimento le cifre sono rettangoli pieni, non numeri leggibili.
+
+| i golden verificano | i golden NON verificano |
+|---|---|
+| fondo tenue e bordo di ognuna delle sei fasce | la forma delle cifre |
+| l'inchiostro scuro della cifra | le larghezze reali (metriche del font sbagliate) |
+| altezze delle tre taglie (30/34/40) | che ci sia scritto «S.V.» e non «SV» |
+| didascalia fuori dal riquadro | la virgola decimale |
+| che la pastiglia non si stiri | |
+
+La colonna di destra è coperta da asserzioni `find.text` nello stesso file, non
+dalle immagini. **Le due cose sono complementari e servono entrambe.**
+
+Quando Archivo entrerà nel bundle (Fase 3) i quattro riferimenti vanno
+rigenerati: è atteso, non una regressione.
+
+```bash
+flutter test --update-goldens --tags golden
+```
+
+Il tag `golden` è dichiarato in `dart_test.yaml`, quindi la CI può escluderli
+con `--exclude-tags golden` se il rendering divergesse fra macchine.
+
+---
+
 ## 6. Schermate: export ↔ `lib/features/`
 
 L'export descrive **41 schermate** (44 pannelli con le varianti `02b`, `03b`,
@@ -679,11 +747,12 @@ schermata contro i mockup — quello va fatto al momento di migrare ciascuna.
 
 ---
 
-## 7. Vincoli in conflitto — due risolti, uno aperto
+## 7. Vincoli in conflitto — tutti risolti
 
-Tre punti dove i vincoli, applicati alla lettera, non erano contemporaneamente
-soddisfacibili. **7.1 e 7.3 sono stati sciolti il 2026-08-17**; 7.2 resta
-aperto, come le due domande di 7.4.
+Quattro punti dove i vincoli, applicati alla lettera, non erano
+contemporaneamente soddisfacibili. **Tutti sciolti il 2026-08-17.** Resta da
+approvare la sola scala dimensionale proposta in §2.6 (avatar, indice,
+skeleton), che è una decisione di design, non un conflitto fra vincoli.
 
 **7.1 `app_theme.dart` — RISOLTO (2026-08-17).**
 «Non si tocca» significa: **non si riscrive l'IMPIANTO.** Non si cambia quali
@@ -696,12 +765,27 @@ Un redesign che cambia la tipografia **deve** modificare questo file: la scala
 tipografica vive qui e da nessun'altra parte. La formulazione è stata riportata
 in `CLAUDE.md` (sezione «Design system») perché non vada persa.
 
-**7.2 Gli stili numerici non hanno un posto legittimo.**
-«Nessun file di tema nuovo, i valori vanno in `app_colors.dart` e
-`app_tokens.dart`» + i 5 slot numerici in Archivo che `TextTheme` non può
-esprimere ⇒ finirebbero in `app_tokens.dart`, che oggi è **puro Dart senza
-import di material**. Decisione: importare material lì, oppure ospitarli in
-`app_theme.dart` come costanti accanto al `textTheme`.
+**7.2 Gli stili numerici stanno in `app_theme.dart` — RISOLTO (2026-08-17).**
+I 5 slot numerici in Archivo vivono in `app_theme.dart`, accanto al `textTheme`,
+nella classe `AppNumeric`.
+
+**`app_tokens.dart` NON importa material.** La sua purezza — Dart puro,
+testabile senza Flutter — è una proprietà da conservare. E la tipografia vive
+già in `app_theme.dart`: un secondo luogo significherebbe raccoglierla da due
+punti al futuro refactor tipografico (§3.5), cioè peggiorare esattamente il
+debito che quel refactor deve chiudere.
+
+> **VINCOLO TECNICO NON NEGOZIABILE.** Ogni stile numerico deve portare
+> `fontFeatures: const [FontFeature.tabularFigures()]`.
+>
+> Senza cifre tabulari, in una colonna di punteggi le cifre hanno larghezze
+> diverse (un `1` è più stretto di un `8`) e i numeri **ballano fra le righe**.
+> È lo stesso problema del `minWidth` sull'indice (§2.6), spostato **dentro** il
+> numero invece che accanto: là si stabilizza la scatola, qui la cifra.
+
+Nota d'attuazione: gli stili sono `static const` in una classe, non variabili
+locali di `buildAppTheme()`. Dentro la funzione sarebbero irraggiungibili dai
+widget, che è il contrario di ciò che serve.
 
 **7.3 I raggi si ri-puntano widget per widget — RISOLTO (2026-08-17).**
 Rinumerare `AppRadius` sul posto (sm 8→9, lg 16→14, xl 20→18) sposterebbe **56
@@ -720,13 +804,56 @@ ancora 16. Un widget riverniciato che deve stare a 9 punta esplicitamente al
 gradino nuovo. Il vantaggio è che in ogni istante l'app è coerente con sé
 stessa, e non c'è un commit in cui 24 file cambiano forma insieme.
 
-**7.4 Due domande a cui l'export non risponde e la scala non copre.**
-- **i 5 gradienti** (`gradientInfo/Warning/Error/Neutral/Locked`) e
-  `accentGiornata`: l'export non li menziona e propone «bordo, non ombra». La
-  card della prossima giornata è costruita su di essi. Si tengono, si
-  convertono in superfici piatte + bordo, o si ridisegna la card? **Aperta.**
-- **avatar, indice, skeleton**: risolti in §2.6 con valori espliciti da
-  approvare. Non implementati.
+**7.4 I gradienti — RISOLTO dalla verifica (2026-08-17), non da una preferenza.**
+
+Prima di scegliere fra le opzioni ho verificato se l'export contiene una sua
+versione della card di comando. **La contiene**, e ha già deciso.
+
+Prove, dal documento Schermate:
+- didascalia della schermata 01: «Stesso Home del flusso deadline, stato
+  diverso: **la card di comando cambia contenuto, non posizione**. Il verdetto
+  resta il primo tap.»
+- `BudgetRing.d.ts`: «Vive su **superficie brand-ink** (la card di comando di
+  Oggi)», con `tone: "warning" | "success" | "error"` — «warning finché
+  incompleto, success quando valido, error a deadline vicina».
+
+Quindi lo stato è portato da **contenuto + `tone` dell'anello** su una
+superficie brand-ink **piatta**. Non da una sfumatura.
+
+Controprova cercata sull'intero export: `gradient` compare **4 volte**, e
+nessuna è una superficie di card.
+
+| occorrenza | cos'è |
+|---|---|
+| `conic-gradient(#4ADE9E 0 100%)` — Ø78 | arco dell'anello `BudgetRing`, al 100% |
+| `conic-gradient(#4ADE9E 0 88%, rgba(255,255,255,.16) …)` — Ø74 | idem, all'88% |
+| `conic-gradient(#94A3B8 0 58%, #D3DAE3 58% 100%)` — Ø82 | idem, al 58% in tono neutro |
+| `radial-gradient(circle at 50% 42%, #043373 0%, #012452 72%)` | **fondo del loader** — e sono esattamente `loaderBgCenter`/`loaderBgEdge`, già nel repo |
+
+I tre `conic-gradient` sono il modo in cui il CSS **disegna un arco di
+progresso**: è una visualizzazione di dato, non decorazione. In Flutter un
+anello si disegna con un `CustomPainter` o un `CircularProgressIndicator`, senza
+gradiente. Il quarto è il loader, che il repo ha già con gli stessi due
+esadecimali.
+
+**Esito: i 5 gradienti di stato si convertono in superficie piatta + bordo.**
+L'informazione sta nella **tinta**, non nella sfumatura: stessa tinta piena più
+bordo conserva il significato al 100% e adotta il «bordo, non ombra»
+dell'export. La home è già blu pieno, e una card con gradiente su superficie
+brand piena è rumore visivo.
+
+Due cose restano da guardare quando si arriverà alla card:
+- `gradientLocked` (viola `#7C3AED`→`#5B21B6`): l'export **non ha alcun viola**.
+  Lo stato «bloccato» va ricondotto a un tono esistente, o il viola resta come
+  eccezione dichiarata.
+- **`accentGiornata` `#7C3AED` non è uno stato, è un accento di brand** (serve a
+  distinguere la classifica di giornata dalla generale). Va valutato a parte dai
+  gradienti: probabilmente si tiene.
+- `#D3DAE3`, la traccia neutra dell'anello, **non è un token** di `colors.css`:
+  è un letterale, come `#F0FAF6`/`#9FDCC6` dello stato `owned` (§1.1).
+
+**Restano aperti: avatar, indice, skeleton** — proposti in §2.6 con valori
+espliciti, **da approvare**. Non implementati.
 
 ---
 

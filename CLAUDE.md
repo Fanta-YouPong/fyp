@@ -177,3 +177,31 @@ Regola per le schermate migrate: niente `Colors.*` né `Color(0x…)` diretti,
 niente `TextStyle` inline, spaziature da `AppSpacing`, stati vuoto/errore/
 caricamento dai componenti condivisi, errori all'utente sempre via
 `friendlyError()`.
+
+### Debito `AppColors` — CONGELATO, con baseline datata
+
+**Nessun NUOVO riferimento `AppColors.` in codice nuovo o modificato, fuori da
+`lib/core/theme/`.** I riferimenti dentro `app_theme.dart` sono corretti per
+costruzione: è il posto dove i colori vanno riferiti. I **635 usi fuori da
+`lib/core/theme/`** sono **debito congelato, non un modello da seguire**: in un
+widget nuovo il colore si prende da `Theme.of(context)` / `colorScheme` /
+`textTheme`.
+
+Baseline misurata: **724 usi in 66 file al 2026-08-17**, così ripartiti:
+**82** in `app_theme.dart`, **7** negli altri file di `lib/core/theme/`
+(`app_colors.dart` 1, `score_colors.dart` 6), **635** fuori dal tema — che sono
+quelli che la regola congela. Comando:
+
+```bash
+grep -rc 'AppColors\.' lib/ | awk -F: '{n+=$2; if($2>0) f++} END {print n" usi in "f" file"}'
+```
+
+**Rimisurare a fine redesign: se il numero è salito, la regola non ha
+funzionato.** Il debito è già cresciuto da 673/60 a 724/66 durante il
+consolidamento, cioè mentre nessuno lo stava guardando — per questo la regola
+vale da subito e non dalla fase di riverniciamento.
+
+Contesto e conseguenze: [docs/theming-decision.md](docs/theming-decision.md) e
+[docs/design-export-inventory.md](docs/design-export-inventory.md) §3.5, dove è
+annotato che la scala tipografica dentro `buildAppTheme()` soffre dello stesso
+vizio — valori di design cablati dove non sono token.

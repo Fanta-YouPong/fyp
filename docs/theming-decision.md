@@ -430,30 +430,56 @@ si chiamano. È anche misurabile in anticipo — la baseline di §1 dice quanti 
 Riguarda le **dimensioni**: icone, avatar, indici d'ordine, skeleton. Vedi la tabella qui sopra.
 
 **Questa è la parte che oggi non ha nulla su cui appoggiarsi.** Non c'è una classe da aggiornare,
-non ci sono nomi semantici da confrontare, non c'è una struttura in cui inserire i valori. Vanno
-decise da zero: quante taglie servono, come si chiamano, quali componenti usano quale, e se la
-scala è unica o separata per categoria (un'icona e un avatar non appartengono necessariamente alla
-stessa progressione).
+non ci sono nomi semantici da confrontare, non c'è una struttura in cui inserire i valori.
 
 Differenze pratiche rispetto a 5a:
 
 | | 5a — token esistenti | 5b — scala nuova |
 |---|---|---|
-| Struttura di partenza | ✅ esiste | ❌ da inventare |
+| Struttura di partenza | ✅ esiste | ❌ da creare |
 | Nomi semantici | ✅ già decisi | ❌ da decidere |
-| Consumatori noti | ✅ misurati (§1) | ❌ **da censire**: i valori sono sparsi come letterali |
-| Esito | diff di valori | progettazione di una scala |
-| Rischio | contenuto | **il vero rischio della Fase 5** |
+| Consumatori noti | ✅ misurati (§1) | 🟡 sweep parziale, vedi sotto |
+| Esito | diff di valori | **estrazione incrementale**, non progettazione a priori |
 
-Il punto più insidioso è la riga "consumatori noti": i valori dimensionali attuali sono **letterali
-sparsi** (`size: 22`, `radius = 20`, `width: 24`, i cinque numeri di `SkeletonPlayerTile`), non
-riferimenti a un simbolo. Non esiste un `git grep` che li trovi tutti, perché un `24` in un
-`width:` è indistinguibile da qualunque altro `24`. **Il censimento va fatto a mano, componente per
-componente, e va fatto prima di progettare la scala** — altrimenti la scala si scopre incompleta a
-migrazione iniziata.
+#### Come si fa 5b — quattro punti, in ordine
 
-Raccomandazione: trattare 5b come un'attività a sé, con il censimento come primo passo esplicito e
-non come premessa implicita di 5a.
+**1. Lo sweep è parzialmente meccanico.** I letterali dimensionali stanno in posizioni sintattiche
+riconoscibili — `size:`, `radius:`, `width:`, `height:` seguiti da un letterale numerico — quindi
+la maggior parte della baseline si ottiene con un comando:
+
+```bash
+git grep -nE '(size|radius|width|height):[[:space:]]*[0-9]+(\.[0-9]+)?' \
+  -- 'lib/core/widgets/' ':(glob)lib/features/**/widgets/**'
+```
+
+> Comando **scritto ma non eseguito** al 2026-08-17: il suo output non è verificato. Non intercetta
+> i valori passati come default di parametro (`this.radius = 20`) né quelli dentro
+> `EdgeInsets`/`BorderRadius`; per quelli servono pattern aggiuntivi. Resta il modo più economico
+> di partire.
+
+**2. Il censimento completo NON è un prerequisito, ed è controproducente.** Censire tutto
+significherebbe inventariare widget che il redesign non toccherà e valori destinati comunque a
+essere sostituiti: lavoro che invecchia prima di essere usato.
+
+**3. La scala non si progetta, si ESTRAE.** Questo è il punto che rovescia l'impostazione: non si
+decide a tavolino quante taglie servono e come si chiamano. Il primo widget riverniciato che ha
+bisogno di una dimensione d'icona **crea `AppIconSize` con il valore preso dall'export di Claude
+Design**; i widget successivi riusano una taglia esistente o ne aggiungono una nuova quando
+l'export lo richiede.
+
+Il vantaggio è strutturale: **a fine redesign la scala è completa per costruzione, e ogni voce ha
+almeno un consumatore reale.** Che è precisamente ciò che manca oggi — `app_tokens.dart` non ha
+scale dimensionali, e se le si inventasse in anticipo si otterrebbero voci senza consumatori,
+scelte su valori vecchi.
+
+**4. Lo sweep grep serve come RETE DI SICUREZZA a fine redesign, non come punto di partenza.**
+Rilanciato a migrazione conclusa, elenca i letterali **sopravvissuti**: ciò che non è passato per la
+scala. Ogni riga residua è o un widget dimenticato, o un valore che merita un token, o
+un'eccezione da documentare. È in quel momento che il comando dà il suo valore, perché il
+confronto è con una scala che a quel punto esiste.
+
+Riassunto dell'inversione rispetto alla prima stesura di questa sezione: **non censimento →
+progettazione → migrazione, ma migrazione → estrazione incrementale → sweep di verifica.**
 
 Nota di stile, minore ma da sanare mentre si tocca quei file: `AppColors` usa `class` +
 costruttore privato `AppColors._()` mentre i token usano `abstract final class`; e
@@ -484,13 +510,17 @@ tokenizzazione non è un prerequisito della cancellazione.
 
 | # | Passo | Rischio |
 |---|---|---|
-| B1 | Censire a mano i valori dimensionali sparsi (§7.1, la parte 5b) | 🟢 nullo, ma laborioso |
-| B2 | Progettare ed estrarre la scala dimensionale nuova dall'export | 🟡 medio, è progettazione |
-| B3 | Tokenizzare `PlayerRow`: 8 numeri magici + `Colors.white` | 🟡 medio, cambi visivi attesi |
+| B1 | Sweep grep iniziale come baseline indicativa (§7.1 punto 1) | 🟢 nullo, un comando |
+| B2 | Riverniciare i widget uno a uno, **estraendo** le taglie dall'export man mano che servono (§7.1 punto 3) | 🟡 medio, è il redesign stesso |
+| B3 | Tokenizzare `PlayerRow`: 8 numeri magici + `Colors.white`, usando le taglie estratte | 🟡 medio, cambi visivi attesi |
 | B4 | Spostare `player_row.dart` in `lib/core/widgets/`, aggiornare i 4 import | 🟢 basso, meccanico |
 | B5 | Riallineare `SkeletonPlayerTile` a `PlayerRow` (§5) | 🟢 basso |
 | B6 | Golden di `PlayerRow`, sul componente spostato e riverniciato | 🟢 basso |
-| B7 | Consolidare le duplicazioni #1 e #3 di §6 (banner, enum di variante) | 🟡 medio, tocca più feature |
+| B7 | **Rilanciare lo sweep** come rete di sicurezza: i letterali residui sono dimenticanze o eccezioni da documentare (§7.1 punto 4) | 🟢 nullo, sola lettura |
+| B8 | Consolidare le duplicazioni #1 e #3 di §6 (banner, enum di variante) | 🟡 medio, tocca più feature |
+
+Non c'è un passo "progettare la scala": **B2 la costruisce per accumulo**, e B7 verifica che non
+sia rimasto fuori nulla.
 
 La #2 di §6 **non è in nessuno dei due blocchi**: ritirata in §6.1, `score_colors.dart` non va
 toccata.

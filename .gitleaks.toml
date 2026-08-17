@@ -1,0 +1,85 @@
+title = "FantaYouPong secret scanning policy"
+
+# PERCHE' ESISTONO LE ALLOWLIST QUI SOTTO
+#
+# Il job `secret-scan` in .github/workflows/ci.yml gira con `fetch-depth: 0`,
+# cioe' scandisce la STORIA COMPLETA, non solo il working tree. La
+# configurazione client di Firebase e' tracciata in questo repository per scelta
+# deliberata (serve alle build CI, e il repository e' privato): senza queste
+# allowlist il gate fallirebbe al primo giro su ogni commit che l'ha mai
+# toccata, e un gate che nasce rosso viene disattivato invece di essere letto.
+#
+# Le chiavi `AIza...` dentro google-services.json, GoogleService-Info.plist e
+# firebase_options*.dart NON sono credenziali di servizio: sono identificativi
+# client, per costruzione distribuiti dentro l'APK e l'IPA. La protezione reale
+# sono le security rules di Firestore e App Check, non la segretezza di questi
+# valori. Una chiave di servizio vera (Admin SDK, service account) resta invece
+# vietata e non allowlistata: quei pattern sono coperti da .gitignore
+# (*adminsdk*.json, *service-account*.json) e devono far fallire il gate.
+#
+# Verificato al 2026-08-17 su main = 69c2b1b: i soli file tracciati che
+# contengono `AIza` sono i quattro elencati nei `paths`, e nella storia completa
+# non sono mai esistiti ad altri percorsi.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "gcp-api-key"
+
+  [[rules.allowlists]]
+  description = "Firebase client API keys are public SDK configuration, not service credentials"
+  condition = "AND"
+  regexTarget = "secret"
+  regexes = ['''^AIza[0-9A-Za-z_-]{35}$''']
+  paths = [
+    '''^android/app/google-services\.json$''',
+    '''^android/app/src/beta/google-services\.json$''',
+    '''^lib/firebase_options\.dart$''',
+    '''^lib/firebase_options_beta\.dart$''',
+    # Controparte iOS: oggi NON esiste in questo repository, verificato sulla
+    # storia completa. Allowlistata in anticipo perche' quando la configurazione
+    # iOS verra' aggiunta portera' una chiave client `AIza` e farebbe fallire il
+    # gate al primo push, cioe' nel momento peggiore per scoprirlo.
+    '''^ios/Runner/GoogleService-Info\.plist$''',
+    # Opzioni Firebase dell'harness di integration test iOS, arrivata col merge
+    # dell'evidence CORE-002. Oggi non contiene chiavi, ma e' un file
+    # `firebase_options` e va trattato come gli altri.
+    '''^integration_test/support/firebase_options_beta_ios\.dart$''',
+  ]
+
+[[rules]]
+id = "stripe-access-token"
+
+  [[rules.allowlists]]
+  description = "Known synthetic Stripe values used by the historical importer redaction test"
+  condition = "OR"
+  regexTarget = "secret"
+  regexes = [
+    '''^sk_(?:live|test)_abcdef123456$''',
+    '''^sk_live_deadbeef00$''',
+  ]
+
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "Firebase client API keys in generated public SDK configuration"
+  condition = "AND"
+  regexTarget = "secret"
+  regexes = ['''^AIza[0-9A-Za-z_-]{35}$''']
+  paths = [
+    '''^android/app/google-services\.json$''',
+    '''^android/app/src/beta/google-services\.json$''',
+    '''^lib/firebase_options\.dart$''',
+    '''^lib/firebase_options_beta\.dart$''',
+    # Controparte iOS: oggi NON esiste in questo repository, verificato sulla
+    # storia completa. Allowlistata in anticipo perche' quando la configurazione
+    # iOS verra' aggiunta portera' una chiave client `AIza` e farebbe fallire il
+    # gate al primo push, cioe' nel momento peggiore per scoprirlo.
+    '''^ios/Runner/GoogleService-Info\.plist$''',
+    # Opzioni Firebase dell'harness di integration test iOS, arrivata col merge
+    # dell'evidence CORE-002. Oggi non contiene chiavi, ma e' un file
+    # `firebase_options` e va trattato come gli altri.
+    '''^integration_test/support/firebase_options_beta_ios\.dart$''',
+  ]

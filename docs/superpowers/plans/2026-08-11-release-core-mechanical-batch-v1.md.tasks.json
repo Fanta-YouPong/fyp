@@ -1,0 +1,47 @@
+{
+  "planPath": "docs/superpowers/plans/2026-08-11-release-core-mechanical-batch-v1.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Establish exact isolated baselines",
+      "status": "completed",
+      "description": "Verify exact release commits, dedicated branches, formatter, analyzer, and complete Flutter baseline suites in both worktrees."
+    },
+    {
+      "id": 2,
+      "subject": "Diagnose FYP-CORE-B02 and scope B02-FIX",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "Trace and reproduce the non-terminal market load, test terminal paths, and change production only if the demonstrated fix does not require CORE-003."
+    },
+    {
+      "id": 3,
+      "subject": "Produce CORE-003 blocker package",
+      "status": "completed",
+      "blockedBy": [2],
+      "description": "Document CORE-002 dependency, missing tracing/benchmarks/targets, client-side search/filter pagination conflict, and required future decisions; implement nothing."
+    },
+    {
+      "id": 4,
+      "subject": "Implement only missing quality gates",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "Close TEST-001/001B evidence, add only missing formatter/build/secret scan gates, and prove fail-closed behavior."
+    },
+    {
+      "id": 5,
+      "subject": "Close SEC-007 through evidence",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "Classify errori.txt state in both release baselines without touching the legacy archive or creating artificial changes."
+    },
+    {
+      "id": 6,
+      "subject": "Run final non-regression and create local commits",
+      "status": "completed",
+      "blockedBy": [2, 3, 4, 5],
+      "description": "Run all relevant gates, review scope, commit locally with neutral messages, and do not push."
+    }
+  ],
+  "lastUpdated": "2026-08-11T17:00:00+02:00"
+}

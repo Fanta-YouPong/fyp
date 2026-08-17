@@ -1,0 +1,54 @@
+{
+  "planPath": "docs/superpowers/plans/2026-08-11-core-002-market-performance-tracing-v1.md",
+  "tasks": [
+    {
+      "id": 1,
+      "subject": "Task 1: Typed trace contract",
+      "status": "completed",
+      "description": "**Goal:** Provide a fixed-schema local tracer and a true no-op disabled path.\n\n**Files:** Create `lib/core/diagnostics/market_load_trace.dart`; test `test/market_load_trace_test.dart`.\n\n**Acceptance Criteria:** Default/non-true activation emits nothing and creates no run ID; enabled events use approved keys and monotonic timings; errors are fixed/redacted; no arbitrary string metadata API exists.\n\n**Verify:** `flutter test test/market_load_trace_test.dart` passes.\n\n```json:metadata\n{\"files\":[\"lib/core/diagnostics/market_load_trace.dart\",\"test/market_load_trace_test.dart\"],\"verifyCommand\":\"flutter test test/market_load_trace_test.dart\",\"acceptanceCriteria\":[\"disabled path emits zero records\",\"enabled schema is fixed and ordered\",\"no raw sensitive metadata\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 2,
+      "subject": "Task 2: B02 await tracing",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** Trace LoadMarketDraft and the three B02 awaits without changing MarketState behavior.\n\n**Files:** Modify `lib/features/market/bloc/market_bloc.dart` and `test/market_bloc_load_test.dart`.\n\n**Acceptance Criteria:** Each unresolved Future leaves its own unmatched start; success/empty/error/unavailable states remain unchanged; errors contain no raw text.\n\n**Verify:** `flutter test test/market_bloc_load_test.dart` passes.\n\n```json:metadata\n{\"files\":[\"lib/features/market/bloc/market_bloc.dart\",\"test/market_bloc_load_test.dart\"],\"verifyCommand\":\"flutter test test/market_bloc_load_test.dart\",\"acceptanceCriteria\":[\"three awaits are distinct\",\"business states unchanged\",\"errors redacted\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 3,
+      "subject": "Task 3: Firestore trace subphases",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** Trace existing Firestore/cache/mapping work with aggregate counts and no query change.\n\n**Files:** Modify `lib/core/services/market_service.dart`, `lib/core/services/players_query.dart`; test `test/market_service_trace_test.dart`.\n\n**Acceptance Criteria:** Query predicates remain identical; cold/warm and reliable cache/server facts are emitted; indices are not falsely claimed; no writes or PII occur.\n\n**Verify:** `flutter test test/market_service_trace_test.dart` passes.\n\n```json:metadata\n{\"files\":[\"lib/core/services/market_service.dart\",\"lib/core/services/players_query.dart\",\"test/market_service_trace_test.dart\"],\"verifyCommand\":\"flutter test test/market_service_trace_test.dart\",\"acceptanceCriteria\":[\"queries unchanged\",\"aggregate source/cache/mapping facts\",\"no Firestore writes or PII\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 4,
+      "subject": "Task 4: Route-to-render correlation",
+      "status": "completed",
+      "blockedBy": [1, 2, 3],
+      "description": "**Goal:** Correlate route/session/gate snapshots through exactly one first meaningful render.\n\n**Files:** Modify `lib/core/router/app_router.dart`, `lib/features/market/market_page.dart`; test `test/market_page_trace_test.dart`.\n\n**Acceptance Criteria:** Auth is boolean only; entitlement absence and app mode use closed states; dispatch ordering is visible; terminal render is emitted once; UI behavior is unchanged.\n\n**Verify:** `flutter test test/market_page_trace_test.dart test/router_redirect_test.dart test/market_page_widget_test.dart` passes.\n\n```json:metadata\n{\"files\":[\"lib/core/router/app_router.dart\",\"lib/features/market/market_page.dart\",\"test/market_page_trace_test.dart\"],\"verifyCommand\":\"flutter test test/market_page_trace_test.dart test/router_redirect_test.dart test/market_page_widget_test.dart\",\"acceptanceCriteria\":[\"safe gate snapshots\",\"single meaningful render\",\"UI behavior unchanged\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 5,
+      "subject": "Task 5: Trace aggregation CLI",
+      "status": "completed",
+      "blockedBy": [1],
+      "description": "**Goal:** Aggregate captured trace lines into deterministic per-run CSV/Markdown and real-sample percentiles.\n\n**Files:** Create `lib/core/diagnostics/market_trace_aggregation.dart`, `tool/market_trace_summary.dart`, `test/market_trace_aggregation_test.dart`.\n\n**Acceptance Criteria:** Unrelated lines are ignored; incomplete runs are identified; nearest-rank percentiles use only supplied completed data; empty data is unavailable; output ordering is deterministic.\n\n**Verify:** `flutter test test/market_trace_aggregation_test.dart` and `dart run tool/market_trace_summary.dart --help` pass.\n\n```json:metadata\n{\"files\":[\"lib/core/diagnostics/market_trace_aggregation.dart\",\"tool/market_trace_summary.dart\",\"test/market_trace_aggregation_test.dart\"],\"verifyCommand\":\"flutter test test/market_trace_aggregation_test.dart; dart run tool/market_trace_summary.dart --help\",\"acceptanceCriteria\":[\"real samples only\",\"incomplete runs identified\",\"deterministic CSV and Markdown\"],\"modelTier\":\"standard\"}\n```"
+    },
+    {
+      "id": 6,
+      "subject": "Task 6: Real-device runbook",
+      "status": "completed",
+      "blockedBy": [4, 5],
+      "description": "**Goal:** Provide exact physical-Android collection commands and retain missing real-iOS evidence.\n\n**Files:** Create `docs/core-002-market-real-device-runbook.md` and `docs/core-002-market-tracing-evidence.md`.\n\n**Acceptance Criteria:** Profile/flag/network/cold-warm/20 repetitions/capture/aggregation are explicit; no network facts are invented; iOS waiting marker and CORE-003 blocker are present.\n\n**Verify:** `rg -n \"FYP_MARKET_TRACE=true|20|WAITING FOR REAL IOS DEVICE EVIDENCE|CORE-003\" docs/core-002-market-*.md` finds every marker.\n\n```json:metadata\n{\"files\":[\"docs/core-002-market-real-device-runbook.md\",\"docs/core-002-market-tracing-evidence.md\"],\"verifyCommand\":\"rg -n \\\"FYP_MARKET_TRACE=true|20|WAITING FOR REAL IOS DEVICE EVIDENCE|CORE-003\\\" docs/core-002-market-*.md\",\"acceptanceCriteria\":[\"exact Android commands\",\"no invented metrics\",\"real iOS evidence waiting\"],\"modelTier\":\"mechanical\"}\n```"
+    },
+    {
+      "id": 7,
+      "subject": "Task 7: Full verification",
+      "status": "completed",
+      "blockedBy": [2, 3, 4, 5, 6],
+      "description": "**Goal:** Prove the final branch passes all gates and contains no prohibited behavior or remote mutation.\n\n**Files:** Update only evidence/plan status if needed.\n\n**Acceptance Criteria:** Format/analyze/full tests pass; default silence and PII tests pass; Gitleaks and diff checks pass; no prohibited code exists; worktree is clean and unpushed.\n\n**Verify:** `dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test` plus Gitleaks and diff review all exit 0.\n\n```json:metadata\n{\"files\":[\"docs/core-002-market-tracing-evidence.md\"],\"verifyCommand\":\"dart format --output=none --set-exit-if-changed lib test tool; flutter analyze; flutter test\",\"acceptanceCriteria\":[\"all gates green\",\"scope exclusions proven\",\"clean local worktree\"],\"modelTier\":\"standard\"}\n```"
+    }
+  ],
+  "lastUpdated": "2026-08-11T23:26:38+02:00"
+}

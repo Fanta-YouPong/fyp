@@ -76,3 +76,22 @@ backup-beta-*.json
 # Chiavi Admin SDK. I pattern *service-account*.json non le intercettano:
 # il nome generato da Firebase e "<progetto>-firebase-adminsdk-<hash>.json".
 *adminsdk*.json
+
+# CORE-002 iOS local signing, secret transport, and private Test Lab data.
+# Keep reviewed marker-only evidence eligible for Git; ignore only local/private
+# intermediates with narrow names.
+*.mobileprovision
+gha-creds-*.json
+*.keychain-db
+core-002-*.xctestrun
+.core-002-secrets/
+core-002-secrets.*
+core-002-build/
+core-002-private-*/
+core-002-raw-*/
+core-002-testlab-results/
+
+# Reviewed marker-only outputs are evidence, not private raw logs.
+!core-002-safe-*/**/market-trace.log
+!core-002-samples/**/market-trace.log
+!core-002-aggregate/market-trace.log

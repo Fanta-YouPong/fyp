@@ -3,6 +3,80 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_tokens.dart';
 
+/// Scala tipografica dei NUMERI: punteggi, prezzi, posizioni, voti, delta.
+///
+/// Sta qui e non in `app_tokens.dart` per due motivi. Il primo: `app_tokens` è
+/// Dart puro, senza import di material, e quella purezza — testabile senza
+/// Flutter — è una proprietà da conservare. Il secondo: la tipografia vive già
+/// in questo file, e un secondo luogo significherebbe raccoglierla da due punti
+/// al futuro refactor tipografico, cioè peggiorare il debito che quel refactor
+/// deve chiudere (docs/design-export-inventory.md §3.5).
+///
+/// Sono `static const` di una classe, non variabili locali di [buildAppTheme]:
+/// dentro la funzione sarebbero irraggiungibili dai widget.
+///
+/// `TextTheme` di Material non può ospitarli: non ha un asse "numerico", e non
+/// sa esprimere «stesso slot, famiglia diversa a seconda del contenuto».
+///
+/// **La famiglia Archivo NON è ancora impostata.** Arriva insieme al bundle dei
+/// font in `pubspec.yaml`: dichiararla prima farebbe puntare `fontFamily` a un
+/// font assente e Flutter ripiegherebbe in silenzio sul font di sistema, dando
+/// l'illusione che la tipografia sia a posto.
+abstract final class AppNumeric {
+  /// REGOLA per ogni stile di questa classe: cifre tabulari, sempre.
+  ///
+  /// Senza, in una colonna di punteggi le cifre hanno larghezze diverse (un `1`
+  /// è più stretto di un `8`) e i numeri ballano fra le righe. È lo stesso
+  /// problema del `minWidth` sulla casella dell'indice, spostato DENTRO il
+  /// numero invece che accanto: là si stabilizza la scatola, qui la cifra.
+  static const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
+
+  /// Totale di giornata: il numero più grande dell'app.
+  static const TextStyle score = TextStyle(
+    fontSize: 46,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -1.38, // -.03em a 46px
+    height: 1,
+    fontFeatures: _tabular,
+  );
+
+  /// Prezzo in crediti, budget residuo.
+  static const TextStyle price = TextStyle(
+    fontSize: 26,
+    fontWeight: FontWeight.w800,
+    height: 1,
+    fontFeatures: _tabular,
+  );
+
+  /// Posizione in classifica.
+  static const TextStyle rank = TextStyle(
+    fontSize: 19,
+    fontWeight: FontWeight.w800,
+    height: 1,
+    fontFeatures: _tabular,
+  );
+
+  /// Cifra della pastiglia del voto, misura di riferimento (`md`).
+  ///
+  /// Le taglie `sm` e `lg` della pastiglia derivano da qui con `copyWith`:
+  /// l'export dichiara un solo gradino numerico per il voto, le altre due
+  /// misure sono varianti del componente, non slot della scala.
+  static const TextStyle vote = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w800,
+    height: 1,
+    fontFeatures: _tabular,
+  );
+
+  /// Variazione di posizione (`+3`, `−1`).
+  static const TextStyle delta = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w800,
+    height: 1,
+    fontFeatures: _tabular,
+  );
+}
+
 /// Tema chiaro dell'app: UNICA fonte di verità per colori, tipografia e stile
 /// dei componenti Material. I widget leggono da qui (Theme.of/context) e non
 /// definiscono valori propri.

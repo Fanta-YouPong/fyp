@@ -14,6 +14,14 @@ abstract final class AppSpacing {
 
 /// Raggi di curvatura.
 abstract final class AppRadius {
+  /// Badge e pastiglia del voto.
+  ///
+  /// Gradino aggiunto dal redesign 2026. Gli altri gradini NON sono stati
+  /// toccati: il redesign li ri-punta widget per widget, e i loro valori
+  /// cambiano solo quando nessuna call-site dipende più dai vecchi numeri
+  /// (docs/design-export-inventory.md §7.3).
+  static const double xs = 6;
+
   /// Elementi piccoli: badge, chip.
   static const double sm = 8;
 

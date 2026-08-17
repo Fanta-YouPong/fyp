@@ -33,6 +33,13 @@ class AppColors {
   static const Color divider = Color(0xFFE2E8F0);
   static const Color textPrimary = Color(0xFF0F172A);
   static const Color textSecondary = Color(0xFF475569);
+
+  /// Etichette e didascalie: più chiaro di [textSecondary] ma ancora AA su
+  /// bianco. Introdotto dal redesign 2026 per non usare [textDisabled] come
+  /// "grigio chiaro" generico: quello indica SOLO un controllo disabilitato, e
+  /// riusarlo per un'etichetta viva fa sembrare spento ciò che è attivo.
+  static const Color textTertiary = Color(0xFF64748B);
+
   static const Color textDisabled = Color(0xFF94A3B8);
 
   // --- Semantici (contrasto AA su fondo chiaro) ---
@@ -102,6 +109,60 @@ class AppColors {
   static const Color voteGrey = Color(
     0xFF64748B,
   ); //     SV            (slate-500)
+
+  // --- Pastiglia del voto: fondo tenue + inchiostro per ogni fascia ---
+  // Il redesign 2026 disaccoppia i tre ruoli che prima erano un solo colore con
+  // opacità diverse: la TINTA fa il bordo, il FONDO TENUE la superficie,
+  // l'INCHIOSTRO la cifra. L'alpha calcolato non regge il contrasto AA su tutte
+  // e sei le fasce, questi valori sì (sono misurati, non derivati).
+  //
+  // La fascia 6-8 qui si chiama `Yellow` come nel resto del repo; l'export la
+  // chiama "amber". Stesso esadecimale, nomi diversi: non rinominare i token
+  // esistenti solo per allinearsi al lessico dell'export.
+  static const Color voteGreySoft = Color(0xFFF1F5F9);
+  static const Color voteRedSoft = Color(0xFFFDECEF);
+  static const Color voteOrangeSoft = Color(0xFFFDECE2);
+  static const Color voteYellowSoft = Color(0xFFFDF3E3);
+  static const Color voteGreenSoft = Color(0xFFE7F6EC);
+  static const Color voteDarkGreenSoft = Color(0xFFE1EFE4);
+
+  static const Color voteOrangeInk = Color(0xFF9A3412);
+  static const Color voteYellowInk = Color(0xFF8A5A08);
+
+  /// Fondo tenue e inchiostro della pastiglia, per la [tinta] restituita da
+  /// `scoreColor()`.
+  ///
+  /// **Perché prende la tinta e non il punteggio**: le soglie della scala voti
+  /// (4/6/8/10) sono una REGOLA DI GIOCO e vivono in UN SOLO posto,
+  /// `score_colors.dart`. Se questa funzione accettasse un `double` dovrebbe
+  /// riscriverle, e da quel momento esisterebbero due mappature che possono
+  /// divergere in silenzio. Prendendo la tinta già decisa, `scoreColor()` resta
+  /// l'unica autorità sulle soglie e qui si aggiunge solo l'accoppiamento
+  /// cromatico.
+  static ({Color fondo, Color inchiostro}) votePill(Color tinta) {
+    if (tinta == voteGrey) {
+      return (fondo: voteGreySoft, inchiostro: inkNeutro);
+    }
+    if (tinta == voteRed) return (fondo: voteRedSoft, inchiostro: inkMalus);
+    if (tinta == voteOrange) {
+      return (fondo: voteOrangeSoft, inchiostro: voteOrangeInk);
+    }
+    if (tinta == voteYellow) {
+      return (fondo: voteYellowSoft, inchiostro: voteYellowInk);
+    }
+    if (tinta == voteGreen) {
+      return (fondo: voteGreenSoft, inchiostro: inkBonus);
+    }
+    if (tinta == voteDarkGreen) {
+      // L'export non definisce un inchiostro per la fascia >= 10 e ripiega su
+      // quello del verde: qui si fa lo stesso, deliberatamente.
+      return (fondo: voteDarkGreenSoft, inchiostro: inkBonus);
+    }
+    // Tinta fuori scala: non deve accadere finché la sorgente è scoreColor().
+    // Si ripiega sul neutro invece di lanciare, perché una pastiglia grigia è
+    // un difetto visibile e riparabile, un crash in lista no.
+    return (fondo: voteGreySoft, inchiostro: inkNeutro);
+  }
 
   /// Accento delle classifiche di giornata, per distinguerle a colpo d'occhio
   /// dalla generale (che usa il blu di brand). Era un Color(0xFF7C3AED)

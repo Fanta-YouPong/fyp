@@ -2,7 +2,8 @@
 
 **Data:** 2026-08-17
 **Tronco:** `C:\Users\gabri\FYP\FYPUSer\fyp-main\fyp-main`
-**Stato finale:** `main` = `ba65424`, tag **`consolidated-2026-08-17`**
+**Stato finale:** tag **`consolidated-2026-08-17`** → `ba65424`; `main` avanza di questo solo
+documento
 
 Documento breve. Serve a chi riprende il lavoro per iniziare la migrazione al design system
 senza rileggere la sessione di consolidamento.
@@ -13,8 +14,9 @@ senza rileggere la sessione di consolidamento.
 
 | Voce | Valore |
 |---|---|
-| Branch di lavoro | `main` = `ba65424`, **sincronizzato con `origin/main`** |
+| Branch di lavoro | `main`, **sincronizzato con `origin/main`** |
 | Punto di ripristino | tag annotato **`consolidated-2026-08-17`** → `ba65424`, su origin |
+| Ultimo commit di codice | `ba65424` — il tag lo marca. `main` prosegue solo con questo documento (`e767012`), che è documentazione: il tag resta il riferimento per lo **stato del codice**, e non va spostato |
 | Branch locali | 15 |
 | Branch su origin | 22 |
 | **Commit non pushati** | **0** — l'intero tronco è su GitHub |

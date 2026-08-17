@@ -1,0 +1,447 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:equatable/equatable.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../core/models/league_errors.dart';
+import '../../../core/models/league_invite.dart';
+import '../../../core/models/league_model.dart';
+import '../../../core/services/leagues_service.dart';
+import '../../../core/utils/error_messages.dart';
+
+sealed class LeagueDetailState extends Equatable {
+  const LeagueDetailState();
+
+  @override
+  List<Object?> get props => const [];
+}
+
+class LeagueDetailLoading extends LeagueDetailState {
+  const LeagueDetailLoading();
+}
+
+class LeagueDetailError extends LeagueDetailState {
+  const LeagueDetailError(this.message);
+
+  final String message;
+
+  @override
+  List<Object?> get props => [message];
+}
+
+/// La lega non è (più) leggibile: archiviata, cancellata, oppure l'utente non
+/// ne fa più parte. Stato dedicato e non errore generico, perché la via
+/// d'uscita è diversa: qui non ha senso «Riprova».
+class LeagueDetailUnavailable extends LeagueDetailState {
+  const LeagueDetailUnavailable();
+}
+
+class LeagueDetailReady extends LeagueDetailState {
+  const LeagueDetailReady({
+    required this.league,
+    required this.membri,
+    required this.currentUid,
+    this.standings = const [],
+    this.standingsInCorso = false,
+    this.standingsErrore,
+    this.invitoInCorso = false,
+    this.invitoGenerato,
+    this.logoInCorso = false,
+    this.logoErrore,
+    this.errore,
+  });
+
+  final League league;
+  final List<LeagueMember> membri;
+  final String currentUid;
+  final List<LeagueStanding> standings;
+  final bool standingsInCorso;
+  final String? standingsErrore;
+  final bool invitoInCorso;
+  final LeagueInvite? invitoGenerato;
+
+  /// Caricamento del logo in corso: la UI mostra l'avanzamento SOPRA il logo
+  /// attuale, che resta quello buono finché il server non conferma il nuovo.
+  final bool logoInCorso;
+
+  /// Errore del solo logo, separato da [errore]: fallire un caricamento non
+  /// deve far sparire un invito appena generato, e la via d'uscita è diversa
+  /// (qui «Riprova» rispedisce la stessa immagine).
+  final String? logoErrore;
+  final String? errore;
+
+  LeagueRole get mioRuolo => membri
+      .firstWhere(
+        (m) => m.uid == currentUid,
+        orElse: () => const LeagueMember(uid: '', role: LeagueRole.member),
+      )
+      .role;
+
+  /// Mostra o nasconde i controlli di amministrazione. Non li AUTORIZZA: ogni
+  /// callable riverifica il ruolo lato server.
+  bool get possoAmministrare => mioRuolo.puoAmministrare;
+
+  /// La lega può ancora accogliere qualcuno: sotto i 50 e non archiviata.
+  bool get puoInvitare => !league.piena && league.status.accettaIngressi;
+
+  /// Rimuovere un membro è sicuro finché la competizione non è partita: dopo,
+  /// toglierlo cambierebbe risultati già prodotti. In `active` il controllo
+  /// non compare, e la decisione su cosa fare dopo l'avvio resta aperta.
+  bool get puoRimuovereMembri =>
+      possoAmministrare && league.status == LeagueStatus.forming;
+
+  /// Posizione dell'utente nella classifica di lega, `null` se non c'è ancora.
+  int? get miaPosizione {
+    for (final s in standings) {
+      if (s.uid == currentUid) return s.rank;
+    }
+    return null;
+  }
+
+  /// Scontri diretti ancora fermi: la competizione non è iniziata. Non si
+  /// mostrano partite, perché non esistono.
+  bool get headToHeadInFormazione =>
+      league.mode == LeagueMode.headToHead &&
+      league.status == LeagueStatus.forming;
+
+  bool get requisitiHeadToHeadOk =>
+      LeagueRules.headToHeadAvviabile(league.memberCount);
+
+  LeagueDetailReady copyWith({
+    League? league,
+    List<LeagueMember>? membri,
+    List<LeagueStanding>? standings,
+    bool? standingsInCorso,
+    String? standingsErrore,
+    bool? invitoInCorso,
+    LeagueInvite? invitoGenerato,
+    bool? logoInCorso,
+    String? logoErrore,
+    String? errore,
+    bool azzeraErrore = false,
+    bool azzeraStandingsErrore = false,
+    bool azzeraLogoErrore = false,
+  }) => LeagueDetailReady(
+    league: league ?? this.league,
+    membri: membri ?? this.membri,
+    currentUid: currentUid,
+    standings: standings ?? this.standings,
+    standingsInCorso: standingsInCorso ?? this.standingsInCorso,
+    standingsErrore: azzeraStandingsErrore
+        ? null
+        : (standingsErrore ?? this.standingsErrore),
+    invitoInCorso: invitoInCorso ?? this.invitoInCorso,
+    invitoGenerato: invitoGenerato ?? this.invitoGenerato,
+    logoInCorso: logoInCorso ?? this.logoInCorso,
+    logoErrore: azzeraLogoErrore ? null : (logoErrore ?? this.logoErrore),
+    errore: azzeraErrore ? null : (errore ?? this.errore),
+  );
+
+  @override
+  List<Object?> get props => [
+    league,
+    membri,
+    currentUid,
+    standings,
+    standingsInCorso,
+    standingsErrore,
+    invitoInCorso,
+    invitoGenerato,
+    logoInCorso,
+    logoErrore,
+    errore,
+  ];
+}
+
+/// Dettaglio della lega: documento e membri in tempo reale, classifica su
+/// richiesta.
+///
+/// I due stream sono uniti qui e non in due `StreamBuilder` annidati perché la
+/// pagina ha bisogno di entrambi INSIEME (il ruolo viene dai membri, il conteggio
+/// dalla lega) e mostrarne uno solo produrrebbe mezzo secondo di UI incoerente.
+class LeagueDetailCubit extends Cubit<LeagueDetailState> {
+  LeagueDetailCubit({
+    required LeaguesService service,
+    required String leagueId,
+    required String currentUid,
+  }) : _service = service,
+       _leagueId = leagueId,
+       _currentUid = currentUid,
+       super(const LeagueDetailLoading());
+
+  final LeaguesService _service;
+  final String _leagueId;
+  final String _currentUid;
+
+  StreamSubscription<League?>? _legaSub;
+  StreamSubscription<List<LeagueMember>>? _membriSub;
+
+  League? _league;
+  List<LeagueMember>? _membri;
+
+  /// Firma dei membri usata per non ricalcolare la classifica quando cambia
+  /// qualcosa che non la riguarda (per esempio il nome della lega).
+  String _firmaMembri = '';
+
+  /// Ultima immagine scelta e identificativo del suo tentativo: sopravvivono
+  /// al fallimento perché «Riprova» deve essere lo STESSO invio, non un altro.
+  Uint8List? _bytesLogo;
+  String? _richiestaLogo;
+
+  void avvia() {
+    emit(const LeagueDetailLoading());
+    _legaSub = _service.leagueStream(_leagueId).listen(
+      (l) {
+        if (l == null) {
+          emit(const LeagueDetailUnavailable());
+          return;
+        }
+        _league = l;
+        _pubblica();
+      },
+      // Rules che negano la lettura ⇒ non ne fai (più) parte: è uno stato del
+      // dominio, non un guasto, e va raccontato come tale.
+      onError: (Object _) => emit(const LeagueDetailUnavailable()),
+    );
+    _membriSub = _service.membersStream(_leagueId).listen((m) {
+      _membri = m;
+      _pubblica();
+    }, onError: (Object _) => emit(const LeagueDetailUnavailable()));
+  }
+
+  void _pubblica() {
+    final l = _league;
+    final m = _membri;
+    if (l == null || m == null) return; // si attende l'altra metà
+
+    final precedente = state;
+    emit(
+      LeagueDetailReady(
+        league: l,
+        membri: m,
+        currentUid: _currentUid,
+        standings: precedente is LeagueDetailReady
+            ? precedente.standings
+            : const [],
+        standingsInCorso:
+            precedente is LeagueDetailReady && precedente.standingsInCorso,
+        invitoGenerato: precedente is LeagueDetailReady
+            ? precedente.invitoGenerato
+            : null,
+      ),
+    );
+
+    final firma = m.map((e) => e.uid).join(',');
+    if (firma != _firmaMembri) {
+      _firmaMembri = firma;
+      unawaited(_caricaStandings());
+    }
+  }
+
+  Future<void> _caricaStandings() async {
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    // Scontri diretti: la classifica esiste solo quando esistono i risultati,
+    // e i risultati non sono ancora definiti. Nessuna tabella finta.
+    if (s.league.mode == LeagueMode.headToHead) return;
+
+    emit(s.copyWith(standingsInCorso: true, azzeraStandingsErrore: true));
+    try {
+      final classifica = await _service.pointsStandings(s.membri);
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(corrente.copyWith(standings: classifica, standingsInCorso: false));
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          standingsInCorso: false,
+          standingsErrore: friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  Future<void> ricaricaStandings() {
+    _firmaMembri = '';
+    return _caricaStandings();
+  }
+
+  /// Genera un invito condivisibile. L'id di richiesta è nuovo a ogni
+  /// generazione: qui volere due inviti distinti è legittimo, e l'idempotenza
+  /// serve solo a non duplicarne uno per un retry di rete.
+  Future<void> generaInvito() async {
+    final s = state;
+    if (s is! LeagueDetailReady || s.invitoInCorso) return;
+    emit(s.copyWith(invitoInCorso: true, azzeraErrore: true));
+    try {
+      final invito = await _service.createInvite(
+        leagueId: _leagueId,
+        clientRequestId: LeaguesService.nuovoClientRequestId(),
+      );
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(corrente.copyWith(invitoInCorso: false, invitoGenerato: invito));
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          invitoInCorso: false,
+          errore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  Future<void> revocaInvito(String inviteId) async {
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    try {
+      await _service.revokeInvite(leagueId: _leagueId, inviteId: inviteId);
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      // L'invito revocato sparisce dalla UI: lasciarlo condivisibile dopo la
+      // revoca inviterebbe a mandare un link che non funziona.
+      emit(
+        LeagueDetailReady(
+          league: corrente.league,
+          membri: corrente.membri,
+          currentUid: corrente.currentUid,
+          standings: corrente.standings,
+        ),
+      );
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          errore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  /// Carica un nuovo logo. Il permesso lo riverifica il server.
+  ///
+  /// L'IDENTIFICATIVO DI RICHIESTA SOPRAVVIVE AL FALLIMENTO, ed è il punto:
+  /// [riprovaLogo] riusa lo stesso, così un rinvio dopo una risposta persa
+  /// ritrova il logo già caricato invece di caricarne un secondo e lasciare il
+  /// primo orfano su Storage. Ne nasce uno nuovo solo scegliendo un'altra
+  /// immagine, che è un'altra intenzione.
+  Future<void> cambiaLogo(Uint8List bytes) {
+    _bytesLogo = bytes;
+    _richiestaLogo = LeaguesService.nuovoClientRequestId();
+    return _inviaLogo();
+  }
+
+  /// Rispedisce l'ultima immagine scelta, con lo stesso identificativo.
+  Future<void> riprovaLogo() {
+    if (_bytesLogo == null) return Future<void>.value();
+    return _inviaLogo();
+  }
+
+  Future<void> _inviaLogo() async {
+    final bytes = _bytesLogo;
+    final richiesta = _richiestaLogo;
+    final s = state;
+    if (bytes == null || richiesta == null) return;
+    if (s is! LeagueDetailReady || s.logoInCorso) return;
+
+    emit(s.copyWith(logoInCorso: true, azzeraLogoErrore: true));
+    try {
+      await _service.setLogo(
+        leagueId: _leagueId,
+        bytes: bytes,
+        clientRequestId: richiesta,
+      );
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      // Non si scrive il logo nello stato: il nuovo URL arriva dallo stream
+      // della lega, che è la stessa fonte da cui lo prende ogni altra
+      // superficie. Impostarlo qui a mano vorrebbe dire avere due verità.
+      _bytesLogo = null;
+      _richiestaLogo = null;
+      emit(corrente.copyWith(logoInCorso: false, azzeraLogoErrore: true));
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          logoInCorso: false,
+          logoErrore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  /// Rimuove il logo: la lega torna al ripiego con le iniziali.
+  Future<void> rimuoviLogo() async {
+    final s = state;
+    if (s is! LeagueDetailReady || s.logoInCorso) return;
+    emit(s.copyWith(logoInCorso: true, azzeraLogoErrore: true));
+    try {
+      await _service.removeLogo(_leagueId);
+      _bytesLogo = null;
+      _richiestaLogo = null;
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(corrente.copyWith(logoInCorso: false, azzeraLogoErrore: true));
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          logoInCorso: false,
+          logoErrore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  /// Rimuove un membro. Il permesso e la fase (solo pre-avvio) li riverifica
+  /// il server: lo stato locale decide soltanto se mostrare il comando.
+  Future<void> rimuoviMembro(String uid) async {
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    try {
+      await _service.removeMember(leagueId: _leagueId, uid: uid);
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          errore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  /// Esce dalla lega. Il fondatore non passa di qui: cosa succede alla lega
+  /// quando se ne va chi l'ha creata è una decisione di prodotto non ancora
+  /// presa, e inventarla adesso significherebbe doverla disfare.
+  Future<void> esci() async {
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    try {
+      await _service.leaveLeague(_leagueId);
+    } catch (e) {
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return;
+      emit(
+        corrente.copyWith(
+          errore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _legaSub?.cancel();
+    _membriSub?.cancel();
+    return super.close();
+  }
+}

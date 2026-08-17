@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/constants/backend.dart';
 import '../../core/constants/environment.dart';
@@ -687,6 +688,29 @@ class _ProfilePageState extends State<ProfilePage> {
 
               // Promemoria verifica email (§5.1) — mai bloccante in beta.
               if (!_emailVerified) _buildVerificaEmailBanner(),
+
+              // Leghe private. Qui e non in una sesta scheda in fondo: la barra
+              // ne ha gia' cinque, e una in piu' restringerebbe le altre per
+              // una funzione che non si usa a ogni sessione. Il Profilo e' gia'
+              // il posto delle cose che riguardano "me": la mia squadra, i miei
+              // dati, e ora le mie leghe.
+              const Text(
+                'Leghe',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.brandBlue,
+                ),
+              ),
+              const SizedBox(height: 8),
+              _voce(
+                icona: Icons.shield_outlined,
+                colore: AppColors.brandBlue,
+                titolo: 'Leghe private',
+                sottotitolo: 'Sfida i tuoi amici nelle leghe su invito',
+                onTap: () => context.push('/leghe'),
+              ),
+              const Divider(height: 32),
 
               if (user != null) ...[
                 const Text(

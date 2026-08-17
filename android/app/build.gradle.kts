@@ -28,6 +28,29 @@ if (hasReleaseKeystore) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+// Host degli App Links degli inviti (https://<host>/invito/<token>).
+//
+// NON E' CABLATO. Si passa alla build:
+//   flutter build apk --release -PfypAppLinkHost=esempio.it
+//
+// Il valore predefinito usa il TLD riservato da RFC 2606: `.invalid` non viene
+// delegato da nessun registro, quindi non esiste e non potra' mai esistere.
+// Cablare qui un dominio plausibile significherebbe spedire un APK che
+// rivendica un host che non controlliamo — e con autoVerify Android va a
+// chiedere a QUELL'host se ci autorizza.
+//
+// Finche' resta il predefinito la verifica fallisce e il link si apre nel
+// browser: e' il comportamento di oggi, cioe' un ripiego innocuo. Lo schema
+// `fyp://invite/<token>` non dipende da alcuna associazione di dominio e
+// continua a funzionare comunque.
+//
+// Le due varianti possono puntare a host diversi (prod e beta hanno
+// applicationId diversi): basta passare un valore diverso alla build.
+val defaultAppLinkHost = "applinks.invalid"
+val appLinkHost =
+    (project.findProperty("fypAppLinkHost") as String?)?.trim()?.takeIf { it.isNotEmpty() }
+        ?: defaultAppLinkHost
+
 /// Chiavi obbligatorie: un key.properties incompleto deve fallire come un
 /// key.properties assente, non produrre una configurazione di firma a metà.
 val requiredKeystoreKeys = listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
@@ -65,6 +88,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Consumato dall'intent-filter App Links in AndroidManifest.xml.
+        manifestPlaceholders["fypAppLinkHost"] = appLinkHost
     }
 
     // Flavor "beta": app installabile ACCANTO alla prod (.beta) che punta al
@@ -139,6 +164,26 @@ gradle.taskGraph.whenReady {
         throw GradleException(
             "Build release rifiutata: android/key.properties e' incompleto.\n" +
                 "Chiavi mancanti: ${missingKeystoreKeys.joinToString(", ")}."
+        )
+    }
+
+    // Stessa logica fail-closed del keystore, per lo stesso motivo: un
+    // artefatto release che dichiara App Links su un dominio segnaposto e'
+    // silenziosamente rotto. Non crasha e non si nota — i link condivisi
+    // aprono il browser invece dell'app, e ci si accorge del difetto dai
+    // messaggi degli utenti, settimane dopo.
+    //
+    // Debug e profile restano costruibili senza la proprieta': serve a
+    // provare il flusso, non a distribuirlo.
+    if (appLinkHost == defaultAppLinkHost) {
+        throw GradleException(
+            "Build release rifiutata: host degli App Links non configurato.\n" +
+                "L'APK dichiarerebbe gli inviti su \"$defaultAppLinkHost\", " +
+                "un dominio riservato che non esiste: i link https si " +
+                "aprirebbero nel browser invece che nell'app.\n" +
+                "Passa il dominio reale: -PfypAppLinkHost=<dominio>\n" +
+                "Quel dominio deve gia' servire /.well-known/assetlinks.json " +
+                "con l'impronta SHA-256 del certificato di firma."
         )
     }
 }

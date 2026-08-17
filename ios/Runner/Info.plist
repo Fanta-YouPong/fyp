@@ -48,5 +48,24 @@
 	<string>FantaYouPong usa la fotocamera per scattare la foto profilo.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>FantaYouPong accede alla galleria per scegliere la foto profilo.</string>
+	<!-- Inviti alle leghe private: fyp://invite/<token>.
+	     Schema custom e NON Universal Link: quest'ultimo richiede il file
+	     apple-app-site-association pubblicato sul dominio di produzione e
+	     l'entitlement Associated Domains, cioe' configurazione di rilascio
+	     che qui non si tocca. Il router riconosce gia' anche la forma https,
+	     quindi aggiungere il Universal Link piu' avanti non cambia il codice. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>it.fantayoupong.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fyp</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

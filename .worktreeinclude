@@ -1,0 +1,30 @@
+# File GITIGNORATI che ogni nuovo worktree deve ricevere dalla working copy
+# principale. Sintassi .gitignore.
+#
+# Perche' serve: git popola un worktree con i file TRACCIATI. La configurazione
+# locale di build non e' tracciata (giustamente: contiene credenziali), quindi in
+# un worktree nuovo manca e la build Android di release fallisce con un errore
+# che non dice qual e' la causa.
+#
+# Solo i file gitignorati vengono copiati. I tracciati mai: arrivano da git, e
+# copiarli sopra rischierebbe di sovrascrivere la revisione del worktree con
+# quella della working copy principale.
+
+# Firma release Android. Il .jks NON serve elencarlo: `storeFile` dentro questo
+# file e' un percorso ASSOLUTO che punta fuori dall'albero del repository
+# (vedi la regola `keystore/` in .gitignore), quindi resta raggiungibile da
+# qualunque worktree senza copiare nulla.
+android/key.properties
+
+# DELIBERATAMENTE ESCLUSI:
+#
+# - android/local.properties — lo rigenera il tool Flutter a ogni build. Contiene
+#   anche flutter.buildMode, flutter.versionName e flutter.versionCode, cioe'
+#   STATO dell'ultima build: ereditarlo da un altro worktree significherebbe
+#   partire con valori che non corrispondono a nulla.
+#
+# - android/app/google-services.json e lib/firebase_options.dart — sono
+#   TRACCIATI, quindi arrivano da git. Elencarli qui non avrebbe effetto.
+#
+# - assets/fonts/ e design/ — NON sono gitignorati (.gitignore esclude solo
+#   design/source/): vanno committati, non copiati worktree per worktree.

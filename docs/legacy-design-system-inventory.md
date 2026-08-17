@@ -243,7 +243,7 @@ resto abita, l'auth è la più isolata. Il tronco oggi ha però **molte più are
 | File | Tipo | Valutazione |
 |---|---|---|
 | `test/widgets/test_helpers.dart` | **helper di test** | ⚠️ **il più importante**: infrastruttura condivisa dei widget test |
-| `test/widgets/player_tile_test.dart` | widget test | ⚠️ copertura del widget più usato |
+| `test/widgets/player_tile_test.dart` | widget test | ⚠️ copertura di `PlayerTile` — **ma vedi §9.3: `PlayerTile` è codice morto nel tronco** |
 | `test/widgets/vote_badge_test.dart` | widget test | ⚠️ |
 | `test/widgets/state_widgets_test.dart` | widget test | ⚠️ copre `EmptyState`/`ErrorState`/`StatusBanner` |
 | `test/widgets/deadline_banner_test.dart` | widget test | dipende da `deadline_banner.dart`, pure assente |
@@ -392,3 +392,95 @@ Tutte le misure sono da `git grep`/`git show`/`git rev-parse` sui ref, non da ch
 file di lavoro è stato modificato** per produrre questo inventario, e il branch legacy non è
 stato estratto su disco. I conteggi di occorrenze sono per riga (`grep -c` sommato sui file),
 quindi due usi sulla stessa riga contano uno: sono indicatori di ampiezza, non totali esatti.
+
+---
+
+## 9. Come il design system è arrivato in `main` — meccanismo accertato
+
+Aggiunto il 2026-08-17, durante la Fase B del consolidamento. La §0 stabiliva **che** il
+contenuto era già in `main` senza saperne la strada. Ora la strada è nota.
+
+### 9.1 È stato RI-APPLICATO, non mergiato
+
+Il tramite è **`origin/consolidation/design-ready`**, tip `be3e059` del
+**2026-07-18 alle 23:53** — sedici minuti dopo `aa8f4b0`, il tip del branch legacy
+(23:37 dello stesso giorno).
+
+| Verifica | Comando | Esito |
+|---|---|---|
+| `be3e059` è antenato di `main`? | `merge-base --is-ancestor` | ✅ **SÌ** |
+| `aa8f4b0` (tip legacy) è antenato di `main`? | `merge-base --is-ancestor` | ❌ **NO** |
+| blob `lib/core/theme/app_theme.dart` | `rev-parse` su entrambi | **identico**, `5dd0074f` |
+| blob `lib/core/theme/app_tokens.dart` | `rev-parse` su entrambi | **identico**, `88ba357b` |
+
+Due branch nati lo stesso giorno dalla stessa base (`457ca2c`, 2026-07-07) con **contenuto
+di file identico ma identità di commit diverse**: il lavoro è stato riportato su una seconda
+linea — cherry-pick o ri-applicazione — e quella seconda linea è confluita in `main`. Il branch
+legacy è rimasto indietro, mai pushato fino al 2026-08-17
+(ora `origin/archive/design-system-2026-07-18`, tag `legacy-design-system-v1`).
+
+Questo chiude la domanda aperta in §0 e conferma la conclusione: **i 17 commit non erano lavoro
+perduto.**
+
+### 9.2 La cancellazione di `player_row.dart` NON è stata propagata
+
+Verifica richiesta esplicitamente, in sola lettura. Presenza del file
+`lib/features/team/widgets/player_row.dart` nei quattro punti rilevanti:
+
+| Ref | Stato | Righe |
+|---|---|---|
+| `457ca2c` (base comune, 2026-07-07) | presente | 93 |
+| `aa8f4b0` (branch legacy) | **ASSENTE** — cancellato | — |
+| `be3e059` (`consolidation/design-ready`) | **presente** | 99 |
+| `main` (oggi) | **presente** | 171 |
+
+`git diff --stat 457ca2c..be3e059 -- <path>` → **`10 insertions(+), 4 deletions(-)`**:
+su `design-ready` il file è stato **modificato e mantenuto**, non rimosso.
+Sullo stesso path, `git diff --stat 457ca2c..aa8f4b0` → **`93 deletions(-)`**.
+
+**Conclusione: `player_row.dart` non è un duplicato ritornato, e non è una regressione
+successiva. Su questa linea non è mai stato rimosso.** Il 18 luglio due branch paralleli hanno
+preso decisioni opposte sullo stesso file — il legacy l'ha assorbito in `PlayerTile`,
+`design-ready` l'ha tenuto e fatto evolvere — e ha vinto `design-ready`. Da allora il file è
+cresciuto da 99 a 171 righe.
+
+Questo **corregge la diagnosi** del consolidamento duplicati: non c'è nulla da "ripulire", c'è
+una scelta architetturale mai completata.
+
+### 9.3 ⚠️ Correzione a §4.1 e §5: è `PlayerTile` l'orfano, non `PlayerRow`
+
+Conseguenza diretta di §9.2, misurata sul tronco:
+
+| Componente | Righe | Call-site in `lib/features` | File che lo importano |
+|---|---:|---:|---:|
+| `PlayerRow` (`lib/features/team/widgets/`) | 171 | **14** | 6 |
+| `PlayerTile` (`lib/core/widgets/`) | 153 | **0** | 0 |
+
+`PlayerRow` è il cavallo da lavoro dell'area Formazione: usato in `team_page.dart` (5 volte),
+`lineup_selector_page.dart`, `lineup_summary_view.dart`, `swap_sheet.dart`.
+
+**`PlayerTile` non è usato da nessuna parte.** Gli unici due riferimenti nel codice sono la sua
+stessa dichiarazione e un **commento** in `skeletons.dart` («Riga giocatore fantasma: stessa
+struttura di PlayerTile»). È **codice morto**: un componente del design system arrivato in
+`main` senza che nessuna schermata lo adottasse, perché le schermate hanno continuato a usare
+`PlayerRow`.
+
+Dove questo documento diceva che `PlayerTile` è «il widget più usato» (§5), **era sbagliato**:
+lo era sul branch legacy, dove il refactor aveva sostituito `PlayerRow` con `PlayerTile` in
+tutte le schermate. Su `main` quel refactor non è mai avvenuto.
+
+Implicazioni per la migrazione, che vanno lette prima di pianificare:
+
+1. **La copertura di test di `PlayerTile` ha valore quasi nullo oggi.** Testerebbe un widget che
+   nessun utente raggiunge. È il motivo per cui il recupero di `player_tile_test.dart` in Fase B
+   è stato interrotto e il file lasciato fuori dall'indice: i suoi 2 fallimenti su 8 non valeva
+   la pena adattarli prima di questa decisione.
+2. **Il componente da coprire e da ridisegnare è `PlayerRow`**, che non ha alcun test.
+3. **La scelta vera** non è "consolidare un duplicato" ma: completare l'adozione di `PlayerTile`
+   sostituendo le 14 chiamate a `PlayerRow`, oppure dichiarare `PlayerRow` il componente
+   ufficiale ed eliminare `PlayerTile`. Sono due direzioni opposte, entrambe legittime, e la
+   migrazione del design system è il momento giusto per deciderlo.
+4. Nota: `SkeletonPlayerTile` imita la struttura di `PlayerTile`, non di `PlayerRow`. Se
+   sopravvive `PlayerRow`, lo skeleton mostra il layout sbagliato durante i caricamenti.
+
+Nessuna modifica al codice è stata fatta per produrre questa sezione.

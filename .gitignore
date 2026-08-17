@@ -95,3 +95,25 @@ core-002-testlab-results/
 !core-002-safe-*/**/market-trace.log
 !core-002-samples/**/market-trace.log
 !core-002-aggregate/market-trace.log
+
+# Worktree annidati creati dalle sessioni di lavoro parallele.
+# Finora la regola viveva in .git/info/exclude, che e' LOCALE alla macchina e non
+# viene versionato: su un clone fresco non esiste, e un `git add -A` in un
+# checkout con worktree annidati li inghiottirebbe. Qui vale per tutti.
+# `.claude/launch.json` resta tracciato: la regola e' sulla sola sottocartella.
+.claude/worktrees/
+
+# Firma release Android: difesa in profondita'. I pattern *.jks e *.keystore piu'
+# sopra la coprono gia', e la cartella oggi sta fuori dal repository, ma il nome
+# esplicito rende l'intento leggibile e regge anche se venisse spostata dentro.
+keystore/
+
+# Sorgenti di design NON destinati al bundle: export intermedi e file dei
+# programmi di grafica.
+# ATTENZIONE: `design/` NON va ignorata. Conterra' l'export di Claude Design
+# (token, screenshot, bundle HTML) e deve essere TRACCIATA: e' la fonte della
+# migrazione al design system. Qui si esclude solo `design/source/`.
+design/source/
+*.fig
+*.psd
+*.sketch

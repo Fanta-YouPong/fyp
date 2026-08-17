@@ -182,36 +182,99 @@ L'ipotesi che cablasse le varianti internamente è smentita.
 Lo slot `actions` è realmente usato: **8+ call-site** lo passano in `team_page.dart`,
 `lineup_selector_page.dart` e altri. La composabilità del design system è già in uso.
 
-### 4.1 Cosa va portato in `PlayerRow` PRIMA di cancellare `PlayerTile`
+### 4.1 PRECONDIZIONI ALLA PROMOZIONE — sequenza vincolante
 
-Questa è la parte buona del design system che non va persa insieme al file.
+**Questa è una sequenza, non una lista di desideri.** `PlayerTile` non si cancella e `PlayerRow`
+non si sposta in `lib/core/widgets/` finché i punti 🔴 non sono fatti. È la parte buona del design
+system, e sparisce insieme al file se non viene salvata prima.
 
-1. **`disabledReason: String?` — il più importante, ed è una feature di accessibilità.**
-   Il docstring di `PlayerTile` la descrive così: la riga appare attenuata e **spiega** perché
-   non è selezionabile, «mai un divieto muto». `PlayerRow` non ha nulla di equivalente: oggi una
-   riga non selezionabile può solo essere assente, inerte o disabilitata senza motivo visibile.
-   Va portata dentro `PlayerRow` con lo stesso contratto: `disabledReason != null` ⇒ riga
-   attenuata + `onTap` inerte + motivo leggibile.
-   **Prima di implementarla, va verificato come i 14 call-site gestiscono oggi il caso
-   "non selezionabile"**: se alcuni lo fanno a modo loro, quella logica va accentrata qui.
+---
 
-2. **`showPrice: bool`** — prezzo in crediti nel sottotitolo. Serve al Mercato. `PlayerRow`
-   costruisce il sottotitolo con categoria e sesso ma non ha lo slot per il prezzo.
+#### 1. 🔴 `disabledReason: String?` — è una decisione di prodotto, non un parametro
 
-3. **La tokenizzazione.** `PlayerRow` è nettamente più indietro:
+**Va portato in `PlayerRow` PRIMA di cancellare `PlayerTile`.**
 
-   | | `AppSpacing.` | `AppRadius.` | numeri magici | `Colors.white` |
-   |---|---:|---:|---:|---:|
-   | `PlayerTile` | 6 | 3 | 4 | 0 |
-   | `PlayerRow` | **2** | **1** | **8** | **1** |
+Non è un parametro opzionale in più: è **il meccanismo del "tap disabilitato con motivo
+leggibile"**. Il docstring di `PlayerTile` lo formula come regola di prodotto — la riga appare
+attenuata e **spiega** perché non è selezionabile, «mai un divieto muto».
 
-   `PlayerRow` cabla `borderRadius: 16`, `EdgeInsets.all(12)`, `bottom: 8`, `width: 24` e usa
-   `Colors.white` invece di `AppColors.surface`. Spostarlo in `lib/core/widgets/` senza
-   tokenizzarlo significherebbe promuovere codice non conforme al design system.
+⚠️ **Collegamento da non perdere:** questo meccanismo è **una delle opzioni ancora aperte per gli
+utenti senza formazione in classifica.** Il problema di prodotto — cosa mostrare a un utente che
+non ha schierato — non è chiuso, e «riga presente ma disabilitata, con il motivo scritto» è una
+delle risposte possibili. Se il meccanismo sparisce insieme a `player_tile.dart`, fra due
+settimane verrà riprogettato da zero **senza che nessuno sappia che esisteva già**, funzionante e
+scritto.
 
-4. **Il commento di `PlayerTile` sull'unificazione** («Riga giocatore UNIFICATA per squadra,
-   formazione, mercato e classifica») descrive l'intento giusto e va trasferito, aggiornato al
-   fatto che l'unificazione ora avviene su `PlayerRow`.
+`PlayerRow` oggi non ha nulla di equivalente: una riga non selezionabile può solo essere assente,
+inerte, o disabilitata senza motivo visibile. Contratto da replicare identico:
+`disabledReason != null` ⇒ riga attenuata **+** `onTap` inerte **+** motivo leggibile.
+
+Prima di implementarlo: **verificare come i 14 call-site gestiscono oggi il caso "non
+selezionabile"**. Se alcuni lo fanno a modo proprio, quella logica va accentrata qui invece di
+essere duplicata una quindicesima volta.
+
+#### 2. 🔴 Tokenizzare `PlayerRow` — un componente non conforme non si promuove
+
+**Un componente che va in `lib/core/widgets/` deve rispettare il design system.** Spostarlo così
+com'è significherebbe promuovere codice non conforme e renderlo il riferimento per tutti.
+
+Stato attuale:
+
+| | `AppSpacing.` | `AppRadius.` | numeri magici | `Colors.white` |
+|---|---:|---:|---:|---:|
+| `PlayerTile` (che si elimina) | 6 | 3 | 4 | 0 |
+| **`PlayerRow` (che si promuove)** | **2** | **1** | **8** | **1** |
+
+Da sostituire: `borderRadius: circular(16)`, `EdgeInsets.all(12)`, `margin: bottom: 8`,
+`width: 24` per l'indice d'ordine, e `Colors.white` → `AppColors.surface`.
+
+⚠️ **Questo punto non si chiude senza §7.** Parte di quei numeri **non è esprimibile con i token
+esistenti**: `app_tokens.dart` copre spacing, radius, breakpoint e layout, ma **non** dimensioni di
+icone, avatar e skeleton. Il `width: 24` dell'indice e il raggio dell'avatar non hanno un token in
+cui finire. Quindi: **prima si aggiungono le scale mancanti di §7, poi si tokenizza `PlayerRow`.**
+Sono lo stesso intervento, non due.
+
+#### 3. 🟡 `showPrice: bool` — serve al Mercato
+
+`PlayerRow` costruisce il sottotitolo con categoria e sesso, ma non ha lo slot per il prezzo in
+crediti. `PlayerTile` sì. Senza questo, il Mercato non può usare il componente promosso per
+mostrare il prezzo, che è l'informazione centrale di quella schermata.
+
+#### 4. 🟡 `_MediaChip` privato → `VoteBadge`
+
+`_MediaChip`, privato dentro `player_row.dart`, reimplementa `VoteBadge`: stessa `scoreColor()`,
+stesso `'S.V.'` per `null`. Quando `PlayerRow` va nel core, deve comporre `VoteBadge` invece di
+duplicarlo.
+
+Nota utile: **questo dà a `VoteBadge` il suo primo call-site reale**, e conferma la scelta di
+`VoteBadge` come primo golden in [golden-test-plan.md](golden-test-plan.md) §2 — oggi è coperto
+per la deriva dimostrata della label, dopo questo punto lo sarà anche perché effettivamente usato.
+
+---
+
+#### 5. 🟢 Il docstring dell'unificazione
+
+Il commento di `PlayerTile` («Riga giocatore UNIFICATA per squadra, formazione, mercato e
+classifica») descrive l'intento giusto e va trasferito su `PlayerRow`, aggiornato al fatto che
+l'unificazione avviene ora là. Costa nulla e spiega al prossimo lettore perché quel componente
+sta nel core.
+
+### 4.2 Ordine di sblocco, in breve
+
+```
+§7 (token mancanti) ──┐
+                      ├──> 2. tokenizzare PlayerRow ──┐
+1. disabledReason ────┘                               │
+                                                      ├──> 5. spostare in core
+3. showPrice ─────────────────────────────────────────┤
+4. _MediaChip -> VoteBadge ───────────────────────────┘
+                                                            │
+                                                            └──> 7. eliminare PlayerTile
+```
+
+I due 🔴 (punti 1 e 2) sono i soli bloccanti assoluti: senza di essi la cancellazione di
+`PlayerTile` **perde** funzionalità. I 🟡 (3 e 4) sono dovuti ma non bloccano la promozione, solo
+la completezza.
 
 ---
 

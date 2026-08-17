@@ -10,62 +10,51 @@ widget, uno stato ciascuno, più un pattern riusabile per estenderla senza ripar
 
 ---
 
-## 1. Setup: `test/flutter_test_config.dart` esiste già, va ESTESO
+## 1. Setup: nessuno. `test/flutter_test_config.dart` NON si tocca
 
-⚠️ **Correzione a una premessa del piano.** Il file non va creato: esiste, è committato, e fa già
-un lavoro importante che non va perso.
+⚠️ **Correzione a una premessa del piano.** Il file `test/flutter_test_config.dart` **esiste già**,
+è committato, e non va né creato né esteso.
 
 Contenuto attuale (19 righe): rende **fatale** il warning di hit-test, così un `tester.tap()` che
 non colpisce nulla fa fallire il test invece di lasciarlo verde a vuoto. Il docstring cita il caso
-reale in cui questo aveva mascherato un bug (`top_players_page_test.dart`).
+reale in cui questo aveva mascherato un bug (`top_players_page_test.dart`). **È un comportamento
+da conservare intatto**, e il modo più sicuro di conservarlo è non modificare il file.
 
-Va quindi aggiunto il caricamento dei font **dentro `testExecutable`, prima di `testMain()`**,
-conservando `hitTestWarningShouldBeFatal`:
+La prima stesura di questo piano ipotizzava di aggiungerci un `_loadAppFonts()` con `FontLoader`,
+perché senza font reali `flutter test` usa **Ahem**, che disegna ogni glifo come un rettangolo
+pieno: i golden escono con blocchi neri al posto del testo. Quell'ipotesi **è stata scartata** —
+vedi la decisione qui sotto.
 
-```dart
-Future<void> testExecutable(FutureOr<void> Function() testMain) async {
-  WidgetController.hitTestWarningShouldBeFatal = true;
-  await _loadAppFonts();          // <-- da aggiungere
-  await testMain();
-}
-```
+Contesto rilevante: il progetto **non ha font propri** (`pubspec.yaml` non dichiara `fonts:`,
+`assets/` contiene solo `logo.png` e i livelli del loader), e non ha `golden_toolkit` né
+`alchemist` fra le dipendenze.
 
-### Perché serve, e quale font caricare
+### ✅ DECISIONE 1 — nessun font: si usa il default dei test Flutter
 
-Senza font reali `flutter test` usa **Ahem**, che disegna ogni glifo come un rettangolo pieno: i
-golden escono con blocchi neri al posto del testo, illeggibili e inutili come riferimento.
+**Decisa il 2026-08-17. Non si carica nessun font e `flutter_test_config.dart` non va esteso
+affatto.**
 
-Il progetto **non ha font propri**: `pubspec.yaml` non dichiara `fonts:` e `assets/` contiene solo
-`logo.png` e i livelli del loader. Non ci sono nemmeno `golden_toolkit` o `alchemist` fra le
-dipendenze — e non vanno aggiunti: `CLAUDE.md` vieta nuove dipendenze senza motivazione
-documentata, e per tre golden non è motivabile.
+I golden servono come **check di auto-coerenza, non di fedeltà tipografica**: rispondono alla
+domanda «questo componente è cambiato senza che me ne accorgessi?», non «questo componente è
+tipograficamente corretto?». Per quella domanda il font di default va benissimo — anche
+rettangoli neri cambiano forma se il layout cambia.
 
-La strada senza dipendenze è caricare il **Roboto dell'SDK Flutter** con `FontLoader`, leggendo il
-percorso dell'SDK a runtime. Schema:
+Conseguenze, tutte volute:
 
-```dart
-Future<void> _loadAppFonts() async {
-  final loader = FontLoader('Roboto');
-  // Percorso del Roboto dentro l'SDK Flutter, risolto a runtime.
-  // Da verificare per la 3.44.1 prima di scriverlo: il layout dell'SDK
-  // e' cambiato fra le versioni.
-  loader.addFont(_robotoBytes());
-  await loader.load();
-}
-```
+- **Niente `golden_toolkit` né `alchemist`.** `matchesGoldenFile` è già in `flutter_test`, e
+  `CLAUDE.md` vieta nuove dipendenze senza motivazione documentata: per tre golden non è
+  motivabile.
+- **Niente font committato in `test/fonts/`**, quindi nessun binario in più nel repo.
+- **`test/flutter_test_config.dart` resta com'è.** Cade il `_loadAppFonts()` ipotizzato nella
+  prima stesura: quel file continua a fare solo `hitTestWarningShouldBeFatal = true`, e non lo si
+  tocca. Un punto in meno di rischio.
+- **I golden andranno rigenerati quando il design porterà i `.ttf`.** È previsto, non un
+  incidente: a quel punto la rigenerazione è una riga di comando e i golden acquistano anche
+  valore tipografico.
 
-> ⚠️ **Punto aperto, da risolvere in fase di scrittura.** Il percorso del Roboto dentro l'SDK non
-> è stabile fra le versioni di Flutter, e su CI il path dell'SDK differisce da quello locale
-> (`C:\Users\gabri\Flutter\flutter` in locale, gestito da `subosito/flutter-action` in CI). Le
-> alternative, in ordine di preferenza:
-> 1. risolvere il path via `Platform.environment['FLUTTER_ROOT']`, che `flutter test` imposta;
-> 2. committare un font sotto `test/fonts/` usato **solo dai test** — non entra nel bundle
->    dell'app e rende i golden identici in locale e in CI, al costo di un file binario nel repo;
-> 3. accettare Ahem e confrontare solo la geometria, rinunciando alla leggibilità.
->
-> **Raccomandazione: la (2).** È l'unica che garantisce byte-identità fra locale e CI, che è
-> l'intero punto dei golden. Va deciso prima di scrivere il primo test, perché cambiare font
-> dopo invalida tutti i golden già generati.
+Va detto il limite accettato: finché il font è quello di default, **una regressione puramente
+tipografica** — interlinea, tracking, peso — **non verrà intercettata**. I golden proteggono
+geometria, composizione e colore, non la resa del testo.
 
 ---
 
@@ -299,45 +288,76 @@ Il job `flutter` in `.github/workflows/ci.yml` è oggi:
 - run: flutter test
 ```
 
-**`flutter test` senza argomenti include già `test/goldens/`**: i golden entrano in CI da soli,
-senza modifiche al workflow. Questo è un vantaggio, ma con un'avvertenza pesante.
+`flutter test` senza argomenti includerebbe `test/goldens/` **e questo va impedito
+esplicitamente**.
 
-### ⚠️ Il rischio vero: golden generati su Windows, verificati su Ubuntu
+### ✅ DECISIONE 2 — i golden NON girano in CI
 
-Il job gira su `runs-on: ubuntu-latest`; i golden verrebbero generati in locale su **Windows 11**.
-Il rendering dei font differisce fra piattaforme per antialiasing e hinting: **golden generati su
-Windows falliscono quasi sempre su Linux**, per differenze di pochi pixel invisibili all'occhio.
+**Decisa il 2026-08-17.** I golden si generano e si verificano **solo in locale, prima del
+commit**.
 
-Il fallimento non sarebbe informativo — sarebbe rumore costante che rende il gate inutile e
-insegna a ignorarlo.
+Motivo: il job gira su `runs-on: ubuntu-latest`, i golden si generano su **Windows 11**. Il
+rendering differisce fra piattaforme per **antialiasing e hinting**, quindi golden generati su
+Windows fallirebbero su Linux per differenze di pochi pixel invisibili all'occhio. Non sarebbe un
+gate: sarebbe **rumore permanente**, e un gate che fallisce sempre insegna a ignorare i gate.
 
-Tre strade, da decidere **prima** di generare il primo golden:
+Scartate: generare i golden in CI (toglie la possibilità di generarli dal proprio PC, che è dove
+si lavora) e la tolleranza percentuale sul confronto (nasconde anche le regressioni vere, e la
+soglia giusta non esiste).
 
-| Strada | Descrizione | Valutazione |
-|---|---|---|
-| **A. Generare i golden in CI** | Un workflow manuale (`workflow_dispatch`) che esegue `--update-goldens` su ubuntu e apre una PR con i `.png`. I golden diventano artefatti Linux, verificati su Linux. | ✅ **Raccomandata.** Un solo ambiente di verità. Costo: i golden non si generano più dal proprio PC. |
-| **B. Escludere i golden dalla CI** | `flutter test --exclude-tags golden` in CI, golden solo in locale. | 🟡 Semplice ma dimezza il valore: una regressione arriva su `main` senza che nessuno la veda. |
-| **C. Tolleranza sul confronto** | Comparatore custom con soglia percentuale di pixel differenti. | 🔴 Sconsigliata: nasconde anche le regressioni vere, e la soglia giusta non esiste. |
+### Come si implementa
 
-Con la strada **A**, il job resta invariato e si aggiunge un workflow separato per la
-rigenerazione. Con la **B** servono i tag e la modifica del comando.
+**In testa a ogni file golden**, prima di ogni `import`:
 
-**Decisione da prendere insieme prima di scrivere il primo test**, perché condiziona sia il
-setup dei font (§1) sia il flusso di aggiornamento (§5).
+```dart
+@Tags(['golden'])
+library;
+
+import 'package:flutter/material.dart';
+// ...
+```
+
+**Nel job `flutter` di `.github/workflows/ci.yml`**, sostituire `flutter test` con:
+
+```yaml
+      # I golden NON girano in CI: generati su Windows, falliscono su
+      # ubuntu-latest per antialiasing e hinting dei font. Sarebbe rumore
+      # permanente, non un gate. Girano in locale prima del commit.
+      # Vedi docs/golden-test-plan.md.
+      - run: flutter test --exclude-tags golden
+```
+
+In locale, per lanciare **solo** i golden:
+
+```bash
+flutter test --tags golden
+```
+
+### Il limite accettato, da dire chiaramente
+
+Con questa scelta **una regressione visiva può arrivare su `main` senza che la CI la veda**. La
+rete di protezione dipende dalla disciplina di chi committa, non da un automatismo. È accettabile
+per tre golden su componenti stabili; **non lo sarebbe** se la copertura si estendesse alle
+schermate. Se un giorno i golden diventano molti, questa decisione va riaperta insieme
+all'ipotesi di generarli in CI.
 
 ---
 
 ## 7. Riepilogo dei punti aperti
 
-Nessuno di questi va risolto adesso, ma tutti prima del primo golden generato.
+Le due decisioni strutturali sono **chiuse** (2026-08-17). Restano tre punti minori.
 
-| # | Punto aperto | Blocca |
-|---|---|---|
-| 1 | Font: path dall'SDK o font committato in `test/fonts/`? (§1) | il setup, e cambiarlo dopo invalida tutti i golden |
-| 2 | Golden generati in CI o in locale? (§6) | l'intera strategia, idem |
-| 3 | `SkeletonBox` anima? Se sì, come fermarla in modo deterministico (§3) | solo il widget #3 |
-| 4 | `SkeletonPlayerTile` va riallineato a `PlayerRow` prima del suo golden (§2) | solo il widget #3 |
-| 5 | Aggiungere `media` a `testPlayer()` (§4.3) | nulla, ma va fatto prima di coprire componenti con media |
+| # | Punto | Stato | Blocca |
+|---|---|---|---|
+| 1 | Font | ✅ **CHIUSO** — nessun font, default dei test. `flutter_test_config.dart` non si tocca (§1) | — |
+| 2 | Golden in CI | ✅ **CHIUSO** — non girano in CI, `@Tags(['golden'])` + `--exclude-tags golden` (§6) | — |
+| 3 | `SkeletonBox` anima? Se sì, fermarla in modo deterministico (§3) | 🟡 aperto | solo il widget #3 |
+| 4 | `SkeletonPlayerTile` va riallineato a `PlayerRow` prima del suo golden (§2) | 🟡 aperto | solo il widget #3 |
+| 5 | Aggiungere `media` a `testPlayer()` (§4.3) | 🟡 aperto | nulla, ma va fatto prima di coprire componenti con media |
+
+Nessuno dei tre residui blocca l'inizio: **si può partire subito da #1 `VoteBadge` e #2
+`StatusBanner`**, che non dipendono da nulla di aperto. Il #3 `SkeletonPlayerTile` va per ultimo,
+dopo il riallineamento previsto in [theming-decision.md](theming-decision.md) §5.
 
 Ambito confermato: **3 widget, 1 stato ciascuno.** Il resto della copertura si costruisce dopo,
 riusando il pattern di §3.

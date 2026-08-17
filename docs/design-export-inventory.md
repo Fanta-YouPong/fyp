@@ -679,11 +679,12 @@ schermata contro i mockup — quello va fatto al momento di migrare ciascuna.
 
 ---
 
-## 7. Vincoli in conflitto — due risolti, uno aperto
+## 7. Vincoli in conflitto — tutti risolti
 
-Tre punti dove i vincoli, applicati alla lettera, non erano contemporaneamente
-soddisfacibili. **7.1 e 7.3 sono stati sciolti il 2026-08-17**; 7.2 resta
-aperto, come le due domande di 7.4.
+Quattro punti dove i vincoli, applicati alla lettera, non erano
+contemporaneamente soddisfacibili. **Tutti sciolti il 2026-08-17.** Resta da
+approvare la sola scala dimensionale proposta in §2.6 (avatar, indice,
+skeleton), che è una decisione di design, non un conflitto fra vincoli.
 
 **7.1 `app_theme.dart` — RISOLTO (2026-08-17).**
 «Non si tocca» significa: **non si riscrive l'IMPIANTO.** Non si cambia quali
@@ -696,12 +697,27 @@ Un redesign che cambia la tipografia **deve** modificare questo file: la scala
 tipografica vive qui e da nessun'altra parte. La formulazione è stata riportata
 in `CLAUDE.md` (sezione «Design system») perché non vada persa.
 
-**7.2 Gli stili numerici non hanno un posto legittimo.**
-«Nessun file di tema nuovo, i valori vanno in `app_colors.dart` e
-`app_tokens.dart`» + i 5 slot numerici in Archivo che `TextTheme` non può
-esprimere ⇒ finirebbero in `app_tokens.dart`, che oggi è **puro Dart senza
-import di material**. Decisione: importare material lì, oppure ospitarli in
-`app_theme.dart` come costanti accanto al `textTheme`.
+**7.2 Gli stili numerici stanno in `app_theme.dart` — RISOLTO (2026-08-17).**
+I 5 slot numerici in Archivo vivono in `app_theme.dart`, accanto al `textTheme`,
+nella classe `AppNumeric`.
+
+**`app_tokens.dart` NON importa material.** La sua purezza — Dart puro,
+testabile senza Flutter — è una proprietà da conservare. E la tipografia vive
+già in `app_theme.dart`: un secondo luogo significherebbe raccoglierla da due
+punti al futuro refactor tipografico (§3.5), cioè peggiorare esattamente il
+debito che quel refactor deve chiudere.
+
+> **VINCOLO TECNICO NON NEGOZIABILE.** Ogni stile numerico deve portare
+> `fontFeatures: const [FontFeature.tabularFigures()]`.
+>
+> Senza cifre tabulari, in una colonna di punteggi le cifre hanno larghezze
+> diverse (un `1` è più stretto di un `8`) e i numeri **ballano fra le righe**.
+> È lo stesso problema del `minWidth` sull'indice (§2.6), spostato **dentro** il
+> numero invece che accanto: là si stabilizza la scatola, qui la cifra.
+
+Nota d'attuazione: gli stili sono `static const` in una classe, non variabili
+locali di `buildAppTheme()`. Dentro la funzione sarebbero irraggiungibili dai
+widget, che è il contrario di ciò che serve.
 
 **7.3 I raggi si ri-puntano widget per widget — RISOLTO (2026-08-17).**
 Rinumerare `AppRadius` sul posto (sm 8→9, lg 16→14, xl 20→18) sposterebbe **56
@@ -720,13 +736,56 @@ ancora 16. Un widget riverniciato che deve stare a 9 punta esplicitamente al
 gradino nuovo. Il vantaggio è che in ogni istante l'app è coerente con sé
 stessa, e non c'è un commit in cui 24 file cambiano forma insieme.
 
-**7.4 Due domande a cui l'export non risponde e la scala non copre.**
-- **i 5 gradienti** (`gradientInfo/Warning/Error/Neutral/Locked`) e
-  `accentGiornata`: l'export non li menziona e propone «bordo, non ombra». La
-  card della prossima giornata è costruita su di essi. Si tengono, si
-  convertono in superfici piatte + bordo, o si ridisegna la card? **Aperta.**
-- **avatar, indice, skeleton**: risolti in §2.6 con valori espliciti da
-  approvare. Non implementati.
+**7.4 I gradienti — RISOLTO dalla verifica (2026-08-17), non da una preferenza.**
+
+Prima di scegliere fra le opzioni ho verificato se l'export contiene una sua
+versione della card di comando. **La contiene**, e ha già deciso.
+
+Prove, dal documento Schermate:
+- didascalia della schermata 01: «Stesso Home del flusso deadline, stato
+  diverso: **la card di comando cambia contenuto, non posizione**. Il verdetto
+  resta il primo tap.»
+- `BudgetRing.d.ts`: «Vive su **superficie brand-ink** (la card di comando di
+  Oggi)», con `tone: "warning" | "success" | "error"` — «warning finché
+  incompleto, success quando valido, error a deadline vicina».
+
+Quindi lo stato è portato da **contenuto + `tone` dell'anello** su una
+superficie brand-ink **piatta**. Non da una sfumatura.
+
+Controprova cercata sull'intero export: `gradient` compare **4 volte**, e
+nessuna è una superficie di card.
+
+| occorrenza | cos'è |
+|---|---|
+| `conic-gradient(#4ADE9E 0 100%)` — Ø78 | arco dell'anello `BudgetRing`, al 100% |
+| `conic-gradient(#4ADE9E 0 88%, rgba(255,255,255,.16) …)` — Ø74 | idem, all'88% |
+| `conic-gradient(#94A3B8 0 58%, #D3DAE3 58% 100%)` — Ø82 | idem, al 58% in tono neutro |
+| `radial-gradient(circle at 50% 42%, #043373 0%, #012452 72%)` | **fondo del loader** — e sono esattamente `loaderBgCenter`/`loaderBgEdge`, già nel repo |
+
+I tre `conic-gradient` sono il modo in cui il CSS **disegna un arco di
+progresso**: è una visualizzazione di dato, non decorazione. In Flutter un
+anello si disegna con un `CustomPainter` o un `CircularProgressIndicator`, senza
+gradiente. Il quarto è il loader, che il repo ha già con gli stessi due
+esadecimali.
+
+**Esito: i 5 gradienti di stato si convertono in superficie piatta + bordo.**
+L'informazione sta nella **tinta**, non nella sfumatura: stessa tinta piena più
+bordo conserva il significato al 100% e adotta il «bordo, non ombra»
+dell'export. La home è già blu pieno, e una card con gradiente su superficie
+brand piena è rumore visivo.
+
+Due cose restano da guardare quando si arriverà alla card:
+- `gradientLocked` (viola `#7C3AED`→`#5B21B6`): l'export **non ha alcun viola**.
+  Lo stato «bloccato» va ricondotto a un tono esistente, o il viola resta come
+  eccezione dichiarata.
+- **`accentGiornata` `#7C3AED` non è uno stato, è un accento di brand** (serve a
+  distinguere la classifica di giornata dalla generale). Va valutato a parte dai
+  gradienti: probabilmente si tiene.
+- `#D3DAE3`, la traccia neutra dell'anello, **non è un token** di `colors.css`:
+  è un letterale, come `#F0FAF6`/`#9FDCC6` dello stato `owned` (§1.1).
+
+**Restano aperti: avatar, indice, skeleton** — proposti in §2.6 con valori
+espliciti, **da approvare**. Non implementati.
 
 ---
 

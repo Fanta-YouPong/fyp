@@ -1,0 +1,11 @@
+/* «Bordo, non ombra»: il livello 0 è il default dell'app.
+   Le ombre servono a staccare ciò che galleggia, non a decorare le card. */
+:root{
+  --fyp-elevation-0:none;
+  --fyp-elevation-1:0 1px 2px rgba(15,23,42,.08);   /* riga, card appoggiata */
+  --fyp-elevation-2:0 6px 20px rgba(15,23,42,.14);  /* sheet, menu */
+  --fyp-elevation-3:0 16px 40px rgba(15,23,42,.22); /* dialog modale */
+
+  --fyp-opacity-disabled:.65; /* @kind other */
+  --fyp-opacity-ghost:.55; /* @kind other */ /* riga bloccata, con il motivo sempre leggibile */
+}

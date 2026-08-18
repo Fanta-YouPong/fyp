@@ -1,0 +1,74 @@
+# Scostamenti dal design — intenzionali e registrati
+
+Questo documento **non supera il Design System**: spiega perché
+un'implementazione approvata può differire dalla revision adottata in
+[`design/current/`](../design/current/). La gerarchia sta in
+[`design/README.md`](../design/README.md).
+
+Prima di risolvere una contraddizione fra codice e design, si guarda qui.
+
+---
+
+## A. Scostamenti di piattaforma — attivi
+
+Differenze fra il web, su cui il Design System è espresso, e Flutter, su cui
+l'app è scritta. **Nessuna di queste è debito**: sono traduzioni corrette dello
+stesso intento in una piattaforma diversa.
+
+| Comportamento nel design | Comportamento in Flutter | Motivo | Debito? |
+|---|---|---|---|
+| `conic-gradient` per l'arco dell'anello budget | `CustomPainter` (o `CircularProgressIndicator`) che disegna l'arco | Flutter non ha il gradiente conico del CSS. L'arco è **un dato**, non una decorazione: conta il valore mostrato, non la tecnica | **NO** |
+| `:hover` con `filter: brightness()` | Nessun equivalente obbligatorio; su touch esistono press e stato selezionato | L'app è nata mobile e non ha hover. Le regole hover del DS sono convenzioni del kit web, dichiarate tali nel suo readme | **NO** |
+| Scrollbar del browser | Comportamento nativo della piattaforma | Non si ridisegna una scrollbar di sistema: su mobile non esiste, su desktop appartiene all'OS | **NO** |
+| Feedback d'interazione CSS (`filter: brightness(.94)` in press) | `InkWell` / ripple Material e nodi `Semantics` | Il ripple è il linguaggio di pressione della piattaforma e porta con sé l'accessibilità. Replicare il `brightness` perderebbe il feedback tattile atteso | **NO** |
+| `box-sizing: content-box` del CSS | Bordo disegnato **dentro** il riquadro da `BoxDecoration` | Modelli di box diversi. Le costanti nel codice sono la dimensione **esterna visibile**; vedi §C | **NO** |
+| Font caricati da `@font-face` / CDN | `.ttf` statici bundlati in `assets/fonts/` dichiarati in `pubspec.yaml` | Un'app mobile non può dipendere da una CDN. Attivazione prevista in Fase 3b | **NO** |
+
+---
+
+## B. Regolamento e accessibilità che prevalgono sul design
+
+Casi in cui una regola di gioco o un requisito di accessibilità **vince** sulla
+resa visiva. Questi vanno rispettati anche quando il design mostra altro.
+
+| Vincolo | Effetto sull'implementazione | Origine |
+|---|---|---|
+| **Target interattivo minimo 48dp** | Quando il riquadro visivo è più piccolo (pastiglia, chip, casella indice), l'area **toccabile** si estende a 48dp senza ingrandire il disegno | Accessibilità; il DS stesso dichiara `--fyp-touch-min: 48px` «senza eccezioni» |
+| **Le soglie della scala voti** (`≤4` · `<6` · `<8` · `<10` · `≥10`) | Vivono **solo** in `score_colors.dart`. Nessun componente le riscrive, nemmeno per derivare un fondo | Regolamento di gioco |
+| **Il voto d'ufficio non si deduce dal numero** | `votoPolitico` (slot) e `ufficio` (giornata) arrivano dal modello. Mai `value == 4` né `value == 44` | Regolamento: i valori possono cambiare, la semantica no |
+| **`S.V.` con i punti**, mai `SV`, mai `0` | Un voto assente non è uno zero: lo zero vero è un voto negativo e resta rosso | Regolamento + copy di prodotto |
+| **Il colore non è mai l'unico segnale** | Accanto alla tinta c'è sempre una cifra, un'icona o una parola | Accessibilità (daltonismo) |
+| **Ogni divieto porta il suo motivo, con i numeri** | Un elemento non selezionabile è attenuato **e** spiega perché | Regola di prodotto; nel DS è la regola di copy dichiarata più importante |
+
+---
+
+## C. Contraddizioni legacy risolte — NON sono debito attivo
+
+Registrate perché una sessione futura non riapra decisioni già chiuse
+ritrovando il vecchio export. **Non c'è niente da fare su queste voci.**
+
+| Contraddizione legacy | Risoluzione | Dove vive ora |
+|---|---|---|
+| `VoteBadge` con taglie `sm / md / lg` | Sostituite da varianti di **contesto**: `pagella · riga · verdetto · dettaglio`. Il corpo del numero non cresce col riquadro (46→17, 48→16), quindi una scala ordinata mentiva | `tokens/components.css`, `VoteBadge.d.ts` |
+| `VoteBadge` con `radius 6` (`--fyp-radius-xs`) | Metriche di componente **8 / 9 / 9 / 10**. `--fyp-radius-xs` (6) resta valido: è il raggio dei chip di etichetta | `tokens/components.css`, `tokens/radius.css` |
+| `VoteBadge` con `caption` | **Rimossa.** Zero didascalie nelle 26 pastiglie del design approvato | `VoteBadge.jsx` |
+| Dimensioni CSS `content-box` copiate alla lettera | Normalizzate alla **dimensione esterna visibile**: 46×34 · 48×36 · 52×40 · 62×42 | `tokens/components.css`, `vote_badge.dart` |
+| Screenshot legacy usati come reference tipografica | Marcati non autoritativi: renderizzati senza i font corretti, testo sovrapposto e troncato | `design/README.md`, `reference/README.md` del DS |
+| IBM Plex Mono per 22 micro-etichette | Sostituito dal ruolo **technical label**: Manrope 700, tracking `.08em`, maiuscoletto dove previsto. Nessuna terza famiglia | `tokens/typography.css` |
+| `_ds_manifest.json` come artefatto di identità | Escluso: resta stale dopo scritture API e dopo salvataggio UI. La revision è identificata dalle sorgenti e dai loro digest | `design/current/ADOPTION.json` |
+
+---
+
+## Punti ancora aperti, non risolti qui
+
+Non sono scostamenti: sono decisioni che il Design System dichiara mancanti e
+che vanno prese quando si arriverà a implementarle.
+
+- **Totale di giornata** (`78,5`, `67,0`, il `44` d'ufficio): non è un
+  `VoteBadge` e ha una mappatura colore **diversa** dalla scala del voto
+  individuale — nel design `78,5` è verde dove `scoreColor` darebbe verde scuro.
+  Le metriche esistono (`--fyp-day-total-*`), la regola di colore no.
+- **Skeleton**: il Design System non ha un componente di caricamento.
+- **Striscia globale** (sessione scaduta, sola lettura, regole disallineate):
+  tre widget esistono nel repo, il DS non copre il pattern e il suo `Banner`
+  esplicitamente non è quel componente.

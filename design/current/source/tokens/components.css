@@ -1,0 +1,68 @@
+/* Metriche di COMPONENTE — FYP 2.0.
+
+   Perche' questo file esiste. I token globali di raggio e spazio descrivono il
+   sistema, non i singoli componenti: la scala dei raggi ha 6/9/12/14/18/22/999,
+   e la pastiglia del voto usa 8, 9 e 10 a seconda del contesto. Prima queste
+   misure erano espresse forzandole sul token globale piu' vicino, e il risultato
+   e' stato un componente che dichiarava `--fyp-radius-xs` (6) mentre nel design
+   approvato non compare mai un 6 su una pastiglia.
+
+   La regola: quando una geometria e' del componente, vive qui con il nome del
+   componente. NON si piega un token globale per evitare un valore specifico, e
+   NON si aggiunge un gradino alla scala globale per un solo widget.
+
+   `--fyp-radius-xs` (6) resta valido e in uso: e' il raggio dei chip di
+   etichetta (delta, contatori, tag di stato). Semplicemente non e' il raggio
+   della pastiglia del voto.
+
+   ATTENZIONE alle dimensioni. I valori qui sono la misura ESTERNA VISIBILE,
+   bordo compreso. Il CSS calcola in `content-box`, quindi una pastiglia da 46
+   si scrive `min-width:44` piu' 1px di bordo per lato; i consumatori che usano
+   `box-sizing:border-box` (o Flutter, dove il bordo di una `BoxDecoration` e'
+   disegnato dentro il riquadro) scrivono direttamente 46. Il componente
+   `VoteBadge.jsx` applica `box-sizing:border-box` proprio per poter usare questi
+   numeri senza conversioni. */
+:root{
+  /* --- Pastiglia del voto: quattro contesti, misurati sul design approvato ---
+     Il corpo del numero NON cresce col riquadro: la pagella e' piu' stretta (46)
+     con la cifra piu' grande (17), la riga d'elenco e' piu' larga (48) con la
+     cifra piu' piccola (16). Per questo le varianti sono contesti e non taglie:
+     una scala sm/md/lg prometterebbe un ordine che il design non ha. */
+
+  /* pagella e squadra avversario */
+  --fyp-vote-pill-pagella-minw:46px;
+  --fyp-vote-pill-pagella-h:34px;
+  --fyp-vote-pill-pagella-radius:8px;
+  --fyp-vote-pill-pagella-size:17px;
+
+  /* riga d'elenco: selettore formazione, rosa, classifica atleti. Il contesto
+     piu' frequente del sistema. */
+  --fyp-vote-pill-riga-minw:48px;
+  --fyp-vote-pill-riga-h:36px;
+  --fyp-vote-pill-riga-radius:9px;
+  --fyp-vote-pill-riga-size:16px;
+
+  /* verdetto di giornata: il voto e' il soggetto della schermata */
+  --fyp-vote-pill-verdetto-minw:52px;
+  --fyp-vote-pill-verdetto-h:40px;
+  --fyp-vote-pill-verdetto-radius:9px;
+  --fyp-vote-pill-verdetto-size:19px;
+
+  /* dettaglio del voto del singolo atleta: la misura massima */
+  --fyp-vote-pill-dettaglio-minw:62px;
+  --fyp-vote-pill-dettaglio-h:42px;
+  --fyp-vote-pill-dettaglio-radius:10px;
+  --fyp-vote-pill-dettaglio-size:22px;
+
+  /* S.V. nella riga d'elenco: stessa scatola, cifra piu' piccola. E' l'unica
+     combinazione S.V. presente nel design approvato: non se ne inventano per
+     le altre varianti. */
+  --fyp-vote-pill-riga-sv-size:14px;
+
+  /* --- Totale di giornata --- NON e' una pastiglia di voto: vedi la scheda
+     "Fonti e autorita". Geometria osservata nel calendario. */
+  --fyp-day-total-minw:54px;
+  --fyp-day-total-h:34px;
+  --fyp-day-total-radius:8px;
+  --fyp-day-total-size:15px;
+}

@@ -174,6 +174,28 @@ precedenza, non un caso per caso:
    non c'è contraddizione con 1 e 2.
 4. **I valori si misurano, i commenti dell'export non si citano come diff.**
 
+## Autorità del redesign
+
+**Revision adottata:** `design/current/` — snapshot versionata delle sorgenti
+del Published Design System, con i loro SHA-256. Il codice di questa revision
+implementa quella, non «l'ultimo design».
+
+**Upstream:** progetto Claude Design `7b0ce218-afb1-4a91-a582-256644559b7a`
+(*FantaYouPong Design System*), leggibile via `DesignSync`.
+
+**Non consumare in silenzio valori live più recenti.** Una modifica al Design
+System live va confrontata, approvata e **ri-congelata** prima di essere
+implementata: altrimenti il bersaglio si muove mentre il codice lo insegue.
+
+Regolamento e accessibilità prevalgono sul design. Gli scostamenti intenzionali
+sono in [docs/design-deviations.md](docs/design-deviations.md), che spiega le
+differenze approvate ma **non** supera il DS.
+
+**Mai risolvere una contraddizione in silenzio:** si guarda
+`docs/design-deviations.md`, e se non è registrata si chiede.
+
+Gerarchia completa e stato dei reference legacy: [design/README.md](design/README.md).
+
 ## Documentazione redesign
 
 Il redesign UI/UX 2026 è documentato in `docs/ui-ux-redesign/`

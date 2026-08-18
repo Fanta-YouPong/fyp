@@ -1,0 +1,35 @@
+{
+  "designSystem": {
+    "name": "FantaYouPong Design System",
+    "projectId": "7b0ce218-afb1-4a91-a582-256644559b7a",
+    "namespace": "FantaYouPongDesignSystem_7b0ce2",
+    "updatedAt": "2026-08-18T19:09:41.641364Z",
+    "acquisition": "Claude Design DesignSync"
+  },
+  "freeze": {
+    "strategy": "authoritative-source-snapshot",
+    "manifestUsed": false,
+    "sourceDigestFile": "SOURCE_DIGESTS.sha256",
+    "aggregateSha256": "947271655b7720c2e30260607d9d77e17c6bc6784c2868360ee6f0388630b19c",
+    "sourceFileCount": 18,
+    "frozenAt": "2026-08-18"
+  },
+  "fonts": {
+    "activated": false,
+    "activationPhase": "3b",
+    "families": {
+      "Manrope": [
+        400,
+        500,
+        600,
+        700,
+        800
+      ],
+      "Archivo": [
+        700,
+        800
+      ]
+    },
+    "location": "assets/fonts/"
+  }
+}

@@ -1,30 +1,46 @@
-# File GITIGNORATI che ogni nuovo worktree deve ricevere dalla working copy
-# principale. Sintassi .gitignore.
+# File LOCALI che ogni NUOVO worktree deve ricevere dalla working copy da cui
+# viene creato.
 #
 # Perche' serve: git popola un worktree con i file TRACCIATI. La configurazione
-# locale di build non e' tracciata (giustamente: contiene credenziali), quindi in
-# un worktree nuovo manca e la build Android di release fallisce con un errore
-# che non dice qual e' la causa.
+# di firma Android non e' tracciata (giustamente: contiene credenziali), quindi
+# in un worktree nuovo manca e la build release fallisce senza dire perche'.
 #
-# Solo i file gitignorati vengono copiati. I tracciati mai: arrivano da git, e
-# copiarli sopra rischierebbe di sovrascrivere la revisione del worktree con
-# quella della working copy principale.
+# Semantica verificata sull'implementazione, non assunta:
+# - una riga per pattern; righe vuote e righe che iniziano con # sono ignorate;
+# - i candidati sono SOLO i file gitignorati e non tracciati, cioe' l'output di
+#   `git ls-files --others --ignored --exclude-standard --directory`. Elencare
+#   un file tracciato non ha alcun effetto: quello arriva gia' da git;
+# - copia singoli FILE, creando le directory intermedie. I symlink vengono
+#   saltati, e le voci di directory dell'elenco candidati non sono copiabili;
+# - viene applicato alla CREAZIONE del worktree. I worktree gia' esistenti non
+#   ricevono nulla retroattivamente: per quelli si copia a mano.
 
-# Firma release Android. Il .jks NON serve elencarlo: `storeFile` dentro questo
-# file e' un percorso ASSOLUTO che punta fuori dall'albero del repository
-# (vedi la regola `keystore/` in .gitignore), quindi resta raggiungibile da
-# qualunque worktree senza copiare nulla.
+# Firma release Android, letta da android/app/build.gradle.kts.
+# Il keystore NON serve elencarlo: `storeFile` dentro questo file e' un percorso
+# ASSOLUTO fuori dall'albero del repository, quindi resta raggiungibile da
+# qualunque worktree senza copiare materiale di firma.
 android/key.properties
 
-# DELIBERATAMENTE ESCLUSI:
+# DELIBERATAMENTE ESCLUSI, con il motivo:
 #
-# - android/local.properties — lo rigenera il tool Flutter a ogni build. Contiene
-#   anche flutter.buildMode, flutter.versionName e flutter.versionCode, cioe'
-#   STATO dell'ultima build: ereditarlo da un altro worktree significherebbe
-#   partire con valori che non corrispondono a nulla.
+# - android/gradlew, android/gradlew.bat, android/gradle/wrapper/gradle-wrapper.jar
+#   li inietta il tool Flutter quando mancano (`injectGradleWrapperIfNeeded`,
+#   che copia dalla cache della SDK solo i file assenti). E' il motivo per cui
+#   android/.gitignore li ignora.
 #
-# - android/app/google-services.json e lib/firebase_options.dart — sono
-#   TRACCIATI, quindi arrivano da git. Elencarli qui non avrebbe effetto.
+# - android/local.properties lo rigenera il tool Flutter, e contiene anche
+#   flutter.buildMode / versionName / versionCode, cioe' STATO dell'ultima
+#   build: ereditarlo da un altro worktree significherebbe partire con valori
+#   che non corrispondono a nulla.
 #
-# - assets/fonts/ e design/ — NON sono gitignorati (.gitignore esclude solo
-#   design/source/): vanno committati, non copiati worktree per worktree.
+# - GeneratedPluginRegistrant.*, ios/Flutter/Generated.xcconfig,
+#   flutter_export_environment.sh, .flutter-plugins-dependencies: rigenerati da
+#   `flutter pub get` e dalla build.
+#
+# - .dart_tool/, build/, android/.gradle/, .claude/worktrees/,
+#   tool/beta_fixtures/.state/: cache, artefatti e stato locale. Sono anche voci
+#   di directory, che il meccanismo non copia.
+#
+# - Qualunque keystore, .env, token, service-account o credenziale: non si
+#   copiano automaticamente. Un segreto non diventa sicuro perche' resta fuori
+#   dal versionamento.

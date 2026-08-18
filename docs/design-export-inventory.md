@@ -75,11 +75,12 @@ tenue» che il repo non ha.
 ripiega esplicitamente su `--fyp-vote-green-ink` per la fascia ≥10. Da decidere
 se è voluto o una dimenticanza.
 
-**Token del repo che l'export NON copre — restano orfani, servono decisioni:**
+**Token del repo che l'export NON copre.** Il primo è **già deciso** (§7.4);
+gli altri restano orfani e servono decisioni:
 
 | token repo | situazione |
 |---|---|
-| `gradientInfo/Warning/Error/Neutral/Locked` (5 liste) | **l'export non ha gradienti**. Il suo modello è «bordo, non ombra» + 4 livelli d'ombra. La card della prossima giornata è oggi costruita su questi cinque: nessun sostituto proposto. |
+| `gradientInfo/Warning/Error/Neutral/Locked` (5 liste) | **DECISO — non è più una domanda aperta, vedi §7.4.** L'export non ha gradienti di superficie: il suo modello è «bordo, non ombra» + 4 livelli d'ombra. I cinque si convertono in **superficie piatta + bordo**, perché l'informazione sta nella tinta e non nella sfumatura. Restano due dettagli da guardare quando si arriverà alla card, elencati in §7.4: `gradientLocked` (l'export non ha alcun viola) e `accentGiornata`, che è un accento di brand e non uno stato. **Conversione non ancora implementata.** |
 | `accentGiornata` `#7C3AED` | l'accento viola delle classifiche di giornata non compare in nessun token export |
 | `divider` | duplicato di `border`; l'export ha solo `--fyp-border` |
 | `selected` / `selectedSoft` | alias di `success`/`successSoft` → si muovono con essi. Ma l'export in `PlayerRow.jsx` usa per lo stato `owned` due letterali fuori token: fondo `#F0FAF6` e bordo `#9FDCC6`. |

@@ -223,22 +223,42 @@ caricamento dai componenti condivisi, errori all'utente sempre via
 
 **Nessun NUOVO riferimento `AppColors.` in codice nuovo o modificato, fuori da
 `lib/core/theme/`.** I riferimenti dentro `app_theme.dart` sono corretti per
-costruzione: è il posto dove i colori vanno riferiti. I **635 usi fuori da
+costruzione: è il posto dove i colori vanno riferiti. I **637 usi fuori da
 `lib/core/theme/`** sono **debito congelato, non un modello da seguire**: in un
 widget nuovo il colore si prende da `Theme.of(context)` / `colorScheme` /
 `textTheme`.
 
-Baseline misurata: **724 usi in 66 file al 2026-08-17**, così ripartiti:
+Baseline misurata: **726 usi in 67 file al 2026-08-19**, così ripartiti:
 **82** in `app_theme.dart`, **7** negli altri file di `lib/core/theme/`
-(`app_colors.dart` 1, `score_colors.dart` 6), **635** fuori dal tema — che sono
+(`app_colors.dart` 1, `score_colors.dart` 6), **637** fuori dal tema — che sono
 quelli che la regola congela. Comando:
 
 ```bash
 grep -rc 'AppColors\.' lib/ | awk -F: '{n+=$2; if($2>0) f++} END {print n" usi in "f" file"}'
 ```
 
+**Vincolo operativo: 637 fuori dal tema non deve salire senza decisione
+esplicita.** Non è un numero da inseguire al ribasso durante il redesign — è un
+tetto: chi lo alza deve dire perché, qui.
+
+**Eccezione approvata, la sola registrata.** I **+2** rispetto alla baseline
+precedente (724/66/635 al 2026-08-17) sono le due righe di
+`lib/core/widgets/vote_badge.dart`:
+
+```dart
+final tinta = votoPolitico ? AppColors.voteGrey : scoreColor(value);
+final pastiglia = AppColors.votePill(tinta);
+```
+
+Sono la **scala voti, che è regolamento di gioco** e per costruzione non passa
+da `Theme.of(context)`: `scoreColor()` è l'unica autorità sulle soglie e
+`votePill()` è l'accessore fatto apposta per non riscriverle altrove. Prendere
+quei due colori dal tema significherebbe duplicare una regola di gioco nel
+`ColorScheme`. L'eccezione vale per la **scala voti e basta**: non è un
+precedente per altri colori.
+
 **Rimisurare a fine redesign: se il numero è salito, la regola non ha
-funzionato.** Il debito è già cresciuto da 673/60 a 724/66 durante il
+funzionato.** Il debito era già cresciuto da 673/60 a 724/66 durante il
 consolidamento, cioè mentre nessuno lo stava guardando — per questo la regola
 vale da subito e non dalla fase di riverniciamento.
 

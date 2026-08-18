@@ -32,7 +32,14 @@ class VotoBadge extends StatelessWidget {
         horizontal: compatto ? 8 : 12,
         vertical: compatto ? 4 : 8,
       ),
-      alignment: Alignment.center,
+      // NIENTE `alignment`: `Container.alignment` avvolge il figlio in un
+      // `Align`, che si espande alla massima larghezza CONCESSA. In un `Row` i
+      // figli non-flex ricevono vincoli illimitati e non si notava; nel layout
+      // verticale dello slot pagella, che e' un `Column`, la pastiglia
+      // diventava larga quanto lo schermo (800 px misurati). La cifra si centra
+      // con `textAlign`, che non ha quell'effetto: la `minWidth` continua a
+      // fare da larghezza minima e il contenuto piu' largo continua ad
+      // allargare il riquadro.
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(compatto ? 8 : 12),
@@ -40,6 +47,7 @@ class VotoBadge extends StatelessWidget {
       ),
       child: Text(
         label,
+        textAlign: TextAlign.center,
         semanticsLabel: v == null ? 'Senza voto' : 'Voto $label',
         style: TextStyle(
           color: color,

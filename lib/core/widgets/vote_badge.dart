@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
-import '../theme/app_tokens.dart';
 import '../theme/score_colors.dart';
 
 /// Contesto d'uso della pastiglia del voto.
@@ -85,17 +84,23 @@ class VoteBadge extends StatelessWidget {
   /// larghi allargano il riquadro invece di essere tagliati.
   ({double altezza, double largMin, double corpo, double raggio}) get _dim =>
       switch (variant) {
-        // radius 8 == AppRadius.sm esatto: si usa il token.
+        // Tutti e quattro i raggi sono METRICHE DI COMPONENTE
+        // (`--fyp-vote-pill-*-radius` in `tokens/components.css`), non gradini
+        // della scala globale: 8 · 9 · 9 · 10 dipendono dal CONTESTO e restano
+        // letterali qui.
+        //
+        // In particolare la pagella NON prende il suo 8 da `AppRadius.sm`, che
+        // pure oggi vale 8: la revision adottata porta `radius-sm` a 9, e un
+        // aggancio al token farebbe scivolare la pastiglia da 8 a 9 in
+        // silenzio insieme alla scala. Una geometria di componente non si
+        // piega sul gradino globale più vicino, e la scala globale non
+        // guadagna un gradino per un solo widget.
         VoteBadgeVariant.pagella => (
           altezza: 34,
           largMin: 46,
           corpo: 17,
-          raggio: AppRadius.sm,
+          raggio: 8,
         ),
-        // radius 9 e 10 non hanno un token: nella scala attuale esistono solo
-        // 6/8/12/16/20. Inventarne uno qui sarebbe un token nato per un solo
-        // widget, cioè lavoro di Fase 3a fatto di straforo. Restano letterali
-        // finché la scala dei raggi non viene rivista per intero.
         VoteBadgeVariant.riga => (
           altezza: 36,
           largMin: 48,

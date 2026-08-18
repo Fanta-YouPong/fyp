@@ -1,0 +1,72 @@
+/* Colore FYP 2.0 — «Blu di gara».
+   Modello: ogni famiglia semantica ha TINTA (bordo/segno), -soft (superficie)
+   e -ink (testo sopra il soft). Mai una sola tinta con opacità diverse:
+   l'alpha calcolato non regge il contrasto AA su tutte le fasce.
+   La scala voti è REGOLA DI GIOCO: soglie e tinte non si toccano. */
+:root{
+  /* --- Brand --- */
+  --fyp-brand-ink:#042E65;      /* inchiostro: titoli, numeri, superfici di enfasi */
+  --fyp-brand:#0F64A6;          /* azione: link, focus, accento interattivo */
+  --fyp-brand-pressed:#0A4A7E;  /* pressed/hover del blu d'azione */
+  --fyp-brand-soft:#E8F1F8;     /* evidenza leggera, selected soft */
+
+  /* --- Sopra le superfici brand-ink --- */
+  --fyp-on-brand:#FFFFFF;
+  --fyp-on-brand-muted:#B8CCE2; /* etichette e metadati su navy */
+  --fyp-on-brand-faint:#7FB2E5; /* terzo livello su navy, mai per testo lungo */
+
+  /* --- Neutri (scala slate) --- */
+  --fyp-background:#EEF1F5;     /* fondo pagina: freddo, stacca le card bianche */
+  --fyp-surface:#FFFFFF;
+  --fyp-surface-dim:#F1F5F9;    /* superficie attenuata, skeleton, riga inerte */
+  --fyp-border:#E2E8F0;
+  --fyp-text-primary:#0F172A;
+  --fyp-text-secondary:#475569;
+  --fyp-text-tertiary:#64748B;  /* etichette vive: NON usare text-disabled come grigio chiaro */
+  --fyp-text-disabled:#94A3B8;  /* solo controlli disabilitati */
+  --fyp-scrim:rgba(15,23,42,.45);
+
+  /* --- Semantici --- */
+  --fyp-success:#0FA47A; --fyp-success-soft:#E3F6F0; --fyp-success-ink:#0F7A5A;
+  --fyp-success-bright:#4ADE9E; /* SOLO su superficie brand-ink */
+  --fyp-warning:#B45309; --fyp-warning-soft:#FEF3E4; --fyp-warning-ink:#8A5A08;
+  --fyp-error:#E11D48;   --fyp-error-soft:#FDECEF;   --fyp-error-ink:#BE123C;
+  --fyp-info:#0F64A6;    --fyp-info-soft:#F7FAFD;    --fyp-info-ink:#0F4E82;
+  --fyp-info-border:#BBD3EA;
+
+  /* --- Stato selezionato / già in rosa --- */
+  --fyp-owned-soft:#F0FAF6;
+  --fyp-owned-border:#9FDCC6;
+
+  /* --- Categorie atleta (1ª…4ª) --- */
+  --fyp-cat-1:#B45309; --fyp-cat-1-soft:#FEF3C7; --fyp-cat-1-ink:#92400E;
+  --fyp-cat-2:#64748B; --fyp-cat-2-soft:#F1F5F9; --fyp-cat-2-ink:#475569;
+  --fyp-cat-3:#92400E; --fyp-cat-3-soft:#FBEEE3; --fyp-cat-3-ink:#7A4A12;
+  --fyp-cat-4:#475569; --fyp-cat-4-soft:#E8EDF2; --fyp-cat-4-ink:#334155;
+
+  /* --- Podio classifica (separato dalle categorie) --- */
+  --fyp-podium-gold-ink:#8A5A08;   --fyp-podium-gold-soft:#FEF3C7;
+  --fyp-podium-silver-ink:#475569; --fyp-podium-silver-soft:#F1F5F9;
+  --fyp-podium-bronze-ink:#92400E; --fyp-podium-bronze-soft:#FBEEE3;
+
+  /* --- Scala voti (REGOLA DI GIOCO) ---
+     null=S.V. grigio · ≤4 rosso · 4-6 arancio · 6-8 ambra · 8-10 verde · ≥10 verde scuro */
+  --fyp-vote-sv:#64748B;         --fyp-vote-sv-soft:#F1F5F9;         --fyp-vote-sv-ink:#334155;
+  --fyp-vote-red:#E11D48;        --fyp-vote-red-soft:#FDECEF;        --fyp-vote-red-ink:#881337;
+  --fyp-vote-orange:#EA580C;     --fyp-vote-orange-soft:#FDECE2;     --fyp-vote-orange-ink:#9A3412;
+  --fyp-vote-amber:#D97706;      --fyp-vote-amber-soft:#FDF3E3;      --fyp-vote-amber-ink:#8A5A08;
+  --fyp-vote-green:#16A34A;      --fyp-vote-green-soft:#E7F6EC;      --fyp-vote-green-ink:#14532D;
+  --fyp-vote-dark-green:#166534; --fyp-vote-dark-green-soft:#E1EFE4;
+  /* Buco dichiarato dell'export: nessun -ink per la fascia ≥10, ripiega sul verde. */
+  --fyp-vote-dark-green-ink:var(--fyp-vote-green-ink);
+
+  /* --- Genere (la rosa ha vincoli distinti M/F) --- */
+  --fyp-gender-m:#0F64A6;
+  --fyp-gender-f:#BE185D;
+
+  /* --- Accenti fuori sistema, dichiarati --- */
+  --fyp-accent-giornata:#7C3AED; /* distingue la classifica di giornata dalla generale */
+  --fyp-ring-track:#D3DAE3;      /* traccia neutra dell'anello budget */
+  --fyp-loader-center:#043373;   /* fondo del loader di avvio, = splash nativi */
+  --fyp-loader-edge:#012452;
+}

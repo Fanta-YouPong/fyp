@@ -1,0 +1,23 @@
+/* Movimento solo funzionale. Nessuna animazione decorativa, niente shimmer.
+   Le durate sono dell'export; le tre curve sono dichiarate qui in forma CSS
+   (l'export ne elenca tre senza pubblicare i valori — vedi readme.md §Gap). */
+:root{
+/* Durate: feedback = pressione/spunta · standard = cambio di stato ·
+   enter = ingresso di sheet e pannelli · count = numero che sale. */
+  --fyp-duration-feedback:120ms; /* @kind other */
+  --fyp-duration-standard:200ms; /* @kind other */
+  --fyp-duration-enter:320ms; /* @kind other */
+  --fyp-duration-count:1600ms; /* @kind other */
+
+  --fyp-ease-standard:cubic-bezier(.2,0,0,1); /* @kind other */
+  --fyp-ease-enter:cubic-bezier(0,0,0,1); /* @kind other */
+  --fyp-ease-exit:cubic-bezier(.3,0,1,1); /* @kind other */
+}
+@media (prefers-reduced-motion:reduce){
+  :root{
+    --fyp-duration-feedback:0ms; /* @kind other */
+    --fyp-duration-standard:0ms; /* @kind other */
+    --fyp-duration-enter:0ms; /* @kind other */
+    --fyp-duration-count:0ms; /* @kind other */
+  }
+}

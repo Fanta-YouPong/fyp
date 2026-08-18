@@ -1,0 +1,17 @@
+/* Raggi e spessori di tratto. Ogni gradino ha un uso, non è una scala libera. */
+:root{
+  --fyp-radius-xs:6px;    /* chip di etichetta e micro-label — NON la pastiglia voto */
+  --fyp-radius-sm:9px;    /* chip, quota, casella indice */
+  --fyp-radius-md:12px;   /* bottone, campo di testo */
+  --fyp-radius-lg:14px;   /* card, riga atleta */
+  --fyp-radius-xl:18px;   /* card di comando */
+  --fyp-radius-sheet:22px;/* bottom sheet */
+  --fyp-radius-full:999px;
+
+  --fyp-stroke-hairline:1px;  /* bordo standard */
+  --fyp-stroke-dashed:1.5px;  /* contorno tratteggiato: slot vuoto */
+  --fyp-stroke-spine:3px;     /* dorso colorato a sinistra della riga atleta */
+}
+/* La pastiglia del voto NON usa questi gradini: il suo raggio dipende dal
+   contesto (pagella 8 · riga 9 · verdetto 9 · dettaglio 10) ed è una metrica di
+   componente, in tokens/components.css. */

@@ -1,0 +1,30 @@
+<!-- @dsCard group="Brand" viewport="700x400" name="Fonti e autorità" subtitle="Chi vince quando due fonti dicono numeri diversi" -->
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><link rel="stylesheet" href="../styles.css">
+<style>
+body{padding:18px;background:var(--fyp-surface);font-family:var(--fyp-font-ui);color:var(--fyp-text-primary)}
+ol{margin:0 0 14px;padding-left:20px}
+li{font-size:13px;line-height:1.5;font-weight:500;margin-bottom:5px}
+li b{font-weight:800}
+.rule{background:var(--fyp-info-soft);border:1px solid var(--fyp-info-border);border-radius:var(--fyp-radius-lg);padding:11px 13px;margin-bottom:12px}
+.rule p{margin:0;font-size:13px;line-height:1.5;font-weight:500;color:var(--fyp-info-ink)}
+.warn{background:var(--fyp-warning-soft);border:1px solid var(--fyp-warning);border-radius:var(--fyp-radius-lg);padding:11px 13px}
+.warn p{margin:0;font-size:12.5px;line-height:1.5;font-weight:500;color:var(--fyp-warning-ink)}
+.cap{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--fyp-text-tertiary);margin:0 0 7px}
+</style></head><body>
+
+<p class="cap">Ordine di precedenza</p>
+<ol>
+  <li><b>Regolamento FYP, accessibilità e vincoli di piattaforma.</b> Vincono su tutto. Se il design contraddice una regola di gioco, si segue la regola e si annota lo scostamento.</li>
+  <li><b>Questo Design System.</b> Token, fondamenta e <b>metriche dei componenti</b> qui dentro sono autoritativi.</li>
+  <li><b>Il codice dell'app</b> per ciò che il sistema non copre, dichiarato come tale.</li>
+  <li><b>Il vecchio export</b> («Audit della codebase») vale solo come evidenza storica.</li>
+  <li><b>Estrapolazione</b>, sempre dichiarata come tale.</li>
+</ol>
+
+<div class="rule"><p><b>Una misura verificata entra nel sistema, non resta una nota a margine.</b>
+Quando una geometria di componente è stata misurata sul design approvato e ha corretto una contraddizione del vecchio export, il valore corretto si scrive qui dentro. Non si tiene «il sistema dice 6 ma una nota esterna dice 8»: il sistema dice 8.</p></div>
+
+<div class="warn"><p><b>I PNG in <code>reference/</code> non sono autoritativi per tipografia e impaginazione del testo.</b>
+Sono copie dei mockup del vecchio export, renderizzati <b>senza</b> Manrope e Archivo: i font di ripiego sono più larghi e il testo si sovrappone o si tronca. Restano utili per colore, gerarchia e struttura. Per qualunque misura di testo fa fede questo sistema.</p></div>
+
+</body></html>

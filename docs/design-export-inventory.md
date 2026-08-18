@@ -694,6 +694,29 @@ con `--exclude-tags golden` se il rendering divergesse fra macchine.
 
 ---
 
+### 5.4 Evidenze definitive dopo il reference gate (2026-08-18)
+
+Chiuse dal reference gate, che ha ricostruito le schermate dall'HTML del
+progetto Claude Design invece che dai PNG. Sono i vincoli con cui e' stata
+corretta la Fase 1.
+
+| evidenza | conseguenza |
+|---|---|
+| **Gli screenshot legacy non sono affidabili per la tipografia.** Furono renderizzati senza Manrope/Archivo: i font di ripiego sono piu' larghi e il testo sfora (03c ha righe sovrapposte, 06 troncate). Geometria e colori restano invece attendibili. | `design/screenshots/` non si usa come reference tipografica. Il render corretto sta in `build/design_render/` (non versionato). |
+| **`VoteBadge` usa raggi 8 / 9 / 10, non `AppRadius.xs`.** Il commento di `tokens/radius.css` («xs 6: badge, pastiglia voto») e' smentito da tutte e 26 le pastiglie. | `AppRadius.xs` **resta** (10 usi reali per i chip di etichetta: «▲4», «5 / 5», «PRE-SEASON»), ma il badge non lo usa. 8 e' `AppRadius.sm`; 9 e 10 restano letterali finche' la scala dei raggi non viene rivista (Fase 3a). |
+| **Il CSS del reference e' `content-box`.** `min-width:44px` + 1px di bordo per lato = **46 px visibili**. In Flutter il bordo di una `BoxDecoration` e' disegnato dentro il riquadro. | Le costanti del widget sono la dimensione **esterna** (46/48/52/62), non quella CSS. Copiare i numeri del CSS produrrebbe pastiglie piu' piccole di quelle approvate. Verificato misurando il widget renderizzato, non le costanti. |
+| **Il totale di giornata del calendario non e' un `VoteBadge`.** Ha geometria propria (52x32 CSS) e soprattutto una mappatura colore diversa: `78,5` e' reso con la fascia verde 8-10, mentre `scoreColor(78.5)` darebbe verde scuro. | Fuori dal componente. Instradarlo su `scoreColor()` sarebbe l'unico modo per renderlo sbagliato. |
+| **`S.V.` dentro una pastiglia esiste in UNA sola istanza** (schermata 06, contesto riga: stessa geometria, corpo 14 invece di 16, cifre tabulari rimosse). Le altre 4 occorrenze di S.V. nel reference non sono pastiglie: due sono testo nudo, una e' inline in un sottotitolo, una e' l'etichetta di una barra d'istogramma. | La resa ridotta e' implementata **solo** per `variant == riga`. Non e' estesa per analogia alle altre varianti e non esiste un golden che la dichiari approvata altrove. |
+| **IBM Plex Mono e' nel reference, dentro i mock**: 22 usi (indici slot della pagella, «2 ORE FA», «MIN 8», «BUILD 214», «CODICE: DEADLINE-EXCEEDED» e il badge **«UFF.»** della schermata 40). Una decisione precedente lo aveva scartato come «solo documentazione»: era sbagliata. | **Contraddizione aperta, rimandata alla Fase 3b.** Fuori dallo scope della Fase 1: `VoteBadge` usa Archivo. |
+
+Nota sul voto d'ufficio: il modello ha **due campi distinti**, non uno.
+`ScoreDetail.votoPolitico` e' di **slot** (nessun subentrante idoneo) ed e'
+quello che il badge rappresenta; `GiornataScoreModel.ufficio` e' di **giornata**
+(44 punti, nessuna formazione mai salvata) e non passa da questo widget. Nessuno
+dei due si deduce dal numero.
+
+---
+
 ## 6. Schermate: export ↔ `lib/features/`
 
 L'export descrive **41 schermate** (44 pannelli con le varianti `02b`, `03b`,

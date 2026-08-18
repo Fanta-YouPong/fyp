@@ -1,0 +1,42 @@
+/* Tipografia FYP 2.0 — 6 slot di testo (Manrope) + 5 slot numerici (Archivo).
+   I numeri sono un asse a parte, non una variante del testo: punteggi, prezzi,
+   posizioni e voti hanno famiglia, peso e cifre tabulari propri. */
+:root{
+  --fyp-font-ui:"Manrope",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  --fyp-font-num:"Archivo",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+
+  /* --- Testo --- */
+  --fyp-display-size:40px;   --fyp-display-weight:800; --fyp-display-tracking:-.03em;  --fyp-display-leading:1.05;
+  --fyp-headline-size:22px;  --fyp-headline-weight:800;--fyp-headline-tracking:-.015em;--fyp-headline-leading:1.15;
+  --fyp-title-size:16px;     --fyp-title-weight:800;   --fyp-title-tracking:0;         --fyp-title-leading:1.25;
+  --fyp-body-size:15px;      --fyp-body-weight:500;    --fyp-body-tracking:0;          --fyp-body-leading:1.5;
+  --fyp-body-sm-size:13px;   --fyp-body-sm-weight:500; --fyp-body-sm-tracking:0;       --fyp-body-sm-leading:1.45;
+  --fyp-label-size:11px;     --fyp-label-weight:700;   --fyp-label-tracking:.1em;      --fyp-label-leading:1.2;
+
+  /* --- Etichetta tecnica --- Micro-testo di sistema: timestamp, build, codici
+     d'errore, limiti di filtro, marcatori di stato (`UFF.`). Nel vecchio export
+     questi 22 elementi erano in IBM Plex Mono; il sistema ha due famiglie e non
+     una terza, quindi qui si scrivono in Manrope 700 maiuscoletto. Il tracking
+     largo fa il lavoro che faceva il monospazio: separa i caratteri e segnala
+     "questo e' un dato di sistema, non prosa".
+     Se l'elemento e' principalmente un NUMERO (una cifra, un punteggio, una
+     posizione) non si usa questo slot: si usa la scala numerica in Archivo. */
+  --fyp-technical-size:10.5px;
+  --fyp-technical-weight:700;
+  --fyp-technical-tracking:.08em;
+  --fyp-technical-leading:1.2;
+
+  /* --- Numeri (Archivo 800, SEMPRE tabulari) --- */
+  --fyp-num-score-size:46px; --fyp-num-score-tracking:-.03em; /* totale di giornata */
+  --fyp-num-price-size:26px;                                  /* crediti, budget */
+  --fyp-num-rank-size:19px;                                   /* posizione in classifica */
+  --fyp-num-vote-size:17px;                                   /* cifra della pastiglia, variante pagella */
+  --fyp-num-delta-size:11px;                                  /* +3 / −1 */
+  --fyp-num-weight:800;
+  --fyp-num-features:"tnum" 1; /* @kind other */
+
+  /* --- Icone: Material Symbols Rounded, peso 400 --- */
+  --fyp-icon-sm:18px;  /* in linea nel testo */
+  --fyp-icon-md:21px;  /* riga, chip, bottone */
+  --fyp-icon-lg:24px;  /* tab bar, azioni in AppBar */
+}

@@ -1,0 +1,19 @@
+/* Scala a base 4. Non si aggiungono gradini intermedi. */
+:root{
+  --fyp-space-xs:4px;
+  --fyp-space-sm:8px;
+  --fyp-space-md:12px;
+  --fyp-space-lg:16px;
+  --fyp-space-xl:24px;
+  --fyp-space-2xl:32px;
+
+  --fyp-page-padding:18px;   /* padding orizzontale di pagina */
+  --fyp-touch-min:48px;      /* altezza minima dei target principali */
+  --fyp-content-max-medium:720px;
+  --fyp-content-max-expanded:1080px;
+  --fyp-form-max:440px;
+
+  /* Breakpoint semantici: cambiano il LAYOUT, non i componenti */
+  --fyp-bp-medium:600px;
+  --fyp-bp-expanded:1024px;
+}

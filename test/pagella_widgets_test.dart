@@ -346,6 +346,68 @@ void main() {
       expect(find.text('44 punti d\'ufficio'), findsOneWidget);
     });
   });
+
+  group('VotoBadge', () {
+    testWidgets('in un Column non si stira a tutta la larghezza', (
+      tester,
+    ) async {
+      // Container.alignment avvolge il figlio in un Align, che si espande alla
+      // massima larghezza CONCESSA. In un Row i figli non-flex ricevono vincoli
+      // illimitati e non si nota; in un Column il vincolo e' quello del parent
+      // e la pastiglia diventa larga quanto lo schermo. Il layout verticale
+      // dello slot pagella e' proprio un Column, quindi il difetto e'
+      // raggiungibile.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [VotoBadge(voto: 7.5), VotoBadge(voto: null)],
+            ),
+          ),
+        ),
+      );
+
+      for (var i = 0; i < 2; i++) {
+        final size = tester.getSize(find.byType(VotoBadge).at(i));
+        expect(
+          size.width,
+          lessThan(200),
+          reason: 'la pastiglia $i si sta stirando a tutta la larghezza',
+        );
+        expect(size.width, greaterThanOrEqualTo(56));
+      }
+    });
+
+    testWidgets('la larghezza non dipende dal contenitore', (tester) async {
+      // Se Row e Column danno larghezze diverse, la pastiglia dipende dal
+      // contenitore invece che dal proprio contenuto: e' la firma del difetto.
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [VotoBadge(voto: 7.5)],
+            ),
+          ),
+        ),
+      );
+      final inRow = tester.getSize(find.byType(VotoBadge)).width;
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [VotoBadge(voto: 7.5)],
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(VotoBadge)).width, inRow);
+    });
+  });
 }
 
 final _player = PlayerModel(

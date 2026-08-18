@@ -1,0 +1,9 @@
+/* Due famiglie, due mestieri: Manrope scrive, Archivo conta.
+   File .ttf presi dal repo fyp (assets/fonts/), licenza OFL 1.1 (assets/fonts/OFL-*.txt). */
+@font-face{font-family:"Manrope";src:url("../assets/fonts/Manrope-Regular.ttf") format("truetype");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Manrope";src:url("../assets/fonts/Manrope-Medium.ttf") format("truetype");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Manrope";src:url("../assets/fonts/Manrope-SemiBold.ttf") format("truetype");font-weight:600;font-style:normal;font-display:swap}
+@font-face{font-family:"Manrope";src:url("../assets/fonts/Manrope-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Manrope";src:url("../assets/fonts/Manrope-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal;font-display:swap}
+@font-face{font-family:"Archivo";src:url("../assets/fonts/Archivo-Bold.ttf") format("truetype");font-weight:700;font-style:normal;font-display:swap}
+@font-face{font-family:"Archivo";src:url("../assets/fonts/Archivo-ExtraBold.ttf") format("truetype");font-weight:800;font-style:normal;font-display:swap}

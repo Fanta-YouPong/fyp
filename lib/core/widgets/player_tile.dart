@@ -135,8 +135,7 @@ class PlayerTile extends StatelessWidget {
                   // `null` = mai sceso in campo a voto, il badge mostra S.V.
                   VoteBadge(
                     value: player.media,
-                    caption: 'Media',
-                    size: VoteBadgeSize.sm,
+                    variant: VoteBadgeVariant.riga,
                   ),
                 ],
                 ...trailing,

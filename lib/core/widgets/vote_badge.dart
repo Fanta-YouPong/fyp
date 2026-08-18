@@ -5,28 +5,38 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../theme/score_colors.dart';
 
-/// Taglie della pastiglia del voto.
+/// Contesto d'uso della pastiglia del voto.
 ///
-/// Sostituisce il precedente `compact: bool`: due stati booleani non bastavano
-/// più, e un flag non dice quale delle due misure si ottiene.
-enum VoteBadgeSize {
-  /// Dentro una riga densa, accanto ad altri dati.
-  sm,
+/// Sono varianti SEMANTICHE, non una scala dimensionale, perché nel design
+/// approvato il corpo del numero NON cresce col riquadro: la pastiglia della
+/// pagella è più stretta (46) ma con la cifra più grande (17), quella di riga è
+/// più larga (48) con la cifra più piccola (16). Un enum `sm/md/lg` prometterebbe
+/// un ordine che non esiste, e un chiamante sceglierebbe la taglia sbagliata
+/// credendo di rimpicciolire.
+///
+/// Il TOTALE DI GIORNATA del calendario non è qui di proposito: ha una
+/// mappatura colore diversa da `scoreColor()` (nel design 78,5 è verde, non
+/// verde scuro), quindi non è una pastiglia di voto.
+enum VoteBadgeVariant {
+  /// Pagella e squadra avversario: 46×34, cifra 17.
+  pagella,
 
-  /// Misura di riferimento: pagella, dettaglio.
-  md,
+  /// Riga d'elenco — selettore formazione, rosa, classifica atleti: 48×36,
+  /// cifra 16. È il contesto più frequente del design.
+  riga,
 
-  /// Voto in evidenza, quando è il soggetto della schermata.
-  lg,
+  /// Verdetto di giornata, il voto come soggetto della schermata: 52×40.
+  verdetto,
+
+  /// Dettaglio del voto del singolo atleta: 62×42, la misura massima.
+  dettaglio,
 }
 
 /// Pastiglia del voto con la scala colori ufficiale FYP.
 ///
 /// Tre ruoli cromatici distinti, non un colore con opacità diverse: la TINTA
 /// della fascia fa il bordo, il suo FONDO TENUE la superficie, l'INCHIOSTRO
-/// scuro accoppiato la cifra. Così il colore ufficiale resta riconoscibile e il
-/// contrasto del numero resta AA — cosa che l'alpha calcolato non garantiva su
-/// tutte e sei le fasce.
+/// scuro accoppiato la cifra.
 ///
 /// REGOLA DI GIOCO: le soglie sono quelle di `scoreColor()` e non si toccano.
 /// [value] `null` significa "mai sceso in campo a voto" e si scrive **S.V.**,
@@ -35,95 +45,141 @@ enum VoteBadgeSize {
 /// Il colore non è mai l'unico segnale: la cifra è sempre visibile e la
 /// semantica è esplicita per gli screen reader.
 class VoteBadge extends StatelessWidget {
+  /// Voto dello slot. `null` ⇒ S.V.
   final double? value;
 
-  /// Etichetta sotto la pastiglia (es. "Media"), fuori dal riquadro.
-  /// Obbligatoria dove il contesto non rende ovvio di che numero si tratta.
-  final String? caption;
+  /// Voto politico di slot: nessun subentrante idoneo, il regolamento assegna
+  /// un valore d'ufficio a QUEL posto.
+  ///
+  /// Corrisponde a `ScoreDetail.votoPolitico` del modello e arriva da lì: NON
+  /// si deduce dal numero. Un `value == 4` scritto qui sarebbe una regola di
+  /// gioco cablata nella UI, che smetterebbe di funzionare il giorno in cui il
+  /// regolamento cambia il valore — e nessun test se ne accorgerebbe.
+  ///
+  /// Da non confondere con `GiornataScoreModel.ufficio`, che è il totale di
+  /// GIORNATA (44 punti, nessuna formazione mai salvata): quello non è un voto
+  /// di slot e non passa da questo widget.
+  final bool votoPolitico;
 
-  final VoteBadgeSize size;
+  /// Contesto d'uso. Obbligatorio: un default sceglierebbe una geometria al
+  /// posto del chiamante, ed è esattamente l'errore che le varianti evitano.
+  final VoteBadgeVariant variant;
 
   const VoteBadge({
     super.key,
     required this.value,
-    this.caption,
-    this.size = VoteBadgeSize.md,
+    required this.variant,
+    this.votoPolitico = false,
   });
 
-  /// Geometria per taglia: altezza, larghezza minima, corpo della cifra.
+  /// Geometria della variante.
   ///
-  /// La larghezza è un minimo e non un valore fisso: con `minWidth` la
-  /// pastiglia di "10,0" resta allineata a quella di "7,5" invece di allargare
-  /// la riga solo per una cifra in più.
-  ({double altezza, double largMin, double corpo}) get _dim => switch (size) {
-    VoteBadgeSize.sm => (altezza: 30, largMin: 40, corpo: 15),
-    VoteBadgeSize.md => (altezza: 34, largMin: 46, corpo: 17),
-    VoteBadgeSize.lg => (altezza: 40, largMin: 60, corpo: 22),
-  };
+  /// ⚠️ I numeri sono la dimensione ESTERNA VISIBILE, non quella del CSS.
+  /// Nel reference il box model è `content-box`: `min-width:44px` più 1px di
+  /// bordo per lato fa 46 px sullo schermo. In Flutter il bordo di una
+  /// `BoxDecoration` è disegnato DENTRO il riquadro, quindi qui si scrivono
+  /// direttamente i 46 — copiare il 44 del CSS produrrebbe una pastiglia più
+  /// piccola di quella approvata.
+  ///
+  /// La larghezza è un MINIMO, come il `min-width` del CSS: contenuti più
+  /// larghi allargano il riquadro invece di essere tagliati.
+  ({double altezza, double largMin, double corpo, double raggio}) get _dim =>
+      switch (variant) {
+        // radius 8 == AppRadius.sm esatto: si usa il token.
+        VoteBadgeVariant.pagella => (
+          altezza: 34,
+          largMin: 46,
+          corpo: 17,
+          raggio: AppRadius.sm,
+        ),
+        // radius 9 e 10 non hanno un token: nella scala attuale esistono solo
+        // 6/8/12/16/20. Inventarne uno qui sarebbe un token nato per un solo
+        // widget, cioè lavoro di Fase 3a fatto di straforo. Restano letterali
+        // finché la scala dei raggi non viene rivista per intero.
+        VoteBadgeVariant.riga => (
+          altezza: 36,
+          largMin: 48,
+          corpo: 16,
+          raggio: 9,
+        ),
+        VoteBadgeVariant.verdetto => (
+          altezza: 40,
+          largMin: 52,
+          corpo: 19,
+          raggio: 9,
+        ),
+        VoteBadgeVariant.dettaglio => (
+          altezza: 42,
+          largMin: 62,
+          corpo: 22,
+          raggio: 10,
+        ),
+      };
 
   @override
   Widget build(BuildContext context) {
     final value = this.value;
-    final tinta = scoreColor(value);
+
+    // Il voto politico è neutro per SEMANTICA, non per valore: la tinta non
+    // passa da scoreColor() perché non è un voto guadagnato. `scoreColor(null)`
+    // restituisce già il grigio, quindi S.V. arriva alla stessa banda per la
+    // via normale.
+    final tinta = votoPolitico ? AppColors.voteGrey : scoreColor(value);
     final pastiglia = AppColors.votePill(tinta);
     final dim = _dim;
 
+    final senzaVoto = value == null;
+
     // Virgola decimale: in italiano il separatore è la virgola, e una pagella
     // che scrive "8.4" sembra scritta da un'altra app.
-    final label = value == null
+    final label = senzaVoto
         ? 'S.V.'
         : value.toStringAsFixed(1).replaceAll('.', ',');
 
-    final semantics = StringBuffer(caption ?? 'Voto')
-      ..write(' ')
-      ..write(value == null ? 'senza voto' : label);
+    // S.V. nel contesto RIGA è l'unico caso in cui il design rimpicciolisce la
+    // cifra (14 invece di 16) e toglie le cifre tabulari, che su "S.V." non
+    // hanno niente da allineare. È verificato su UNA sola istanza del
+    // reference: non lo si estende alle altre varianti per analogia.
+    final svDiRiga = senzaVoto && variant == VoteBadgeVariant.riga;
+
+    final stile = svDiRiga
+        ? AppNumeric.vote.copyWith(
+            fontSize: 14,
+            color: pastiglia.inchiostro,
+            fontFeatures: const <FontFeature>[],
+          )
+        : AppNumeric.vote.copyWith(
+            fontSize: dim.corpo,
+            color: pastiglia.inchiostro,
+          );
+
+    final semantics = StringBuffer('Voto ')
+      ..write(senzaVoto ? 'senza voto' : label)
+      ..write(votoPolitico ? ', voto politico' : '');
 
     return Semantics(
       label: semantics.toString(),
       excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            height: dim.altezza,
-            constraints: BoxConstraints(minWidth: dim.largMin),
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
-            // NIENTE `alignment` qui: `Container.alignment` avvolge il figlio in
-            // un `Align`, che si espande a TUTTA la larghezza disponibile. In un
-            // `Row` non si notava (i figli ricevono vincoli illimitati), in un
-            // `Column` la pastiglia diventava larga quanto lo schermo. La cifra
-            // si centra da sola con `textAlign`, che non ha quell'effetto.
-            decoration: BoxDecoration(
-              color: pastiglia.fondo,
-              borderRadius: BorderRadius.circular(AppRadius.xs),
-              border: Border.all(color: tinta),
-            ),
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: AppNumeric.vote.copyWith(
-                fontSize: dim.corpo,
-                color: pastiglia.inchiostro,
-              ),
-            ),
-          ),
-          if (caption != null) ...[
-            const SizedBox(height: 3),
-            Text(
-              caption!,
-              // 9,5px è una misura del componente, non uno slot della scala:
-              // l'etichetta della pastiglia sta sotto al gradino `label` più
-              // piccolo che il tema espone. Converge quando il redesign porta
-              // il token `label` a 11px.
-              style: const TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w700,
-                height: 1.4,
-                color: AppColors.textTertiary,
-              ),
-            ),
-          ],
-        ],
+      child: Container(
+        height: dim.altezza,
+        constraints: BoxConstraints(minWidth: dim.largMin),
+        // NIENTE `alignment` qui: `Container.alignment` avvolge il figlio in un
+        // `Align`, che si espande a TUTTA la larghezza disponibile. In un `Row`
+        // non si nota (i figli ricevono vincoli illimitati sull'asse
+        // principale), in un `Column` la pastiglia diventa larga quanto lo
+        // schermo. La cifra si centra con `textAlign`, che non ha quell'effetto.
+        //
+        // Niente padding orizzontale: nel reference la pastiglia non ne ha, la
+        // larghezza la governa il solo `min-width`.
+        decoration: BoxDecoration(
+          color: pastiglia.fondo,
+          borderRadius: BorderRadius.circular(dim.raggio),
+          border: Border.all(color: tinta),
+        ),
+        child: Center(
+          widthFactor: 1,
+          child: Text(label, textAlign: TextAlign.center, style: stile),
+        ),
       ),
     );
   }

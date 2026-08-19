@@ -7,9 +7,9 @@ import '../../core/services/players_query.dart';
 import '../../core/services/scores_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/theme/score_colors.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/utils/score_format.dart';
+import '../../core/widgets/vote_badge.dart';
 
 /// Dettaglio REALE del punteggio di una giornata (piano v3 B13): gli 11
 /// slot titolari con voto, sostituzioni, voto politico e override, dal
@@ -353,20 +353,10 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scoreColor(slot.votoFinale).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              slot.votoFinale.toStringAsFixed(slot.votoFinale % 1 == 0 ? 0 : 1),
-              style: TextStyle(
-                color: scoreColor(slot.votoFinale),
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-              ),
-            ),
+          VoteBadge(
+            value: slot.votoFinale,
+            variant: VoteBadgeVariant.pagella,
+            votoPolitico: slot.votoPolitico,
           ),
         ],
       ),

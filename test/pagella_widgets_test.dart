@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
 import 'package:fyp/core/models/player_model.dart';
+import 'package:fyp/core/widgets/vote_badge.dart';
 import 'package:fyp/features/scores/widgets/pagella_widgets.dart';
 import 'package:fyp/features/scores/widgets/voto_breakdown_widgets.dart';
 
@@ -132,9 +133,9 @@ void main() {
       );
 
       expect(find.byType(FittedBox), findsNothing);
-      expect(find.text('7.5').hitTestable(), findsOneWidget);
+      expect(find.text('7,5').hitTestable(), findsOneWidget);
       expect(find.text('▲ +1,5').hitTestable(), findsOneWidget);
-      expect(tester.getRect(find.text('7.5')).height, greaterThanOrEqualTo(24));
+      expect(tester.getRect(find.text('7,5')).height, greaterThanOrEqualTo(24));
       expect(
         tester.getRect(find.text('▲ +1,5')).height,
         greaterThanOrEqualTo(24),
@@ -188,7 +189,7 @@ void main() {
       expect(tapCount, 1);
       expect(find.text('Dettaglio voto'), findsNothing);
 
-      await tester.tap(find.byType(VotoBadge));
+      await tester.tap(find.byType(VoteBadge));
       await _finishSheetAnimation(tester);
       expect(find.text('Dettaglio voto'), findsOneWidget);
     });
@@ -245,6 +246,31 @@ void main() {
       expect(find.semantics.byAction(ui.SemanticsAction.tap), findsOneWidget);
     });
 
+    testWidgets('il voto politico arriva alla pastiglia dal modello', (
+      tester,
+    ) async {
+      // REGOLAMENTO: la pastiglia di uno slot politico e' NEUTRA per
+      // SEMANTICA, non per valore. Il flag deve arrivare da
+      // ScoreDetail.votoPolitico: dedurlo dal numero cablerebbe una regola
+      // di gioco nella UI, e un cambio di regolamento la romperebbe in
+      // silenzio. Qui si verifica il passaggio del DATO, non il colore: il
+      // colore e' gia' congelato dai golden del componente.
+      await tester.pumpWidget(_slotApp(_slotWithAllStates()));
+
+      final badge = tester.widget<VoteBadge>(find.byType(VoteBadge));
+      expect(badge.votoPolitico, isTrue);
+      expect(badge.value, 7.5);
+    });
+
+    testWidgets('uno slot normale non e mai marcato politico', (tester) async {
+      await tester.pumpWidget(_slotApp(_slotWithBreakdown()));
+
+      expect(
+        tester.widget<VoteBadge>(find.byType(VoteBadge)).votoPolitico,
+        isFalse,
+      );
+    });
+
     testWidgets('con breakdown mostra il delta e apre le righe evento', (
       tester,
     ) async {
@@ -295,7 +321,7 @@ void main() {
         ),
       );
 
-      expect(find.text('7.5').hitTestable(), findsOneWidget);
+      expect(find.text('7,5').hitTestable(), findsOneWidget);
       expect(find.text('▲ +1,5').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -344,68 +370,6 @@ void main() {
       );
 
       expect(find.text('44 punti d\'ufficio'), findsOneWidget);
-    });
-  });
-
-  group('VotoBadge', () {
-    testWidgets('in un Column non si stira a tutta la larghezza', (
-      tester,
-    ) async {
-      // Container.alignment avvolge il figlio in un Align, che si espande alla
-      // massima larghezza CONCESSA. In un Row i figli non-flex ricevono vincoli
-      // illimitati e non si nota; in un Column il vincolo e' quello del parent
-      // e la pastiglia diventa larga quanto lo schermo. Il layout verticale
-      // dello slot pagella e' proprio un Column, quindi il difetto e'
-      // raggiungibile.
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [VotoBadge(voto: 7.5), VotoBadge(voto: null)],
-            ),
-          ),
-        ),
-      );
-
-      for (var i = 0; i < 2; i++) {
-        final size = tester.getSize(find.byType(VotoBadge).at(i));
-        expect(
-          size.width,
-          lessThan(200),
-          reason: 'la pastiglia $i si sta stirando a tutta la larghezza',
-        );
-        expect(size.width, greaterThanOrEqualTo(56));
-      }
-    });
-
-    testWidgets('la larghezza non dipende dal contenitore', (tester) async {
-      // Se Row e Column danno larghezze diverse, la pastiglia dipende dal
-      // contenitore invece che dal proprio contenuto: e' la firma del difetto.
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [VotoBadge(voto: 7.5)],
-            ),
-          ),
-        ),
-      );
-      final inRow = tester.getSize(find.byType(VotoBadge)).width;
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [VotoBadge(voto: 7.5)],
-            ),
-          ),
-        ),
-      );
-
-      expect(tester.getSize(find.byType(VotoBadge)).width, inRow);
     });
   });
 }

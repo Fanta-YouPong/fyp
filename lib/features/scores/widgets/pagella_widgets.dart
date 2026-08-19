@@ -4,7 +4,7 @@ import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/score_colors.dart';
+import '../../../core/widgets/vote_badge.dart';
 import 'voto_breakdown_widgets.dart';
 
 /// Widget condivisi delle pagelle, riusati da Home, Squadra, Dettaglio
@@ -13,51 +13,6 @@ import 'voto_breakdown_widgets.dart';
 
 /// Ruolo di uno slot nella pagella completa (Squadra).
 enum RuoloPagella { titolare, panchina, riserva }
-
-/// Voto badge "pill" colorato secondo la scala unica; [voto] null ⇒ S.V.
-class VotoBadge extends StatelessWidget {
-  const VotoBadge({super.key, required this.voto, this.compatto = false});
-
-  final double? voto;
-  final bool compatto;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = voto;
-    final color = scoreColor(v);
-    final label = v == null ? 'S.V.' : v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
-    return Container(
-      constraints: BoxConstraints(minWidth: compatto ? 40 : 56),
-      padding: EdgeInsets.symmetric(
-        horizontal: compatto ? 8 : 12,
-        vertical: compatto ? 4 : 8,
-      ),
-      // NIENTE `alignment`: `Container.alignment` avvolge il figlio in un
-      // `Align`, che si espande alla massima larghezza CONCESSA. In un `Row` i
-      // figli non-flex ricevono vincoli illimitati e non si notava; nel layout
-      // verticale dello slot pagella, che e' un `Column`, la pastiglia
-      // diventava larga quanto lo schermo (800 px misurati). La cifra si centra
-      // con `textAlign`, che non ha quell'effetto: la `minWidth` continua a
-      // fare da larghezza minima e il contenuto piu' largo continua ad
-      // allargare il riquadro.
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(compatto ? 8 : 12),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
-      ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        semanticsLabel: v == null ? 'Senza voto' : 'Voto $label',
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w900,
-          fontSize: compatto ? 14 : 18,
-        ),
-      ),
-    );
-  }
-}
 
 /// Card compatta orizzontale per lo slider Home "Le tue pagelle".
 class PagellaCompactCard extends StatelessWidget {
@@ -115,14 +70,14 @@ class PagellaCompactCard extends StatelessWidget {
     Widget breakdownSummary() => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        VotoBadge(voto: slot.votoFinale, compatto: true),
+        VoteBadge(value: slot.votoFinale, variant: VoteBadgeVariant.riga),
         const SizedBox(width: 6),
         VotoDeltaChip(delta: breakdown!.delta),
       ],
     );
-    final legacySummaryWidget = VotoBadge(
-      voto: slot.votoFinale,
-      compatto: true,
+    final legacySummaryWidget = VoteBadge(
+      value: slot.votoFinale,
+      variant: VoteBadgeVariant.riga,
     );
     // spaceBetween + mainAxisSize.min sui blocchi: si adatta all'altezza del
     // ListView senza overflow (i "bottom overflowed by Npx" nascevano dalle
@@ -240,7 +195,11 @@ class PagellaSlotCard extends StatelessWidget {
         ? Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              VotoBadge(voto: slot.votoFinale),
+              VoteBadge(
+                value: slot.votoFinale,
+                variant: VoteBadgeVariant.pagella,
+                votoPolitico: slot.votoPolitico,
+              ),
               const SizedBox(height: 6),
               VotoDeltaChip(delta: slot.breakdown!.delta),
             ],
@@ -503,7 +462,7 @@ class PagellaRosterRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                VotoBadge(voto: voto, compatto: true),
+                VoteBadge(value: voto, variant: VoteBadgeVariant.riga),
               ],
             ),
           ),

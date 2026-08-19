@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/models/giornata_score_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/score_colors.dart';
+import '../../../core/widgets/vote_badge.dart';
 import 'pagella_widgets.dart';
 
 /// Delta bonus/malus leggibile anche senza affidarsi al colore.
@@ -74,13 +75,21 @@ class VotoBreakdownSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final breakdown = slot.breakdown;
     if (breakdown == null) {
-      return VotoBadge(voto: slot.votoFinale);
+      return VoteBadge(
+        value: slot.votoFinale,
+        variant: VoteBadgeVariant.pagella,
+        votoPolitico: slot.votoPolitico,
+      );
     }
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        VotoBadge(voto: slot.votoFinale),
+        VoteBadge(
+          value: slot.votoFinale,
+          variant: VoteBadgeVariant.pagella,
+          votoPolitico: slot.votoPolitico,
+        ),
         const SizedBox(width: 8),
         VotoDeltaChip(delta: breakdown.delta),
       ],
@@ -194,7 +203,11 @@ class _VotoBreakdownSheet extends StatelessWidget {
                     const Divider(height: 28),
                     _ValueRow(
                       label: 'Voto finale',
-                      trailing: VotoBadge(voto: slot.votoFinale),
+                      trailing: VoteBadge(
+                        value: slot.votoFinale,
+                        variant: VoteBadgeVariant.pagella,
+                        votoPolitico: slot.votoPolitico,
+                      ),
                     ),
                   ],
                 ),

@@ -420,11 +420,11 @@ class _EntryCard extends StatelessWidget {
     final accent = isGenerale ? AppColors.brandBlue : AppColors.accentGiornata;
     Color positionColor = AppColors.textDisabled;
     if (entry.rank == 1) {
-      positionColor = AppColors.gold;
+      positionColor = AppColors.podiumGold;
     } else if (entry.rank == 2) {
-      positionColor = AppColors.silver;
+      positionColor = AppColors.podiumSilver;
     } else if (entry.rank == 3) {
-      positionColor = AppColors.bronze;
+      positionColor = AppColors.podiumBronze;
     } else if (isCurrentUser) {
       positionColor = accent;
     }

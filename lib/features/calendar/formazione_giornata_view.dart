@@ -172,7 +172,7 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
   }
 
   Widget _bannerStato(bool chiusa, bool congelata) {
-    final color = chiusa ? AppColors.textSecondary : AppColors.success;
+    final color = chiusa ? AppColors.textSecondary : AppColors.successInk;
     // Distinguere le due cose è il punto: una formazione ancora modificabile
     // e una congelata si assomigliano a schermo, ma solo una delle due è
     // quella che verrà valutata.

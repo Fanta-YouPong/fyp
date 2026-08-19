@@ -360,7 +360,7 @@ class _MarketPageState extends State<MarketPage> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text('Roster confermato e salvato definitivamente!'),
-              backgroundColor: AppColors.selected,
+              backgroundColor: AppColors.selectedInk,
               duration: Duration(seconds: 3),
             ),
           );
@@ -692,7 +692,7 @@ class _MarketPageState extends State<MarketPage> {
           Text(
             '$budget CR',
             style: const TextStyle(
-              color: AppColors.selected,
+              color: AppColors.selectedInk,
               fontWeight: FontWeight.w900,
               fontSize: 20,
             ),
@@ -738,7 +738,7 @@ class _MarketPageState extends State<MarketPage> {
                       child: Text(
                         'COMPLETATA',
                         style: TextStyle(
-                          color: AppColors.selected,
+                          color: AppColors.selectedInk,
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                         ),
@@ -1237,7 +1237,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                             '${p.prezzo} CR',
                             style: const TextStyle(
                               fontWeight: FontWeight.w900,
-                              color: AppColors.selected,
+                              color: AppColors.selectedInk,
                             ),
                           ),
                         ),

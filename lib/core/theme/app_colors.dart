@@ -26,7 +26,9 @@ class AppColors {
   static const Color brandBlueSoft = Color(0xFFE8F1F8);
 
   // --- Neutri (scala slate) ---
-  static const Color background = Color(0xFFF8FAFC);
+  /// Fondo pagina: freddo, sceglie di STACCARE le card bianche invece di
+  /// sfumarci dentro. Era 0xFFF8FAFC, a un soffio dal bianco delle card.
+  static const Color background = Color(0xFFEEF1F5);
   static const Color surface = Colors.white;
   static const Color surfaceDim = Color(0xFFF1F5F9);
   static const Color border = Color(0xFFE2E8F0);
@@ -42,23 +44,68 @@ class AppColors {
 
   static const Color textDisabled = Color(0xFF94A3B8);
 
-  // --- Semantici (contrasto AA su fondo chiaro) ---
-  static const Color success = Color(0xFF15803D);
-  static const Color successSoft = Color(0xFFEAF6EF);
-  static const Color warning = Color(0xFFB45309);
-  static const Color warningSoft = Color(0xFFFDF4E7);
-  static const Color error = Color(0xFFE11D48);
-  static const Color errorSoft = Color(0xFFFDEDF1);
-  static const Color info = brandBlue;
-  static const Color infoSoft = brandBlueSoft;
+  /// Velo dietro dialog, foglietti e drawer.
+  ///
+  /// Non e' un nero: e' [textPrimary] al 45%. Un nero puro spegne i colori
+  /// sotto e fa leggere il velo come un buco; il navy li desatura restando
+  /// dello stesso freddo del resto della palette. 0x73 = 45% di 255.
+  static const Color scrim = Color(0x730F172A);
 
-  // --- Podio classifica ---
+  // --- Semantici (contrasto AA su fondo chiaro) ---
+  /// Verde di riuscita, ruolo TINTA: tratti e velature con alpha.
+  ///
+  /// NON e' un colore da testo. Misura WCAG: 3.18:1 sul bianco e 2.83:1 su
+  /// [successSoft] — sotto la soglia AA del testo (4.5) e, sul soft, perfino
+  /// sotto quella degli elementi non testuali (3.0). Per qualunque glifo, e
+  /// per qualunque superficie piena con testo bianco sopra, si usa
+  /// [successInk].
+  static const Color success = Color(0xFF0FA47A);
+  static const Color successSoft = Color(0xFFE3F6F0);
+
+  /// Verde di riuscita, ruolo INCHIOSTRO: cifre, etichette, icone, e le
+  /// superfici piene con testo bianco sopra (le SnackBar).
+  ///
+  /// 5.31:1 sul bianco e 4.73:1 su [successSoft]: entrambi MIGLIORI del
+  /// 5.02/4.52 che dava il verde unico precedente. Tenere i due ruoli
+  /// separati e' quello che permette alla tinta di essere piu' viva senza
+  /// che il testo diventi illeggibile.
+  static const Color successInk = Color(0xFF0F7A5A);
+  static const Color warning = Color(0xFFB45309);
+  static const Color warningSoft = Color(0xFFFEF3E4);
+  static const Color error = Color(0xFFE11D48);
+  static const Color errorSoft = Color(0xFFFDECEF);
+  static const Color info = brandBlue;
+
+  /// Fondo tenue dell'informazione. NON e' piu' un alias di
+  /// [brandBlueSoft]: erano lo stesso colore per comodita', ma sono due
+  /// ruoli diversi — uno segnala uno STATO, l'altro una SELEZIONE — e
+  /// tenerli uguali rendeva indistinguibile un avviso da una riga scelta.
+  static const Color infoSoft = Color(0xFFF7FAFD);
+
+  // --- Categorie atleta: oro / argento / bronzo / ardesia ---
+  // ATTENZIONE: questi NON sono i colori del podio di classifica, che ha i
+  // suoi (vedi sotto). Coincidevano, e la coincidenza ha confuso due cose
+  // diverse: la 1ª categoria e' un ATTRIBUTO PERMANENTE dell'atleta, il primo
+  // posto e' un ESITO che cambia ogni giornata. Un token solo per entrambi
+  // significa che ritoccare il podio ridipinge le categorie.
   static const Color gold = Color(0xFFB45309);
   static const Color goldSoft = Color(0xFFFEF3C7);
   static const Color silver = Color(0xFF64748B);
   static const Color silverSoft = Color(0xFFF1F5F9);
   static const Color bronze = Color(0xFF92400E);
   static const Color bronzeSoft = Color(0xFFFBEEE3);
+
+  // --- Podio classifica (1º, 2º, 3º posto) ---
+  // Sono INCHIOSTRI: nascono per essere letti come cifra o etichetta sopra una
+  // superficie chiara, quindi sono piu' scuri delle tinte di categoria. Il
+  // bronzo coincide con quello di categoria; oro e argento no, ed e'
+  // esattamente il motivo per cui la famiglia esiste separata.
+  static const Color podiumGold = Color(0xFF8A5A08);
+  static const Color podiumGoldSoft = Color(0xFFFEF3C7);
+  static const Color podiumSilver = Color(0xFF475569);
+  static const Color podiumSilverSoft = Color(0xFFF1F5F9);
+  static const Color podiumBronze = Color(0xFF92400E);
+  static const Color podiumBronzeSoft = Color(0xFFFBEEE3);
 
   // --- Categorie giocatore ---
   // Stesse tinte con cui `PlayerAvatar.categoryBackground` colora lo sfondo
@@ -87,8 +134,11 @@ class AppColors {
   };
 
   // --- Stato selezionato (linguaggio condiviso mercato/formazione) ---
+  // Stessi tre ruoli del verde di riuscita, stessi vincoli di contrasto:
+  // [selected] fa i tratti, [selectedInk] i glifi e i fondi pieni.
   static const Color selected = success;
   static const Color selectedSoft = successSoft;
+  static const Color selectedInk = successInk;
 
   // --- Token delle fasce di voto ---
   // REGOLA DI GIOCO: la mappatura punteggio→colore è UNICA e vive in

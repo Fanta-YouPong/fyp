@@ -380,7 +380,7 @@ class _Azione extends StatelessWidget {
         children: [
           const _Avviso(
             messaggio: 'Sei già in questa lega',
-            colore: AppColors.success,
+            colore: AppColors.successInk,
             sfondo: AppColors.successSoft,
             icona: Icons.check_circle_outline_rounded,
           ),

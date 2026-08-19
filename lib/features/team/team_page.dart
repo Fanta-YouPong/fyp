@@ -353,7 +353,7 @@ class _TeamPageViewState extends State<_TeamPageView>
                 ..showSnackBar(
                   const SnackBar(
                     content: Text('Formazione salvata con successo!'),
-                    backgroundColor: AppColors.selected,
+                    backgroundColor: AppColors.selectedInk,
                   ),
                 );
               // Redirect obbligato al riepilogo: SOLO sul successo del
@@ -795,7 +795,7 @@ class _TeamPageViewState extends State<_TeamPageView>
       final evidenzia = _evidenziaMancanze && !completo;
       final Color base = evidenzia
           ? AppColors.error
-          : (completo ? AppColors.success : AppColors.brandBlue);
+          : (completo ? AppColors.successInk : AppColors.brandBlue);
       return AnimatedContainer(
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -891,7 +891,7 @@ class _TeamPageViewState extends State<_TeamPageView>
           actions: [
             _actionButton(
               Icons.arrow_upward_rounded,
-              AppColors.selected,
+              AppColors.selectedInk,
               'Titolare',
               () => _promuoviATitolare(context, player),
             ),
@@ -929,7 +929,7 @@ class _TeamPageViewState extends State<_TeamPageView>
           actions: [
             _actionButton(
               Icons.arrow_upward_rounded,
-              AppColors.selected,
+              AppColors.selectedInk,
               'Titolare',
               () => _promuoviATitolare(context, player),
             ),

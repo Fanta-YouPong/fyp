@@ -21,7 +21,7 @@ class SectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = complete ? AppColors.success : AppColors.brandBlue;
+    final color = complete ? AppColors.successInk : AppColors.brandBlue;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(

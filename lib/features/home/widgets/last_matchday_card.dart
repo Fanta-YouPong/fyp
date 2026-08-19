@@ -67,7 +67,7 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
         final positivo = score.punti >= 0;
         final segno = positivo ? '+ ' : '- ';
         final valore = score.punti.abs().toStringAsFixed(1);
-        final colore = positivo ? AppColors.success : AppColors.error;
+        final colore = positivo ? AppColors.successInk : AppColors.error;
         final coloreSoft = positivo
             ? AppColors.successSoft
             : AppColors.errorSoft;

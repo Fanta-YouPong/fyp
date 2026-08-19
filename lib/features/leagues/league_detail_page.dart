@@ -379,7 +379,7 @@ class _RiquadroFormazione extends StatelessWidget {
                         ? Icons.check_circle_rounded
                         : Icons.radio_button_unchecked_rounded,
                     size: 16,
-                    color: r.$1 ? AppColors.success : AppColors.textDisabled,
+                    color: r.$1 ? AppColors.successInk : AppColors.textDisabled,
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(

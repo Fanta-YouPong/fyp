@@ -219,7 +219,7 @@ class _GiornataCard extends StatelessWidget {
 
   (String, Color) _stato(StatoGiornata s) => switch (s) {
     StatoGiornata.programmata => ('In programma', AppColors.textSecondary),
-    StatoGiornata.aperta => ('Schierabile', AppColors.success),
+    StatoGiornata.aperta => ('Schierabile', AppColors.successInk),
     StatoGiornata.chiusa => ('In attesa voti', AppColors.warning),
     StatoGiornata.calcolata => ('Conclusa', AppColors.brandBlue),
   };

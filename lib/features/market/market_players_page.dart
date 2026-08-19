@@ -125,7 +125,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                   child: Text(
                     '${draft.remainingBudget} CR',
                     style: const TextStyle(
-                      color: AppColors.selected,
+                      color: AppColors.selectedInk,
                       fontWeight: FontWeight.w900,
                       fontSize: 18,
                     ),

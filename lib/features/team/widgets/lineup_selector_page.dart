@@ -334,7 +334,7 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
             child: selezionato
                 ? const Icon(
                     Icons.check_circle_rounded,
-                    color: AppColors.selected,
+                    color: AppColors.selectedInk,
                     size: 26,
                   )
                 : (aggiungibile

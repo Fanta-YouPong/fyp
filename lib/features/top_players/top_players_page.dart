@@ -820,15 +820,15 @@ class _TopThreePodium extends StatelessWidget {
 
   Widget _posto({required TopPlayerRow row, required int posizione}) {
     final coloreDecorativo = posizione == 1
-        ? AppColors.gold
+        ? AppColors.podiumGold
         : posizione == 2
-        ? AppColors.silver
-        : AppColors.bronze;
+        ? AppColors.podiumSilver
+        : AppColors.podiumBronze;
     final coloreForeground = posizione == 1
-        ? AppColors.gold
+        ? AppColors.podiumGold
         : posizione == 2
-        ? AppColors.silver
-        : AppColors.bronze;
+        ? AppColors.podiumSilver
+        : AppColors.podiumBronze;
     return Semantics(
       key: ValueKey('top-player-podium-$posizione'),
       container: true,
@@ -1031,7 +1031,7 @@ class _TopPlayerCard extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                   fontSize: 16,
                   color: posizione <= 3
-                      ? AppColors.gold
+                      ? AppColors.podiumGold
                       : AppColors.textSecondary,
                 ),
               ),

@@ -28,7 +28,7 @@ class StatusBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final (color, softColor, defaultIcon) = switch (kind) {
       StatusKind.success => (
-        AppColors.success,
+        AppColors.successInk,
         AppColors.successSoft,
         Icons.check_circle_rounded,
       ),

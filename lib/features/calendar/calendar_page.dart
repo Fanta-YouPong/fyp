@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/services/season_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import 'formazione_giornata_view.dart';
 
 /// Calendario completo delle giornate (sola lettura). Raggiungibile
@@ -144,13 +145,10 @@ class _GiornataCard extends StatelessWidget {
                       height: 1,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'GIORN.',
-                    style: TextStyle(
+                    style: AppTypography.technical.copyWith(
                       color: AppColors.brandBlue,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 8,
-                      letterSpacing: 0.5,
                     ),
                   ),
                 ],

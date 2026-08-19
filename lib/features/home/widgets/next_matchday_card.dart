@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/models/fantagiornata_model.dart';
 import '../../../core/models/schieramento_window.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../../../core/widgets/finestra_builder.dart';
@@ -412,11 +413,8 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                     const SizedBox(height: 4),
                     Text(
                       blocchi[i].$2,
-                      style: const TextStyle(
+                      style: AppTypography.technical.copyWith(
                         color: Colors.white70,
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
                       ),
                     ),
                   ],
@@ -432,12 +430,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
           children: [
             Text(
               occhiello,
-              style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1,
-              ),
+              style: AppTypography.technical.copyWith(color: Colors.white70),
             ),
             const SizedBox(height: 6),
             blocchiRow,

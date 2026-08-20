@@ -109,7 +109,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             final waiting = snapshot.connectionState == ConnectionState.waiting;
             if (waiting && _prefetchedProfile == null) {
               return const Center(
-                child: CircularProgressIndicator(color: AppColors.electricBlue),
+                child: CircularProgressIndicator(color: AppColors.brandBlue),
               );
             }
             if (snapshot.hasError) {
@@ -142,7 +142,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 // Sempre scrollabile: il pull funziona anche con poco
                 // contenuto.
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(AppLayout.pagePadding),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppLayout.pagePadding,
+                  vertical: AppSpacing.lg,
+                ),
                 child: ContentWidth(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -174,7 +177,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Ciao, ${user.username} 👋',
+                                  'Ciao, ${user.username}',
                                   style: Theme.of(
                                     context,
                                   ).textTheme.headlineMedium,
@@ -209,7 +212,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                               : StatusKind.info,
                           icon: Icons.storefront_rounded,
                           title: switch (_mercatoAperto) {
-                            true => 'Mercato Aperto',
+                            true => 'Mercato aperto',
                             false => 'Ultima possibilità',
                             null => 'Completa la tua rosa',
                           },
@@ -223,7 +226,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             width: double.infinity,
                             child: FilledButton(
                               onPressed: () => context.go('/market'),
-                              child: const Text('VAI AL MERCATO'),
+                              child: const Text('Vai al mercato'),
                             ),
                           ),
                         ),
@@ -243,8 +246,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
                             child: MetricCard(
                               icon: Icons.star_rounded,
                               iconColor: AppColors.gold,
-                              value:
-                                  '${formattaPunti(user.punteggioTotale)} PT',
+                              value: formattaPunti(user.punteggioTotale),
+                              unit: 'PT',
                               label: 'Punteggio',
                             ),
                           ),
@@ -330,7 +333,7 @@ class _NavRow extends StatelessWidget {
                   color: AppColors.brandBlueSoft,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, color: AppColors.brandBlue, size: 28),
+                child: Icon(icon, color: AppColors.brandBlue, size: 24),
               ),
               const SizedBox(width: AppSpacing.lg),
               Expanded(

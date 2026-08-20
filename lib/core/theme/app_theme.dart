@@ -448,7 +448,9 @@ ThemeData buildAppTheme() {
       showDragHandle: true,
       dragHandleColor: AppColors.border,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
       ),
     ),
 

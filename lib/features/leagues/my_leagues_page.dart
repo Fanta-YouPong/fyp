@@ -100,7 +100,10 @@ class _ScheletroLeghe extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      padding: const EdgeInsets.all(AppLayout.pagePadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppLayout.pagePadding,
+        vertical: AppSpacing.lg,
+      ),
       itemCount: 3,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (_, _) => const SkeletonBox(height: 84),
@@ -144,7 +147,7 @@ class _Elenco extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
-        AppLayout.pagePadding,
+        AppSpacing.lg,
         AppLayout.pagePadding,
         // Spazio in fondo per il pulsante flottante: senza, copre l'ultima riga.
         AppSpacing.xxl * 2.5,

@@ -25,6 +25,21 @@ class AppColors {
   /// Fondo tinto di brand per stati selezionati/evidenze leggere.
   static const Color brandBlueSoft = Color(0xFFE8F1F8);
 
+  // --- Sopra le superfici navy ---
+  // Il navy e' l'UNICA superficie scura ammessa per schermata. Sopra di esso
+  // il bianco pieno e' il primo livello; questi sono il secondo e il terzo.
+  // NON si ottengono con `Colors.white70`: un bianco trasparente cambia tinta
+  // col fondo e non e' misurabile.
+  /// Etichette e metadati sopra il navy.
+  static const Color onBrandMuted = Color(0xFFB8CCE2);
+
+  /// Terzo livello sopra il navy. Mai per testo lungo.
+  static const Color onBrandFaint = Color(0xFF7FB2E5);
+
+  /// Velatura chiara sopra il navy: caselle, pastiglie di stato, tracce.
+  /// Il design system ammette il bianco al 10-16% e nient'altro.
+  static Color onBrandVeil = Colors.white.withValues(alpha: 0.14);
+
   // --- Neutri (scala slate) ---
   /// Fondo pagina: freddo, sceglie di STACCARE le card bianche invece di
   /// sfumarci dentro. Era 0xFFF8FAFC, a un soffio dal bianco delle card.

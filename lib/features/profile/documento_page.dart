@@ -64,7 +64,10 @@ class _DocumentoPageState extends State<DocumentoPage> {
           }
 
           return ListView(
-            padding: const EdgeInsets.all(AppLayout.pagePadding),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppLayout.pagePadding,
+              vertical: AppSpacing.lg,
+            ),
             children: [
               if (doc.versione != null || doc.aggiornatoAl != null)
                 Padding(

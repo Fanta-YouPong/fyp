@@ -218,21 +218,21 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     return GestureDetector(
       onTap: () => context.push('/calendar'),
       child: Container(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(AppSpacing.xl),
+        // CARD DI COMANDO: superficie PIATTA navy, raggio 18, nessuna ombra.
+        //
+        // Prima era un gradiente diagonale che cambiava colore con l'urgenza,
+        // sotto un'ombra tinta. Il design system non porta i cinque gradienti
+        // di stato — «superficie piatta + tono» — e vuole una sola superficie
+        // scura per schermata, il navy di brand, riservata a cio' che conta di
+        // piu': qui la prossima giornata e la sua deadline.
+        //
+        // L'urgenza non e' sparita, ha cambiato portatore: la pastiglia di
+        // stato, la sua icona e la parola che scrive. Il colore non e' mai
+        // l'unico segnale.
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: tema.gradiente,
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: tema.gradiente.last.withValues(alpha: 0.35),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
+          color: Theme.of(context).colorScheme.inverseSurface,
+          borderRadius: BorderRadius.circular(AppRadius.xl),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -251,17 +251,14 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                               '${giornata.numero}ª Giornata',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(color: Colors.white),
                             ),
                           ),
                           const SizedBox(width: 6),
                           const Icon(
                             Icons.calendar_month_rounded,
-                            color: Colors.white70,
+                            color: AppColors.onBrandMuted,
                             size: 18,
                           ),
                         ],
@@ -276,9 +273,9 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             const SizedBox(height: 16),
             // COUNTDOWN protagonista.
             if (urgenza == _Urgenza.attesaCalcolo)
-              _statoBig(Icons.hourglass_top_rounded, 'PUNTEGGI IN CALCOLO')
+              _statoBig(Icons.hourglass_top_rounded, 'Punteggi in calcolo')
             else if (urgenza == _Urgenza.bloccata)
-              _statoBig(Icons.lock_rounded, 'FORMAZIONE BLOCCATA')
+              _statoBig(Icons.lock_rounded, 'Formazione bloccata')
             else if (urgenza == _Urgenza.nonAperta)
               // Stesso countdown, occhiello diverso: senza, quelle cifre
               // sembrerebbero il tempo per schierare invece che l'attesa.
@@ -288,7 +285,9 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             const SizedBox(height: 16),
             Text(
               sottotitolo,
-              style: const TextStyle(color: Colors.white70, fontSize: 13),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.onBrandMuted),
             ),
             const SizedBox(height: 16),
             SizedBox(
@@ -306,18 +305,17 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                     : () => _viewLineup(context, giornata),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.white,
-                  foregroundColor: tema.gradiente.last,
+                  foregroundColor: Theme.of(context).colorScheme.inverseSurface,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
                 ),
+                // Sentence case: il verbo del bottone dice cosa succede, non
+                // lo urla. Il maiuscoletto e' riservato allo slot `label`.
                 child: Text(
-                  isOpen ? 'SCHIERA FORMAZIONE' : 'VEDI LA TUA FORMAZIONE',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
+                  isOpen ? 'Schiera formazione' : 'Vedi la tua formazione',
+                  style: Theme.of(context).textTheme.labelLarge,
                 ),
               ),
             ),
@@ -329,23 +327,26 @@ class _MatchdayCardState extends State<_MatchdayCard> {
 
   Widget _statoPill(_Tema tema, {required bool compact}) {
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 10, vertical: 4),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? AppSpacing.sm : AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
       decoration: BoxDecoration(
-        color: Colors.white24,
-        borderRadius: BorderRadius.circular(20),
+        // Bianco al 14% sopra il navy: l'unica trasparenza che il sistema
+        // ammette. Era al 24%, fuori dalla forbice 10-16%.
+        color: AppColors.onBrandVeil,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(tema.icona, color: Colors.white, size: compact ? 12 : 14),
+          Icon(tema.icona, color: Colors.white, size: 18),
           SizedBox(width: compact ? 3 : 4),
           Text(
             tema.etichetta,
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: compact ? 9 : 11,
-            ),
+            // Marcatore di stato: e' lo slot dell'etichetta tecnica, non un
+            // testo rimpicciolito a mano.
+            style: AppTypography.technical.copyWith(color: Colors.white),
           ),
         ],
       ),
@@ -379,7 +380,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                     ':',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white70,
+                      color: AppColors.onBrandMuted,
                       fontWeight: FontWeight.w900,
                       fontSize: compact ? 22 : 30,
                     ),
@@ -414,7 +415,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                     Text(
                       blocchi[i].$2,
                       style: AppTypography.technical.copyWith(
-                        color: Colors.white70,
+                        color: AppColors.onBrandMuted,
                       ),
                     ),
                   ],
@@ -430,7 +431,9 @@ class _MatchdayCardState extends State<_MatchdayCard> {
           children: [
             Text(
               occhiello,
-              style: AppTypography.technical.copyWith(color: Colors.white70),
+              style: AppTypography.technical.copyWith(
+                color: AppColors.onBrandMuted,
+              ),
             ),
             const SizedBox(height: 6),
             blocchiRow,
@@ -496,42 +499,28 @@ class _MatchdayCardState extends State<_MatchdayCard> {
 
   _Tema _tema(_Urgenza u) => switch (u) {
     _Urgenza.lontano => const _Tema(
-      AppColors.gradientInfo,
       Icons.event_available_rounded,
       'IN PROGRAMMA',
     ),
-    _Urgenza.vicino => const _Tema(
-      AppColors.gradientWarning,
-      Icons.timer_rounded,
-      'IN CHIUSURA',
-    ),
+    _Urgenza.vicino => const _Tema(Icons.timer_rounded, 'IN CHIUSURA'),
     _Urgenza.urgente => const _Tema(
-      AppColors.gradientError,
       Icons.local_fire_department_rounded,
       'ULTIMI MINUTI',
     ),
-    _Urgenza.nonAperta => const _Tema(
-      AppColors.gradientNeutral,
-      Icons.schedule_rounded,
-      'IN PROGRAMMA',
-    ),
-    _Urgenza.attesaCalcolo => const _Tema(
-      AppColors.gradientNeutral,
-      Icons.event_rounded,
-      'DA APRIRE',
-    ),
-    _Urgenza.bloccata => const _Tema(
-      AppColors.gradientLocked,
-      Icons.lock_rounded,
-      'BLOCCATA',
-    ),
+    _Urgenza.nonAperta => const _Tema(Icons.schedule_rounded, 'IN PROGRAMMA'),
+    _Urgenza.attesaCalcolo => const _Tema(Icons.event_rounded, 'DA APRIRE'),
+    _Urgenza.bloccata => const _Tema(Icons.lock_rounded, 'BLOCCATA'),
   };
 }
 
+/// Stato della prossima giornata, come lo mostra la card di comando.
+///
+/// NON porta piu' una coppia di colori: la superficie e' navy in ogni stato, e
+/// la differenza la fanno l'icona e la parola. Il design system non porta i
+/// cinque gradienti di stato e vuole una sola superficie scura per schermata.
 class _Tema {
-  const _Tema(this.gradiente, this.icona, this.etichetta);
+  const _Tema(this.icona, this.etichetta);
 
-  final List<Color> gradiente;
   final IconData icona;
   final String etichetta;
 }

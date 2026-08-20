@@ -102,7 +102,10 @@ class _Scheletro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(AppLayout.pagePadding),
+    padding: EdgeInsets.symmetric(
+      horizontal: AppLayout.pagePadding,
+      vertical: AppSpacing.lg,
+    ),
     child: Column(
       children: [
         SkeletonBox(height: 96),
@@ -135,7 +138,10 @@ class _Contenuto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(AppLayout.pagePadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppLayout.pagePadding,
+        vertical: AppSpacing.lg,
+      ),
       children: [
         _Intestazione(state: state, cubit: cubit),
         if (state.logoErrore != null) ...[

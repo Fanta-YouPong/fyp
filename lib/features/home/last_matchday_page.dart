@@ -186,7 +186,10 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   Widget _dettaglio(_DatiGiornata dati) {
     final score = dati.score;
     return ListView(
-      padding: const EdgeInsets.all(AppLayout.pagePadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppLayout.pagePadding,
+        vertical: AppSpacing.lg,
+      ),
       children: [
         _cardTotale(score),
         const SizedBox(height: AppSpacing.md),

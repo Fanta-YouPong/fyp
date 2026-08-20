@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/theme/app_colors.dart';
+import 'package:fyp/core/theme/app_theme.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/features/home/widgets/next_matchday_card.dart';
@@ -45,6 +47,7 @@ Future<void> _showCard(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: buildAppTheme(),
       home: Scaffold(
         body: Center(
           child: NextMatchdayCard(
@@ -99,7 +102,9 @@ Future<void> _showRoutedCard(
   );
   addTearDown(router.dispose);
 
-  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpWidget(
+    MaterialApp.router(routerConfig: router, theme: buildAppTheme()),
+  );
   await tester.pump();
 }
 
@@ -123,7 +128,7 @@ void main() {
       find.byKey(const ValueKey('next-matchday-open-team')),
       findsOneWidget,
     );
-    expect(find.text('SCHIERA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Schiera formazione'), findsOneWidget);
     expect(find.text('FORMAZIONI NON ANCORA APERTE'), findsNothing);
     expect(find.text('VEDI CALENDARIO'), findsNothing);
     expect(
@@ -146,7 +151,7 @@ void main() {
 
     const key = ValueKey('next-matchday-open-team');
     expect(find.byKey(key), findsOneWidget);
-    expect(find.text('SCHIERA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Schiera formazione'), findsOneWidget);
     expect(_button(tester, key).onPressed, isNotNull);
 
     await tester.tap(find.byKey(key));
@@ -165,7 +170,7 @@ void main() {
 
     const key = ValueKey('next-matchday-view-lineup');
     expect(find.byKey(key), findsOneWidget);
-    expect(find.text('VEDI LA TUA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Vedi la tua formazione'), findsOneWidget);
     expect(_button(tester, key).onPressed, isNotNull);
 
     await tester.tap(find.byKey(key));
@@ -192,10 +197,10 @@ void main() {
 
     expect(find.text('SI APRE TRA'), findsOneWidget);
     expect(find.text('IN PROGRAMMA'), findsOneWidget);
-    expect(find.text('FORMAZIONE BLOCCATA'), findsNothing);
+    expect(find.text('Formazione bloccata'), findsNothing);
     // Nessun invito a schierare: la finestra e' chiusa.
     expect(find.byKey(const ValueKey('next-matchday-open-team')), findsNothing);
-    expect(find.text('VEDI LA TUA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Vedi la tua formazione'), findsOneWidget);
     // Il countdown e' quello verso l'apertura (2 ore), non verso la deadline.
     expect(find.text('02'), findsOneWidget);
     expect(find.textContaining('si aprono'), findsOneWidget);
@@ -328,14 +333,14 @@ void main() {
         find.byKey(const ValueKey('next-matchday-open-team')),
         findsNothing,
       );
-      expect(find.text('SCHIERA FORMAZIONE'), findsNothing);
+      expect(find.text('Schiera formazione'), findsNothing);
       expect(
         find.byKey(const ValueKey('next-matchday-view-lineup')),
         findsOneWidget,
       );
       // La finestra ricevuta e' stale (diceva "aperta"): la card se ne
       // accorge dal proprio orologio e mostra l'attesa del calcolo.
-      expect(find.text('PUNTEGGI IN CALCOLO'), findsOneWidget);
+      expect(find.text('Punteggi in calcolo'), findsOneWidget);
     },
   );
 
@@ -412,11 +417,15 @@ void main() {
         );
         final decoratedCard = find.ancestor(
           of: cta,
+          // La card di comando si riconosce dalla superficie NAVY PIATTA:
+          // il gradiente non esiste piu'. Cercarlo dal gradiente troverebbe
+          // zero widget e il test passerebbe per il motivo sbagliato.
           matching: find.byWidgetPredicate(
             (widget) =>
                 widget is Container &&
                 widget.decoration is BoxDecoration &&
-                (widget.decoration! as BoxDecoration).gradient != null,
+                (widget.decoration! as BoxDecoration).color ==
+                    AppColors.brandDark,
           ),
         );
         expect(cta, findsOneWidget);

@@ -1,0 +1,239 @@
+import 'package:flutter/material.dart';
+
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../theme/app_tokens.dart';
+import 'player_avatar_circle.dart';
+
+/// Stato di una riga atleta.
+enum PlayerRowState {
+  /// Selezionabile e non scelto.
+  normale,
+
+  /// Già scelto / già in rosa.
+  scelto,
+
+  /// Non selezionabile. **Porta sempre un [PlayerRowCard.reason]**: un divieto
+  /// muto è un difetto, non uno stile.
+  bloccato,
+}
+
+/// **Riga atleta** — il componente più frequente del sistema.
+///
+/// Il segno che la distingue è il **dorso di categoria**: il bordo sinistro di
+/// 3px colorato con la tinta della categoria. È il dispositivo visivo più
+/// riconoscibile del redesign e vale solo qui, nello slot di pagella e nella
+/// card di slot mancante: non è un accento da appoggiare a una card qualsiasi.
+///
+/// Perché il dorso è un figlio e non un `Border` non uniforme: `BoxDecoration`
+/// vieta un bordo di spessori diversi insieme a `borderRadius`, e un dorso
+/// squadrato dentro una card arrotondata si vede. Qui la riga ha il suo bordo
+/// uniforme da 1px e il dorso è una striscia dentro il ritaglio, che segue la
+/// curvatura come fa il `border-left` del design.
+///
+/// [trailing] è lo slot delle azioni a destra: pastiglia del voto, spunta,
+/// icona di divieto, bottoni. La riga non decide cosa ci va.
+class PlayerRowCard extends StatelessWidget {
+  const PlayerRowCard({
+    super.key,
+    required this.name,
+    this.meta,
+    this.reason,
+    this.categoria = 4,
+    this.avatarUrl = '',
+    this.index,
+    this.state = PlayerRowState.normale,
+    this.onTap,
+    this.onLongPress,
+    this.trailing = const [],
+  });
+
+  final String name;
+
+  /// Riga di contesto sotto il nome: «3ª · 12 presenze a voto».
+  final String? meta;
+
+  /// **Il motivo del divieto.** Quando c'è prende il posto di [meta] e si
+  /// scrive nell'inchiostro d'avviso: ogni divieto porta il suo motivo, con i
+  /// numeri.
+  final String? reason;
+
+  final int categoria;
+  final String avatarUrl;
+
+  /// Casella dell'indice a sinistra, **già scritta dal chiamante**.
+  ///
+  /// È una stringa e non un numero perché l'indice non ha una forma sola: la
+  /// classifica atleti scrive `7`, la panchina scrive `2º` (ordinale maschile,
+  /// «secondo a subentrare»). Farla formattare qui vorrebbe dire scegliere per
+  /// tutti, e uno dei due contesti perderebbe il proprio significato.
+  final String? index;
+
+  final PlayerRowState state;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final testo = Theme.of(context).textTheme;
+    final cat = categoria >= 1 && categoria <= 4 ? categoria : 4;
+    final scelto = state == PlayerRowState.scelto;
+    final bloccato = state == PlayerRowState.bloccato;
+
+    final fondo = bloccato
+        ? AppColors.surfaceDim
+        : scelto
+        ? AppColors.ownedSoft
+        : AppColors.surface;
+    final bordo = scelto ? AppColors.ownedBorder : AppColors.border;
+    final dorso = bloccato
+        ? AppColors.border
+        : scelto
+        ? AppColors.success
+        : AppColors.categoria(cat);
+
+    final contenuto = Row(
+      children: [
+        if (index != null) ...[
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 16),
+            child: Text(
+              index!,
+              textAlign: TextAlign.center,
+              style: AppNumeric.delta.copyWith(
+                fontSize: 14,
+                color: AppColors.textTertiary,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+        ],
+        Opacity(
+          // Riga bloccata: l'avatar sbiadisce, il MOTIVO resta pienamente
+          // leggibile. Attenuare anche la spiegazione renderebbe il divieto
+          // meno comprensibile proprio quando serve di più.
+          opacity: bloccato ? 0.55 : 1,
+          child: PlayerAvatarCircle(
+            avatarUrl: avatarUrl,
+            name: name,
+            radius: 21,
+            categoria: cat,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: testo.titleMedium?.copyWith(
+                  color: bloccato
+                      ? AppColors.textTertiary
+                      : AppColors.textPrimary,
+                ),
+              ),
+              if (reason != null || meta != null)
+                Text(
+                  reason ?? meta!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: testo.bodySmall?.copyWith(
+                    fontWeight: reason != null
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: reason != null
+                        ? AppColors.warningInk
+                        : scelto
+                        ? AppColors.successInk
+                        : AppColors.textTertiary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (trailing.isNotEmpty) ...[
+          const SizedBox(width: AppSpacing.md),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.sm,
+            children: trailing,
+          ),
+        ],
+      ],
+    );
+
+    final corpo = ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: AppStroke.spine,
+            child: ColoredBox(color: dorso),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
+              child: contenuto,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final decorata = DecoratedBox(
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: bordo),
+        // «Bordo, non ombra»: l'unica ombra ammessa è quella della riga di
+        // lista, che deve staccarsi dal fondo. La riga bloccata non ne ha:
+        // non galleggia, è appoggiata e spenta.
+        boxShadow: bloccato
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x140F172A), // #0F172A all'8%
+                  blurRadius: 2,
+                  offset: Offset(0, 1),
+                ),
+              ],
+      ),
+      child: corpo,
+    );
+
+    // La riga bloccata perde il TAP, non il LONG PRESS: la scheda dell'atleta
+    // resta consultabile anche quando non lo si può schierare. È il motivo per
+    // cui i due gesti non collassano in uno solo.
+    final tap = bloccato ? null : onTap;
+    if (tap == null && onLongPress == null) {
+      return Semantics(enabled: !bloccato, child: decorata);
+    }
+
+    return Semantics(
+      button: tap != null,
+      selected: scelto,
+      enabled: !bloccato,
+      child: Stack(
+        children: [
+          decorata,
+          Positioned.fill(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: tap,
+                onLongPress: onLongPress,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

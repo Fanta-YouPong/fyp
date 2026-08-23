@@ -9,12 +9,29 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_format_it.dart';
+import '../../../core/widgets/command_surface.dart';
 import '../../../core/widgets/finestra_builder.dart';
+import '../../../core/widgets/status_banner.dart';
 import '../../calendar/formazione_giornata_view.dart';
+
+/// Come la prossima giornata occupa la schermata.
+///
+/// Non è una taglia: sono **due posti diversi nella gerarchia**. La Home ha
+/// una sola superficie navy, e chi la occupa dipende da cosa conta di più in
+/// quel momento. Quando c'è un verdetto appena calcolato il comando è quello, e
+/// la giornata che arriva scende ad avviso contestuale; quando non c'è ancora
+/// alcun risultato, la prossima giornata **è** il comando.
+enum NextMatchdayPresentation {
+  /// Superficie navy: countdown protagonista e bottone d'azione.
+  command,
+
+  /// Avviso contestuale nel flusso, sotto la superficie di comando.
+  banner,
+}
 
 /// Card della prossima giornata con COUNTDOWN protagonista. La finestra di
 /// schieramento (blocco a dataInizio−15min) è la stessa fonte di verità di
-/// pagina Squadra e banner mercato. Tutta la card apre il calendario.
+/// pagina Squadra e banner mercato.
 class NextMatchdayCard extends StatelessWidget {
   const NextMatchdayCard({
     super.key,
@@ -22,12 +39,14 @@ class NextMatchdayCard extends StatelessWidget {
     this.now = DateTime.now,
     this.tickerStream,
     this.onViewLineup,
+    this.presentation = NextMatchdayPresentation.command,
   });
 
   final FinestraSchieramento? finestra;
   final DateTime Function() now;
   final Stream<void>? tickerStream;
   final ValueChanged<FantagiornataModel>? onViewLineup;
+  final NextMatchdayPresentation presentation;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +65,7 @@ class NextMatchdayCard extends StatelessWidget {
         now: now,
         tickerStream: tickerStream,
         onViewLineup: onViewLineup,
+        presentation: presentation,
       ),
     );
   }
@@ -53,7 +73,9 @@ class NextMatchdayCard extends StatelessWidget {
   Widget _bounded(Widget child) => Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 720),
+      constraints: const BoxConstraints(
+        maxWidth: AppLayout.contentMaxWidthMedium,
+      ),
       child: child,
     ),
   );
@@ -62,15 +84,15 @@ class NextMatchdayCard extends StatelessWidget {
     return _bounded(
       Material(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         child: InkWell(
           key: const ValueKey('next-matchday-calendar'),
           onTap: () => context.push('/calendar'),
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.xl),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          child: Ink(
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.xl),
+              borderRadius: BorderRadius.circular(AppRadius.lg),
               border: Border.all(color: AppColors.border),
             ),
             child: Row(
@@ -78,20 +100,21 @@ class NextMatchdayCard extends StatelessWidget {
                 const Icon(
                   Icons.event_busy_rounded,
                   color: AppColors.textDisabled,
-                  size: 28,
+                  size: 24,
                 ),
                 const SizedBox(width: AppSpacing.md),
                 Expanded(
                   child: Text(
                     'Calendario in arrivo. Tocca per vedere le giornate.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: AppColors.textSecondary,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textTertiary,
                     ),
                   ),
                 ),
                 const Icon(
                   Icons.chevron_right_rounded,
                   color: AppColors.textDisabled,
+                  size: 20,
                 ),
               ],
             ),
@@ -110,6 +133,7 @@ class _MatchdayCard extends StatefulWidget {
   const _MatchdayCard({
     required this.finestra,
     required this.now,
+    required this.presentation,
     this.tickerStream,
     this.onViewLineup,
   });
@@ -118,6 +142,7 @@ class _MatchdayCard extends StatefulWidget {
   final DateTime Function() now;
   final Stream<void>? tickerStream;
   final ValueChanged<FantagiornataModel>? onViewLineup;
+  final NextMatchdayPresentation presentation;
 
   @override
   State<_MatchdayCard> createState() => _MatchdayCardState();
@@ -167,8 +192,19 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// Stato corrente della giornata, ricalcolato a ogni tick.
+  ///
+  /// Vive in un metodo e non in `build` perché le due presentazioni ne hanno
+  /// bisogno esattamente uguale: duplicarlo significherebbe poterle far
+  /// divergere in silenzio, e questa è la logica di finestra, non grafica.
+  ({
+    FantagiornataModel giornata,
+    _Urgenza urgenza,
+    bool aperta,
+    Duration resto,
+    String sottotitolo,
+  })
+  _stato() {
     final f = widget.finestra;
     final giornata = f.giornataTarget!;
     final termine = f.termine;
@@ -206,8 +242,6 @@ class _MatchdayCardState extends State<_MatchdayCard> {
         : scaduta
         ? _Urgenza.attesaCalcolo
         : _Urgenza.bloccata;
-    final tema = _tema(urgenza);
-    final isOpen = aperta;
 
     final sottotitolo = aperta
         ? (termine == null
@@ -215,112 +249,183 @@ class _MatchdayCardState extends State<_MatchdayCard> {
               : 'Chiusura formazioni: ${formatScadenzaIt(termine)}')
         : (f.messaggio.isEmpty ? kLineupWaitingCalcMessage : f.messaggio);
 
-    return GestureDetector(
+    return (
+      giornata: giornata,
+      urgenza: urgenza,
+      aperta: aperta,
+      resto: nonAperta ? restoApertura : resto,
+      sottotitolo: sottotitolo,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.presentation == NextMatchdayPresentation.command
+        ? _buildCommand(context)
+        : _buildBanner(context);
+  }
+
+  // --- Presentazione BANNER -------------------------------------------------
+
+  Widget _buildBanner(BuildContext context) {
+    final s = _stato();
+    final tema = _tema(s.urgenza);
+    final kind = switch (s.urgenza) {
+      _Urgenza.urgente => StatusKind.error,
+      _Urgenza.vicino => StatusKind.warning,
+      _Urgenza.bloccata => StatusKind.warning,
+      _ => StatusKind.info,
+    };
+    return StatusBanner(
+      key: s.aperta
+          ? const ValueKey('next-matchday-banner-open')
+          : const ValueKey('next-matchday-banner-closed'),
+      kind: kind,
+      icon: tema.icona,
+      title: _titoloBanner(s.giornata, s.urgenza, s.resto),
+      message: s.sottotitolo,
+      // Il chevron non porta al calendario ma dove portava il bottone della
+      // superficie di comando: l'azione non si perde cambiando posto in
+      // gerarchia, cambia solo peso.
+      onTap: s.aperta
+          ? () => context.go('/team')
+          : () => _viewLineup(context, s.giornata),
+    );
+  }
+
+  /// «Giornata 7 tra 5 giorni» quando c'è tempo, il conto preciso quando non
+  /// ce n'è più. L'accordo di numero vale anche a 1.
+  String _titoloBanner(
+    FantagiornataModel giornata,
+    _Urgenza urgenza,
+    Duration resto,
+  ) {
+    final g = 'Giornata ${giornata.numero}';
+    switch (urgenza) {
+      case _Urgenza.attesaCalcolo:
+        return '$g · punteggi in calcolo';
+      case _Urgenza.bloccata:
+        return '$g · formazione bloccata';
+      case _Urgenza.nonAperta:
+        return '$g · si apre tra ${_quanto(resto)}';
+      case _Urgenza.lontano:
+      case _Urgenza.vicino:
+      case _Urgenza.urgente:
+        final giorni = resto.inDays;
+        if (giorni >= 1) return '$g tra ${_quanto(resto)}';
+        return '$g · si chiude tra ${_quanto(resto)}';
+    }
+  }
+
+  /// Durata in prosa, alla grana che serve: giorni finché ce ne sono, poi ore,
+  /// poi minuti. Sotto il minuto non si scrive «0 minuti».
+  static String _quanto(Duration d) {
+    if (d.isNegative) d = Duration.zero;
+    if (d.inDays >= 1) {
+      final g = d.inDays;
+      return g == 1 ? '1 giorno' : '$g giorni';
+    }
+    if (d.inHours >= 1) {
+      final h = d.inHours;
+      return h == 1 ? '1 ora' : '$h ore';
+    }
+    final m = d.inMinutes;
+    if (m < 1) return 'meno di un minuto';
+    return m == 1 ? '1 minuto' : '$m minuti';
+  }
+
+  // --- Presentazione COMANDO ------------------------------------------------
+
+  Widget _buildCommand(BuildContext context) {
+    final s = _stato();
+    final tema = _tema(s.urgenza);
+    final isOpen = s.aperta;
+
+    return CommandSurface(
       onTap: () => context.push('/calendar'),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        // CARD DI COMANDO: superficie PIATTA navy, raggio 18, nessuna ombra.
-        //
-        // Prima era un gradiente diagonale che cambiava colore con l'urgenza,
-        // sotto un'ombra tinta. Il design system non porta i cinque gradienti
-        // di stato — «superficie piatta + tono» — e vuole una sola superficie
-        // scura per schermata, il navy di brand, riservata a cio' che conta di
-        // piu': qui la prossima giornata e la sua deadline.
-        //
-        // L'urgenza non e' sparita, ha cambiato portatore: la pastiglia di
-        // stato, la sua icona e la parola che scrive. Il colore non e' mai
-        // l'unico segnale.
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.inverseSurface,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final compact = constraints.maxWidth < 360;
-                return Row(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              '${giornata.numero}ª Giornata',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(color: Colors.white),
-                            ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 360;
+              return Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${s.giornata.numero}ª Giornata',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(color: Colors.white),
                           ),
-                          const SizedBox(width: 6),
-                          const Icon(
-                            Icons.calendar_month_rounded,
-                            color: AppColors.onBrandMuted,
-                            size: 18,
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.calendar_month_rounded,
+                          color: AppColors.onBrandMuted,
+                          size: 18,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    _statoPill(tema, compact: compact),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            // COUNTDOWN protagonista.
-            if (urgenza == _Urgenza.attesaCalcolo)
-              _statoBig(Icons.hourglass_top_rounded, 'Punteggi in calcolo')
-            else if (urgenza == _Urgenza.bloccata)
-              _statoBig(Icons.lock_rounded, 'Formazione bloccata')
-            else if (urgenza == _Urgenza.nonAperta)
-              // Stesso countdown, occhiello diverso: senza, quelle cifre
-              // sembrerebbero il tempo per schierare invece che l'attesa.
-              _countdown(restoApertura, occhiello: 'SI APRE TRA')
-            else
-              _countdown(resto),
-            const SizedBox(height: 16),
-            Text(
-              sottotitolo,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.onBrandMuted),
-            ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                // Due soli stati possibili: o si schiera, o si guarda cio'
-                // che e' stato schierato. Il terzo ramo ("vedi calendario")
-                // serviva alla giornata programmata-ma-chiusa, condizione che
-                // con la nuova regola non esiste piu'.
-                key: isOpen
-                    ? const ValueKey('next-matchday-open-team')
-                    : const ValueKey('next-matchday-view-lineup'),
-                onPressed: isOpen
-                    ? () => context.go('/team')
-                    : () => _viewLineup(context, giornata),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Theme.of(context).colorScheme.inverseSurface,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.md),
                   ),
-                ),
-                // Sentence case: il verbo del bottone dice cosa succede, non
-                // lo urla. Il maiuscoletto e' riservato allo slot `label`.
-                child: Text(
-                  isOpen ? 'Schiera formazione' : 'Vedi la tua formazione',
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _statoPill(tema, compact: compact),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          // COUNTDOWN protagonista.
+          if (s.urgenza == _Urgenza.attesaCalcolo)
+            _statoBig(Icons.hourglass_top_rounded, 'Punteggi in calcolo')
+          else if (s.urgenza == _Urgenza.bloccata)
+            _statoBig(Icons.lock_rounded, 'Formazione bloccata')
+          else if (s.urgenza == _Urgenza.nonAperta)
+            // Stesso countdown, occhiello diverso: senza, quelle cifre
+            // sembrerebbero il tempo per schierare invece che l'attesa.
+            _countdown(s.resto, occhiello: 'SI APRE TRA')
+          else
+            _countdown(s.resto),
+          const SizedBox(height: AppSpacing.lg),
+          Text(
+            s.sottotitolo,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: AppColors.onBrandMuted),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              // Due soli stati possibili: o si schiera, o si guarda cio'
+              // che e' stato schierato.
+              key: isOpen
+                  ? const ValueKey('next-matchday-open-team')
+                  : const ValueKey('next-matchday-view-lineup'),
+              onPressed: isOpen
+                  ? () => context.go('/team')
+                  : () => _viewLineup(context, s.giornata),
+              style: ElevatedButton.styleFrom(
+                // Variante `onBrand`: bianco su navy.
+                backgroundColor: AppColors.surface,
+                foregroundColor: AppColors.brandDark,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+              ),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.arrow_forward_rounded, size: 21),
+              // Sentence case: il verbo del bottone dice cosa succede.
+              label: Text(
+                isOpen ? 'Schiera formazione' : 'Vedi la tua formazione',
+                style: Theme.of(context).textTheme.labelLarge,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -333,7 +438,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
       ),
       decoration: BoxDecoration(
         // Bianco al 14% sopra il navy: l'unica trasparenza che il sistema
-        // ammette. Era al 24%, fuori dalla forbice 10-16%.
+        // ammette.
         color: AppColors.onBrandVeil,
         borderRadius: BorderRadius.circular(999),
       ),
@@ -379,10 +484,10 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                   child: Text(
                     ':',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: AppNumeric.score.copyWith(
                       color: AppColors.onBrandMuted,
-                      fontWeight: FontWeight.w900,
-                      fontSize: compact ? 22 : 30,
+                      fontSize: compact ? 22 : 28,
+                      letterSpacing: 0,
                     ),
                   ),
                 ),
@@ -393,25 +498,26 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                       width: double.infinity,
                       padding: EdgeInsets.symmetric(
                         horizontal: compact ? 4 : 10,
-                        vertical: 8,
+                        vertical: AppSpacing.sm,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(12),
+                        color: AppColors.onBrandVeil,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
                       ),
                       child: Text(
                         blocchi[i].$1,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
+                        // Le cifre sono NUMERI: Archivo tabulare, non il peso
+                        // 900 del font d'interfaccia (che per giunta non
+                        // esiste fra i pesi bundlati e ripiegava sul sistema).
+                        style: AppNumeric.score.copyWith(
                           color: Colors.white,
                           fontSize: compact ? 26 : 34,
-                          fontWeight: FontWeight.w900,
-                          height: 1,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                          letterSpacing: 0,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.xs),
                     Text(
                       blocchi[i].$2,
                       style: AppTypography.technical.copyWith(
@@ -457,11 +563,9 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                 label,
                 maxLines: 2,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                   color: Colors.white,
                   fontSize: compact ? 18 : 22,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.5,
                 ),
               ),
             ),
@@ -516,8 +620,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
 /// Stato della prossima giornata, come lo mostra la card di comando.
 ///
 /// NON porta piu' una coppia di colori: la superficie e' navy in ogni stato, e
-/// la differenza la fanno l'icona e la parola. Il design system non porta i
-/// cinque gradienti di stato e vuole una sola superficie scura per schermata.
+/// la differenza la fanno l'icona e la parola.
 class _Tema {
   const _Tema(this.icona, this.etichetta);
 

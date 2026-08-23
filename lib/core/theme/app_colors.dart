@@ -40,6 +40,14 @@ class AppColors {
   /// Il design system ammette il bianco al 10-16% e nient'altro.
   static Color onBrandVeil = Colors.white.withValues(alpha: 0.14);
 
+  /// Verde vivo che si legge SOLO sopra il navy.
+  ///
+  /// `--fyp-success-bright`. Sul bianco non ha contrasto sufficiente e non va
+  /// mai usato li': esiste perche' [successInk], che sul bianco e' corretto,
+  /// sopra `brandDark` sparisce. E' la coppia speculare di [successInk], non
+  /// una seconda tinta di riuscita.
+  static const Color successBright = Color(0xFF4ADE9E);
+
   // --- Neutri (scala slate) ---
   /// Fondo pagina: freddo, sceglie di STACCARE le card bianche invece di
   /// sfumarci dentro. Era 0xFFF8FAFC, a un soffio dal bianco delle card.
@@ -87,8 +95,25 @@ class AppColors {
   static const Color successInk = Color(0xFF0F7A5A);
   static const Color warning = Color(0xFFB45309);
   static const Color warningSoft = Color(0xFFFEF3E4);
+
+  /// Ambra d'avviso, ruolo INCHIOSTRO: `--fyp-warning-ink`. Il testo lungo
+  /// dentro un avviso si scrive con questo; [warning] resta la TINTA che fa
+  /// bordo, icona e titolo.
+  static const Color warningInk = Color(0xFF8A5A08);
   static const Color error = Color(0xFFE11D48);
   static const Color errorSoft = Color(0xFFFDECEF);
+
+  /// Rosso d'errore, ruolo INCHIOSTRO: `--fyp-error-ink`.
+  ///
+  /// Esiste per lo stesso motivo di [successInk]: [error] su [errorSoft] misura
+  /// 4.12:1, sotto la soglia AA del testo. Questo token e' dichiarato dal
+  /// design system e viene usato dai componenti NUOVI (chip di delta negativo,
+  /// banner) dove il testo sta sopra il fondo tenue.
+  ///
+  /// **Non riclassifica i chiamanti esistenti di [error]**: quella e' la
+  /// bonifica registrata come debito aperto in `docs/design-deviations.md` e
+  /// va fatta caso per caso, distinguendo testo da tratto.
+  static const Color errorInk = Color(0xFFBE123C);
   static const Color info = brandBlue;
 
   /// Fondo tenue dell'informazione. NON e' piu' un alias di
@@ -96,6 +121,9 @@ class AppColors {
   /// ruoli diversi — uno segnala uno STATO, l'altro una SELEZIONE — e
   /// tenerli uguali rendeva indistinguibile un avviso da una riga scelta.
   static const Color infoSoft = Color(0xFFF7FAFD);
+
+  /// Blu d'informazione, ruolo INCHIOSTRO: `--fyp-info-ink`.
+  static const Color infoInk = Color(0xFF0F4E82);
 
   // --- Categorie atleta: oro / argento / bronzo / ardesia ---
   // ATTENZIONE: questi NON sono i colori del podio di classifica, che ha i
@@ -147,6 +175,43 @@ class AppColors {
     3 => bronzeSoft,
     _ => cat4Soft,
   };
+
+  // --- Inchiostri di categoria ---
+  // Terzo ruolo della tripletta: la TINTA fa il dorso della riga, il SOFT il
+  // fondo dell'avatar e della sigla, l'INCHIOSTRO il testo che ci sta sopra.
+  // Mancavano, e la sigla di categoria veniva scritta con la tinta — che sul
+  // proprio fondo tenue non regge il contrasto AA.
+  //
+  // Due valori coincidono con tinte di altre categorie (`cat1Ink` col bronzo,
+  // `cat2Ink` con la 4ª): è così nel design system, e non è una svista da
+  // «semplificare» riusando l'altro token. Sono ruoli diversi.
+  static const Color cat1Ink = Color(0xFF92400E);
+  static const Color cat2Ink = Color(0xFF475569);
+  static const Color cat3Ink = Color(0xFF7A4A12);
+  static const Color cat4Ink = Color(0xFF334155);
+
+  /// Inchiostro della categoria [c] (1-4). Fuori intervallo ⇒ 4ª.
+  static Color categoriaInk(int c) => switch (c) {
+    1 => cat1Ink,
+    2 => cat2Ink,
+    3 => cat3Ink,
+    _ => cat4Ink,
+  };
+
+  // --- Riga gia' scelta / gia' in rosa ---
+  // `--fyp-owned-*`. NON coincide con la coppia success/successSoft: il verde
+  // di riuscita annuncia un ESITO ("salvato", "valido"), questo descrive uno
+  // STATO PERMANENTE della riga ("ce l'hai gia'"). Tenerli uguali faceva
+  // leggere ogni riga della rosa come una conferma appena avvenuta.
+  static const Color ownedSoft = Color(0xFFF0FAF6);
+  static const Color ownedBorder = Color(0xFF9FDCC6);
+
+  /// Bordo dell'avviso informativo. `--fyp-info-soft` e' quasi bianco: senza
+  /// un bordo proprio il banner info non avrebbe alcun perimetro visibile.
+  static const Color infoBorder = Color(0xFFBBD3EA);
+
+  /// Traccia neutra dell'anello di completamento rosa, su fondo chiaro.
+  static const Color ringTrack = Color(0xFFD3DAE3);
 
   // --- Stato selezionato (linguaggio condiviso mercato/formazione) ---
   // Stessi tre ruoli del verde di riuscita, stessi vincoli di contrasto:

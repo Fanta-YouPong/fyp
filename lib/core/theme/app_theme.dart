@@ -318,9 +318,17 @@ ThemeData buildAppTheme() {
       ),
     ),
 
+    // BOTTONE PRIMARIO = INCHIOSTRO DI BRAND, non il blu d'azione.
+    //
+    // I due blu hanno due mestieri: `brandDark` #042E65 e' l'inchiostro
+    // (titoli, numeri, superfici di enfasi, **bottone primario**), `brandBlue`
+    // #0F64A6 e' l'azione TESTUALE (link, «Fine», «Password dimenticata?»,
+    // focus). Il primario riempito col blu d'azione lasciava il sistema senza
+    // il gradino piu' scuro proprio dove serve piu' peso, e rendeva
+    // indistinguibile un bottone pieno da un link.
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.brandBlue,
+        backgroundColor: AppColors.brandDark,
         foregroundColor: Colors.white,
         disabledBackgroundColor: AppColors.surfaceDim,
         disabledForegroundColor: AppColors.textDisabled,
@@ -337,8 +345,14 @@ ThemeData buildAppTheme() {
 
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.brandBlue,
+        backgroundColor: AppColors.brandDark,
         foregroundColor: Colors.white,
+        disabledBackgroundColor: AppColors.surfaceDim,
+        disabledForegroundColor: AppColors.textDisabled,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: AppSpacing.md,
+        ),
         minimumSize: const Size(64, AppLayout.minTouchTarget),
         shape: roundedMd,
         textStyle: textTheme.labelLarge,

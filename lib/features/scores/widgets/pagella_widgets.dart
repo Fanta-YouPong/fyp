@@ -4,6 +4,7 @@ import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/player_avatar_circle.dart';
 import '../../../core/widgets/vote_badge.dart';
 import 'voto_breakdown_widgets.dart';
 
@@ -38,13 +39,14 @@ class PagellaCompactCard extends StatelessWidget {
     final larghezza = breakdown == null
         ? 110.0
         : preferredBreakdownWidth.clamp(110.0, maxVisibleWidth).toDouble();
-    final avatarWidget = CircleAvatar(
+    // Avatar CONDIVISO, tinto della categoria: era un CircleAvatar con
+    // l'icona generica di una persona su fondo blu, cioè lo stesso disegno per
+    // tutti e quattro i blocchi. Il ripiego sulle iniziali dice almeno chi è.
+    final avatarWidget = PlayerAvatarCircle(
+      avatarUrl: avatar,
+      name: nome,
       radius: 22,
-      backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
-      backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-      child: avatar.isEmpty
-          ? const Icon(Icons.person, color: AppColors.brandBlue)
-          : null,
+      categoria: player?.categoria,
     );
     final infoWidget = Column(
       mainAxisSize: MainAxisSize.min,
@@ -61,9 +63,15 @@ class PagellaCompactCard extends StatelessWidget {
         ),
         Text(
           player != null
-              ? '${player!.categoria}ª Cat'
+              ? '${player!.categoria}ª categoria'
               : (slot.sostituito ? 'Subentrato' : ''),
-          style: TextStyle(color: AppColors.textDisabled, fontSize: 12),
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+          // `textDisabled` indica un CONTROLLO DISABILITATO: usarlo come
+          // grigio chiaro generico faceva sembrare spenta un'etichetta viva.
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
         ),
       ],
     );
@@ -88,6 +96,7 @@ class PagellaCompactCard extends StatelessWidget {
       padding: breakdown == null
           ? const EdgeInsets.symmetric(horizontal: 10, vertical: 12)
           : const EdgeInsets.all(8),
+      categoria: player?.categoria,
       semanticsLabel: 'Pagella di $nome',
       semanticsValue: _pagellaSemanticsValue(
         slot,
@@ -277,6 +286,7 @@ class _PagellaCardSurface extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.excludeChildSemantics = true,
+    this.categoria,
   });
 
   final double? width;
@@ -288,9 +298,17 @@ class _PagellaCardSurface extends StatelessWidget {
   final Widget child;
   final bool excludeChildSemantics;
 
+  /// Categoria dell'atleta: disegna il **dorso** a sinistra della card.
+  ///
+  /// È lo stesso segno della riga atleta, e uno slot di pagella è uno dei tre
+  /// posti in cui il design system lo ammette. Senza, la card della pagella
+  /// era l'unico posto dove un atleta compariva senza la sua categoria.
+  final int? categoria;
+
   @override
   Widget build(BuildContext context) {
-    const radius = BorderRadius.all(Radius.circular(16));
+    final radius = BorderRadius.circular(AppRadius.lg);
+    final cat = categoria;
     return Container(
       width: width,
       margin: margin,
@@ -320,7 +338,20 @@ class _PagellaCardSurface extends StatelessWidget {
               excludeFromSemantics: true,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: Padding(padding: padding, child: child),
+                child: cat == null
+                    ? Padding(padding: padding, child: child)
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(
+                            width: AppStroke.spine,
+                            child: ColoredBox(color: AppColors.categoria(cat)),
+                          ),
+                          Expanded(
+                            child: Padding(padding: padding, child: child),
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),

@@ -39,3 +39,33 @@ String formatNotificaData(DateTime d, {DateTime? now}) {
   if (d.year == riferimento.year) return '$gg/$mm';
   return '$gg/$mm/${d.year}';
 }
+
+/// Quanto tempo fa è successo qualcosa, in prosa italiana: `adesso`,
+/// `5 minuti fa`, `2 ore fa`, `ieri`, `3 giorni fa`, poi la data.
+///
+/// Diverso da [formatNotificaData], che è la forma COMPATTA di una lista di
+/// notifiche (`5 min fa`, `3 h fa`) e deve stare in una riga stretta. Qui la
+/// frase accompagna un titolo e si legge per esteso.
+///
+/// **L'accordo di numero vale anche a 1**: `1 ora fa`, non `1 ore fa`. È la
+/// regola di copy che il design system dichiara più facile da lasciare rotta
+/// quando il numero arriva da una variabile.
+String formatTempoFaIt(DateTime d, {DateTime? now}) {
+  final riferimento = now ?? DateTime.now();
+  final diff = riferimento.difference(d);
+  if (diff.isNegative || diff.inMinutes < 1) return 'adesso';
+  if (diff.inMinutes < 60) {
+    final m = diff.inMinutes;
+    return m == 1 ? '1 minuto fa' : '$m minuti fa';
+  }
+  if (diff.inHours < 24) {
+    final h = diff.inHours;
+    return h == 1 ? '1 ora fa' : '$h ore fa';
+  }
+  if (diff.inDays == 1) return 'ieri';
+  if (diff.inDays < 7) return '${diff.inDays} giorni fa';
+  final gg = d.day.toString().padLeft(2, '0');
+  final mm = d.month.toString().padLeft(2, '0');
+  if (d.year == riferimento.year) return 'il $gg/$mm';
+  return 'il $gg/$mm/${d.year}';
+}

@@ -14,13 +14,7 @@ import 'test_helpers.dart';
 /// saldata dentro la stringa del numero.
 void main() {
   Widget host({String? unit, VoidCallback? onTap}) => testApp(
-    MetricCard(
-      icon: Icons.star_rounded,
-      value: '1.204,5',
-      unit: unit,
-      label: 'Punteggio',
-      onTap: onTap,
-    ),
+    MetricCard(value: '1.204,5', unit: unit, label: 'Punteggio', onTap: onTap),
     theme: buildAppTheme(),
   );
 
@@ -76,7 +70,6 @@ void main() {
         const SizedBox(
           width: 160,
           child: MetricCard(
-            icon: Icons.star_rounded,
             value: '1.234.567,5',
             unit: 'PT',
             label: 'Punteggio',
@@ -90,6 +83,45 @@ void main() {
     expect(cifra.overflow, TextOverflow.ellipsis);
     expect(cifra.maxLines, 1);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('l etichetta apre la card, la riga di contesto la chiude', (
+    tester,
+  ) async {
+    // Ordine del design system: etichetta, cifra, contesto. Prima la card si
+    // leggeva dal basso — icona in cima, etichetta in fondo sotto il numero —
+    // e due card affiancate mostravano due icone diverse come prima cosa
+    // invece dei due dati che si stanno confrontando.
+    await tester.pumpWidget(
+      testApp(
+        const MetricCard(value: '4', label: 'Posizione', sub: 'su 1.204'),
+        theme: buildAppTheme(),
+      ),
+    );
+
+    final etichetta = tester.getTopLeft(find.text('POSIZIONE'));
+    final cifra = tester.getTopLeft(find.text('4'));
+    final contesto = tester.getTopLeft(find.text('su 1.204'));
+    expect(etichetta.dy, lessThan(cifra.dy));
+    expect(cifra.dy, lessThan(contesto.dy));
+    expect(find.byIcon(Icons.star_rounded), findsNothing);
+  });
+
+  testWidgets('nessuna pastiglia di variazione quando il dato non c e', (
+    tester,
+  ) async {
+    // Zero significa «invariato»: non e' il modo di scrivere «non lo so».
+    await tester.pumpWidget(host());
+    expect(find.text('0'), findsNothing);
+
+    await tester.pumpWidget(
+      testApp(
+        const MetricCard(value: '4', label: 'Posizione', delta: 3),
+        theme: buildAppTheme(),
+      ),
+    );
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('▲'), findsOneWidget);
   });
 
   testWidgets('resta azionabile quando ha onTap', (tester) async {

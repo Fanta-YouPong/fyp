@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/theme/app_colors.dart';
 import 'package:fyp/core/theme/app_theme.dart';
+import 'package:fyp/core/theme/app_tokens.dart';
+import 'package:fyp/core/widgets/command_surface.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/features/home/widgets/next_matchday_card.dart';
@@ -415,28 +417,40 @@ void main() {
           of: find.text('GIORNI'),
           matching: find.byType(LayoutBuilder),
         );
+        // La card di comando e' la SUPERFICIE DI COMANDO condivisa, non un
+        // Container qualsiasi tinto di navy: cercarla per decorazione
+        // significava riscrivere qui la regola dell'unico blocco scuro.
         final decoratedCard = find.ancestor(
           of: cta,
-          // La card di comando si riconosce dalla superficie NAVY PIATTA:
-          // il gradiente non esiste piu'. Cercarlo dal gradiente troverebbe
-          // zero widget e il test passerebbe per il motivo sbagliato.
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Container &&
-                widget.decoration is BoxDecoration &&
-                (widget.decoration! as BoxDecoration).color ==
-                    AppColors.brandDark,
-          ),
+          matching: find.byType(CommandSurface),
         );
         expect(cta, findsOneWidget);
         expect(countdown, findsOneWidget);
         expect(decoratedCard, findsOneWidget);
+
+        // Superficie NAVY PIATTA: niente gradiente, niente ombra.
+        final navy = tester.widget<Ink>(
+          find.descendant(of: decoratedCard, matching: find.byType(Ink)).first,
+        );
+        final deco = navy.decoration! as BoxDecoration;
+        expect(deco.color, AppColors.brandDark);
+        expect(deco.gradient, isNull);
+        expect(deco.boxShadow, anyOf(isNull, isEmpty));
         expect(find.byType(FittedBox), findsNothing);
         expect(
           find.descendant(of: countdown, matching: find.byType(Transform)),
           findsNothing,
         );
-        expect(tester.getSize(cta).width, lessThanOrEqualTo(680));
+        // Il bottone non attraversa un viewport desktop: la card e' vincolata
+        // alla larghezza di contenuto `medium` e il padding della superficie
+        // di comando e' quello di pagina (18, come nel design approvato: era
+        // `AppSpacing.xl`, cioe' 24 senza una fonte).
+        expect(
+          tester.getSize(cta).width,
+          lessThanOrEqualTo(
+            AppLayout.contentMaxWidthMedium - 2 * AppLayout.pagePadding,
+          ),
+        );
         expect(tester.getSize(decoratedCard).height, lessThanOrEqualTo(360));
         expect(tester.takeException(), isNull);
       },

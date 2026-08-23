@@ -76,3 +76,23 @@ abstract final class AppLayout {
   /// Altezza minima dei target touch principali.
   static const double minTouchTarget = 48;
 }
+
+/// Spessori di tratto.
+///
+/// Non sono raggi né spaziature: descrivono **quanto è spesso un segno**, e
+/// nel design system hanno tre valori con tre usi precisi.
+abstract final class AppStroke {
+  /// Bordo standard di card, riga, campo.
+  static const double hairline = 1;
+
+  /// Contorno tratteggiato: uno slot vuoto, un posto che aspetta di essere
+  /// riempito.
+  static const double dashed = 1.5;
+
+  /// **Dorso di categoria**: il bordo sinistro colorato della riga atleta.
+  ///
+  /// È il dispositivo visivo più riconoscibile del redesign, e vale solo lì —
+  /// riga atleta, slot di pagella, card di slot mancante. Non è un accento
+  /// decorativo da appoggiare a una card qualsiasi.
+  static const double spine = 3;
+}

@@ -80,18 +80,7 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: AppColors.textPrimary),
-        title: const Text(
-          'Migliori giocatori',
-          style: TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Migliori giocatori')),
       body: BlocBuilder<TopPlayersBloc, TopPlayersState>(
         builder: (context, state) {
           if (state.status == TopStatus.initial ||

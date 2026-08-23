@@ -36,7 +36,7 @@ void main() {
       expect(find.text('Dettaglio voto'), findsOneWidget);
       expect(
         find.text(
-          'Dettaglio bonus e malus non disponibile per questa giornata',
+          'Il dettaglio di bonus e malus non è disponibile per questa giornata.',
         ),
         findsOneWidget,
       );
@@ -78,7 +78,7 @@ void main() {
       await _finishSheetAnimation(tester);
 
       expect(find.text('Vittoria inattesa'), findsOneWidget);
-      expect(find.text('Eventi'), findsOneWidget);
+      expect(find.text('EVENTI'), findsOneWidget);
     });
 
     testWidgets('è attivabile da tastiera', (tester) async {
@@ -218,7 +218,7 @@ void main() {
       expect(find.text('Dettaglio voto'), findsOneWidget);
       expect(
         find.text(
-          'Dettaglio bonus e malus non disponibile per questa giornata',
+          'Il dettaglio di bonus e malus non è disponibile per questa giornata.',
         ),
         findsOneWidget,
       );
@@ -285,7 +285,7 @@ void main() {
       await _finishSheetAnimation(tester);
 
       expect(find.text('Vittoria inattesa'), findsOneWidget);
-      expect(find.text('Eventi'), findsOneWidget);
+      expect(find.text('EVENTI'), findsOneWidget);
     });
 
     testWidgets('è attivabile da tastiera', (tester) async {

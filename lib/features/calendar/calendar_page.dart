@@ -16,15 +16,7 @@ class CalendarPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Calendario',
-          style: TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Calendario')),
       body: StreamBuilder<List<FantagiornataModel>>(
         stream: SeasonService().giornateStream,
         builder: (context, snap) {

@@ -55,7 +55,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Pagella · G1'), findsOneWidget);
+    expect(find.text('Pagella · giornata 1'), findsOneWidget);
     // Il totale sta sulla SUPERFICIE DI COMANDO, nello slot del totale di
     // giornata: era una terza card navy con un terzo valore di blu, e il
     // numero era scritto `71.5` col punto invece che all'italiana.

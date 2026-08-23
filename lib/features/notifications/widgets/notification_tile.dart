@@ -1,11 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../models/app_notification.dart';
 
-/// Riga di una notifica nel centro. Distingue visivamente letta/non letta:
-/// la non letta ha sfondo tenue di marca e un punto pieno; la letta è neutra.
+/// Riga del centro notifiche.
+///
+/// **Il non-letto si dice una volta sola.** Prima lo dicevano in tre: l'intera
+/// riga tinta di `brandBlueSoft`, il titolo in peso 800, e un pallino blu in
+/// coda. Tre segnali per lo stesso stato rendono la lista a chiazze e, quando
+/// le non lette sono molte, il colore smette di distinguere alcunché. Resta il
+/// **pallino** — che è il segnale del design, accanto al contenuto — più il
+/// peso del titolo, che serve a chi non distingue le tinte.
+///
+/// **La categoria si dice una volta sola.** Era codificata nell'icona colorata
+/// in testa *e* ripetuta come etichetta in coda. Ora sta nella riga di data,
+/// dove accompagna il quando invece di aprire una terza riga.
 class NotificationTile extends StatelessWidget {
   const NotificationTile({
     super.key,
@@ -16,99 +27,100 @@ class NotificationTile extends StatelessWidget {
 
   final AppNotification notification;
   final VoidCallback onTap;
+
+  /// Orologio iniettabile per i test.
   final DateTime? now;
 
   @override
   Widget build(BuildContext context) {
     final n = notification;
     final nonLetta = !n.isRead;
+    final testo = Theme.of(context).textTheme;
 
     return Semantics(
       button: true,
       label:
           '${n.type.categoryLabel}, ${n.title}, '
           '${nonLetta ? 'non letta' : 'letta'}',
+      excludeSemantics: true,
       child: Material(
-        color: nonLetta ? AppColors.brandBlueSoft : AppColors.surface,
+        color: AppColors.surface,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: n.type.color.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppLayout.minTouchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppLayout.pagePadding,
+                vertical: AppSpacing.md,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Pastiglia quadrata a raggio `md`, come ogni altra
+                  // pastiglia d'icona del sistema: il cerchio è dell'avatar, e
+                  // usarlo anche qui faceva sembrare la notifica una persona.
+                  Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceDim,
+                      borderRadius: BorderRadius.circular(AppRadius.md),
+                    ),
+                    child: Icon(n.type.icon, color: n.type.color, size: 21),
                   ),
-                  child: Icon(n.type.icon, color: n.type.color, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              n.title.isEmpty ? n.type.categoryLabel : n.title,
-                              style: TextStyle(
-                                fontWeight: nonLetta
-                                    ? FontWeight.w800
-                                    : FontWeight.w600,
-                                color: AppColors.textPrimary,
-                              ),
-                            ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          n.title.isEmpty ? n.type.categoryLabel : n.title,
+                          style: testo.titleMedium?.copyWith(
+                            fontWeight: nonLetta
+                                ? FontWeight.w800
+                                : FontWeight.w600,
                           ),
-                          const SizedBox(width: 8),
+                        ),
+                        if (n.body.isNotEmpty) ...[
+                          const SizedBox(height: 2),
                           Text(
-                            formatNotificaData(n.createdAt, now: now),
-                            style: const TextStyle(
-                              fontSize: 11,
-                              color: AppColors.textDisabled,
+                            n.body,
+                            style: testo.bodySmall?.copyWith(
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
-                      ),
-                      if (n.body.isNotEmpty) ...[
-                        const SizedBox(height: 3),
+                        const SizedBox(height: AppSpacing.xs),
                         Text(
-                          n.body,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
-                            height: 1.3,
+                          '${n.type.categoryLabel} · '
+                          '${formatNotificaData(n.createdAt, now: now)}',
+                          style: testo.bodySmall?.copyWith(
+                            fontSize: 11,
+                            color: AppColors.textTertiary,
                           ),
                         ),
                       ],
-                      const SizedBox(height: 4),
-                      Text(
-                        n.type.categoryLabel,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: n.type.color,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (nonLetta) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    margin: const EdgeInsets.only(top: 4),
-                    width: 9,
-                    height: 9,
-                    decoration: const BoxDecoration(
-                      color: AppColors.brandBlue,
-                      shape: BoxShape.circle,
                     ),
                   ),
+                  if (nonLetta) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Container(
+                      width: 9,
+                      height: 9,
+                      margin: const EdgeInsets.only(top: 6),
+                      decoration: const BoxDecoration(
+                        color: AppColors.brandBlue,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

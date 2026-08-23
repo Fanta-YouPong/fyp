@@ -8,6 +8,7 @@ import '../../core/models/league_model.dart';
 import '../../core/services/leagues_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/dashed_border.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/skeletons.dart';
@@ -152,10 +153,12 @@ class _Elenco extends StatelessWidget {
         // Spazio in fondo per il pulsante flottante: senza, copre l'ultima riga.
         AppSpacing.xxl * 2.5,
       ),
-      itemCount: state.leghe.length + 1,
+      // +2: la riga del limite e la card che spiega il link d'invito.
+      itemCount: state.leghe.length + 2,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, i) {
         if (i == state.leghe.length) return _RigaLimite(state: state);
+        if (i == state.leghe.length + 1) return const _ComeSiEntra();
         final lega = state.leghe[i];
         return _CardLega(
           lega: lega,
@@ -198,6 +201,59 @@ class _RigaLimite extends StatelessWidget {
   }
 }
 
+/// Come si entra in una lega: **il link d'invito**.
+///
+/// Il design lo mette in fondo all'elenco, con il contorno tratteggiato — la
+/// forma che il sistema riserva a «qui manca qualcosa»: qui manca una lega, e
+/// questo dice come si trova. Prima l'unica indicazione era il pulsante «Crea
+/// lega»: chi era stato invitato non trovava scritto da nessuna parte che
+/// bastava aprire il link ricevuto in chat.
+class _ComeSiEntra extends StatelessWidget {
+  const _ComeSiEntra();
+
+  @override
+  Widget build(BuildContext context) {
+    final testo = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.lg),
+      child: DashedBorder(
+        child: Padding(
+          padding: const EdgeInsets.all(AppLayout.pagePadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceDim,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: const Icon(
+                  Icons.link_rounded,
+                  size: 24,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text('Hai un link d\'invito?', style: testo.headlineMedium),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Aprilo dalla chat: ti porta direttamente nella lega.',
+                style: testo.bodyLarge?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CardLega extends StatelessWidget {
   const _CardLega({required this.lega, required this.onTap});
 
@@ -211,11 +267,11 @@ class _CardLega extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
+          padding: const EdgeInsets.all(14),
           child: Row(
             children: [
               LeagueLogo(name: lega.name, logoUrl: lega.logoUrl),
-              const SizedBox(width: AppSpacing.md),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,7 +280,10 @@ class _CardLega extends StatelessWidget {
                       lega.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall,
+                      // Il nome della lega e' il TITOLO della riga: era in
+                      // `titleSmall` (14/700), un gradino sotto ogni altro
+                      // titolo di card dell'app.
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Wrap(
@@ -266,15 +325,16 @@ class _RuoloChip extends StatelessWidget {
         vertical: AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: AppColors.goldSoft,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
+        color: AppColors.podiumGoldSoft,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
       ),
       child: Text(
-        role.etichetta,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: AppColors.gold,
-          fontWeight: FontWeight.w600,
-        ),
+        role.etichetta.toUpperCase(),
+        // Inchiostro del PODIO, non la tinta di CATEGORIA: `gold` e' il token
+        // della 1ª categoria atleta e qui significava un'altra cosa.
+        style: Theme.of(
+          context,
+        ).textTheme.labelSmall?.copyWith(color: AppColors.podiumGold),
       ),
     );
   }

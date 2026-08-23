@@ -61,13 +61,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Team g03'), findsOneWidget);
 
-    await tester.tap(find.text('Home').last);
+    await tester.tap(find.text('Oggi').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Squadra'));
     await tester.pumpAndSettle();
     expect(find.text('Team current'), findsOneWidget);
 
-    await tester.tap(find.text('Home').last);
+    await tester.tap(find.text('Oggi').last);
     await tester.pumpAndSettle();
     router.go('/team?giornata=g03');
     await tester.pumpAndSettle();

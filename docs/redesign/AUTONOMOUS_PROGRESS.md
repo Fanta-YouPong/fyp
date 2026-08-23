@@ -54,12 +54,12 @@
 | 3 | Mercato | `/market` | **DONE** |
 | 4 | Classifica | `/leaderboard` | **DONE** |
 | 5 | Profilo | `/profile` | **DONE** |
-| 6 | Pagella / voto breakdown | dentro `/team`, `/home` | IN PROGRESS |
-| 7 | Ultima giornata | `/home` → dettaglio | TODO |
-| 8 | Leghe private | `/leghe`, `/leghe/:id`, `/leghe/nuova`, invito | TODO |
-| 9 | Notifiche | `/notifications` | TODO |
-| 10 | Navigation shell | globale | TODO |
-| 11 | Dialog / bottom sheet / snackbar | globale | TODO |
+| 6 | Pagella / voto breakdown | dentro `/team`, `/home` | **DONE** |
+| 7 | Ultima giornata | `/home` → dettaglio | **DONE** (pagina autonoma non raggiungibile — vedi sotto) |
+| 8 | Leghe private | `/leghe`, `/leghe/:id`, `/leghe/nuova`, invito | **DONE** |
+| 9 | Notifiche | `/notifications` | **DONE** |
+| 10 | Navigation shell | globale | **DONE** |
+| 11 | Dialog / bottom sheet / snackbar | globale | IN PROGRESS |
 | 12 | Altre rotte utente (login, registrazione, password, onboarding, calendario, top players, manutenzione, account bloccato, splash) | varie | TODO |
 
 ## DONE
@@ -183,9 +183,84 @@ caricati permettono di scrivere. Aggiungere le altre significherebbe
 interrogare altre collezioni dal Profilo — una modifica di comportamento, non
 di presentazione.
 
+### 6 · Pagella / voto breakdown — reference `ui_kits/app/PagellaScreen.jsx`
+
+| Prima | Ora |
+|---|---|
+| sotto il nome: «1ª categoria» oppure una pastiglia di stato — e il conto restava dietro un tap | **la scomposizione**: «6,5 voto · +2,0 bonus · −1,0 malus», con il meno tipografico |
+| le pastiglie di stato schiacciate accanto al nome | **note sotto la riga**, con la loro icona: sono spiegazioni di cosa è successo allo slot |
+| totale di giornata: prima card della lista, che usciva dallo schermo al primo scroll | **barra fissa in fondo**, con la scomposizione in slot accanto — «11 slot · 1 sostituzione» |
+| il totale era una terza superficie navy con un terzo valore di blu | la fascia bianca del sistema, numero a 46 in Archivo |
+| avatar: la stessa icona di persona per tutti gli undici slot | iniziali tinte della categoria, e il **dorso** sulla card |
+| `VotoDeltaChip`: fondo per alpha, cifra in peso 900 | token `votePill` e Archivo tabulare |
+| foglietto del dettaglio: raggio 24, titolo 20/900, «Eventi» in 13/900 | raggio `sheet` (22), ruoli tipografici del sistema, `EVENTI` nello slot label |
+
+### 7 · Ultima giornata
+
+La *schermata* dell'ultima giornata è oggi il **verdetto** sulla Home (§1) più
+la **pagella storica** aperta da lì (`/team?giornata=…`), entrambe rifatte.
+
+`LastMatchdayPage` — la pagina autonoma con lo storico delle giornate — **non è
+raggiungibile da nessuna rotta**, e non lo era nemmeno sul commit di base
+(verificato con `git grep` su `17173f2`): non è una regressione del redesign.
+È stata riverniciata insieme al resto, perché una pagina ferma allo stile
+precedente, il giorno in cui qualcuno la ricollega, tornerebbe a schermo con
+l'aspetto di due redesign fa. **Ricollegarla o rimuoverla è una decisione di
+prodotto.**
+
+### 8 · Leghe private — reference `ui_kits/app/LegheScreen.jsx`
+
+Area già in buona parte allineata (usava `ErrorState`, `EmptyState`,
+`SectionHeader`, `SkeletonBox`, `ContentWidth`). Interventi:
+
+- il nome della lega passa da `titleSmall` (14/700) a `title` — era un gradino
+  sotto ogni altro titolo di card dell'app;
+- la chip del ruolo usa l'inchiostro del **podio**, non `gold`, che è il token
+  della 1ª *categoria atleta*;
+- la classifica della lega passa a `RankRow`: era un terzo modo di dire «sei
+  tu» (fondo tinto di brand), dopo il 5% della classifica generale e il navy
+  del design;
+- in fondo all'elenco compare **«Hai un link d'invito?»** col contorno
+  tratteggiato, come nel design: chi era stato invitato non trovava scritto da
+  nessuna parte che bastava aprire il link ricevuto in chat.
+
+### 9 · Notifiche
+
+| Prima | Ora |
+|---|---|
+| il non-letto detto in **tre** modi: riga tinta, titolo in peso 800, pallino | il pallino e il peso del titolo — due, e uno dei due non è colore |
+| la categoria detta **due** volte: icona colorata in testa e etichetta in coda | una volta sola, nella riga della data |
+| pastiglia dell'icona circolare | quadrata a raggio `md`: il cerchio è dell'avatar |
+| caricamento: spinner nudo | `SkeletonList`, che ha già la forma della lista |
+| «Accedi per vedere le notifiche.»: schermata nuda, senza testata né uscita | `EmptyState` con testata |
+
+### 10 · Navigation shell
+
+- la tab si chiama **«Oggi»** con l'icona `bolt`, come il titolo che la pagina
+  stessa scrive: diceva «Home» mentre la pagina diceva «Oggi»;
+- il dialogo d'uscita passa a `showConfirmDialog`: era l'ultimo dialogo
+  costruito a mano, e l'unico rimasto sugli alias legacy `electricBlue` e
+  `rubberRed` — che il design system chiama esplicitamente un drift Tailwind;
+- le tre **strisce globali** (sola lettura, sessione scaduta, regole
+  disallineate) diventano un componente solo, `GlobalStrip`, agganciato ai
+  token. Il design system dichiara di **non** coprire questo pattern e dice
+  che il suo `Banner` non è questo: il componente non ne inventa uno nuovo,
+  raccoglie quello che c'era già — tre esadecimali scritti a mano — in una
+  forma sola.
+
+### 12 · Accesso, registrazione, password — reference `ui_kits/app/AccessoScreen.jsx`
+
+Il form viveva dentro una **card bianca appoggiata sul fondo grigio**, cioè una
+card che conteneva l'intera schermata. Una card serve a separare un blocco
+dagli altri, e lì non c'erano altri blocchi. Ora la pagina è bianca e i campi
+ci stanno sopra, come nel design; il titolo sale allo slot `display` (40/800) —
+è il più grande dell'app — e il logo a 116. L'avviso d'errore passa a
+`StatusBanner`: era scritto con la TINTA d'errore su `errorSoft`, che misura
+4.12:1, sotto la soglia AA del testo.
+
 ## IN PROGRESS
 
-- **Pagella / voto breakdown** — prossima.
+- **Dialog / bottom sheet / snackbar** e le restanti rotte utente.
 
 ## BLOCKED
 
@@ -219,7 +294,7 @@ _Evidenze per schermata: sotto ogni voce DONE._
 | # | Schermata | Difetto | Categoria | Severità | Dove si chiude |
 |---|---|---|---|---|---|
 | D-01 | Home | La scheda «Pagelle» che il design mostra come terza voce della pagina Squadra è un **punto d'ingresso nuovo**: la navigazione per giornata è stata rimossa di proposito da `team_page.dart:227-231`. Riaggiungerla è una decisione di prodotto, non di presentazione | 2 COMPORTAMENTO | P2 | serve decisione di prodotto |
-| D-02 | Home | Etichetta della tab «Home» contro il titolo di pagina «Oggi»; il design chiama la destinazione *Oggi* con l'icona `bolt` | 1 DESIGN | P2 | schermata 10 (shell) |
+| ~~D-02~~ | Home | ~~Etichetta della tab «Home» contro il titolo «Oggi»~~ | 1 DESIGN | P2 | **chiuso** nella schermata 10 |
 | D-03 | Squadra | Il **selettore titolari** a schermo intero non è raggiungibile con una formazione già completa: verificato da test e revisione del codice, non fisicamente | 4 SOLO AMBIENTE | P2 | serve un account senza formazione salvata |
 | D-04 | Classifica | Il design mostra una vista segmentata **Utenti / Atleti**. Nell'app sono **due rotte separate** (`/leaderboard` nella shell, `/top-players` fuori): unirle è una decisione di navigazione, non di presentazione | 2 COMPORTAMENTO | P2 | serve decisione di prodotto |
 

@@ -13,7 +13,9 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
+import '../../core/utils/score_format.dart';
 import '../../core/widgets/player_avatar_circle.dart';
+import '../../core/widgets/rank_row.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/skeletons.dart';
 import 'bloc/league_detail_cubit.dart';
@@ -601,59 +603,21 @@ class _RigaClassifica extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: io ? AppColors.brandBlueSoft : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: io ? AppColors.brandBlue : AppColors.border),
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 28,
-            child: Text(
-              '${standing.rank}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-          ),
-          PlayerAvatarCircle(
-            avatarUrl: standing.profileImageUrl ?? '',
-            name: standing.username,
-            radius: 16,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  standing.username,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                if (standing.teamName.isNotEmpty)
-                  Text(
-                    standing.teamName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-              ],
-            ),
-          ),
-          // Chi non ha ancora un punteggio pubblicato mostra "—", mai 0: zero
-          // punti e nessun punto sono due cose diverse.
-          Text(
-            standing.punti == null ? '—' : standing.punti!.toStringAsFixed(1),
-            style: Theme.of(context).textTheme.titleSmall,
-          ),
-        ],
+    // RIGA DI CLASSIFICA condivisa: stessa forma della classifica generale,
+    // podio compreso. Era una riga a raggio `sm` con il fondo tinto di brand
+    // per «sei tu» — un terzo modo di dire la stessa cosa che la classifica
+    // generale diceva col 5% di accento e il design dice col navy.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: RankRow(
+        position: standing.rank,
+        name: standing.teamName.isEmpty ? standing.username : standing.teamName,
+        meta: standing.teamName.isEmpty ? null : 'Mister ${standing.username}',
+        // Chi non ha ancora un punteggio pubblicato mostra «—», mai 0: zero
+        // punti e nessun punto sono due cose diverse.
+        score: standing.punti == null ? '—' : formattaPunti(standing.punti!),
+        avatarUrl: standing.profileImageUrl ?? '',
+        isMe: io,
       ),
     );
   }

@@ -12,7 +12,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/score_format.dart';
 import '../../core/widgets/app_filter_chip.dart';
-import '../../core/widgets/command_surface.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/section_header.dart';
 import '../scores/pagelle_logic.dart';
@@ -241,8 +240,6 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
 
   Widget _contenuto(_Riepilogo r) {
     final score = r.score!;
-    // Slot titolari nell'ordine dello snapshot.
-    final slotPerTitolare = {for (final d in score.dettaglio) d.titolareId: d};
     final ordineTitolari = r.titolari;
     final subentrati = score.dettaglio
         .where((d) => d.sostituito)
@@ -252,6 +249,31 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       for (final d in score.dettaglio.where((d) => d.sostituito))
         d.playerId: d.votoFinale,
     };
+    // IL TOTALE STA IN FONDO, NON IN CIMA.
+    //
+    // Era la prima card della lista: usciva dallo schermo al primo scroll,
+    // proprio mentre si leggono gli undici voti che lo compongono. Nel design
+    // e' la barra fissa in fondo — «TOTALE GIORNATA», con la scomposizione in
+    // slot accanto — e resta a schermo per tutta la scorsa.
+    return Column(
+      children: [
+        Expanded(
+          child: _lista(score, ordineTitolari, r, subentrati, votiSubentrati),
+        ),
+        _barraTotale(score),
+      ],
+    );
+  }
+
+  Widget _lista(
+    GiornataScoreModel score,
+    List<String> ordineTitolari,
+    _Riepilogo r,
+    Set<String> subentrati,
+    Map<String, double> votiSubentrati,
+  ) {
+    // Slot titolari nell'ordine dello snapshot.
+    final slotPerTitolare = {for (final d in score.dettaglio) d.titolareId: d};
     return ListView(
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
@@ -260,8 +282,6 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
         AppSpacing.xl,
       ),
       children: [
-        _cardTotale(score),
-        const SizedBox(height: AppSpacing.md),
         _titoloSezione('Titolari', ordineTitolari.length),
         for (final tid in ordineTitolari)
           if (slotPerTitolare[tid] != null)
@@ -290,26 +310,74 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     );
   }
 
-  /// Totale della giornata sulla **superficie di comando**.
+  /// Barra del totale di giornata: **una delle tre fasce fisse**.
   ///
-  /// Era una terza superficie scura con un terzo valore (`brandBlue` qui,
-  /// `brandBlue` nel selettore, `brandDark` nel componente condiviso): stesso
-  /// ruolo, tre navy. Ora e' l'unico blocco scuro della schermata, il numero e'
-  /// nello slot del totale di giornata (46, Archivo tabulare) e si scrive
-  /// all'italiana.
-  Widget _cardTotale(GiornataScoreModel score) {
-    return CommandSurface(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const CommandLabel('Totale giornata'),
-          const SizedBox(height: 2),
-          Text(
-            formattaPunti(score.punteggioFinale),
-            style: AppNumeric.score.copyWith(color: Colors.white),
+  /// Il numero e' quello piu' grande della schermata (46, Archivo tabulare) e
+  /// accanto c'e' la sua scomposizione in slot — quanti titolari, quante
+  /// sostituzioni, quanti voti politici — perche' un totale senza il conto di
+  /// cio' che lo compone e' un numero che si puo' solo credere.
+  ///
+  /// Era una card `brandBlue` in cima alla lista: una TERZA superficie scura
+  /// con un terzo valore di blu (qui `brandBlue`, `brandBlue` nel selettore
+  /// del Mercato, `brandDark` nel componente condiviso), e il numero scritto
+  /// col punto decimale.
+  Widget _barraTotale(GiornataScoreModel score) {
+    final slot = score.dettaglio.length;
+    final sostituzioni = score.dettaglio.where((d) => d.sostituito).length;
+    final politici = score.dettaglio.where((d) => d.votoPolitico).length;
+    final parti = <String>[
+      '$slot ${slot == 1 ? 'slot' : 'slot'}',
+      if (sostituzioni > 0)
+        '$sostituzioni ${sostituzioni == 1 ? 'sostituzione' : 'sostituzioni'}',
+      if (politici > 0)
+        '$politici ${politici == 1 ? 'voto politico' : 'voti politici'}',
+    ];
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayout.pagePadding,
+            vertical: 14,
           ),
-        ],
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'TOTALE GIORNATA',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      parti.join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Text(
+                formattaPunti(score.punteggioFinale),
+                style: AppNumeric.score,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

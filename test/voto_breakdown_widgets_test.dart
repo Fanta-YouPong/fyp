@@ -125,12 +125,12 @@ void main() {
 
       expect(
         find.text(
-          'Dettaglio bonus e malus non disponibile per questa giornata',
+          'Il dettaglio di bonus e malus non è disponibile per questa giornata.',
         ),
         findsOneWidget,
       );
       expect(find.text('Voto base'), findsNothing);
-      expect(find.text('Eventi'), findsNothing);
+      expect(find.text('EVENTI'), findsNothing);
       expect(find.text('Subtotale pre-arrotondamento'), findsNothing);
       expect(find.text('Arrotondamento'), findsNothing);
       expect(find.text('Voto finale'), findsOneWidget);

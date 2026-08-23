@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../app_mode/app_mode_notifier.dart';
 import '../layout/responsive.dart';
 import '../theme/app_colors.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/read_only_banner.dart';
 import '../widgets/regole_disallineate_banner.dart';
 import '../widgets/sessione_scaduta_banner.dart';
@@ -26,7 +27,10 @@ List<({int index, bool initialLocation})> bottomNavigationActions({
 /// Destinazioni principali: UNICA definizione condivisa da bottom bar
 /// (telefono) e navigation rail (tablet/desktop).
 const _destinations = [
-  (icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'Home'),
+  // «Oggi», non «Home»: e' il nome che il design da' alla destinazione, ed e'
+  // il titolo che la pagina stessa scrive in testata. La tab diceva «Home» e
+  // la pagina «Oggi»: due nomi per lo stesso posto.
+  (icon: Icons.bolt_outlined, selectedIcon: Icons.bolt_rounded, label: 'Oggi'),
   // Squadra usa `groups`: l'icona precedente era un pallone da CALCIO in
   // un'app di tennistavolo.
   (
@@ -75,45 +79,22 @@ class ScaffoldWithNavBar extends StatelessWidget {
     }
   }
 
-  Future<bool> _showExitAppDialog(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Esci dall\'app',
-          style: TextStyle(
-            color: AppColors.electricBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        content: const Text(
-          'Vuoi davvero uscire da Fanta YouPong?',
-          style: TextStyle(color: Colors.black87),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text(
-              'ANNULLA',
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'ESCI',
-              style: TextStyle(
-                color: AppColors.rubberRed,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
+  /// Conferma d'uscita: il dialogo CONDIVISO.
+  ///
+  /// Era l'ultimo dialogo costruito a mano dell'app, e l'unico rimasto sui due
+  /// alias legacy che il design system chiama esplicitamente un drift Tailwind
+  /// e non il brand: `electricBlue` per il titolo e `rubberRed` per l'azione.
+  /// Aveva anche le etichette urlate («ANNULLA», «ESCI») e un raggio 16 che
+  /// non appartiene alla scala.
+  Future<bool> _showExitAppDialog(BuildContext context) {
+    return showConfirmDialog(
+      context,
+      title: 'Uscire dall\'app?',
+      message: 'Torni alla schermata iniziale del telefono.',
+      confirmLabel: 'Esci',
+      cancelLabel: 'Resta',
+      destructive: true,
     );
-    return result ?? false;
   }
 
   @override

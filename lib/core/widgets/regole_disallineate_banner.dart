@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../services/regole_sentinella.dart';
+import '../theme/app_colors.dart';
+import 'global_strip.dart';
 
 /// Striscia mostrata quando le regole di gioco del client non coincidono con
 /// quelle applicate dal server (X-03).
@@ -28,34 +30,10 @@ class RegoleDisallineateBanner extends StatelessWidget {
       builder: (context, firma, _) {
         final avviso = sentinella.avviso;
         if (avviso == null) return const SizedBox.shrink();
-        return Material(
-          color: const Color(0xFFB45309),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.system_update_alt_rounded,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      avviso,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        return GlobalStrip(
+          icon: Icons.system_update_alt_rounded,
+          message: avviso,
+          tone: AppColors.warning,
         );
       },
     );

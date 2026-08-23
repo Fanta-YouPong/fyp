@@ -109,12 +109,8 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
       appBar: AppBar(
         title: Text(
           calcolata
-              ? 'Pagella · G${widget.giornata.numero}'
-              : 'Formazione · G${widget.giornata.numero}',
-          style: const TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
+              ? 'Pagella · giornata ${widget.giornata.numero}'
+              : 'Formazione · giornata ${widget.giornata.numero}',
         ),
       ),
       // Una sola resa delle pagelle in tutta l'app: quella della sezione

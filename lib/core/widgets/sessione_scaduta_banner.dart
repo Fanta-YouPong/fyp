@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../services/sessione_sentinella.dart';
+import '../theme/app_colors.dart';
+import 'global_strip.dart';
 
 /// Striscia che dichiara la sessione scaduta.
 ///
@@ -24,34 +26,10 @@ class SessioneScadutaBanner extends StatelessWidget {
       valueListenable: sentinella.scaduta,
       builder: (context, scaduta, _) {
         if (!scaduta) return const SizedBox.shrink();
-        return Material(
-          color: const Color(0xFFB91C1C),
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.no_accounts_rounded,
-                    size: 16,
-                    color: Colors.white,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      kSessioneScadutaMessage,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        return const GlobalStrip(
+          icon: Icons.no_accounts_rounded,
+          message: kSessioneScadutaMessage,
+          tone: AppColors.error,
         );
       },
     );

@@ -72,16 +72,18 @@ PlayerModel _player({
 
 Widget _host(Widget child) => testApp(child, theme: buildAppTheme());
 
-BoxDecoration _decorazione(WidgetTester tester) {
-  final box = tester.widget<DecoratedBox>(
+/// Superficie della riga: fondo e bordo vivono sul `Material`, non su una
+/// `BoxDecoration`. E' quel `Material` a ospitare l'`InkWell` che avvolge il
+/// contenuto — con l'InkWell in overlay i bottoni in coda non ricevevano piu'
+/// i tocchi (il «Rimuovi dal roster» del Mercato smetteva di funzionare).
+({Color fondo, Color bordo}) _superficie(WidgetTester tester) {
+  final material = tester.widget<Material>(
     find
-        .descendant(
-          of: find.byType(PlayerRow),
-          matching: find.byType(DecoratedBox),
-        )
+        .descendant(of: find.byType(PlayerRow), matching: find.byType(Material))
         .first,
   );
-  return box.decoration as BoxDecoration;
+  final forma = material.shape! as RoundedRectangleBorder;
+  return (fondo: material.color!, bordo: forma.side.color);
 }
 
 void main() {
@@ -271,6 +273,42 @@ void main() {
       expect(find.byType(InkWell), findsNothing);
     });
 
+    testWidgets('i bottoni in coda ricevono il tocco, non la riga', (
+      tester,
+    ) async {
+      // REGRESSIONE. Con l'`InkWell` della riga montato come overlay SOPRA il
+      // contenuto, ogni tocco finiva alla riga: nel Mercato il «Rimuovi dal
+      // roster» smetteva di funzionare, e guardando lo schermo non si vedeva
+      // nulla di strano. L'InkWell e' il GENITORE del contenuto, quindi il
+      // bottone e' un suo discendente e vince la contesa del gesto.
+      var riga = 0;
+      var bottone = 0;
+      await tester.pumpWidget(
+        _host(
+          PlayerRow(
+            player: _player(),
+            onTap: () => riga++,
+            actions: [
+              IconButton(
+                tooltip: 'Togli',
+                icon: const Icon(Icons.remove_circle_outline_rounded),
+                onPressed: () => bottone++,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      await tester.tap(find.byTooltip('Togli'));
+      await tester.pump();
+      expect(bottone, 1);
+      expect(riga, 0, reason: 'il tocco non deve arrivare anche alla riga');
+
+      await tester.tap(find.text('Marco Sereni'));
+      await tester.pump();
+      expect(riga, 1);
+    });
+
     testWidgets('bloccata: niente tap, ma il motivo e la scheda restano', (
       tester,
     ) async {
@@ -309,9 +347,9 @@ void main() {
     testWidgets('non selezionata: superficie e bordo neutri', (tester) async {
       await tester.pumpWidget(_host(PlayerRow(player: _player())));
 
-      final d = _decorazione(tester);
-      expect(d.color, AppColors.surface);
-      expect((d.border! as Border).top.color, AppColors.border);
+      final s = _superficie(tester);
+      expect(s.fondo, AppColors.surface);
+      expect(s.bordo, AppColors.border);
     });
 
     testWidgets('selezionata: parla il linguaggio «gia in rosa»', (
@@ -324,9 +362,9 @@ void main() {
         _host(PlayerRow(player: _player(), selected: true)),
       );
 
-      final d = _decorazione(tester);
-      expect(d.color, AppColors.ownedSoft);
-      expect((d.border! as Border).top.color, AppColors.ownedBorder);
+      final s = _superficie(tester);
+      expect(s.fondo, AppColors.ownedSoft);
+      expect(s.bordo, AppColors.ownedBorder);
     });
   });
 }

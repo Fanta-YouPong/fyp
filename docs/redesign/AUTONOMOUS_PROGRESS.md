@@ -51,8 +51,8 @@
 |---|---|---|---|
 | 1 | Home / Oggi | `/home` | **DONE** |
 | 2 | Squadra / Formazione | `/team` | **DONE** |
-| 3 | Mercato | `/market` | IN PROGRESS |
-| 4 | Classifica | `/leaderboard` | TODO |
+| 3 | Mercato | `/market` | **DONE** |
+| 4 | Classifica | `/leaderboard` | IN PROGRESS |
 | 5 | Profilo | `/profile` | TODO |
 | 6 | Pagella / voto breakdown | dentro `/team`, `/home` | TODO |
 | 7 | Ultima giornata | `/home` → dettaglio | TODO |
@@ -128,9 +128,29 @@ l'accessibilità vieta: la riga concede una seconda riga. Registrato in
 riga di contesto: l'unica parola lunga della riga, per un dato che l'utente non
 può comunque fornire.
 
+### 3 · Mercato — reference `ui_kits/app/MercatoScreen.jsx`
+
+| Prima | Ora |
+|---|---|
+| barra di avanzamento a quattro tacche + riga «BUDGET RESIDUO 86 CR» | **superficie di comando** con anello di completamento rosa, crediti, barra di spesa e la riga che lega le due cose: «264 spesi su 350 · servono almeno 3 CR per gli slot mancanti» |
+| l'avanzamento misurava a che PAGINA si era | **quattro quote di categoria** sempre a schermo: quanti atleti hai e quanti ne servono — il vincolo del regolamento |
+| slot libero = bordo pieno su fondo attenuato (il linguaggio di una riga *disabilitata*) | **contorno tratteggiato** + sigla di categoria: uno slot vuoto non è disabilitato, è vuoto |
+| riga acquistata = `ListTile` con la stessa icona di persona per tutti | riga atleta condivisa, dorso di categoria, avatar con le iniziali tinte |
+| «Acquista»: contatori su `brandBlue`, completo segnalato dal solo colore `gold` | tessere sulla superficie di comando, spunta di completamento, e i **crediti** entrano fra i contatori invece di stare nell'AppBar come se fossero un'azione |
+| riga non acquistabile = `Opacity(0.4)` e un'icona | riga spenta **con il motivo**: «Ti mancano 4 CR per prenderlo» oppure «1ª categoria già completa» — due situazioni diverse, due rimedi diversi |
+| bottone «CONFERMA CATEGORIA 2» urlato, spento senza spiegazione | barra d'azione che porta lo stato: «Ti mancano 2 atleti di 2ª categoria» |
+| SnackBar costruite a mano | `showAppSnack`, con `successInk` al posto di `selectedInk` per gli esiti |
+
+**Difetto FUNZIONALE trovato e corretto (categoria 2, P0).** L'`InkWell` della
+riga atleta era montato come overlay *sopra* il contenuto: intercettava ogni
+tocco, compresi quelli destinati ai bottoni in coda. Nel Mercato il «Rimuovi dal
+roster» aveva smesso di funzionare, e guardando lo schermo non si vedeva nulla
+di strano — l'ha trovato il test del Mercato. Ora l'`InkWell` è il **genitore**
+del contenuto, e c'è un test di regressione dedicato.
+
 ## IN PROGRESS
 
-- **Mercato** — prossima.
+- **Classifica** — prossima.
 
 ## BLOCKED
 
@@ -165,6 +185,8 @@ _Evidenze per schermata: sotto ogni voce DONE._
 |---|---|---|---|---|---|
 | D-01 | Home | La scheda «Pagelle» che il design mostra come terza voce della pagina Squadra è un **punto d'ingresso nuovo**: la navigazione per giornata è stata rimossa di proposito da `team_page.dart:227-231`. Riaggiungerla è una decisione di prodotto, non di presentazione | 2 COMPORTAMENTO | P2 | serve decisione di prodotto |
 | D-02 | Home | Etichetta della tab «Home» contro il titolo di pagina «Oggi»; il design chiama la destinazione *Oggi* con l'icona `bolt` | 1 DESIGN | P2 | schermata 10 (shell) |
+| D-03 | Squadra | Il **selettore titolari** a schermo intero non è raggiungibile con una formazione già completa: verificato da test e revisione del codice, non fisicamente | 4 SOLO AMBIENTE | P2 | serve un account senza formazione salvata |
+| D-04 | Classifica | Il design mostra una vista segmentata **Utenti / Atleti**. Nell'app sono **due rotte separate** (`/leaderboard` nella shell, `/top-players` fuori): unirle è una decisione di navigazione, non di presentazione | 2 COMPORTAMENTO | P2 | serve decisione di prodotto |
 
 ## Fixture beta
 
@@ -187,6 +209,25 @@ reale non era verificabile sul device.
 toccati**: il comando `scenario` del tool ufficiale riscriverebbe anche
 `config/market`, il cui backup su disco è più vecchio dello stato attuale, e il
 suo `restore` riporterebbe indietro un valore che non è mio.
+
+**Ciclo applicato e restaurato una volta per ogni review che ne ha bisogno**,
+non lasciata aperta fra una schermata e l'altra: `snapshot` → `apply` →
+review → `restore` → `verify`. Esito dell'ultimo restore: `removed: 1`,
+`exists = false`.
+
+### F-02 · mercato aperto per la review della composizione rosa
+
+A mercato chiuso la pagina Mercato mostra **solo** il listino in
+consultazione: testata col budget, quote di categoria, slot liberi e barra di
+conferma — cioè l'intera ricomposizione — non sono raggiungibili.
+
+| | |
+|---|---|
+| Documento | `config/market` — **esistente e condiviso** |
+| Snapshot | tutti e cinque i campi grezzi (wire), registrati prima della scrittura |
+| Scrittura | PATCH del **solo** `isMercatoAperto`; gli altri quattro campi vengono riscritti identici a se stessi |
+| Restore | riscrittura dei campi originali dallo snapshot + rilettura che verifica il valore del campo |
+| Finestra | i minuti della review, poi restore immediato |
 
 ## Prossima schermata
 

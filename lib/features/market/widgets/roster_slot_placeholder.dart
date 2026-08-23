@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/category_badge.dart';
+import '../../../core/widgets/dashed_border.dart';
 
 /// Slot di rosa ancora da riempire.
 ///
@@ -11,13 +13,15 @@ import '../../../core/theme/app_tokens.dart';
 /// vedono i posti da occupare e quanti ne restano — invece di riempire lo
 /// spazio per decoro.
 ///
-/// Deliberatamente NON interattivi e visivamente più leggeri delle card dei
-/// giocatori: bordo tratteggiato, nessuna ombra, nessun ripple. L'acquisto
-/// passa dal pulsante "Cerca" in alto, e uno slot che sembrasse premibile
-/// senza esserlo sarebbe peggio di uno slot muto.
+/// **Contorno tratteggiato**, che nel design system significa una cosa sola:
+/// «qui manca qualcuno». Era un bordo pieno su fondo attenuato, cioè il
+/// linguaggio di una riga *disabilitata* — e uno slot libero non è disabilitato,
+/// è vuoto. La sigla di categoria è quella condivisa: il vincolo da rispettare
+/// si legge con lo stesso segno che l'atleta porterà quando arriverà.
 ///
-/// Sono compatti (48 px, il minimo tocco del design system) perché una
-/// categoria da 10 posti vuoti non deve diventare una pagina da scorrere.
+/// Deliberatamente NON interattivi: l'acquisto passa dal bottone «Scegli» in
+/// alto, e uno slot che sembrasse premibile senza esserlo sarebbe peggio di uno
+/// slot muto.
 class RosterSlotPlaceholder extends StatelessWidget {
   const RosterSlotPlaceholder({
     super.key,
@@ -34,48 +38,45 @@ class RosterSlotPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final testo = Theme.of(context).textTheme;
     return Semantics(
       label: 'Slot libero $numero di $categoriaª categoria',
-      child: Container(
-        margin: const EdgeInsets.only(bottom: AppSpacing.sm),
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
-        ),
-        constraints: const BoxConstraints(minHeight: AppLayout.minTouchTarget),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceDim,
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          border: Border.all(color: AppColors.border, style: BorderStyle.solid),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: AppColors.surface,
-                shape: BoxShape.circle,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: DashedBorder(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minHeight: AppLayout.minTouchTarget,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: AppSpacing.sm,
               ),
-              child: const Icon(
-                Icons.person_outline_rounded,
-                size: 18,
-                color: AppColors.textDisabled,
+              child: Row(
+                children: [
+                  CategoryBadge(
+                    categoria: categoria,
+                    size: CategoryBadgeSize.md,
+                  ),
+                  const SizedBox(width: AppSpacing.md),
+                  Expanded(
+                    child: Text(
+                      numero == 1
+                          ? 'Prossimo posto libero'
+                          : 'Posto libero · $numero°',
+                      style: testo.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textTertiary,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Text(
-                'Posto libero · $categoriaª categoria',
-                style: const TextStyle(
-                  color: AppColors.textDisabled,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

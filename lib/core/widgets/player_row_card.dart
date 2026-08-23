@@ -209,53 +209,52 @@ class PlayerRowCard extends StatelessWidget {
       ),
     );
 
-    final decorata = DecoratedBox(
-      decoration: BoxDecoration(
-        color: fondo,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: bordo),
-        // «Bordo, non ombra»: l'unica ombra ammessa è quella della riga di
-        // lista, che deve staccarsi dal fondo. La riga bloccata non ne ha:
-        // non galleggia, è appoggiata e spenta.
-        boxShadow: bloccato
-            ? null
-            : const [
-                BoxShadow(
-                  color: Color(0x140F172A), // #0F172A all'8%
-                  blurRadius: 2,
-                  offset: Offset(0, 1),
-                ),
-              ],
-      ),
-      child: corpo,
-    );
-
     // La riga bloccata perde il TAP, non il LONG PRESS: la scheda dell'atleta
     // resta consultabile anche quando non lo si può schierare. È il motivo per
     // cui i due gesti non collassano in uno solo.
     final tap = bloccato ? null : onTap;
-    if (tap == null && onLongPress == null) {
-      return Semantics(enabled: !bloccato, child: decorata);
-    }
+
+    // SUPERFICIE `Material` CON L'INKWELL DENTRO, non un overlay sopra.
+    //
+    // Un `InkWell` in `Positioned.fill` sopra il contenuto intercetta ogni
+    // tocco, compresi quelli destinati ai bottoni in coda: nel Mercato il
+    // «Rimuovi dal roster» smetteva di funzionare, e nessuno se ne accorgeva
+    // guardando lo schermo. Con l'InkWell come GENITORE del contenuto il
+    // bottone e' un suo discendente e vince la contesa del gesto, che e'
+    // esattamente il comportamento atteso.
+    final corpoInterattivo = Material(
+      color: fondo,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: bordo),
+      ),
+      child: tap == null && onLongPress == null
+          ? corpo
+          : InkWell(onTap: tap, onLongPress: onLongPress, child: corpo),
+    );
 
     return Semantics(
       button: tap != null,
       selected: scelto,
       enabled: !bloccato,
-      child: Stack(
-        children: [
-          decorata,
-          Positioned.fill(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: tap,
-                onLongPress: onLongPress,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-            ),
-          ),
-        ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+          // «Bordo, non ombra»: l'unica ombra ammessa e' quella della riga di
+          // lista, che deve staccarsi dal fondo. La riga bloccata non ne ha:
+          // non galleggia, e' appoggiata e spenta.
+          boxShadow: bloccato
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x140F172A), // #0F172A all'8%
+                    blurRadius: 2,
+                    offset: Offset(0, 1),
+                  ),
+                ],
+        ),
+        child: corpoInterattivo,
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_snackbar.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
@@ -107,18 +108,14 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _modificaProfilo(UserModel user) async {
     final salvato = await mostraModificaProfilo(context, user: user);
     if (salvato == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Profilo aggiornato.')));
+      showAppSnack(context, 'Profilo aggiornato.', kind: SnackKind.success);
     }
   }
 
   Future<void> _cambiaPassword() async {
     final ok = await mostraCambiaPassword(context, authService: _authService);
     if (ok == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Password aggiornata.')));
+      showAppSnack(context, 'Password aggiornata.', kind: SnackKind.success);
     }
   }
 
@@ -274,7 +271,7 @@ class _ProfilePageState extends State<ProfilePage> {
           builder: (context, setState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               title: const Row(
                 children: [
@@ -442,9 +439,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        showAppSnack(context, friendlyError(e), kind: SnackKind.error);
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -459,9 +454,7 @@ class _ProfilePageState extends State<ProfilePage> {
       await _authService.deleteProfileImage();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        showAppSnack(context, friendlyError(e), kind: SnackKind.error);
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -526,7 +519,9 @@ class _ProfilePageState extends State<ProfilePage> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
       ),
       builder: (context) => SafeArea(
         child: Column(

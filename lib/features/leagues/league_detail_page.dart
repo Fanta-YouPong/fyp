@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_snackbar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:share_plus/share_plus.dart';
@@ -78,9 +79,9 @@ class _LeagueDetailPageState extends State<LeagueDetailPage> {
                   dopo is LeagueDetailReady && dopo.errore != null,
               listener: (context, state) {
                 if (state is! LeagueDetailReady) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(state.errore!)));
+                // Un errore si annuncia come errore: la SnackBar neutra
+                // (navy) diceva la stessa cosa di una conferma.
+                showAppSnack(context, state.errore!, kind: SnackKind.error);
               },
               builder: (context, state) => switch (state) {
                 LeagueDetailLoading() => const _Scheletro(),

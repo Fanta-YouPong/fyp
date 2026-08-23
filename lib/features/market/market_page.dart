@@ -273,7 +273,6 @@ class _MarketPageState extends State<MarketPage> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
           'Conferma definitiva della squadra',
           style: TextStyle(fontWeight: FontWeight.w900),
@@ -941,7 +940,7 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.warningSoft,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
         border: Border.all(color: AppColors.warning),
       ),
       child: Row(
@@ -1056,7 +1055,6 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Row(
           children: [
             Icon(Icons.lock_rounded, color: AppColors.textSecondary),

@@ -4,6 +4,7 @@ import '../../../core/models/giornata_score_model.dart';
 import '../../../core/services/scores_repository.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/utils/score_format.dart';
 
 /// Card "Ultima Giornata": mostra il punteggio reale dell'ultimo score
 /// calcolato. Se non esiste alcuno score, la card non viene renderizzata.
@@ -66,7 +67,10 @@ class _LastMatchdayCardState extends State<LastMatchdayCard> {
         // un punteggio negativo si presentava come un miglioramento.
         final positivo = score.punti >= 0;
         final segno = positivo ? '+ ' : '- ';
-        final valore = score.punti.abs().toStringAsFixed(1);
+        // Stesso formattatore delle metric card: sulla stessa schermata
+        // questo numero stava a pochi pixel dalle pastiglie del voto, che
+        // scrivono `13,0`, e leggeva `57.0` col punto.
+        final valore = formattaPunti(score.punti.abs());
         final colore = positivo ? AppColors.successInk : AppColors.error;
         final coloreSoft = positivo
             ? AppColors.successSoft

@@ -30,7 +30,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ultima Giornata'), findsOneWidget);
-    expect(find.text('+ 8.5'), findsOneWidget);
+    // Numeri all'italiana: virgola sui decimali.
+    expect(find.text('+ 8,5'), findsOneWidget);
     final semantics = tester.getSemantics(
       find.byKey(const Key('last-matchday-card-action')),
     );

@@ -59,8 +59,8 @@
 | 8 | Leghe private | `/leghe`, `/leghe/:id`, `/leghe/nuova`, invito | **DONE** |
 | 9 | Notifiche | `/notifications` | **DONE** |
 | 10 | Navigation shell | globale | **DONE** |
-| 11 | Dialog / bottom sheet / snackbar | globale | IN PROGRESS |
-| 12 | Altre rotte utente (login, registrazione, password, onboarding, calendario, top players, manutenzione, account bloccato, splash) | varie | TODO |
+| 11 | Dialog / bottom sheet / snackbar | globale | **DONE** |
+| 12 | Altre rotte utente (login, registrazione, password, onboarding, calendario, top players, manutenzione, account bloccato, splash) | varie | **DONE** |
 
 ## DONE
 
@@ -258,9 +258,20 @@ ci stanno sopra, come nel design; il titolo sale allo slot `display` (40/800) �
 `StatusBanner`: era scritto con la TINTA d'errore su `errorSoft`, che misura
 4.12:1, sotto la soglia AA del testo.
 
+### 11 · Dialog, bottom sheet, snackbar
+
+- tre dialoghi riscrivevano la **forma** sopra il `DialogTheme`, e due
+  foglietti avevano un raggio proprio — 20 e 24 — contro il token del
+  foglietto, che vale 22;
+- sei `SnackBar` grezze passavano il testo **senza tono**: un «Profilo
+  aggiornato» e un errore di rete arrivavano con lo stesso navy neutro. Ora
+  passano da `showAppSnack`;
+- il foglietto del **dettaglio voto** e quello dello **scambio** prendono
+  raggio e tipografia dal sistema.
+
 ## IN PROGRESS
 
-- **Dialog / bottom sheet / snackbar** e le restanti rotte utente.
+_(nessuna: tutte le schermate dell'inventario sono chiuse)_
 
 ## BLOCKED
 
@@ -297,6 +308,8 @@ _Evidenze per schermata: sotto ogni voce DONE._
 | ~~D-02~~ | Home | ~~Etichetta della tab «Home» contro il titolo «Oggi»~~ | 1 DESIGN | P2 | **chiuso** nella schermata 10 |
 | D-03 | Squadra | Il **selettore titolari** a schermo intero non è raggiungibile con una formazione già completa: verificato da test e revisione del codice, non fisicamente | 4 SOLO AMBIENTE | P2 | serve un account senza formazione salvata |
 | D-04 | Classifica | Il design mostra una vista segmentata **Utenti / Atleti**. Nell'app sono **due rotte separate** (`/leaderboard` nella shell, `/top-players` fuori): unirle è una decisione di navigazione, non di presentazione | 2 COMPORTAMENTO | P2 | serve decisione di prodotto |
+| D-05 | Leghe | `users/{uid}/leagues` risponde **PERMISSION_DENIED** sul progetto beta: la lista delle leghe mostra lo stato d'errore e il suo contenuto non è verificabile fisicamente. Le regole vivono in **gestfyp**, fuori da questa repo | 3 DATI/BACKEND | P1 per la beta, P2 per il redesign | serve intervento su gestfyp |
+| D-06 | Ultima giornata | `LastMatchdayPage` non è raggiungibile da nessuna rotta — **già così sul commit di base** — ma è l'unico posto che offre lo **storico delle giornate**. Riverniciata, non cancellata | 2 COMPORTAMENTO | P2 | serve decisione di prodotto |
 
 ## Fixture beta
 
@@ -320,10 +333,10 @@ toccati**: il comando `scenario` del tool ufficiale riscriverebbe anche
 `config/market`, il cui backup su disco è più vecchio dello stato attuale, e il
 suo `restore` riporterebbe indietro un valore che non è mio.
 
-**Ciclo applicato e restaurato una volta per ogni review che ne ha bisogno**,
-non lasciata aperta fra una schermata e l'altra: `snapshot` → `apply` →
-review → `restore` → `verify`. Esito dell'ultimo restore: `removed: 1`,
-`exists = false`.
+**Aperta due volte e chiusa due volte** — una per la Home, una per le schermate
+che dipendono dal calendario (Squadra, Mercato): `snapshot` → `apply` → review
+→ `restore` → `verify`. Esito di entrambi i restore: `removed: 1`,
+`exists = false`. **CHIUSA.**
 
 ### F-02 · mercato aperto per la review della composizione rosa
 
@@ -338,7 +351,15 @@ conferma — cioè l'intera ricomposizione — non sono raggiungibili.
 | Scrittura | PATCH del **solo** `isMercatoAperto`; gli altri quattro campi vengono riscritti identici a se stessi |
 | Restore | riscrittura dei campi originali dallo snapshot + rilettura che verifica il valore del campo |
 | Finestra | i minuti della review, poi restore immediato |
+| Esito | `restored: 1`; `isMercatoAperto = false`, `chiusuraAt = 2026-08-15T21:59:00.000Z` — identici allo snapshot. **CHIUSA** |
+
+### Stato finale delle fixture
+
+Riletto dal `status` del tool ufficiale: `market: effective=false flag=false
+chiusura=2026-08-15T21:59:00.000Z` · `target: missing` · `history: missing`.
+**Esattamente lo stato precedente alla sessione.**
 
 ## Prossima schermata
 
-Home / Oggi (in corso) → Squadra / Formazione.
+_(nessuna: l'inventario è chiuso. Il rapporto finale è in
+[AUTONOMOUS_FINAL_REPORT.md](AUTONOMOUS_FINAL_REPORT.md).)_

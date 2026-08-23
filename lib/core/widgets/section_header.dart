@@ -43,26 +43,33 @@ class SectionHeader extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: [
-          Flexible(
-            child: Text(
-              title,
+          // TITOLO E CONTESTO IN UN SOLO `Text`, non due `Flexible`.
+          //
+          // Con due `Flexible` affiancati lo spazio residuo si divide in parti
+          // uguali: «Blocco basso» veniva troncato a «Blocco ba…» per far
+          // posto a «· 3ª e 4ª», che e' l'informazione MENO importante della
+          // riga. Uniti in un solo paragrafo l'ellissi cade dove deve — alla
+          // fine, sul contesto — e il titolo resta sempre intero.
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                text: title,
+                children: meta == null
+                    ? null
+                    : [
+                        TextSpan(
+                          text: '  · $meta',
+                          style: testo.bodySmall?.copyWith(
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ],
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: testo.titleMedium,
             ),
           ),
-          if (meta != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            Flexible(
-              child: Text(
-                '· $meta',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: testo.bodySmall?.copyWith(color: AppColors.textTertiary),
-              ),
-            ),
-          ],
-          const Spacer(),
           if (count != null) ...[
             const SizedBox(width: AppSpacing.sm),
             Container(

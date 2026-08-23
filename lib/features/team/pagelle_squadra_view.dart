@@ -8,6 +8,13 @@ import '../../core/models/player_model.dart';
 import '../../core/services/players_query.dart';
 import '../../core/services/scores_repository.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/score_format.dart';
+import '../../core/widgets/app_filter_chip.dart';
+import '../../core/widgets/command_surface.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/section_header.dart';
 import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import 'services/lineup_service.dart';
@@ -198,33 +205,36 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   Widget _selettoreGiornata() {
     // Ordine decrescente: l'ultima calcolata per prima.
     final giornate = widget.giornate.reversed.toList();
-    return SizedBox(
-      height: 52,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        children: [
-          for (var i = 0; i < giornate.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(
-                  etichettaGiornata(giornate[i].id) +
+    // `AppFilterChip`, la chip condivisa dell'app: era una `ChoiceChip` grezza
+    // con un fondo derivato per alpha e uno stile scritto a mano, mentre la
+    // scheda Rosa della stessa feature usava gia' quella condivisa.
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: SizedBox(
+        height: 60,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayout.pagePadding,
+            vertical: AppSpacing.sm,
+          ),
+          children: [
+            for (var i = 0; i < giornate.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: AppFilterChip(
+                  label:
+                      etichettaGiornata(giornate[i].id) +
                       (i == 0 ? ' · ultima' : ''),
-                ),
-                selected: giornate[i].id == _gid,
-                onSelected: (_) => _cambiaGiornata(giornate[i].id),
-                selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
-                labelStyle: TextStyle(
-                  color: giornate[i].id == _gid
-                      ? AppColors.brandBlue
-                      : AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  selected: giornate[i].id == _gid,
+                  onTap: () => _cambiaGiornata(giornate[i].id),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -243,11 +253,16 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
         d.playerId: d.votoFinale,
     };
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+        AppLayout.pagePadding,
+        AppSpacing.xl,
+      ),
       children: [
         _cardTotale(score),
-        const SizedBox(height: 12),
-        _titoloSezione('Titolari'),
+        const SizedBox(height: AppSpacing.md),
+        _titoloSezione('Titolari', ordineTitolari.length),
         for (final tid in ordineTitolari)
           if (slotPerTitolare[tid] != null)
             PagellaSlotCard(
@@ -256,8 +271,8 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               onPlayerTap: widget.onPlayerTap,
             ),
         if (r.panchina.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _titoloSezione('Panchina'),
+          const SizedBox(height: AppSpacing.md),
+          _titoloSezione('Panchina', r.panchina.length),
           for (var i = 0; i < r.panchina.length; i++)
             if (r.players[r.panchina[i]] != null)
               PagellaRosterRow(
@@ -275,66 +290,35 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     );
   }
 
+  /// Totale della giornata sulla **superficie di comando**.
+  ///
+  /// Era una terza superficie scura con un terzo valore (`brandBlue` qui,
+  /// `brandBlue` nel selettore, `brandDark` nel componente condiviso): stesso
+  /// ruolo, tre navy. Ora e' l'unico blocco scuro della schermata, il numero e'
+  /// nello slot del totale di giornata (46, Archivo tabulare) e si scrive
+  /// all'italiana.
   Widget _cardTotale(GiornataScoreModel score) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.brandBlue,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
+    return CommandSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const Expanded(
-            child: Text(
-              'Punteggio squadra',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
+          const CommandLabel('Totale giornata'),
+          const SizedBox(height: 2),
           Text(
-            score.punteggioFinale.toStringAsFixed(
-              score.punteggioFinale % 1 == 0 ? 0 : 1,
-            ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-            ),
+            formattaPunti(score.punteggioFinale),
+            style: AppNumeric.score.copyWith(color: Colors.white),
           ),
         ],
       ),
     );
   }
 
-  Widget _titoloSezione(String t) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Text(
-      t,
-      style: TextStyle(
-        color: AppColors.textSecondary,
-        fontWeight: FontWeight.w900,
-        fontSize: 14,
-      ),
-    ),
-  );
+  Widget _titoloSezione(String t, int quanti) =>
+      SectionHeader(title: t, count: '$quanti');
 
-  Widget _stato(IconData icona, String testo, {Widget? azione}) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icona, size: 48, color: AppColors.textDisabled),
-          const SizedBox(height: 12),
-          Text(testo, textAlign: TextAlign.center),
-          if (azione != null) ...[const SizedBox(height: 8), azione],
-        ],
-      ),
-    ),
-  );
+  Widget _stato(IconData icona, String testo, {Widget? azione}) =>
+      EmptyState(icon: icona, title: testo, action: azione);
 }
 
 class _Riepilogo {

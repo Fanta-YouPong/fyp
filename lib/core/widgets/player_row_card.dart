@@ -78,6 +78,15 @@ class PlayerRowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final testo = Theme.of(context).textTheme;
     final cat = categoria >= 1 && categoria <= 4 ? categoria : 4;
+    // ACCESSIBILITÀ SOPRA IL DESIGN.
+    //
+    // Il design tronca il nome con l'ellissi e tiene la riga su una riga sola:
+    // ai corpi normali i nomi ci stanno, e righe di altezza uguale sono ciò che
+    // rende leggibile un elenco lungo. A corpo ingrandito però l'ellissi
+    // *cancella* il nome, e perdere contenuto quando si ingrandisce il testo è
+    // esattamente ciò che l'accessibilità vieta. Sopra il 130% la riga concede
+    // una seconda riga invece di tagliare.
+    final righeNome = MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 2 : 1;
     final scelto = state == PlayerRowState.scelto;
     final bloccato = state == PlayerRowState.bloccato;
 
@@ -129,7 +138,7 @@ class PlayerRowCard extends StatelessWidget {
             children: [
               Text(
                 name,
-                maxLines: 1,
+                maxLines: righeNome,
                 overflow: TextOverflow.ellipsis,
                 style: testo.titleMedium?.copyWith(
                   color: bloccato
@@ -167,20 +176,34 @@ class PlayerRowCard extends StatelessWidget {
       ],
     );
 
+    // IL DORSO E' UNA STRISCIA IN OVERLAY, NON UNA COLONNA DI UNA `Row`.
+    //
+    // Con `Row(crossAxisAlignment: stretch)` la striscia riceve vincoli di
+    // altezza TIGHT, e dentro una lista — dove l'altezza e' illimitata — quel
+    // "tight" vale infinito: `BoxConstraints forces an infinite height`. Con lo
+    // `Stack` l'altezza la decide il contenuto e la striscia ci si adatta,
+    // senza `IntrinsicHeight` (che rifa' il layout dei figli due volte, in una
+    // lista di venticinque righe).
     final corpo = ClipRRect(
       borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
         children: [
-          SizedBox(
+          Padding(
+            // 13 di padding piu' i 3 del dorso, come nel design.
+            padding: const EdgeInsets.fromLTRB(
+              13 + AppStroke.spine,
+              11,
+              13,
+              11,
+            ),
+            child: contenuto,
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
             width: AppStroke.spine,
             child: ColoredBox(color: dorso),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
-              child: contenuto,
-            ),
           ),
         ],
       ),

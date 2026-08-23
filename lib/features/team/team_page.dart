@@ -13,7 +13,13 @@ import '../../core/services/scores_repository.dart';
 import '../../core/constants/fyp_rules.dart';
 import '../../core/models/player_model.dart';
 import '../../core/models/schieramento_window.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/error_state.dart';
 import '../../core/widgets/finestra_builder.dart';
+import '../../core/widgets/section_header.dart';
 import 'pagelle_squadra_view.dart';
 import 'bloc/lineup_bloc.dart';
 import 'bloc/lineup_event.dart';
@@ -54,7 +60,14 @@ class _TeamPageState extends State<TeamPage> {
   Widget build(BuildContext context) {
     final uid = AuthServiceScope.of(context).currentUser?.uid;
     if (uid == null) {
-      return const Center(child: Text('Errore di autenticazione'));
+      // Stato condiviso, non un Text nudo: un vicolo cieco senza icona, senza
+      // spiegazione e senza uscita era l'unico schermo dell'app che non
+      // diceva all'utente cosa fare.
+      return const ErrorState(
+        message:
+            'Non riusciamo a riconoscere il tuo accesso. Esci e rientra per '
+            'continuare.',
+      );
     }
 
     return BlocProvider(
@@ -336,26 +349,23 @@ class _TeamPageViewState extends State<_TeamPageView>
         return BlocConsumer<LineupBloc, LineupState>(
           listener: (context, state) {
             if (state is LineupActive && state.errorMessage != null) {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text(friendlyError(state.errorMessage!)),
-                    backgroundColor: AppColors.error,
-                  ),
-                );
+              showAppSnack(
+                context,
+                friendlyError(state.errorMessage!),
+                kind: SnackKind.error,
+              );
               // Errore di composizione ⇒ accendi l'enfasi sulle chip.
               if (!state.draft.isLineupValid) _accendiEvidenza();
             } else if (state is LineupActive &&
                 state.saveStatus == LineupSaveStatus.success) {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(
-                    content: Text('Formazione salvata con successo!'),
-                    backgroundColor: AppColors.selectedInk,
-                  ),
-                );
+              // `successInk` e non `selectedInk`: qui si annuncia un
+              // ESITO, non una selezione. Erano lo stesso valore usato per due
+              // significati diversi.
+              showAppSnack(
+                context,
+                'Formazione salvata.',
+                kind: SnackKind.success,
+              );
               // Redirect obbligato al riepilogo: SOLO sul successo del
               // salvataggio (l'errore resta in modifica per il retry).
               setState(() => _mode = _TeamViewMode.riepilogo);
@@ -368,45 +378,30 @@ class _TeamPageViewState extends State<_TeamPageView>
                 mode == _TeamViewMode.modifica;
             return Scaffold(
               backgroundColor: AppColors.background,
+              // Colori, elevazione e tipografia arrivano dall'AppBarTheme:
+              // erano riscritti qui, e questa pagina era l'unica dell'app con
+              // il titolo blu in peso 900. Sentence case sui titoli e sulle
+              // schede: il maiuscoletto e' riservato allo slot `label`.
               appBar: AppBar(
-                backgroundColor: Colors.white,
-                elevation: 0,
                 leading: mode == _TeamViewMode.modifica
                     ? IconButton(
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: AppColors.textPrimary,
-                        ),
+                        icon: const Icon(Icons.close_rounded),
                         tooltip: 'Torna al riepilogo (scarta le modifiche)',
                         onPressed: () => _tornaAlRiepilogo(context),
                       )
                     : null,
-                title: Text(
-                  switch (mode) {
-                    _TeamViewMode.composizione => 'Componi la Squadra',
-                    _TeamViewMode.modifica => 'Modifica Formazione',
-                    _TeamViewMode.riepilogo => 'La Mia Squadra',
-                  },
-                  style: const TextStyle(
-                    color: AppColors.brandBlue,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
+                title: Text(switch (mode) {
+                  _TeamViewMode.composizione => 'Componi la squadra',
+                  _TeamViewMode.modifica => 'Modifica la formazione',
+                  _TeamViewMode.riepilogo => 'La tua squadra',
+                }),
                 bottom: mode == _TeamViewMode.modifica
                     ? TabBar(
                         controller: _tabController,
-                        indicatorColor: AppColors.brandBlue,
-                        labelColor: AppColors.brandBlue,
-                        unselectedLabelColor: AppColors.textDisabled,
-                        indicatorWeight: 3,
-                        labelStyle: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12.5,
-                        ),
                         tabs: const [
-                          Tab(text: 'TITOLARI'),
-                          Tab(text: 'PANCHINA'),
-                          Tab(text: 'DISPONIBILI'),
+                          Tab(text: 'Titolari'),
+                          Tab(text: 'Panchina'),
+                          Tab(text: 'Disponibili'),
                         ],
                       )
                     : null,
@@ -486,37 +481,13 @@ class _TeamPageViewState extends State<_TeamPageView>
     // Spinner full-body SOLO per il caricamento iniziale: durante il
     // salvataggio la squadra resta visibile (spinner inline nel bottone).
     if (state is LineupLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.brandBlue),
-      );
+      // Il colore arriva dal ProgressIndicatorTheme.
+      return const Center(child: CircularProgressIndicator());
     }
     if (state is LineupError) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(
-                Icons.error_outline_rounded,
-                size: 60,
-                color: AppColors.error,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Errore nel caricamento.\n${friendlyError(state.message)}',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () =>
-                    context.read<LineupBloc>().add(LoadLineup(widget.uid)),
-                child: const Text('Riprova'),
-              ),
-            ],
-          ),
-        ),
+      return ErrorState(
+        message: friendlyError(state.message),
+        onRetry: () => context.read<LineupBloc>().add(LoadLineup(widget.uid)),
       );
     }
     if (state is LineupActive) {
@@ -579,14 +550,18 @@ class _TeamPageViewState extends State<_TeamPageView>
     final draft = state.draft;
     return Column(
       children: [
-        _buildProgressChips(draft),
+        _buildProgressChips(context, draft),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              _buildSectionHeader(
-                'Titolari',
-                '${draft.titolari.length}/${FypRules.totalTitolari}',
+              SectionHeader(
+                title: 'Titolari',
+                meta:
+                    '${FypRules.titolariCat12} di 1ª/2ª + '
+                    '${FypRules.titolariCat34} di 3ª/4ª',
+                count: '${draft.titolari.length} / ${FypRules.totalTitolari}',
+                complete: draft.isTitolariCompleti,
               ),
               for (final player in draft.titolari)
                 PlayerRow(
@@ -610,9 +585,11 @@ class _TeamPageViewState extends State<_TeamPageView>
                   onTap: () => _openSelector(context, SelectorMode.titolari),
                 ),
               const SizedBox(height: 8),
-              _buildSectionHeader(
-                'Panchina',
-                '${draft.panchina.length}/${FypRules.maxPanchina}',
+              SectionHeader(
+                title: 'Panchina',
+                meta: 'in ordine di subentro',
+                count: '${draft.panchina.length} / ${FypRules.maxPanchina}',
+                complete: draft.isPanchinaCompleta,
               ),
               if (draft.panchina.isNotEmpty)
                 ReorderableListView.builder(
@@ -639,9 +616,15 @@ class _TeamPageViewState extends State<_TeamPageView>
                         ),
                         ReorderableDragStartListener(
                           index: index,
-                          child: const Icon(
-                            Icons.drag_handle_rounded,
-                            color: AppColors.textDisabled,
+                          // Il disegno resta l'icona; l'area di presa sale a
+                          // 48dp. Nuda era un bersaglio da 24.
+                          child: const SizedBox(
+                            width: AppLayout.minTouchTarget,
+                            height: AppLayout.minTouchTarget,
+                            child: Icon(
+                              Icons.drag_handle_rounded,
+                              color: AppColors.textDisabled,
+                            ),
                           ),
                         ),
                       ],
@@ -661,40 +644,6 @@ class _TeamPageViewState extends State<_TeamPageView>
         ),
         _buildSaveButton(context, state),
       ],
-    );
-  }
-
-  Widget _buildSectionHeader(String title, String count) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 8),
-      child: Row(
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w900,
-              fontSize: 16,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: AppColors.brandBlue.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              count,
-              style: const TextStyle(
-                color: AppColors.brandBlue,
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -732,7 +681,7 @@ class _TeamPageViewState extends State<_TeamPageView>
     final draft = state.draft;
     return Column(
       children: [
-        _buildProgressChips(draft),
+        _buildProgressChips(context, draft),
         Expanded(
           child: TabBarView(
             controller: _tabController,
@@ -789,52 +738,74 @@ class _TeamPageViewState extends State<_TeamPageView>
   /// Chip di progresso "quiete": neutre/blu finché si compone, verdi a
   /// reparto completo, rosse SOLO per qualche secondo dopo un tentativo di
   /// salvataggio invalido (guidare senza sensazione di errore continuo).
-  Widget _buildProgressChips(LineupDraft draft) {
+  Widget _buildProgressChips(BuildContext context, LineupDraft draft) {
     Widget chip(String label, int fatto, int totale) {
       final completo = fatto == totale;
       final evidenzia = _evidenziaMancanze && !completo;
       final Color base = evidenzia
           ? AppColors.error
           : (completo ? AppColors.successInk : AppColors.brandBlue);
+      // Fondi TENUI dai token, non la tinta con un'opacita' calcolata: il
+      // design system dichiara che l'alpha non regge il contrasto AA su tutte
+      // le fasce, ed e' il motivo per cui ogni famiglia ha il suo `-soft`.
+      final Color fondo = evidenzia
+          ? AppColors.errorSoft
+          : (completo ? AppColors.successSoft : AppColors.brandBlueSoft);
       return AnimatedContainer(
         duration: const Duration(milliseconds: 250),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: 6,
+        ),
         decoration: BoxDecoration(
-          color: base.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: base.withValues(alpha: evidenzia ? 0.8 : 0.35),
-          ),
+          color: fondo,
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          border: Border.all(color: base),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (completo) ...[
               Icon(Icons.check_circle_rounded, size: 14, color: base),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.xs),
             ],
             Text(
-              '$label $fatto/$totale',
-              style: TextStyle(
-                color: base,
-                fontWeight: FontWeight.w800,
-                fontSize: 12.5,
-              ),
+              '$label ',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(fontSize: 12, color: base),
+            ),
+            // La quota e' un NUMERO: Archivo tabulare, cosi' le tre chip non
+            // ballano mentre i conteggi cambiano.
+            Text(
+              '$fatto/$totale',
+              style: AppNumeric.delta.copyWith(fontSize: 12, color: base),
             ),
           ],
         ),
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          chip('1ª/2ª', draft.titolariCat12, FypRules.titolariCat12),
-          chip('3ª/4ª', draft.titolariCat34, FypRules.titolariCat34),
-          chip('Panchina', draft.panchina.length, FypRules.maxPanchina),
-        ],
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppLayout.pagePadding,
+          AppSpacing.md,
+          AppLayout.pagePadding,
+          AppSpacing.md,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            chip('1ª/2ª', draft.titolariCat12, FypRules.titolariCat12),
+            chip('3ª/4ª', draft.titolariCat34, FypRules.titolariCat34),
+            chip('Panchina', draft.panchina.length, FypRules.maxPanchina),
+          ],
+        ),
       ),
     );
   }
@@ -842,11 +813,18 @@ class _TeamPageViewState extends State<_TeamPageView>
   Widget _buildTitolariList(BuildContext context, LineupDraft draft) {
     if (draft.titolari.isEmpty) {
       return _emptyHint(
-        'Nessun titolare.\nPromuovi i tuoi 11 dai "Disponibili".',
+        Icons.groups_rounded,
+        'Nessun titolare.',
+        'Promuovi i tuoi ${FypRules.totalTitolari} dalla scheda Disponibili.',
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.md,
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+      ),
       itemCount: draft.titolari.length,
       itemBuilder: (context, index) {
         final player = draft.titolari[index];
@@ -874,11 +852,19 @@ class _TeamPageViewState extends State<_TeamPageView>
   Widget _buildPanchinaList(BuildContext context, LineupDraft draft) {
     if (draft.panchina.isEmpty) {
       return _emptyHint(
-        'Panchina vuota.\nAggiungi fino a ${FypRules.maxPanchina} sostituti dai "Disponibili".',
+        Icons.event_seat_rounded,
+        'Panchina vuota.',
+        'Aggiungi ${FypRules.maxPanchina} sostituti dalla scheda Disponibili: '
+            'l\'ordine e\' l\'ordine di subentro.',
       );
     }
     return ReorderableListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.md,
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+      ),
       itemCount: draft.panchina.length,
       onReorderItem: (oldIndex, newIndex) =>
           context.read<LineupBloc>().add(ReorderPanchina(oldIndex, newIndex)),
@@ -903,9 +889,13 @@ class _TeamPageViewState extends State<_TeamPageView>
             ),
             ReorderableDragStartListener(
               index: index,
-              child: const Icon(
-                Icons.drag_handle_rounded,
-                color: AppColors.textDisabled,
+              child: const SizedBox(
+                width: AppLayout.minTouchTarget,
+                height: AppLayout.minTouchTarget,
+                child: Icon(
+                  Icons.drag_handle_rounded,
+                  color: AppColors.textDisabled,
+                ),
               ),
             ),
           ],
@@ -917,10 +907,19 @@ class _TeamPageViewState extends State<_TeamPageView>
   Widget _buildRiserveList(BuildContext context, LineupDraft draft) {
     final riserve = draft.riserve;
     if (riserve.isEmpty) {
-      return _emptyHint('Tutti i giocatori della rosa sono schierati.');
+      return _emptyHint(
+        Icons.check_circle_rounded,
+        'Tutti schierati.',
+        'Ogni giocatore della rosa è fra i titolari o in panchina.',
+      );
     }
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.md,
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+      ),
       itemCount: riserve.length,
       itemBuilder: (context, index) {
         final player = riserve[index];
@@ -953,58 +952,72 @@ class _TeamPageViewState extends State<_TeamPageView>
     final solaLettura = appInSolaLettura(
       AppModeScope.maybeOf(context)?.mode ?? 'normal',
     );
-    return Padding(
-      padding: const EdgeInsets.all(16.0),
-      child: ElevatedButton(
-        // Fuori da readOnly è sempre attivo (tranne durante il salvataggio):
-        // un tap con formazione invalida passa dal ramo di validazione del
-        // bloc, che spiega cosa manca (snackbar + enfasi sulle chip).
-        onPressed: (isSaving || solaLettura)
-            ? null
-            : () => context.read<LineupBloc>().add(SaveLineup(widget.uid)),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.brandBlue,
-          // Durante il salvataggio resta blu (spinner bianco inline); in sola
-          // lettura è grigio, per leggersi come disabilitato.
-          disabledBackgroundColor: solaLettura
-              ? AppColors.textDisabled
-              : AppColors.brandBlue,
-          minimumSize: const Size(double.infinity, 56),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+    // BARRA D'AZIONE, non un bottone dentro un padding: e' una delle tre
+    // fasce fisse del design system, e **porta sempre lo stato** insieme al
+    // comando. Prima era un rettangolo blu con l'etichetta urlata e nessuna
+    // riga che dicesse cosa mancava.
+    final riepilogo = state.draft.validazione.riepilogo(state.draft.conteggi);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayout.pagePadding,
+            vertical: AppSpacing.md,
           ),
-        ),
-        child: isSaving
-            ? const SizedBox(
-                height: 20,
-                width: 20,
-                child: CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2,
-                ),
-              )
-            : Text(
-                solaLettura ? 'SOLA LETTURA' : 'SALVA FORMAZIONE',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                solaLettura
+                    ? 'Sola lettura: i salvataggi sono sospesi.'
+                    : riepilogo ?? 'Formazione valida · pronta da salvare',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: (solaLettura || riepilogo != null)
+                      ? AppColors.warningInk
+                      : AppColors.successInk,
                 ),
               ),
+              const SizedBox(height: AppSpacing.sm),
+              FilledButton(
+                // Fuori da readOnly e' sempre attivo (tranne durante il
+                // salvataggio): un tap con formazione invalida passa dal ramo
+                // di validazione del bloc, che spiega cosa manca.
+                onPressed: (isSaving || solaLettura)
+                    ? null
+                    : () => context.read<LineupBloc>().add(
+                        SaveLineup(widget.uid),
+                      ),
+                child: isSaving
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          color: AppColors.surface,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(solaLettura ? 'Sola lettura' : 'Salva formazione'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _emptyHint(String text) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: AppColors.textDisabled, fontSize: 15),
-      ),
-    ),
-  );
+  /// Stato vuoto CONDIVISO: icona, titolo, spiegazione. Era un testo grigio
+  /// centrato scritto con `textDisabled`, il token che indica un controllo
+  /// DISABILITATO e che `app_colors.dart` vieta di usare come grigio chiaro
+  /// generico.
+  Widget _emptyHint(IconData icona, String titolo, String messaggio) =>
+      EmptyState(icon: icona, title: titolo, message: messaggio);
 
   Widget _actionButton(
     IconData icon,
@@ -1068,50 +1081,26 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
           });
         }
         if (rosaPronta) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.brandBlue),
-          );
+          return const Center(child: CircularProgressIndicator());
         }
         final acquistati = user?.roster.length ?? 0;
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  acquistati == 0
-                      ? Icons.warning_amber_rounded
-                      : Icons.storefront_rounded,
-                  size: 60,
-                  color: AppColors.warning,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  acquistati == 0
-                      ? 'Roster vuoto.\nVai al Mercato per acquistare i giocatori.'
-                      : 'Mercato in corso: $acquistati/${FypRules.totalRosterSize} giocatori.\n'
-                            'Completa la rosa per schierare la formazione.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 16,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => context.go('/market'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.brandBlue,
-                    foregroundColor: Colors.white,
-                  ),
-                  child: const Text(
-                    'VAI AL MERCATO',
-                    style: TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                ),
-              ],
-            ),
+        final mancanti = FypRules.totalRosterSize - acquistati;
+        // Ogni divieto porta il suo motivo, con i numeri — e l'accordo di
+        // numero vale anche a 1.
+        return EmptyState(
+          icon: Icons.storefront_rounded,
+          title: acquistati == 0
+              ? 'La tua rosa è vuota.'
+              : 'Ti manca${mancanti == 1 ? '' : 'no'} $mancanti '
+                    '${mancanti == 1 ? 'atleta' : 'atleti'}.',
+          message: acquistati == 0
+              ? 'Servono ${FypRules.totalRosterSize} atleti prima di poter '
+                    'schierare una formazione.'
+              : 'Hai $acquistati atleti su ${FypRules.totalRosterSize}: la '
+                    'formazione si sblocca a rosa confermata.',
+          action: FilledButton(
+            onPressed: () => context.go('/market'),
+            child: const Text('Vai al mercato'),
           ),
         );
       },

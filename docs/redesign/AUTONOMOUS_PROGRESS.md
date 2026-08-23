@@ -50,8 +50,8 @@
 | # | Schermata | Rotta | Stato |
 |---|---|---|---|
 | 1 | Home / Oggi | `/home` | **DONE** |
-| 2 | Squadra / Formazione | `/team` | IN PROGRESS |
-| 3 | Mercato | `/market` | TODO |
+| 2 | Squadra / Formazione | `/team` | **DONE** |
+| 3 | Mercato | `/market` | IN PROGRESS |
 | 4 | Classifica | `/leaderboard` | TODO |
 | 5 | Profilo | `/profile` | TODO |
 | 6 | Pagella / voto breakdown | dentro `/team`, `/home` | TODO |
@@ -97,9 +97,40 @@ zero che significherebbe «invariato».
 **Verifica su device** — OnePlus Nord AC2003, Android 12, flavor `beta`.
 `ambiente=beta projectId=fanta-youpong-beta` letto da logcat.
 
+### 2 · Squadra / Formazione — reference `ui_kits/app/SquadraScreen.jsx` + `SelettoreScreen.jsx`
+
+**La formazione si guarda come una formazione, non come una lista.**
+
+| Prima | Ora |
+|---|---|
+| 16 righe a piena larghezza, 11 titolari indistinti | **griglia a tre colonne** divisa nei due blocchi del regolamento, con la quota di ciascuno scritta |
+| panchina come altre 5 righe | **catena di subentro**: caselle numerate separate da chevron, slot liberi a contorno tratteggiato |
+| a finestra chiusa la pagina non diceva NULLA | **fascia di stato sempre presente**, che distingue «punteggi in calcolo» / «non ancora aperte» / «bloccata» e porta il motivo per esteso |
+| bottone blu «SALVA FORMAZIONE» dentro un padding | **barra d'azione** con bordo superiore, che porta lo stato accanto al comando |
+| selettore: contatori su `brandBlue`, completo segnalato dal solo colore `gold` | tessere sulla superficie di comando (`brandDark`), completo con la **spunta** |
+| selettore: riga non selezionabile = opacità 0.4 e icona di divieto | riga spenta **con il motivo scritto**: «Blocco alto già completo · 5 su 5» |
+| riga atleta: superficie e raggio propri, media `7.5` col punto | `PlayerRowCard` condiviso, dorso di categoria, `VoteBadge` con `7,5` |
+| rosa: `Card` generica, avatar con la stessa icona per tutti | riga atleta, avatar con le iniziali tinte della categoria |
+| tab `TITOLARI` / `PANCHINA` / `DISPONIBILI` | sentence case, e la sezione Formazione/Rosa passa alla **sottolineatura** (era una pastiglia, la forma dei filtri) |
+| totale della formazione storica: terza superficie navy | `CommandSurface`, totale a 46 in Archivo, `71,5` all'italiana |
+
+**Codice morto rimosso.** `LineupLockBadge` non era montato da nessuna parte: la
+sua distinzione fra i tre motivi di blocco è stata **portata nella fascia di
+stato**, dove si vede, e il widget cancellato invece di essere riverniciato.
+
+**Accessibilità sopra il design.** Il design tronca il nome dell'atleta con
+l'ellissi su una riga sola. Sopra il 130% di scala del testo l'ellissi
+*cancella* il nome, e perdere contenuto quando si ingrandisce il testo è ciò che
+l'accessibilità vieta: la riga concede una seconda riga. Registrato in
+`docs/design-deviations.md`.
+
+**Un'età non plausibile non si annuncia più.** Era `Non disponibile` dentro la
+riga di contesto: l'unica parola lunga della riga, per un dato che l'utente non
+può comunque fornire.
+
 ## IN PROGRESS
 
-- **Squadra / Formazione** — prossima.
+- **Mercato** — prossima.
 
 ## BLOCKED
 

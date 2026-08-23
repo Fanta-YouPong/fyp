@@ -69,3 +69,18 @@ String formatTempoFaIt(DateTime d, {DateTime? now}) {
   if (d.year == riferimento.year) return 'il $gg/$mm';
   return 'il $gg/$mm/${d.year}';
 }
+
+/// Countdown NUMERICO compatto per una fascia di stato.
+///
+/// `4g 23h` quando la scadenza è lontana, `03:04:05` quando è dentro le 24
+/// ore. Il cambio di forma non è un vezzo: sopra il giorno i secondi non
+/// aiutano a decidere nulla e una cifra che cambia di continuo fa sembrare
+/// urgente ciò che non lo è; sotto le 24 ore, invece, i minuti contano.
+String formatRestoCompatto(Duration d) {
+  if (d.isNegative) d = Duration.zero;
+  if (d.inHours >= 24) return '${d.inDays}g ${d.inHours % 24}h';
+  final hh = d.inHours.toString().padLeft(2, '0');
+  final mm = (d.inMinutes % 60).toString().padLeft(2, '0');
+  final ss = (d.inSeconds % 60).toString().padLeft(2, '0');
+  return '$hh:$mm:$ss';
+}

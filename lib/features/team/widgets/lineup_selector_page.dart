@@ -3,7 +3,12 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/fyp_rules.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/page_header.dart';
 import '../../../core/widgets/player_detail_sheet.dart';
+import '../../../core/widgets/status_banner.dart';
 import '../bloc/lineup_bloc.dart';
 import '../bloc/lineup_event.dart';
 import '../bloc/lineup_state.dart';
@@ -130,34 +135,33 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       builder: (context, state) {
         if (state is! LineupActive) return const SizedBox.shrink();
         final draft = state.draft;
+        // Le tre fasce del design system: testata, corpo, barra d'azione.
+        // Prima erano due — una AppBar e una lista — e il grado di
+        // completamento si leggeva solo da una fila di numeri sul blu.
         return Scaffold(
-          appBar: AppBar(
-            title: Text(
-              _isTitolari ? 'Scegli i titolari' : 'Componi la panchina',
-              style: const TextStyle(
-                color: AppColors.brandBlue,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            actions: [
-              TextButton.icon(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.check_rounded),
-                label: const Text(
-                  'Fine',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.brandBlue,
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
           body: Column(
             children: [
-              _buildCountersHeader(draft),
+              PageHeader(
+                leading: IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip: 'Chiudi',
+                  onPressed: () => Navigator.pop(context),
+                ),
+                title: _isTitolari
+                    ? 'Scegli i titolari'
+                    : 'Componi la panchina',
+                subtitle: _isTitolari
+                    ? 'Dalla tua rosa · ${FypRules.titolariCat12} di 1ª/2ª e '
+                          '${FypRules.titolariCat34} di 3ª/4ª'
+                    : 'Dalla tua rosa · in ordine di subentro',
+                trailing: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Fine'),
+                ),
+              ),
+              _buildCountersHeader(context, draft),
               Expanded(child: _buildRiserveList(context, draft)),
+              _buildBarraAzione(context, draft),
             ],
           ),
         );
@@ -165,57 +169,161 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
     );
   }
 
-  /// Header contatori stile Mercato: oro quando il reparto è completo.
-  Widget _buildCountersHeader(LineupDraft draft) {
+  /// Contatori dei blocchi, sulla **superficie di comando**.
+  ///
+  /// Tre cose cambiate, tutte con un motivo:
+  /// - il navy e' `brandDark`, non `brandBlue`: erano due superfici scure
+  ///   diverse per lo stesso ruolo nella stessa app;
+  /// - il completamento porta la **spunta**, non il solo colore — e non usa
+  ///   piu' `gold`, che e' il token della 1ª CATEGORIA e qui significava
+  ///   un'altra cosa;
+  /// - la quota e' in Archivo tabulare: senza, le cifre ballavano a ogni tap.
+  Widget _buildCountersHeader(BuildContext context, LineupDraft draft) {
     final items = _isTitolari
         ? [
             (
-              '1ª/2ª categoria',
-              '${draft.titolariCat12} / ${FypRules.titolariCat12}',
-              draft.slotLiberiCat12 == 0,
+              'Blocco alto',
+              '1ª e 2ª',
+              draft.titolariCat12,
+              FypRules.titolariCat12,
             ),
             (
-              '3ª/4ª categoria',
-              '${draft.titolariCat34} / ${FypRules.titolariCat34}',
-              draft.slotLiberiCat34 == 0,
+              'Blocco basso',
+              '3ª e 4ª',
+              draft.titolariCat34,
+              FypRules.titolariCat34,
             ),
           ]
         : [
             (
               'Panchina',
-              '${draft.panchina.length} / ${FypRules.maxPanchina}',
-              draft.isPanchinaCompleta,
+              'in ordine di subentro',
+              draft.panchina.length,
+              FypRules.maxPanchina,
             ),
           ];
-    return Container(
-      color: AppColors.brandBlue,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          for (final (label, value, complete) in items)
-            Column(
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+    return ColoredBox(
+      color: AppColors.brandDark,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          spacing: AppSpacing.sm,
+          children: [
+            for (final (label, meta, fatto, totale) in items)
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    // Bianco velato: l'unica trasparenza ammessa sul navy.
+                    color: AppColors.onBrandVeil,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              label.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.labelSmall
+                                  ?.copyWith(color: AppColors.onBrandMuted),
+                            ),
+                          ),
+                          if (fatto == totale)
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              size: 16,
+                              color: AppColors.successBright,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            '$fatto',
+                            style: AppNumeric.price.copyWith(
+                              fontSize: 22,
+                              color: fatto == totale
+                                  ? AppColors.successBright
+                                  : Colors.white,
+                            ),
+                          ),
+                          Text(
+                            ' / $totale',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.onBrandMuted,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: AppColors.onBrandFaint,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: TextStyle(
-                    color: complete ? AppColors.gold : Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Barra d'azione in fondo: **porta sempre lo stato**. Prima non esisteva, e
+  /// l'unico modo di sapere cosa mancava era leggere i contatori in cima.
+  Widget _buildBarraAzione(BuildContext context, LineupDraft draft) {
+    final riepilogo = draft.validazione.riepilogo(draft.conteggi);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayout.pagePadding,
+            vertical: AppSpacing.md,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (riepilogo != null) ...[
+                StatusBanner(kind: StatusKind.warning, message: riepilogo),
+                const SizedBox(height: AppSpacing.sm),
               ],
-            ),
-        ],
+              FilledButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  riepilogo == null
+                      ? 'Fine'
+                      : _isTitolari
+                      ? 'Continua con i titolari scelti'
+                      : 'Continua con la panchina scelta',
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -240,20 +348,22 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
   Widget _buildRiserveList(BuildContext context, LineupDraft draft) {
     final candidati = _candidati(draft);
     if (candidati.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'Nessun giocatore disponibile.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textDisabled, fontSize: 15),
-          ),
-        ),
+      return const EmptyState(
+        icon: Icons.groups_rounded,
+        title: 'Nessun atleta disponibile.',
+        message:
+            'Tutti quelli della rosa sono già schierati nell\'altro '
+            'reparto.',
       );
     }
     return ListView(
       controller: _scroll,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+        AppLayout.pagePadding,
+        AppSpacing.xl,
+      ),
       children: [
         for (var cat = 1; cat <= 4; cat++)
           ..._buildCategorySection(context, draft, cat, candidati),
@@ -274,14 +384,13 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         // Key stabile: bersaglio dello scroll automatico verso questa
         // categoria (inizio sezione in cima al viewport).
         key: _catKeys[cat],
-        padding: const EdgeInsets.only(bottom: 8, top: 4),
+        padding: const EdgeInsets.only(
+          bottom: AppSpacing.sm,
+          top: AppSpacing.xs,
+        ),
         child: Text(
-          '$catª categoria',
-          style: TextStyle(
-            color: AppColors.textSecondary,
-            fontWeight: FontWeight.w900,
-            fontSize: 13,
-          ),
+          '$catª categoria'.toUpperCase(),
+          style: Theme.of(context).textTheme.labelSmall,
         ),
       ),
       for (final player in players) _buildToggleRow(context, draft, player),
@@ -318,39 +427,60 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       }
     }
 
-    return Opacity(
-      opacity: abilitato ? 1.0 : 0.4,
-      child: PlayerRow(
-        player: player,
-        selected: selezionato,
-        showMedia: true,
-        onTap: abilitato ? toggle : null,
-        // Il tap schiera/toglie, quindi la scheda sta sul long-press:
-        // consultabile anche per un giocatore non selezionabile.
-        onLongPress: () => showPlayerDetailSheet(context, player),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: selezionato
-                ? const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.selectedInk,
-                    size: 26,
-                  )
-                : (aggiungibile
-                      ? const Icon(
-                          Icons.add_circle_outline_rounded,
-                          color: AppColors.brandBlue,
-                          size: 26,
-                        )
-                      : const Icon(
-                          Icons.block_rounded,
-                          color: AppColors.error,
-                          size: 24,
-                        )),
+    // OGNI DIVIETO PORTA IL SUO MOTIVO, CON I NUMERI.
+    //
+    // Prima la riga non selezionabile era resa con `Opacity(0.4)` e un'icona di
+    // divieto: un rifiuto muto, e per giunta reso illeggibile insieme al nome.
+    // Ora la riga dice quale blocco e' pieno e con quale quota.
+    final motivo = abilitato
+        ? null
+        : _isTitolari
+        ? (player.categoria <= 2
+              ? 'Blocco alto già completo · ${FypRules.titolariCat12} su '
+                    '${FypRules.titolariCat12}'
+              : 'Blocco basso già completo · ${FypRules.titolariCat34} su '
+                    '${FypRules.titolariCat34}')
+        : 'Panchina già completa · ${FypRules.maxPanchina} su '
+              '${FypRules.maxPanchina}';
+
+    return PlayerRow(
+      player: player,
+      selected: selezionato,
+      showMedia: true,
+      disabledReason: motivo,
+      onTap: abilitato ? toggle : null,
+      // Il tap schiera/toglie, quindi la scheda sta sul long-press:
+      // consultabile anche per un giocatore non selezionabile.
+      onLongPress: () => showPlayerDetailSheet(context, player),
+      actions: [
+        // Casella di spunta del design: quadrata a raggio `sm`, verde piena
+        // quando e' scelta. Un'icona sola non dice che si puo' togliere.
+        Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selezionato ? AppColors.successInk : AppColors.surface,
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            border: Border.all(
+              color: selezionato ? AppColors.successInk : AppColors.border,
+            ),
           ),
-        ],
-      ),
+          child: selezionato
+              ? const Icon(Icons.check_rounded, size: 20, color: Colors.white)
+              : abilitato
+              ? const Icon(
+                  Icons.add_rounded,
+                  size: 20,
+                  color: AppColors.brandBlue,
+                )
+              : const Icon(
+                  Icons.block_rounded,
+                  size: 18,
+                  color: AppColors.textDisabled,
+                ),
+        ),
+      ],
     );
   }
 

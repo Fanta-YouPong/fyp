@@ -338,17 +338,26 @@ class _PagellaCardSurface extends StatelessWidget {
               excludeFromSemantics: true,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                // Il dorso e' una striscia in OVERLAY: con
+                // `Row(crossAxisAlignment: stretch)` riceverebbe vincoli di
+                // altezza tight, che in un contesto non limitato valgono
+                // infinito.
                 child: cat == null
                     ? Padding(padding: padding, child: child)
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                    : Stack(
                         children: [
-                          SizedBox(
+                          Padding(
+                            padding: padding.add(
+                              const EdgeInsets.only(left: AppStroke.spine),
+                            ),
+                            child: child,
+                          ),
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
                             width: AppStroke.spine,
                             child: ColoredBox(color: AppColors.categoria(cat)),
-                          ),
-                          Expanded(
-                            child: Padding(padding: padding, child: child),
                           ),
                         ],
                       ),

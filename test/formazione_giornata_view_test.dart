@@ -56,8 +56,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Pagella · G1'), findsOneWidget);
-    expect(find.text('Punteggio squadra'), findsOneWidget);
-    expect(find.text('71.5'), findsOneWidget);
+    // Il totale sta sulla SUPERFICIE DI COMANDO, nello slot del totale di
+    // giornata: era una terza card navy con un terzo valore di blu, e il
+    // numero era scritto `71.5` col punto invece che all'italiana.
+    expect(find.text('TOTALE GIORNATA'), findsOneWidget);
+    expect(find.text('71,5'), findsOneWidget);
+    expect(find.text('71.5'), findsNothing);
     expect(find.byType(PagellaSlotCard), findsNWidgets(11));
     // Il subentro e' dichiarato da entrambi i lati, non lasciato indovinare:
     // lo slot titolare dice CHI e' entrato al posto di chi, e la riga di

@@ -52,9 +52,9 @@
 | 1 | Home / Oggi | `/home` | **DONE** |
 | 2 | Squadra / Formazione | `/team` | **DONE** |
 | 3 | Mercato | `/market` | **DONE** |
-| 4 | Classifica | `/leaderboard` | IN PROGRESS |
-| 5 | Profilo | `/profile` | TODO |
-| 6 | Pagella / voto breakdown | dentro `/team`, `/home` | TODO |
+| 4 | Classifica | `/leaderboard` | **DONE** |
+| 5 | Profilo | `/profile` | **DONE** |
+| 6 | Pagella / voto breakdown | dentro `/team`, `/home` | IN PROGRESS |
 | 7 | Ultima giornata | `/home` → dettaglio | TODO |
 | 8 | Leghe private | `/leghe`, `/leghe/:id`, `/leghe/nuova`, invito | TODO |
 | 9 | Notifiche | `/notifications` | TODO |
@@ -148,9 +148,44 @@ roster» aveva smesso di funzionare, e guardando lo schermo non si vedeva nulla
 di strano — l'ha trovato il test del Mercato. Ora l'`InkWell` è il **genitore**
 del contenuto, e c'è un test di regressione dedicato.
 
+### 4 · Classifica — reference `ui_kits/app/ClassificaScreen.jsx`
+
+| Prima | Ora |
+|---|---|
+| casella della posizione: cerchio 40×40 con bordo 2px, ordinale «12º», e il corpo che **scendeva a 12** oltre il centesimo posto | casella quadrata a raggio `sm` che **cresce col contenuto**: rimpicciolire un numero per farlo entrare è ciò che il design vieta |
+| riga «sei tu»: fondo accento al 5%, bordo al 50%, distintivo «TU» — che spariva proprio nella riga ancorata, dove quella riga *è* l'utente | **la stessa riga su superficie navy**, come nel design |
+| punteggio `78,5` scritto `toStringAsFixed(1)` col punto | all'italiana, in Archivo tabulare |
+| due stati d'errore artigianali quasi identici | `ErrorState` condiviso |
+| «Classifica non ancora disponibile»: icona 56 fuori scala, titolo in peso 900 | `EmptyState` condiviso |
+| riga ancorata con ombra verso l'alto | fascia fissa con bordo superiore |
+| «Top 50 —» come striscia di testo a 12px | `StatusBanner`, che dice anche *cosa succede alla tua posizione* |
+| `ChoiceChip` grezze | `AppFilterChip`, con l'accento viola che distingue la classifica di giornata dalla generale |
+
+**Migliori giocatori** (`/top-players`, la vista «Atleti» del design): riga
+atleta condivisa, tre righe di metadati ridotte a una, e il valore della chip
+passa alla **pastiglia del voto** quando è un voto — i conteggi (rose,
+titolari) restano un chip a parte, perché non si leggono sulla scala dei voti.
+
+### 5 · Profilo — reference `ui_kits/app/ProfiloScreen.jsx`
+
+| Prima | Ora |
+|---|---|
+| avatar centrato, nome in 24, squadra scritta con `textDisabled` (il token del controllo *disabilitato*) | avatar a sinistra e identità accanto, in una riga sola |
+| **nessuna metrica**, benché punteggio e rosa fossero già nello stream | due `MetricCard` con i dati già caricati |
+| quindici `ListTile` sciolte, separate da `Divider(height: 32)` e intestazioni blu in peso 700 | **gruppi**: una card per sezione, divisore interno, `SectionHeader` |
+| ogni voce alta due righe (titolo + sottotitolo) ⇒ trenta righe di pagina | riga alta una riga, il contesto a destra |
+| «Versione» nel titolo **e** «Versione 1.2.3» nel sottotitolo | il valore non ripete la parola del titolo |
+| «Logout» e «Elimina Account» come righe qualsiasi | righe `danger`: rosso, e **senza chevron** — non si sta andando da nessuna parte |
+
+**Estrapolazione dichiarata.** Il design mostra tre metriche (posizione,
+miglior giornata, media). Qui ne compaiono **due**: quelle che i dati già
+caricati permettono di scrivere. Aggiungere le altre significherebbe
+interrogare altre collezioni dal Profilo — una modifica di comportamento, non
+di presentazione.
+
 ## IN PROGRESS
 
-- **Classifica** — prossima.
+- **Pagella / voto breakdown** — prossima.
 
 ## BLOCKED
 

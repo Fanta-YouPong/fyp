@@ -11,7 +11,9 @@ import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/services/fascia_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/theme/score_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/widgets/player_row_card.dart';
+import '../../core/widgets/vote_badge.dart';
 import 'bloc/top_players_bloc.dart';
 import 'models/top_player_row.dart';
 import 'services/top_players_repository.dart';
@@ -1010,92 +1012,42 @@ class _TopPlayerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // RIGA ATLETA condivisa: dorso di categoria, avatar con le iniziali tinte,
+    // indice a sinistra. Era una card a raggio 16 con un avatar che mostrava
+    // la stessa icona di persona per tutti e tre righe di metadati impilate,
+    // l'ultima delle quali scritta con `textDisabled` — il token del controllo
+    // DISABILITATO, che `app_colors.dart` vieta di usare come grigio generico.
+    //
+    // Le due righe di contesto diventano una sola, unita dal puntino medio: in
+    // una lista lunga tre righe sotto il nome fanno perdere la colonna dei
+    // valori, che e' la ragione per cui si sta guardando questa schermata.
+    return Padding(
       key: ValueKey('top-player-list-${row.id}'),
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          if (!inRicerca)
-            SizedBox(
-              width: 32,
-              child: Text(
-                '$posizione',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  color: posizione <= 3
-                      ? AppColors.podiumGold
-                      : AppColors.textSecondary,
-                ),
-              ),
-            ),
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: AppColors.brandBlue.withValues(alpha: 0.08),
-            backgroundImage: row.avatarUrl.isNotEmpty
-                ? NetworkImage(row.avatarUrl)
-                : null,
-            child: row.avatarUrl.isEmpty
-                ? const Icon(Icons.person, color: AppColors.brandBlue)
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  row.nome,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${row.sesso} · ${row.categoria}ª'
-                  '${row.fascia != null ? ' · ${row.fascia}' : ''}'
-                  ' · ${row.prezzo} FP',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  _rigaSecondaria(),
-                  style: TextStyle(color: AppColors.textDisabled, fontSize: 11),
-                ),
-                if (chip == TopChip.media && row.presenzeAVoto < 3) ...[
-                  const SizedBox(height: 4),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: _SampleSizeBadge(),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: PlayerRowCard(
+        name: row.nome,
+        meta: _riga(),
+        categoria: row.categoria,
+        avatarUrl: row.avatarUrl,
+        index: inRicerca ? null : '$posizione',
+        trailing: [
+          if (chip == TopChip.media && row.presenzeAVoto < 3)
+            const _SampleSizeBadge(),
           _valorePrimario(),
         ],
       ),
     );
   }
 
-  /// Info secondarie con meno enfasi (il valore della chip domina).
-  String _rigaSecondaria() {
-    final parti = <String>['${row.presenzeAVoto} pres. a voto'];
+  /// Riga di contesto: identita' dell'atleta e il dato che contestualizza la
+  /// chip selezionata, in una riga sola.
+  String _riga() {
+    final parti = <String>[
+      '${row.categoria}ª',
+      row.sesso,
+      '${row.prezzo} FP',
+      '${row.presenzeAVoto} pres.',
+    ];
     switch (chip) {
       case TopChip.giornata:
         if (row.variazione != null) {
@@ -1104,62 +1056,73 @@ class _TopPlayerCard extends StatelessWidget {
         }
       case TopChip.media:
         if (row.votoGiornata != null) {
-          parti.add('ultima: ${row.votoGiornata}');
+          parti.add('ultima ${_fmt(row.votoGiornata!)}');
         }
       case TopChip.acquistati:
       case TopChip.schierati:
-        if (row.media != null) parti.add('media ${row.media}');
+        if (row.media != null) parti.add('media ${_fmt(row.media!)}');
     }
     return parti.join(' · ');
   }
 
   /// Il valore relativo alla chip selezionata ha priorità visiva.
+  ///
+  /// Quando il valore E' UN VOTO si usa la **pastiglia del voto** del design
+  /// system, variante `riga`: era un chip disegnato a mano che derivava il
+  /// fondo dalla tinta con un'opacita' calcolata — e l'alpha non regge il
+  /// contrasto AA su tutte le fasce. I conteggi (rose, titolari) NON sono voti
+  /// e restano un chip a parte: dargli la pastiglia del voto vorrebbe dire
+  /// leggerli sulla scala dei voti.
   Widget _valorePrimario() {
     switch (chip) {
       case TopChip.giornata:
-        final voto = row.votoGiornata;
-        return _badge(
-          voto == null ? 'S.V.' : _fmt(voto),
-          // scoreColor(null) restituisce gia' il grigio S.V.: il ternario
-          // scavalcava la scala unica usando il grigio Material, quindi qui
-          // i chip senza voto erano di una tinta diversa dal resto dell'app.
-          scoreColor(voto),
+        return VoteBadge(
+          value: row.votoGiornata,
+          variant: VoteBadgeVariant.riga,
         );
       case TopChip.media:
-        final media = row.media;
-        return _badge(media == null ? 'S.V.' : _fmt(media), scoreColor(media));
+        return VoteBadge(value: row.media, variant: VoteBadgeVariant.riga);
       case TopChip.acquistati:
-        return _badge('${row.acquisti}', AppColors.brandBlue, sotto: 'rose');
+        return _conteggio('${row.acquisti}', 'rose');
       case TopChip.schierati:
-        return _badge(
-          '${row.schierati}',
-          AppColors.brandBlue,
-          sotto: 'titolare',
-        );
+        return _conteggio('${row.schierati}', 'titolare');
     }
   }
 
-  String _fmt(double v) => v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
+  String _fmt(double v) =>
+      v.toStringAsFixed(v % 1 == 0 ? 0 : 1).replaceAll('.', ',');
 
-  Widget _badge(String testo, Color colore, {String? sotto}) {
+  /// Conteggio: un NUMERO, quindi Archivo tabulare su fondo tenue di brand.
+  Widget _conteggio(String testo, String sotto) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      constraints: const BoxConstraints(minWidth: 48),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 6,
+      ),
       decoration: BoxDecoration(
-        color: colore.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
+        color: AppColors.brandBlueSoft,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
             testo,
-            style: TextStyle(
-              color: colore,
-              fontWeight: FontWeight.w900,
-              fontSize: 17,
+            style: AppNumeric.vote.copyWith(
+              fontSize: 16,
+              color: AppColors.brandDark,
             ),
           ),
-          if (sotto != null)
-            Text(sotto, style: TextStyle(color: colore, fontSize: 9)),
+          Text(
+            sotto,
+            style: const TextStyle(
+              color: AppColors.brandBlue,
+              fontSize: 9,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+            ),
+          ),
         ],
       ),
     );

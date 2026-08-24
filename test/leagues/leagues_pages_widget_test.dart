@@ -267,8 +267,12 @@ void main() {
 
       expect(find.text('Chi comanda'), findsOneWidget);
       expect(find.text('Bea'), findsOneWidget);
-      expect(find.text('90.0'), findsOneWidget);
-      expect(find.text('71.5'), findsOneWidget);
+      // 90 esatti non si portano dietro uno zero che nei dati non c'è, e il
+      // separatore decimale è la virgola: stessa scrittura del dettaglio lega.
+      expect(find.text('90'), findsOneWidget);
+      expect(find.text('71,5'), findsOneWidget);
+      expect(find.text('90.0'), findsNothing);
+      expect(find.text('71.5'), findsNothing);
     });
   });
 

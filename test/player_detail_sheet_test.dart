@@ -23,6 +23,24 @@ final _player = PlayerModel(
   presenzeAVoto: 7,
 );
 
+/// Lo stesso giocatore, con una media: `PlayerModel` non ha `copyWith`.
+PlayerModel _playerConMedia(double media) => PlayerModel(
+  id: _player.id,
+  nome: _player.nome,
+  categoria: _player.categoria,
+  rank: _player.rank,
+  prezzo: _player.prezzo,
+  punteggioMedio: _player.punteggioMedio,
+  sesso: _player.sesso,
+  dataNascita: _player.dataNascita,
+  isActive: _player.isActive,
+  avatarUrl: _player.avatarUrl,
+  fascia: _player.fascia,
+  ordineFascia: _player.ordineFascia,
+  media: media,
+  presenzeAVoto: _player.presenzeAVoto,
+);
+
 void main() {
   test('playerAge handles the birthday boundary', () {
     expect(playerAge(DateTime(2000, 8, 20), DateTime(2026, 8, 19)), 25);
@@ -79,6 +97,20 @@ void main() {
       find.textContaining('Punteggio medio', findRichText: true),
       findsNothing,
     );
+  });
+
+  testWidgets('la media è scritta con la virgola, come ogni voto', (
+    tester,
+  ) async {
+    // Una media è un VOTO: la pastiglia, il mercato e la formazione la
+    // scrivono già `7,4`. Qui usciva `7.4`, lo stesso valore in un'altra
+    // lingua a seconda di dove lo si guardava.
+    await tester.pumpWidget(_launcher(player: _playerConMedia(7.4)));
+    await tester.tap(find.text('Apri'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('7,4'), findsOneWidget);
+    expect(find.text('7.4'), findsNothing);
   });
 
   testWidgets('sheet marks fallback and future birth dates unavailable', (

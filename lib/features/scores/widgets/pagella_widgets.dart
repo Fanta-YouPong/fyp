@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/giornata_score_model.dart';
+import '../../../core/utils/score_format.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -577,7 +578,10 @@ class UfficioView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${punteggio.toStringAsFixed(0)} punti d\'ufficio',
+                      // NON si arrotonda: il mezzo punto esiste nel
+                      // regolamento, e `toStringAsFixed(0)` mostrava 45 a chi
+                      // aveva ricevuto 44,5 — un punteggio mai assegnato.
+                      '${formattaPunti(punteggio.toDouble())} punti d\'ufficio',
                       style: const TextStyle(
                         fontWeight: FontWeight.w900,
                         fontSize: 16,

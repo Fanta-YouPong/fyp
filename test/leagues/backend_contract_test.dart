@@ -466,7 +466,10 @@ void main() {
       expect(find.text('Bob'), findsOneWidget);
       expect(find.text('—'), findsOneWidget);
       expect(find.text('0.0'), findsNothing);
-      expect(find.text('87.5'), findsOneWidget);
+      // All'italiana, come la classifica che si vedrà entrando: l'anteprima di
+      // una lega non può scrivere i punti in un altro modo dalla lega stessa.
+      expect(find.text('87,5'), findsOneWidget);
+      expect(find.text('87.5'), findsNothing);
     });
   });
 }

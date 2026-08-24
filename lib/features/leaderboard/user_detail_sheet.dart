@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/moderation/blocked_users_store.dart';
 import '../../core/utils/error_messages.dart';
+import '../../core/utils/score_format.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -244,7 +245,7 @@ class _Contenuto extends StatelessWidget {
             ),
           ),
           Text(
-            totale.toStringAsFixed(totale % 1 == 0 ? 0 : 1),
+            formattaPunti(totale),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 26,
@@ -319,8 +320,11 @@ class _SheetHeader extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              // Lo stesso campo è già scritto con [formattaPunti] in home e nel
+              // profilo. Qui usciva `1204.5`, cioè lo stesso numero in due
+              // lingue diverse a seconda della schermata.
               Text(
-                user.punteggioTotale.toStringAsFixed(1),
+                formattaPunti(user.punteggioTotale),
                 style: const TextStyle(
                   color: AppColors.brandBlue,
                   fontWeight: FontWeight.w900,

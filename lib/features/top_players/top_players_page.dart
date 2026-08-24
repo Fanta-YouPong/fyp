@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/utils/error_messages.dart';
+import '../../core/utils/score_format.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
@@ -957,7 +958,13 @@ String _valoreSemantico(TopPlayerRow row, TopChip chip) {
   }
 }
 
-String _fmt(double value) => value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
+/// UNICO formattatore numerico della schermata.
+///
+/// Ce n'erano due: questo, senza virgola, e una copia dentro la scheda che la
+/// virgola ce l'aveva. Risultato: il podio scriveva `8.5` e le righe subito
+/// sotto `8,5`, lo stesso voto in due lingue nella stessa schermata. Ora
+/// delega al formatter condiviso, che è lo stesso di ogni altro punteggio.
+String _fmt(double value) => formattaPunti(value);
 
 class _SampleSizeBadge extends StatelessWidget {
   const _SampleSizeBadge();
@@ -1041,7 +1048,9 @@ class _TopPlayerCard extends StatelessWidget {
       case TopChip.giornata:
         if (row.variazione != null) {
           final segno = row.variazione! >= 0 ? '+' : '';
-          parti.add('$segno${row.variazione} vs prec.');
+          // Era l'unico `double` interpolato grezzo dell'app: usciva `+0.5`,
+          // e con un valore intero perfino `+1.0`.
+          parti.add('$segno${_fmt(row.variazione!)} vs prec.');
         }
       case TopChip.media:
         if (row.votoGiornata != null) {
@@ -1077,9 +1086,6 @@ class _TopPlayerCard extends StatelessWidget {
         return _conteggio('${row.schierati}', 'titolare');
     }
   }
-
-  String _fmt(double v) =>
-      v.toStringAsFixed(v % 1 == 0 ? 0 : 1).replaceAll('.', ',');
 
   /// Conteggio: un NUMERO, quindi Archivo tabulare su fondo tenue di brand.
   Widget _conteggio(String testo, String sotto) {

@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/layout/responsive.dart';
+import '../../core/utils/score_format.dart';
 import '../../core/models/league_invite.dart';
 import '../../core/models/league_model.dart';
 import '../../core/services/leagues_service.dart';
@@ -317,7 +318,10 @@ class _AnteprimaClassifica extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    r.punti == null ? '—' : r.punti!.toStringAsFixed(1),
+                    // Stessa scrittura della classifica che si vedrà entrando
+                    // (`league_detail_page`): l'anteprima di una lega non può
+                    // scrivere i punti in un altro modo dalla lega stessa.
+                    r.punti == null ? '—' : formattaPunti(r.punti!),
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
                 ],

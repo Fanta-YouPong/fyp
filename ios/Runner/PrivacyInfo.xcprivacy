@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  MANIFESTO DELLA PRIVACY dell'app.
+
+  Obbligatorio da maggio 2024: senza, App Store Connect risponde con
+  ITMS-91061 («Missing privacy manifest») e il caricamento non passa. Mancava
+  del tutto — non lo aggiungono ne' `flutter` ne' `pod install`, va scritto e
+  va REGISTRATO nel target (project.pbxproj), altrimenti resta un file nella
+  cartella e non finisce dentro l'app.
+
+  COSA DICHIARA QUESTO FILE E COSA NO. Vale la stessa regola di
+  `ITSAppUsesNonExemptEncryption` in Info.plist: qui si scrive lo stato del
+  CODICE, verificato leggendolo. La dichiarazione commerciale — le "nutrition
+  labels" in App Store Connect — resta di chi pubblica, e DEVE COINCIDERE con
+  questo file: Apple confronta i due e segnala le divergenze.
+
+  PERCHE' `NSPrivacyAccessedAPITypes` E' VUOTO. Le "required reason API"
+  vanno dichiarate da chi le chiama. Il codice nativo di questa app e' un solo
+  file, `AppDelegate.swift`, e usa soltanto `openSettingsURLString`,
+  `canOpenURL`, `open` e `FlutterMethodChannel`: nessuna di queste e' una
+  required reason API. I plugin che ne usano ne portano una propria dentro il
+  loro bundle, verificato nella cache di pub:
+    - shared_preferences_foundation -> UserDefaults (CA92.1)
+    - image_picker_ios, firebase_messaging, share_plus -> la loro
+  `image_cropper` non ne porta nessuna, e non ne serve: cercate nel suo codice
+  iOS, le API a motivazione obbligatoria non compaiono.
+
+  PERCHE' NON C'E' "Crash Data". Su iOS la raccolta Crashlytics e' spenta dal
+  manifest (`FirebaseCrashlyticsCollectionEnabled = false` in Info.plist) e il
+  flavor beta, l'unico che la accende, non esiste su iOS (vedi la guardia in
+  `lib/core/constants/environment.dart`). Niente viene raccolto, quindi niente
+  viene dichiarato.
+
+  PERCHE' NON C'E' "Name". L'utente sceglie uno pseudonimo, non dichiara il
+  proprio nome: rientra in `UserID` («screen name, handle, account ID»), che
+  e' gia' dichiarato. Se un giorno si chiedesse il nome vero, va aggiunto qui.
+-->
+<plist version="1.0">
+<dict>
+	<!--
+	  TRACCIAMENTO: nessuno. Non c'e' SDK pubblicitario, non c'e' IDFA, non
+	  esiste `ATTrackingManager` in questo progetto e nessun dato esce verso
+	  data broker. Di conseguenza `NSPrivacyTrackingDomains` e' vuoto: se un
+	  domino comparisse qui senza che `NSPrivacyTracking` sia `true`, Apple
+	  rifiuterebbe il caricamento.
+	-->
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+
+	<!--
+	  DATI RACCOLTI, uno per uno, con il posto del codice che li produce.
+	  Tutti LEGATI all'identita' (esiste un account) e nessuno usato per
+	  tracciare.
+	-->
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array>
+		<!-- Email: registrazione e accesso (firebase_auth). -->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+
+		<!--
+		  Identificativo utente: l'uid di Firebase e lo pseudonimo scelto
+		  (`UserModel.username`). Servono a sapere di chi e' una rosa e a
+		  scrivere i nomi in classifica.
+		-->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeUserID</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+
+		<!--
+		  Foto: immagine di profilo e stemma della lega, scelte dall'utente
+		  (image_picker + image_cropper) e caricate su Firebase Storage.
+		-->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypePhotosorVideos</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+
+		<!--
+		  Contenuti scritti dall'utente: nome della squadra, nome della lega,
+		  testo delle segnalazioni. Non sono messaggi fra utenti — la
+		  messaggistica non esiste in questa app.
+		-->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+
+		<!--
+		  Il gioco vero e proprio: rosa, formazioni, punteggi, leghe. Sono i
+		  dati per cui l'app esiste, e senza non funziona niente.
+		-->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

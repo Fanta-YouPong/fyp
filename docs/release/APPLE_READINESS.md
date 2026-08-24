@@ -1,6 +1,6 @@
 # Pubblicazione su App Store — stato e lavoro residuo
 
-**Aggiornato:** 2026-08-24 · **Branch:** `redesign/autonomous-full-redesign`
+**Aggiornato:** 2026-08-25 · **Branch:** `auto/fyp-followups`
 
 Questo file dice tre cose, separate perché si risolvono in posti diversi: cosa
 è stato **corretto nel repo**, cosa richiede **un Mac o l'account Apple**, e
@@ -27,6 +27,7 @@ potuto verificare, lo dichiaro.
 | 10 | **Condivisione ancorata** (`sharePositionOrigin`) e con ripiego visibile | `lib/features/leagues/league_detail_page.dart` | Su iPad/macOS il plugin **rifiuta** la chiamata senza ancora: il foglio non si apriva e nessuno se ne accorgeva, perché quel `Future` non era atteso |
 | 11 | **Solo iPhone** (`TARGETED_DEVICE_FAMILY = 1`) | `ios/Runner.xcodeproj/project.pbxproj` | Vedi §3.1: è una decisione, ed è reversibile in una riga |
 | 12 | **Versione `1.0.0+3`** | `pubspec.yaml` | Era `0.1.0+2`. Il `+3` è strettamente maggiore del `versionCode 2` già costruito per la beta (`docs/beta/beta-release-manifest.json`), quindi monotòno su entrambi gli store |
+| 14 | **Manifesto della privacy** creato e **registrato nel target** | `ios/Runner/PrivacyInfo.xcprivacy`, 4 inserimenti in `ios/Runner.xcodeproj/project.pbxproj` | Obbligatorio da maggio 2024: senza, il caricamento si ferma con ITMS-91061. Mancava del tutto, e non lo aggiungono né `flutter` né `pod install`. Il modo in cui questa cosa fallisce in silenzio è il file presente ma non registrato: allora resta nella cartella e non entra nell'app. `test/core_002_ios_pre_macos_gate_test.dart` verifica entrambe le metà, compresa la riga nella fase Resources |
 | 13 | **Segnalazione, blocco e supporto raggiungibile** | `lib/core/widgets/report_sheet.dart`, `lib/core/moderation/`, `lib/core/widgets/support_dialog.dart` | Linea guida 1.2: servono un modo per segnalare, uno per bloccare e un contatto pubblicato. Vedi §4 |
 
 ---
@@ -35,9 +36,9 @@ potuto verificare, lo dichiaro.
 
 | # | Che cosa | Chi/dove | Se non si fa |
 |---|---|---|---|
-| 1 | **Capability Push Notifications** sull'App ID `TH3W7L75QT.com.mav.fyp` e **rigenerazione dei provisioning profile** | portale Apple Developer | La firma **fallisce** con «doesn't include the aps-environment entitlement». È un errore chiaro e bloccante — molto meglio del silenzio di prima |
+| 1 | **Capability Push Notifications** *e* **Associated Domains** sull'App ID `TH3W7L75QT.com.mav.fyp`, e **rigenerazione dei provisioning profile** | portale Apple Developer | La firma **fallisce** con «doesn't include the aps-environment entitlement». È un errore chiaro e bloccante — molto meglio del silenzio di prima. **Le capability sono due, non una:** `Runner.entitlements` dichiara anche `com.apple.developer.associated-domains` (per i link d'invito), e quell'entitlement va abilitato sull'App ID esattamente come `aps-environment`, o codesign fallisce allo stesso modo. Non era scritto qui e non è controllato dal gate CI dei profili, che verifica team, application identifier e `get_task_allow` |
 | 2 | **Chiave APNs `.p8`** caricata in Firebase Console (progetto `fanta-youpong`) | Firebase Console | FCM non consegna a iOS nemmeno con tutto il resto a posto. L'app iOS è già registrata: `lib/firebase_options.dart` |
-| 3 | **Primo build iOS reale** | macOS + Xcode | Nel repo **non esiste evidenza di alcuna build iOS**. Esiste un `Podfile.lock` (pod risolti almeno una volta) e un workflow CI per device fisico, ma nulla dice che una build sia stata prodotta e installata. Fino a lì, tutto il resto è verificato solo staticamente |
+| 3 | **Primo build iOS firmato e installabile** | macOS + Xcode | Precisato rispetto a prima, che diceva «nessuna evidenza di alcuna build iOS» ed era troppo forte. Evidenza che **esiste**: `core-002-ios-physical.yml` cita run reali su runner macOS che arrivano a `xcodebuild build-for-testing` (pilot 31962858935, 31964185164) e a una prova di codesign (31952824500). Evidenza che **non esiste**: una build firmata e installabile, o un archive. Non è mai stato eseguito `flutter build ipa`; quel workflow costruisce `-configuration Profile` per XCTest ed è ristretto a un branch di evidenza. Fino a una build firmata, tutto il resto è verificato solo staticamente |
 | 4 | **Collaudo del delegate delle notifiche** | device reale | `firebase_messaging` e `flutter_local_notifications` competono per il delegate di `UNUserNotificationCenter`. Compila e sembra a posto anche quando il tap non naviga |
 | 5 | **Account demo per il revisore** | App Store Connect | L'app è interamente dietro login: senza credenziali di prova il rifiuto è automatico (2.1) |
 | 6 | **URL pubblico della privacy policy**, nutrition labels, classificazione per età, screenshot, descrizione, support URL | App Store Connect | Metadati obbligatori. I documenti legali esistono già **dentro** l'app (Firestore), ma ASC vuole un URL |
@@ -57,9 +58,14 @@ dichiara. I layout adattivi esistono (`NavigationRail` sopra i 600 px), ma
 esattamente un guasto solo-iPad che nessuno aveva visto. Dichiarare l'iPad
 significa anche doverne fornire gli screenshot.
 
-**Come si torna indietro.** Tre righe in `project.pbxproj`, più un giro di
-verifica su iPad. La correzione all'ancora di condivisione è già stata fatta,
-quindi il rientro non richiede lavoro di codice.
+**Come si torna indietro — non in tre righe.** Le tre righe di
+`TARGETED_DEVICE_FAMILY` in `project.pbxproj` sono la parte facile. C'è anche
+l'orientamento: `Info.plist` dichiara `UISupportedInterfaceOrientations~ipad`
+solo verticale e **non** ha `UIRequiresFullScreen`. Un'app che si dichiara per
+iPad e non rinuncia al multitasking deve reggere tutti e quattro gli
+orientamenti, quindi rientrare significa decidere anche questo (o aggiungere
+`UIRequiresFullScreen`), oltre a fornire gli screenshot iPad. La correzione
+all'ancora di condivisione è già stata fatta, quella sì.
 
 ### 3.2 · L'abbonamento comprato fuori dall'app — il rischio maggiore
 
@@ -98,6 +104,56 @@ d'ambiente, configurazioni Xcode) e riscrive parte di
 
 ---
 
+## 3bis · Assenze verificate che non bloccano, ma vanno sapute
+
+Nessuna di queste ferma la pubblicazione. Sono qui perché erano note a nessuno
+e la prossima persona che apre il progetto su un Mac le incontrerà.
+
+### 3bis.1 · `UIBackgroundModes` non c'è, e oggi è coerente
+
+`Info.plist` non dichiara `remote-notification`. Conseguenza reale: un push
+**data-only** non sveglia l'app, e
+`push_background_handler.dart` lo dice già esplicitamente — i messaggi
+silenziosi sono una scelta di prodotto, non una dimenticanza. Va aggiunto
+**solo** se un giorno si vorranno push silenziosi; finché no, la posizione
+giusta è questa riga, non la chiave.
+
+### 3bis.2 · I link universali puntano a un dominio finto
+
+`ios/Flutter/AppLinks.xcconfig` vale `applinks.invalid` (dominio riservato da
+RFC 2606). Finché resta, `https://…/invito/<token>` **non apre l'app**: apre
+il browser. Non è un guasto — l'invito viaggia come **codice** da incollare,
+non come link, e lo schema custom `fyp://` funziona. Sbloccarlo dipende dalla
+decisione sul dominio, ancora aperta in `docs/app-links-contract.md`, e va
+fatto **dopo** che quel dominio serve `/.well-known/apple-app-site-association`:
+l'ordine conta, perché Apple mette in cache il file.
+
+### 3bis.3 · La lingua dichiarata è l'inglese, l'app è in italiano
+
+`project.pbxproj` ha `developmentRegion = en` e `knownRegions = (en, Base)`,
+mentre ogni stringa dell'interfaccia — comprese le descrizioni d'uso di
+fotocamera e libreria che il revisore legge — è in italiano. Non blocca, ma
+la scheda su App Store nascerebbe con la lingua primaria sbagliata.
+
+### 3bis.4 · `ios/Podfile.lock` è vecchio
+
+Elenca 16 pod e **non contiene `share_plus`**, che dal `pubspec.yaml` è una
+dipendenza **diretta** con un plugin iOS suo, né `path_provider_foundation`,
+che è transitivo. Il lock fu aggiunto quando quelle dipendenze non c'erano.
+Conseguenza: il primo `pod install` su un Mac lo riscriverà, e il gate CI non
+se ne accorge — verifica che il file sia **tracciato**, non che sia
+**aggiornato**. Rigenerarlo richiede un Mac: da qui si può solo saperlo.
+
+### 3bis.5 · Niente accesso con Google o Apple: la 4.8 non si applica
+
+L'autenticazione è solo email e password. Non esiste nessun accesso sociale di
+terze parti, quindi la linea guida **4.8** («Sign in with Apple» obbligatorio
+accanto agli altri) non è applicabile. Scritto qui perché non venga sollevato
+come blocco: la verifica è che in `lib/` e in `pubspec.yaml` non compaia
+nessun provider OAuth.
+
+---
+
 ## 4 · Segnalazione e blocco: cosa è stato fatto e cosa dichiara
 
 **Fatto, senza toccare gestfyp e senza dipendenze nuove:**
@@ -133,11 +189,12 @@ traduzione dell'errore.
 | Gate | Esito |
 |---|---|
 | `flutter analyze` | No issues found |
-| `flutter test --exclude-tags golden` | 889 passati |
+| `flutter test --exclude-tags golden` | **913** passati |
 | `flutter test --tags golden` | 7 passati, **senza** `--update-goldens` |
 | `dart format --set-exit-if-changed lib test` | pulito |
-| Debito `AppColors.` fuori da `lib/core/theme/` | **592**, invariato rispetto alla misura precedente (baseline storica 637) |
+| Debito `AppColors.` fuori da `lib/core/theme/` | **592**, invariato (baseline storica 637) |
 | Canale alfa nelle 21 icone iOS | 0 (letto dall'IHDR dei PNG) |
+| `ios/Runner/PrivacyInfo.xcprivacy` | presente, plist valido, e registrato in tutti e quattro i punti del progetto Xcode — verificato da test |
 
 **Non verificato, e non lo affermo:** qualunque comportamento a runtime su
 iOS. Non esiste un Mac in questa postazione e `flutter build ipa` non è

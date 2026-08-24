@@ -36,8 +36,17 @@ Vanno recuperati fuori e inseriti a mano. **Non sono stati inventati.**
 |---|---|---|
 | **SHA-256 del certificato di rilascio Android** | `android/key.properties` è gitignorato e il keystore sta fuori dal repository — qui non esiste | `keytool -list -v -keystore <keystore> -alias <alias>` |
 | **SHA-256 di Play App Signing** | Se l'app è distribuita dal Play Store, Google **rifirma** l'artefatto: l'impronta che conta è la sua, non quella del keystore di caricamento | Play Console → *Test and release* → *App integrity* → *App signing key certificate* |
-| **Apple Team ID** | `DEVELOPMENT_TEAM` non è impostato in `project.pbxproj` | Apple Developer → *Membership* |
 | **Dominio di produzione** | Non è deciso in nessuno dei repository ispezionati | decisione di prodotto |
+
+> **L'Apple Team ID non è in questo elenco, ed è una correzione.** Ci stava,
+> con la motivazione «`DEVELOPMENT_TEAM` non è impostato in `project.pbxproj`».
+> L'osservazione è vera — quella chiave davvero non c'è — ma la conclusione no:
+> il valore `TH3W7L75QT` **è** in questo repository, cablato nel gate dei
+> profili di `.github/workflows/core-002-ios-physical.yml` (righe 586-591) e
+> citato in `docs/release/APPLE_READINESS.md`. Non va recuperato da nessuna
+> parte: va semmai deciso se scriverlo anche nel progetto Xcode, ed è una
+> scelta diversa (la firma di quella pipeline è manuale e il team lo inietta
+> lei).
 
 > Se l'app passa dal Play Store servono **due** impronte in `assetlinks.json`:
 > quella di Play App Signing (con cui gli utenti ricevono davvero l'app) e

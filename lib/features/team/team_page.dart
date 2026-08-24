@@ -15,6 +15,7 @@ import '../../core/models/player_model.dart';
 import '../../core/models/schieramento_window.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/profile_avatar_button.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
@@ -395,6 +396,14 @@ class _TeamPageViewState extends State<_TeamPageView>
                   _TeamViewMode.modifica => 'Modifica la formazione',
                   _TeamViewMode.riepilogo => 'La tua squadra',
                 }),
+                // Varco verso il Profilo, che ha lasciato la barra in fondo.
+                // Non compare nei flussi a schermo intero (composizione e
+                // modifica della formazione): sono percorsi con un'uscita
+                // sola, e offrirne una seconda invita ad abbandonare a metà
+                // un lavoro non salvato.
+                actions: fullScreenFlow
+                    ? null
+                    : const [ProfileAvatarButton(), SizedBox(width: 4)],
                 bottom: mode == _TeamViewMode.modifica
                     ? TabBar(
                         controller: _tabController,

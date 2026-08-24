@@ -7,6 +7,7 @@ import '../../core/app_mode/app_mode_notifier.dart';
 import '../../core/diagnostics/market_load_trace.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
+import '../../core/widgets/profile_avatar_button.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/widgets/error_state.dart';
@@ -506,6 +507,14 @@ class _MarketPageState extends State<MarketPage> {
                         : AppColors.textDisabled,
                   ),
                 ),
+                // Varco verso il Profilo, che ha lasciato la barra in fondo.
+                // NON in modifica: accanto a «Salva bozza», con la rosa
+                // sporca, un secondo modo di uscire dalla pagina è un invito
+                // a perdere il lavoro.
+                if (!state.isEditMode) ...const [
+                  ProfileAvatarButton(),
+                  SizedBox(width: 4),
+                ],
               ],
             ),
             body: Column(

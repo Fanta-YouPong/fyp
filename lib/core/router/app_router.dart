@@ -260,23 +260,21 @@ GoRouter _createRouter(
         builder: (context, state) => const NotificationCenterPage(),
       ),
 
-      // Leghe private: schermo intero fuori dalla shell, raggiungibile dal
-      // Profilo. NON è una sesta scheda in fondo — vedi il commento in
-      // ScaffoldWithNavBar sul perché cinque sono già il limite.
+      // Profilo: schermo intero FUORI dalla shell.
+      //
+      // Stava nella barra in fondo e ha ceduto il posto alle Leghe private.
+      // Il criterio è la frequenza d'uso, non l'importanza: una barra di
+      // navigazione porta i posti in cui si torna ogni giorno, e il Profilo è
+      // impostazioni, documenti e dati anagrafici — roba che si apre quando
+      // serve. Le Leghe sono l'opposto: un posto dove si torna a vedere come
+      // va, e prima erano sepolte a due tocchi dentro il Profilo stesso.
+      //
+      // Non è diventato irraggiungibile: l'avatar in testata lo apre da OGNI
+      // schermata principale (ProfileAvatarButton), cioè da cinque punti
+      // invece che da uno. Va aperto con `push`: con `go` la shell si smonta.
       GoRoute(
-        path: '/leghe',
-        builder: (context, state) => const MyLeaguesPage(),
-        routes: [
-          GoRoute(
-            path: 'nuova',
-            builder: (context, state) => const CreateLeaguePage(),
-          ),
-          GoRoute(
-            path: ':leagueId',
-            builder: (context, state) =>
-                LeagueDetailPage(leagueId: state.pathParameters['leagueId']!),
-          ),
-        ],
+        path: '/profile',
+        builder: (context, state) => const ProfilePage(),
       ),
 
       // Conferma invito. Rotta di primo livello e non figlia di /leghe: ci si
@@ -332,11 +330,29 @@ GoRouter _createRouter(
               ),
             ],
           ),
+          // Quinto ramo: LE LEGHE PRIVATE, al posto del Profilo.
+          //
+          // Le sotto-pagine restano FIGLIE del ramo, non rotte di primo
+          // livello: così creare una lega e aprirne il dettaglio non fanno
+          // sparire la barra, e tornando alla scheda si ritrova dove si era.
+          // Fuori dalla shell si perderebbe lo stato del ramo a ogni giro.
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/profile',
-                builder: (context, state) => const ProfilePage(),
+                path: '/leghe',
+                builder: (context, state) => const MyLeaguesPage(),
+                routes: [
+                  GoRoute(
+                    path: 'nuova',
+                    builder: (context, state) => const CreateLeaguePage(),
+                  ),
+                  GoRoute(
+                    path: ':leagueId',
+                    builder: (context, state) => LeagueDetailPage(
+                      leagueId: state.pathParameters['leagueId']!,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

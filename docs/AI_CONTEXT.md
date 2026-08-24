@@ -80,7 +80,8 @@ silenzio: è una lacuna nota, non un invariante garantito.
 ## 4. Architettura
 
 - **Routing**: `go_router` con `StatefulShellRoute.indexedStack` a 5 rami
-  (`/home`, `/team`, `/market`, `/leaderboard`, `/profile`). La guardia è
+  (`/home`, `/team`, `/market`, `/leaderboard`, `/leghe`); il Profilo è una
+  rotta di primo livello, non un ramo. La guardia è
   centralizzata in `resolveRedirect()`, **pura e testabile**.
 - **Stato**: BLoC per Market, Lineup, Leaderboard, UserDetail. Stream Firestore
   per profilo e calendario. `AuthScope` / `AuthServiceScope` (InheritedWidget)

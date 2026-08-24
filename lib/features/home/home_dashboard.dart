@@ -177,7 +177,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
         label: 'Profilo',
         child: InkWell(
           key: const ValueKey('home-profile-avatar'),
-          onTap: () => context.go('/profile'),
+          // `push`, non `go`: il Profilo è uscito dalla barra in fondo ed è
+          // ora una rotta FUORI dalla shell. Con `go` la shell si smonterebbe
+          // — e con lei la barra, il `PopScope` e il dialogo d'uscita — e non
+          // ci sarebbe modo di tornare indietro se non col back di sistema.
+          onTap: () => context.push('/profile'),
           customBorder: const CircleBorder(),
           child: PlayerAvatarCircle(
             avatarUrl: user.profileImageUrl ?? '',

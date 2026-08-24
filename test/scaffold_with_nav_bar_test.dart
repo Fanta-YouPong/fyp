@@ -48,7 +48,7 @@ void main() {
             ),
             _branch('/market', 'Market page'),
             _branch('/leaderboard', 'Leaderboard page'),
-            _branch('/profile', 'Profile page'),
+            _branch('/leghe', 'Leghe page'),
           ],
         ),
       ],

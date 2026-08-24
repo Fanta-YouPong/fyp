@@ -9,18 +9,41 @@ class NotificationRoute {
 
   /// Sole location autorizzate come destinazione: mai un percorso arbitrario
   /// ricevuto nel payload.
+  /// Le cinque destinazioni della barra in fondo: si raggiungono con `go`,
+  /// perché sono rami della shell e sostituirsi a vicenda è il loro modo di
+  /// funzionare.
   static const tabRoutes = {
     '/home',
     '/team',
     '/market',
     '/leaderboard',
+    '/leghe',
+  };
+
+  /// Le pagine a schermo intero FUORI dalla shell: vanno aperte con `push`.
+  ///
+  /// `/profile` è passato di qui quando ha lasciato la barra. La distinzione
+  /// non è cosmetica: `go` su una rotta fuori shell **smonta la shell**, e con
+  /// lei la barra, il `PopScope` e il dialogo d'uscita — una notifica
+  /// lascerebbe l'utente in una pagina senza navigazione e senza ritorno.
+  static const rootRoutes = {
+    '/top-players',
+    '/calendar',
+    '/notifications',
     '/profile',
   };
-  static const rootRoutes = {'/top-players', '/calendar', '/notifications'};
 
   static bool consentita(String location) {
     final path = Uri.tryParse(location)?.path ?? location;
     return tabRoutes.contains(path) || rootRoutes.contains(path);
+  }
+
+  /// `true` se questa destinazione va aperta SOPRA la shell invece che
+  /// sostituendone il ramo. Chi naviga deve chiederlo: le due liste esistono
+  /// per essere distinte, non solo per essere unite in un `consentita()`.
+  static bool daImpilare(String location) {
+    final path = Uri.tryParse(location)?.path ?? location;
+    return rootRoutes.contains(path);
   }
 
   /// Destinazione dai `data` grezzi di un messaggio FCM. `null` se non mappabile.

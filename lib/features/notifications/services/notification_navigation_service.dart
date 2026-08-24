@@ -60,7 +60,16 @@ class NotificationNavigationService {
     // Evita la doppia navigazione: se siamo già lì, non ripartiamo.
     final corrente = _router.routerDelegate.currentConfiguration.uri.toString();
     if (corrente == location) return;
-    _router.go(location);
+    // `push` per ciò che sta FUORI dalla shell, `go` per i rami della barra.
+    // Prima era `go` per tutto: su una rotta fuori shell — e da quando il
+    // Profilo ha lasciato la barra ce n'è una in più — la shell veniva
+    // smontata, e l'utente atterrava dalla notifica in una pagina senza barra
+    // e senza ritorno gestito.
+    if (NotificationRoute.daImpilare(location)) {
+      _router.push(location);
+    } else {
+      _router.go(location);
+    }
   }
 
   void _flushPending() {

@@ -26,7 +26,13 @@ List<({int index, bool initialLocation})> bottomNavigationActions({
 
 /// Destinazioni principali: UNICA definizione condivisa da bottom bar
 /// (telefono) e navigation rail (tablet/desktop).
-const _destinations = [
+///
+/// **Pubblica perche' deve essere verificabile.** Questa lista e i rami dello
+/// `StatefulShellRoute` sono due elenchi paralleli tenuti allineati a mano:
+/// una destinazione in piu' qui, e toccarla chiamerebbe `goBranch` su un ramo
+/// che non esiste. Nessun test poteva accorgersene finche' la lista era
+/// privata, perche' nessun test tocca tutte e cinque le schede.
+const navigationDestinations = [
   // «Oggi», non «Home»: e' il nome che il design da' alla destinazione, ed e'
   // il titolo che la pagina stessa scrive in testata. La tab diceva «Home» e
   // la pagina «Oggi»: due nomi per lo stesso posto.
@@ -48,10 +54,19 @@ const _destinations = [
     selectedIcon: Icons.leaderboard_rounded,
     label: 'Classifica',
   ),
+  // Quinta destinazione: le Leghe private, al posto del Profilo.
+  //
+  // Erano raggiungibili da UN SOLO punto in tutta l'app — una voce dentro il
+  // Profilo — cioè il posto dove non si va a cercare una competizione con gli
+  // amici. Lo scudo è la stessa icona che quella voce già usava: chi la
+  // conosceva la ritrova, in un posto migliore.
+  //
+  // Il Profilo non è sparito: si apre dall'avatar in testata, presente in
+  // tutte e cinque le schermate. Da uno a cinque ingressi.
   (
-    icon: Icons.person_outline_rounded,
-    selectedIcon: Icons.person_rounded,
-    label: 'Profilo',
+    icon: Icons.shield_outlined,
+    selectedIcon: Icons.shield_rounded,
+    label: 'Leghe',
   ),
 ];
 
@@ -160,7 +175,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 selectedIndex: navigationShell.currentIndex,
                 onDestinationSelected: _goBranch,
                 destinations: [
-                  for (final d in _destinations)
+                  for (final d in navigationDestinations)
                     NavigationDestination(
                       icon: Icon(d.icon),
                       selectedIcon: Icon(d.selectedIcon),
@@ -196,7 +211,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
         ),
       ),
       destinations: [
-        for (final d in _destinations)
+        for (final d in navigationDestinations)
           NavigationRailDestination(
             icon: Icon(d.icon),
             selectedIcon: Icon(d.selectedIcon),

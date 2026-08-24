@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_theme.dart';
+
 import 'bootstrap_error_view.dart';
 import 'startup.dart';
 
@@ -40,10 +42,21 @@ class _FypStartupErrorAppState extends State<FypStartupErrorApp> {
     return MaterialApp(
       title: 'FantaYouPong',
       debugShowCheckedModeBanner: false,
-      home: BootstrapErrorView(
-        failure: widget.failure,
-        onRetry: _retry,
-        retrying: _retrying,
+      // IL TEMA DELL'APP, non quello di serie di Flutter. Questa radice esiste
+      // proprio quando l'app vera non può esistere, ed è facile dimenticarsene:
+      // senza, la prima schermata che l'utente vede quando qualcosa non va è
+      // l'unica scritta in Roboto invece che in Manrope, con i bottoni del
+      // Material di default.
+      theme: buildAppTheme(),
+      // Scaffold e non la vista nuda: è la superficie Material della radice, e
+      // porta con sé MediaQuery, aree sicure e ScaffoldMessenger. Il suo fondo
+      // resta invisibile sotto il gradiente opaco della vista.
+      home: Scaffold(
+        body: BootstrapErrorView(
+          failure: widget.failure,
+          onRetry: _retry,
+          retrying: _retrying,
+        ),
       ),
     );
   }

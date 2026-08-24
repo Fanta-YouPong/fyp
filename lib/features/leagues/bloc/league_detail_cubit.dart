@@ -304,7 +304,7 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
       final corrente = state;
       if (corrente is! LeagueDetailReady) return;
       // L'invito revocato sparisce dalla UI: lasciarlo condivisibile dopo la
-      // revoca inviterebbe a mandare un link che non funziona.
+      // revoca inviterebbe a mandare un codice che non funziona.
       emit(
         LeagueDetailReady(
           league: corrente.league,

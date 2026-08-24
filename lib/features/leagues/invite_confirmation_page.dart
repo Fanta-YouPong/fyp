@@ -163,7 +163,7 @@ class _InvitoNonValido extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.link_off_rounded,
+                Icons.key_off_outlined,
                 size: 32,
                 color: AppColors.error,
               ),

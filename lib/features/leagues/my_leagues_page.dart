@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/layout/responsive.dart';
 import '../../core/models/league_model.dart';
+import '../../core/services/invite_link.dart';
 import '../../core/services/leagues_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/profile_avatar_button.dart';
 import '../../core/widgets/dashed_border.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
@@ -56,7 +58,11 @@ class _MyLeaguesPageState extends State<MyLeaguesPage> {
     return BlocProvider.value(
       value: _cubit,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Leghe private')),
+        appBar: AppBar(
+          title: const Text('Leghe private'),
+          // Varco verso il Profilo, che ha lasciato la barra in fondo.
+          actions: const [ProfileAvatarButton(), SizedBox(width: 4)],
+        ),
         body: SafeArea(
           child: ContentWidth(
             child: BlocBuilder<MyLeaguesCubit, MyLeaguesState>(
@@ -123,17 +129,33 @@ class _StatoVuoto extends StatelessWidget {
     // una: si crea una lega, oppure ci si fa invitare. Chi aspetta un invito
     // non ha niente da toccare qui, e non doverlo scoprire per tentativi è
     // metà del lavoro di questa schermata.
-    return EmptyState(
-      icon: Icons.shield_outlined,
-      title: 'Nessuna lega privata',
-      message:
-          'Sfida i tuoi amici e scopri chi ne capisce davvero di ping pong.\n'
-          'Crea la tua lega, oppure entra con il link di un invito.',
-      action: FilledButton.icon(
-        onPressed: onCrea,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Crea lega'),
+    // Il campo del codice sta ANCHE qui, non solo in fondo all'elenco. Prima
+    // era costruito dentro `_Elenco`: chi era appena stato invitato — che ha
+    // per definizione zero leghe — cadeva in questo stato vuoto e non trovava
+    // da nessuna parte il modo di usare l'invito appena ricevuto.
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+        AppLayout.pagePadding,
+        AppSpacing.xxl,
       ),
+      children: [
+        EmptyState(
+          icon: Icons.shield_outlined,
+          title: 'Nessuna lega privata',
+          message:
+              'Sfida i tuoi amici e scopri chi ne capisce davvero di ping pong.\n'
+              'Crea la tua lega, oppure entra con il codice di un invito.',
+          action: FilledButton.icon(
+            onPressed: onCrea,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Crea lega'),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        const EntraConCodice(),
+      ],
     );
   }
 }
@@ -153,12 +175,12 @@ class _Elenco extends StatelessWidget {
         // Spazio in fondo per il pulsante flottante: senza, copre l'ultima riga.
         AppSpacing.xxl * 2.5,
       ),
-      // +2: la riga del limite e la card che spiega il link d'invito.
+      // +2: la riga del limite e il campo per entrare con un codice.
       itemCount: state.leghe.length + 2,
       separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
       itemBuilder: (context, i) {
         if (i == state.leghe.length) return _RigaLimite(state: state);
-        if (i == state.leghe.length + 1) return const _ComeSiEntra();
+        if (i == state.leghe.length + 1) return const EntraConCodice();
         final lega = state.leghe[i];
         return _CardLega(
           lega: lega,
@@ -201,15 +223,55 @@ class _RigaLimite extends StatelessWidget {
   }
 }
 
-/// Come si entra in una lega: **il link d'invito**.
+/// Come si entra in una lega: **il codice d'invito**.
 ///
-/// Il design lo mette in fondo all'elenco, con il contorno tratteggiato — la
-/// forma che il sistema riserva a «qui manca qualcosa»: qui manca una lega, e
-/// questo dice come si trova. Prima l'unica indicazione era il pulsante «Crea
-/// lega»: chi era stato invitato non trovava scritto da nessuna parte che
-/// bastava aprire il link ricevuto in chat.
-class _ComeSiEntra extends StatelessWidget {
-  const _ComeSiEntra();
+/// Sta in fondo all'elenco e dentro lo stato vuoto, col contorno tratteggiato
+/// — la forma che il sistema riserva a «qui manca qualcosa»: qui manca una
+/// lega, e questo è il modo di trovarla.
+///
+/// **Perché un codice e non un link.** Un link d'invito porta con sé un
+/// dominio, e un dominio è un pezzo d'infrastruttura che l'invito non dovrebbe
+/// richiedere: se non è associato all'app si apre il browser, se cambia gli
+/// inviti vecchi muoiono, e comunque compare dentro l'app un indirizzo che con
+/// le leghe non c'entra. Un codice si legge ad alta voce, si scrive in un
+/// messaggio, si detta al telefono, e non dipende da niente.
+///
+/// Il campo accetta **anche un indirizzo incollato per intero**: chi riceve un
+/// messaggio inoltrato incolla tutto, e rispondergli «codice non valido»
+/// mentre il codice è lì dentro sarebbe esatto e inutile.
+class EntraConCodice extends StatefulWidget {
+  const EntraConCodice({super.key});
+
+  @override
+  State<EntraConCodice> createState() => _EntraConCodiceState();
+}
+
+class _EntraConCodiceState extends State<EntraConCodice> {
+  final _controller = TextEditingController();
+  String? _errore;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _entra() {
+    final codice = codiceDaTestoIncollato(_controller.text);
+    if (codice == null) {
+      setState(() {
+        _errore = _controller.text.trim().isEmpty
+            ? 'Scrivi il codice che hai ricevuto.'
+            : 'Questo non sembra un codice d\'invito.';
+      });
+      return;
+    }
+    setState(() => _errore = null);
+    // La validità la stabilisce il server: qui si è solo evitato un viaggio
+    // di rete per qualcosa che non ha nemmeno la forma di un codice. La
+    // pagina di conferma interroga `resolveLeagueInvite` e racconta l'esito.
+    context.push(leagueInviteLocation(codice));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -232,18 +294,47 @@ class _ComeSiEntra extends StatelessWidget {
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
                 child: const Icon(
-                  Icons.link_rounded,
+                  Icons.key_outlined,
                   size: 24,
                   color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              Text('Hai un link d\'invito?', style: testo.headlineMedium),
+              Text('Hai un codice d\'invito?', style: testo.headlineMedium),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Aprilo dalla chat: ti porta direttamente nella lega.',
+                'Scrivilo qui sotto per entrare nella lega.',
                 style: testo.bodyLarge?.copyWith(
                   color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              TextField(
+                controller: _controller,
+                // Il codice è opaco e distingue maiuscole e minuscole: nessuna
+                // correzione automatica, nessuna maiuscola d'inizio frase.
+                autocorrect: false,
+                enableSuggestions: false,
+                textCapitalization: TextCapitalization.none,
+                textInputAction: TextInputAction.go,
+                onSubmitted: (_) => _entra(),
+                onChanged: (_) {
+                  if (_errore != null) setState(() => _errore = null);
+                },
+                decoration: InputDecoration(
+                  labelText: 'Codice d\'invito',
+                  hintText: 'Incolla o scrivi il codice',
+                  errorText: _errore,
+                  prefixIcon: const Icon(Icons.vpn_key_outlined),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: _entra,
+                  icon: const Icon(Icons.login_rounded, size: 18),
+                  label: const Text('Entra nella lega'),
                 ),
               ),
             ],

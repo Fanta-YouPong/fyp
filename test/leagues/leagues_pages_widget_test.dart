@@ -28,9 +28,16 @@ void main() {
       await t.pumpAndSettle();
 
       expect(find.text('Nessuna lega privata'), findsOneWidget);
-      // Chi aspetta un invito non ha niente da toccare: deve almeno saperlo.
-      expect(find.textContaining('link di un invito'), findsOneWidget);
+      expect(find.textContaining('codice di un invito'), findsOneWidget);
       expect(find.widgetWithText(FilledButton, 'Crea lega'), findsOneWidget);
+      // Chi aspetta un invito deve avere QUI qualcosa da toccare, non solo da
+      // leggere: lo stato vuoto è esattamente lo stato in cui si trova chi è
+      // appena stato invitato e non è ancora entrato da nessuna parte.
+      expect(find.byType(EntraConCodice), findsOneWidget);
+      expect(
+        find.widgetWithText(FilledButton, 'Entra nella lega'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('elenco: nome, modalità e conteggio membri', (t) async {

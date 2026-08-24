@@ -9,6 +9,9 @@ import '../../core/layout/responsive.dart';
 import '../../core/models/league_invite.dart';
 import '../../core/models/league_model.dart';
 import '../../core/services/leagues_service.dart';
+import '../../core/constants/store_links.dart';
+import '../../core/moderation/blocked_users_store.dart';
+import '../../core/widgets/report_sheet.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/confirm_dialog.dart';
@@ -71,7 +74,30 @@ class _LeagueDetailPageState extends State<LeagueDetailPage> {
     return BlocProvider.value(
       value: _cubit,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Lega')),
+        appBar: AppBar(
+          title: const Text('Lega'),
+          actions: [
+            // Nome e stemma della lega sono contenuti scelti da una persona:
+            // se sono offensivi serve un gesto per dirlo, e questo e' l'unico
+            // posto dove si vedono.
+            BlocBuilder<LeagueDetailCubit, LeagueDetailState>(
+              builder: (context, state) => state is LeagueDetailReady
+                  ? IconButton(
+                      tooltip: 'Segnala questa lega',
+                      icon: const Icon(Icons.flag_outlined),
+                      onPressed: () => showReportSheet(
+                        context,
+                        target: ReportTarget(
+                          tipo: ReportTargetType.lega,
+                          id: widget.leagueId,
+                          nomeVisibile: state.league.name,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
         body: SafeArea(
           child: ContentWidth(
             child: BlocConsumer<LeagueDetailCubit, LeagueDetailState>(
@@ -454,7 +480,7 @@ class _SezioneInvito extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Icon(Icons.person_add_alt_rounded),
-            label: const Text('Genera link d\'invito'),
+            label: const Text('Genera codice d\'invito'),
           )
         else
           _InvitoGenerato(invito: invito, state: state, cubit: cubit),
@@ -474,9 +500,25 @@ class _InvitoGenerato extends StatelessWidget {
   final LeagueDetailReady state;
   final LeagueDetailCubit cubit;
 
+  /// Il messaggio che parte nel foglio di condivisione.
+  ///
+  /// **Contiene il codice e, come unico indirizzo, gli store.** Nessun link
+  /// che trasporti il token: chi lo riceve entra scrivendo il codice nell'app,
+  /// e chi l'app non ce l'ha la scarica dal suo store. Nient'altro.
+  String _messaggioCondiviso() {
+    final download = StoreLinks.righeDownload();
+    return [
+      kInvitoMessaggio,
+      '',
+      'Entra in "${state.league.name}" con questo codice:',
+      invito.inviteId,
+      if (download.isNotEmpty) ...['', 'Non hai l\'app?', ...download],
+    ].join('\n');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final url = invito.url;
+    final codice = invito.inviteId;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -487,17 +529,18 @@ class _InvitoGenerato extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Chiunque abbia questo link può chiedere di entrare. Condividilo '
-            'solo con chi vuoi in lega, e revocalo se finisce dove non deve.',
+            'Chiunque abbia questo codice può chiedere di entrare. Dallo solo '
+            'a chi vuoi in lega, e revocalo se finisce dove non deve.',
             style: Theme.of(context).textTheme.bodySmall,
           ),
           const SizedBox(height: AppSpacing.sm),
-          // Il link è visibile perché è ciò che l'utente sta per mandare: un
-          // codice nascosto dietro «Copia» non si può controllare prima di
-          // condividerlo. Non finisce nei log — solo negli appunti, su
-          // richiesta.
+          // Il codice è VISIBILE, e resta la scelta giusta per la ragione per
+          // cui lo era il link prima: ciò che si sta per mandare a qualcuno si
+          // deve poter leggere prima di mandarlo. Cambia solo cosa si legge —
+          // un codice invece di un indirizzo. Non finisce nei log: solo negli
+          // appunti, e su richiesta.
           SelectableText(
-            url,
+            codice,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: AppColors.brandBlueDark,
               fontFamily: 'monospace',
@@ -507,30 +550,54 @@ class _InvitoGenerato extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
-                  // Foglio di condivisione di SISTEMA: copre WhatsApp,
-                  // Telegram, mail e tutto il resto senza integrare nessun SDK
-                  // di terze parti e senza tracciare dove finisce il link.
-                  onPressed: () => SharePlus.instance.share(
-                    ShareParams(
-                      text:
-                          '$kInvitoMessaggio\n\n'
-                          'Entra in "${state.league.name}": $url',
-                      subject: 'Invito alla lega ${state.league.name}',
-                    ),
+                // Il `Builder` non è decorativo: serve il `RenderBox` DEL
+                // BOTTONE per ancorare il popover di condivisione su iPad e
+                // macOS. Senza, il plugin rifiuta la chiamata e il foglio non
+                // si apre — in silenzio, perché nessuno guardava quel Future.
+                child: Builder(
+                  builder: (context) => FilledButton.icon(
+                    // Foglio di condivisione di SISTEMA: copre WhatsApp,
+                    // Telegram, mail e tutto il resto senza integrare nessun
+                    // SDK di terze parti e senza tracciare dove finisce.
+                    onPressed: () async {
+                      final box = context.findRenderObject() as RenderBox?;
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        await SharePlus.instance.share(
+                          ShareParams(
+                            text: _messaggioCondiviso(),
+                            subject: 'Invito alla lega ${state.league.name}',
+                            sharePositionOrigin: box == null
+                                ? null
+                                : box.localToGlobal(Offset.zero) & box.size,
+                          ),
+                        );
+                      } catch (_) {
+                        // Il foglio può rifiutarsi di aprirsi. Prima l'errore
+                        // spariva e il bottone sembrava rotto: ora almeno si
+                        // sa che c'è il ripiego accanto.
+                        messenger.showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Condivisione non disponibile: copia il codice.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.ios_share_rounded, size: 18),
+                    label: const Text('Condividi'),
                   ),
-                  icon: const Icon(Icons.ios_share_rounded, size: 18),
-                  label: const Text('Condividi'),
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
               IconButton.outlined(
-                tooltip: 'Copia link',
+                tooltip: 'Copia codice',
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  await Clipboard.setData(ClipboardData(text: url));
+                  await Clipboard.setData(ClipboardData(text: codice));
                   messenger.showSnackBar(
-                    const SnackBar(content: Text('Link copiato')),
+                    const SnackBar(content: Text('Codice copiato')),
                   );
                 },
                 icon: const Icon(Icons.copy_rounded, size: 18),
@@ -543,14 +610,14 @@ class _InvitoGenerato extends StatelessWidget {
                     context,
                     title: 'Revocare l\'invito?',
                     message:
-                        'Il link smetterà di funzionare per tutti. Chi è già '
-                        'entrato resta in lega.',
+                        'Il codice smetterà di funzionare per tutti. Chi è '
+                        'già entrato resta in lega.',
                     confirmLabel: 'Revoca',
                     destructive: true,
                   );
                   if (ok) await cubit.revocaInvito(invito.inviteId);
                 },
-                icon: const Icon(Icons.link_off_rounded, size: 18),
+                icon: const Icon(Icons.key_off_outlined, size: 18),
               ),
             ],
           ),
@@ -645,21 +712,37 @@ class _RigaMembro extends StatelessWidget {
         membro.role != LeagueRole.owner &&
         membro.uid != state.currentUid;
 
+    // Il nome e la foto sono scelti dalla persona, quindi sono la parte
+    // segnalabile e mascherabile. Il ruolo no: è un fatto della lega.
+    final bloccato = BlockedUsersScope.isBloccato(context, membro.uid);
+    final nome = nomeMascherato(context, membro.uid, membro.username);
+    final proprio = membro.uid == state.currentUid;
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
       leading: PlayerAvatarCircle(
-        avatarUrl: membro.profileImageUrl ?? '',
-        name: membro.username,
+        avatarUrl: urlMascherato(
+          context,
+          membro.uid,
+          membro.profileImageUrl ?? '',
+        ),
+        name: nome,
       ),
-      title: Text(
-        membro.username,
-        style: const TextStyle(fontWeight: FontWeight.w600),
-      ),
+      title: Text(nome, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(
-        membro.teamName.isEmpty ? membro.role.etichetta : membro.teamName,
+        bloccato
+            ? 'Nascosto su questo dispositivo · ${membro.role.etichetta}'
+            : (membro.teamName.isEmpty
+                  ? membro.role.etichetta
+                  : membro.teamName),
       ),
-      trailing: rimuovibile
-          ? IconButton(
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!rimuovibile && membro.role == LeagueRole.owner)
+            const Icon(Icons.workspace_premium_rounded, color: AppColors.gold),
+          if (rimuovibile)
+            IconButton(
               tooltip: 'Rimuovi dalla lega',
               icon: const Icon(
                 Icons.person_remove_outlined,
@@ -668,7 +751,7 @@ class _RigaMembro extends StatelessWidget {
               onPressed: () async {
                 final ok = await showConfirmDialog(
                   context,
-                  title: 'Rimuovere ${membro.username}?',
+                  title: 'Rimuovere $nome?',
                   message:
                       'Uscirà dalla lega. Potrà rientrare solo con un nuovo '
                       'invito.',
@@ -677,10 +760,62 @@ class _RigaMembro extends StatelessWidget {
                 );
                 if (ok) await cubit.rimuoviMembro(membro.uid);
               },
-            )
-          : membro.role == LeagueRole.owner
-          ? const Icon(Icons.workspace_premium_rounded, color: AppColors.gold)
-          : null,
+            ),
+          // Segnalare sé stessi non ha senso e occuperebbe spazio per nulla.
+          if (!proprio) _MenuMembro(membro: membro, nome: nome),
+        ],
+      ),
+    );
+  }
+}
+
+/// Segnala o nascondi un membro della lega.
+///
+/// Una lega privata è il posto dove si sta più a lungo davanti al nome scelto
+/// da qualcun altro: se qualcosa è offensivo, deve esserci un gesto qui e non
+/// solo in classifica.
+class _MenuMembro extends StatelessWidget {
+  const _MenuMembro({required this.membro, required this.nome});
+
+  final LeagueMember membro;
+  final String nome;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = BlockedUsersScope.maybeOf(context);
+    final bloccato = store?.bloccato(membro.uid) ?? false;
+    return PopupMenuButton<String>(
+      tooltip: 'Altro',
+      icon: Icon(
+        Icons.more_vert_rounded,
+        size: 20,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      onSelected: (voce) async {
+        switch (voce) {
+          case 'segnala':
+            await showReportSheet(
+              context,
+              target: ReportTarget(
+                tipo: ReportTargetType.utente,
+                id: membro.uid,
+                nomeVisibile: nome,
+              ),
+            );
+          case 'blocca':
+            await store?.blocca(membro.uid);
+          case 'sblocca':
+            await store?.sblocca(membro.uid);
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: 'segnala', child: Text('Segnala')),
+        if (store != null)
+          PopupMenuItem(
+            value: bloccato ? 'sblocca' : 'blocca',
+            child: Text(bloccato ? 'Sblocca utente' : 'Blocca utente'),
+          ),
+      ],
     );
   }
 }

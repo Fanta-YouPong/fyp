@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/moderation/blocked_users_store.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/classifica_entry.dart';
 import '../../core/models/fantagiornata_model.dart';
@@ -10,6 +11,7 @@ import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/score_format.dart';
+import '../../core/widgets/profile_avatar_button.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
@@ -59,6 +61,8 @@ class _LeaderboardView extends StatelessWidget {
             onPressed: () => context.push('/top-players'),
           ),
           const NotificationBell(color: AppColors.textPrimary),
+          // Varco verso il Profilo, che ha lasciato la barra in fondo.
+          const ProfileAvatarButton(),
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
@@ -390,13 +394,25 @@ class _EntryCard extends StatelessWidget {
       padding: EdgeInsets.only(bottom: isSticky ? 0 : AppSpacing.sm),
       child: RankRow(
         position: entry.rank,
-        name: entry.teamName,
-        meta: 'Mister ${entry.username}',
+        // Utente bloccato: nome e foto sono mascherati, posizione e punteggio
+        // NO. Il punteggio è un fatto di gioco calcolato dal server e la
+        // posizione è dense ranking: togliere una riga farebbe leggere
+        // «1, 2, 4» come una squalifica, e rinumerare sarebbe raccontare una
+        // classifica che non esiste. Si nasconde ciò che è stato scelto da
+        // una persona, cioè l'unica parte che si può abusare.
+        name: nomeMascherato(context, entry.uid, entry.teamName),
+        meta: BlockedUsersScope.isBloccato(context, entry.uid)
+            ? 'Nascosto su questo dispositivo'
+            : 'Mister ${entry.username}',
         // Niente «PT» sotto ogni riga: in una colonna di cinquanta punteggi
         // l'unita' e' implicita, e ripeterla cinquanta volte e' rumore. Lo
         // slot sotto il punteggio nel design porta un DELTA, non un'unita'.
         score: formattaPunti(entry.punti),
-        avatarUrl: entry.profileImageUrl ?? '',
+        avatarUrl: urlMascherato(
+          context,
+          entry.uid,
+          entry.profileImageUrl ?? '',
+        ),
         isMe: isCurrentUser || isSticky,
         accent: isGenerale ? AppColors.brandBlue : AppColors.accentGiornata,
         // Solo la GENERALE apre il dettaglio (rosa e formazione): le

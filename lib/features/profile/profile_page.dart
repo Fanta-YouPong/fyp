@@ -5,7 +5,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/constants/backend.dart';
 import '../../core/constants/environment.dart';
@@ -21,12 +20,15 @@ import '../../core/widgets/player_avatar_circle.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/settings_group.dart';
 import '../../core/widgets/status_banner.dart';
+import '../../core/widgets/support_dialog.dart';
 import '../../core/models/user_model.dart';
+import '../../core/moderation/blocked_users_store.dart';
 import '../../core/services/documenti_service.dart';
 import '../notifications/services/notification_permission_service.dart';
 import '../notifications/services/notification_preferences_service.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_profile_section.dart';
+import 'blocked_users_page.dart';
 import 'documento_page.dart';
 import 'widgets/cambia_password_dialog.dart';
 import 'widgets/modifica_profilo_dialog.dart';
@@ -99,6 +101,10 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  /// Quanti utenti sono nascosti su questo dispositivo.
+  int _utentiBloccatiQuanti(BuildContext context) =>
+      BlockedUsersScope.maybeOf(context)?.quanti ?? 0;
+
   void _apriDocumento(TipoDocumento tipo) {
     Navigator.of(
       context,
@@ -119,53 +125,13 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  /// Contatto di supporto.
+  /// Contatto di supporto: il dialogo CONDIVISO.
   ///
-  /// L'indirizzo si mostra e si copia invece di aprire il client di posta:
-  /// aggiungere `url_launcher` solo per un mailto significherebbe una
-  /// dipendenza e la configurazione delle query di intent su Android, e su web
-  /// il risultato dipende comunque da come è configurato il browser. Un
-  /// indirizzo copiabile funziona ovunque allo stesso modo.
-  Future<void> _mostraSupporto() async {
-    final email = await _documenti.emailSupporto();
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Supporto'),
-        content: email.isEmpty
-            ? const Text(
-                'Il contatto di supporto non è ancora stato pubblicato.',
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Per segnalare un problema scrivi a:'),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    email,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-        actions: [
-          if (email.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: email));
-                Navigator.of(context).pop();
-              },
-              child: const Text('Copia indirizzo'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Chiudi'),
-          ),
-        ],
-      ),
-    );
-  }
+  /// Era costruito qui e solo qui, cioe' dentro la schermata che un account
+  /// bloccato non puo' aprire. Ora vive in `core/widgets/support_dialog.dart`
+  /// e lo usano entrambe le schermate.
+  Future<void> _mostraSupporto() =>
+      showSupportDialog(context, documenti: _documenti);
 
   @override
   void didChangeDependencies() {
@@ -698,11 +664,12 @@ class _ProfilePageState extends State<ProfilePage> {
               // Promemoria verifica email (§5.1) — mai bloccante in beta.
               if (!_emailVerified) _buildVerificaEmailBanner(),
 
-              // Leghe private. Qui e non in una sesta scheda in fondo: la barra
-              // ne ha gia' cinque, e una in piu' restringerebbe le altre per
-              // una funzione che non si usa a ogni sessione. Il Profilo e' gia'
-              // il posto delle cose che riguardano "me": la mia squadra, i miei
-              // dati, e ora le mie leghe.
+              // Le Leghe private NON sono piu' qui: hanno una scheda propria
+              // in fondo, al posto del Profilo. La voce e' stata TOLTA, non
+              // lasciata come scorciatoia: duplicare una destinazione della
+              // barra dentro il Profilo insegna a cercarla nel posto
+              // sbagliato, ed e' esattamente l'abitudine da cui si viene.
+              //
               // GRUPPI, non un elenco piatto. Le voci erano `ListTile`
               // sciolte sul fondo pagina, separate da `Divider(height: 32)` e
               // da intestazioni in blu peso 700: non si capiva dove finisse
@@ -718,13 +685,6 @@ class _ProfilePageState extends State<ProfilePage> {
                       sottotitolo: 'Nome e squadra',
                       onTap: () => _modificaProfilo(user),
                     ),
-                  _voce(
-                    icona: Icons.shield_outlined,
-                    colore: AppColors.brandBlue,
-                    titolo: 'Leghe private',
-                    sottotitolo: 'Su invito',
-                    onTap: () => context.push('/leghe'),
-                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -825,6 +785,21 @@ class _ProfilePageState extends State<ProfilePage> {
                     sottotitolo: 'Segnala un problema',
                     onTap: _mostraSupporto,
                   ),
+                  // Un blocco senza un posto dove disfarlo è una porta che si
+                  // chiude e basta: chi blocca per sbaglio resterebbe senza
+                  // rimedio. Il conteggio a destra dice se c'è qualcosa da
+                  // guardare, senza dover entrare.
+                  _voce(
+                    icona: Icons.visibility_off_outlined,
+                    colore: AppColors.textDisabled,
+                    titolo: 'Utenti bloccati',
+                    sottotitolo: '${_utentiBloccatiQuanti(context)}',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const BlockedUsersPage(),
+                      ),
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -884,9 +859,12 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ),
 
-              const SizedBox(
-                height: 100,
-              ), // Spazio per scavalcare la bottom navbar
+              // Coda di pagina. Erano 100 px per scavalcare la barra in
+              // fondo, che sotto questa pagina non c'e' piu': il Profilo si
+              // apre SOPRA la shell e non ha nulla da scavalcare. Restano
+              // due spazi di respiro, che servono a non far finire l'ultima
+              // riga incollata al bordo.
+              const SizedBox(height: AppSpacing.xl),
             ],
           );
         },

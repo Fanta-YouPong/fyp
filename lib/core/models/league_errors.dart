@@ -114,11 +114,11 @@ const Map<String, String> _messaggi = {
       'Questa lega è al completo: ha raggiunto i 50 membri.',
   LeagueErrorCodes.alreadyMember: 'Sei già in questa lega',
   LeagueErrorCodes.inviteInvalid:
-      'Questo invito non è valido. Chiedi un nuovo link a chi ti ha invitato.',
+      'Questo invito non è valido. Chiedi un nuovo codice a chi ti ha invitato.',
   LeagueErrorCodes.inviteRevoked:
-      'Questo invito è stato revocato. Chiedi un nuovo link a chi ti ha invitato.',
+      'Questo invito è stato revocato. Chiedi un nuovo codice a chi ti ha invitato.',
   LeagueErrorCodes.inviteExpired:
-      'Questo invito è scaduto. Chiedi un nuovo link a chi ti ha invitato.',
+      'Questo invito è scaduto. Chiedi un nuovo codice a chi ti ha invitato.',
   LeagueErrorCodes.leagueUnavailable: 'Questa lega non è più disponibile.',
   LeagueErrorCodes.notAuthorized: 'Non hai i permessi per questa operazione.',
   LeagueErrorCodes.nameInvalid:

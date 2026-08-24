@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/moderation/blocked_users_store.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/report_sheet.dart';
 import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import 'bloc/user_detail_bloc.dart';
@@ -291,7 +294,7 @@ class _SheetHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  user.teamName,
+                  nomeMascherato(context, user.id, user.teamName),
                   style: const TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 18,
@@ -302,7 +305,9 @@ class _SheetHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Mister: ${user.username}',
+                  BlockedUsersScope.isBloccato(context, user.id)
+                      ? 'Nascosto su questo dispositivo'
+                      : 'Mister: ${user.username}',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
@@ -332,8 +337,67 @@ class _SheetHeader extends StatelessWidget {
               ),
             ],
           ),
+          // Segnala e blocca. Questa scheda è il posto giusto: è l'unico
+          // punto dell'app dove si guarda DA VICINO il profilo scelto da
+          // un'altra persona — nome squadra, nome utente, immagine. Se
+          // qualcosa è offensivo, è qui che lo si vede.
+          _MenuModerazione(user: user),
         ],
       ),
+    );
+  }
+}
+
+class _MenuModerazione extends StatelessWidget {
+  const _MenuModerazione({required this.user});
+
+  final UserModel user;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = BlockedUsersScope.maybeOf(context);
+    final bloccato = store?.bloccato(user.id) ?? false;
+    return PopupMenuButton<String>(
+      tooltip: 'Altro',
+      icon: Icon(
+        Icons.more_vert_rounded,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      onSelected: (voce) async {
+        switch (voce) {
+          case 'segnala':
+            await showReportSheet(
+              context,
+              target: ReportTarget(
+                tipo: ReportTargetType.utente,
+                id: user.id,
+                nomeVisibile: user.teamName.isEmpty
+                    ? user.username
+                    : user.teamName,
+              ),
+            );
+          case 'blocca':
+            await store?.blocca(user.id);
+            if (context.mounted) {
+              showAppSnack(
+                context,
+                'Nome e immagine di questo utente non ti verranno più '
+                'mostrati su questo dispositivo.',
+                kind: SnackKind.success,
+              );
+            }
+          case 'sblocca':
+            await store?.sblocca(user.id);
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: 'segnala', child: Text('Segnala')),
+        if (store != null)
+          PopupMenuItem(
+            value: bloccato ? 'sblocca' : 'blocca',
+            child: Text(bloccato ? 'Sblocca utente' : 'Blocca utente'),
+          ),
+      ],
     );
   }
 }

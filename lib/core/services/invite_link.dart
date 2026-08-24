@@ -15,13 +15,72 @@ const String kInvitePathPrefix = '/invito';
 /// Location interna dell'app per un invito.
 String leagueInviteLocation(String inviteId) => '$kInvitePathPrefix/$inviteId';
 
+/// Lunghezza minima e massima di un codice d'invito.
+///
+/// **UNICA AUTORITÀ sulla forma del codice, e deve restare tale.** Questi due
+/// numeri governano insieme due percorsi che sembrano indipendenti e non lo
+/// sono:
+///
+/// 1. l'estrazione del token da un URI ([inviteIdFromUri]), da cui dipende
+///    `PendingInviteCoordinator` — cioè il giro «invito → abbonamento sul sito
+///    → ritorno in app», l'unico previsto per chi non è ancora abbonato;
+/// 2. il codice **digitato o incollato a mano** ([codiceInvitoBenFormato]).
+///
+/// Se un giorno il backend emetterà codici corti, questi due numeri vanno
+/// cambiati **nello stesso rilascio** in cui il backend li emette. Cambiarli
+/// prima significa mandare al server codici che rifiuterà; cambiarli dopo
+/// significa che il coordinatore smette in silenzio di catturare gli inviti, e
+/// nessun test se ne accorge perché il fallimento è un `null` legittimo.
+/// Il valore odierno riflette i token opachi da 32 caratteri emessi da
+/// `createLeagueInvite`.
+const int kInviteCodeLunghezzaMin = 16;
+const int kInviteCodeLunghezzaMax = 64;
+
 /// Caratteri ammessi in un token: alfanumerici, trattino e underscore
 /// (base64url senza padding). Vale come filtro di forma, non di validità.
-final RegExp _formaToken = RegExp(r'^[A-Za-z0-9_-]{16,64}$');
+final RegExp _formaToken = RegExp(
+  '^[A-Za-z0-9_-]{$kInviteCodeLunghezzaMin,$kInviteCodeLunghezzaMax}\$',
+);
 
 /// `true` se la stringa ha la FORMA di un token d'invito.
 bool inviteIdBenFormato(String? raw) =>
     raw != null && _formaToken.hasMatch(raw);
+
+/// Ripulisce un codice **scritto o incollato da una persona**.
+///
+/// Toglie spazi (anche interni: chi legge un codice ad alta voce lo detta a
+/// gruppi), e i separatori di sola leggibilità che si usano per dettarlo.
+/// **Non tocca le maiuscole**: l'alfabeto odierno è base64url, dove `a` e `A`
+/// sono due caratteri diversi, e «correggere» il maiuscolo trasformerebbe un
+/// codice valido in uno inesistente. Il giorno in cui il backend emetterà un
+/// alfabeto disambiguato e case-insensitive, la normalizzazione va **qui**, ed
+/// è l'unico punto da toccare.
+String normalizzaCodiceInvito(String raw) =>
+    raw.replaceAll(RegExp(r'[\s .–—]'), '').trim();
+
+/// `true` se la stringa, una volta normalizzata, ha la forma di un codice.
+///
+/// Serve a non spedire al server ciò che è palesemente non un codice: è una
+/// cortesia verso la rete, non una verifica di validità. Chi decide se un
+/// codice vale è `resolveLeagueInvite`, e nessun altro.
+bool codiceInvitoBenFormato(String raw) =>
+    inviteIdBenFormato(normalizzaCodiceInvito(raw));
+
+/// Estrae un codice d'invito da ciò che una persona ha incollato nel campo.
+///
+/// Accetta **sia il codice nudo sia un indirizzo completo**, perché è ciò che
+/// succede davvero: chi riceve un invito vecchio, o un messaggio inoltrato,
+/// incolla tutto quanto. Rifiutarlo con «codice non valido» quando il codice è
+/// lì dentro sarebbe esatto e inutile.
+///
+/// Restituisce `null` se non c'è nulla di riconoscibile.
+String? codiceDaTestoIncollato(String raw) {
+  final pulito = normalizzaCodiceInvito(raw);
+  if (pulito.isEmpty) return null;
+  if (inviteIdBenFormato(pulito)) return pulito;
+  final uri = Uri.tryParse(pulito);
+  return uri == null ? null : inviteIdFromUri(uri);
+}
 
 /// Estrae il token d'invito da un URI, qualunque forma abbia.
 ///

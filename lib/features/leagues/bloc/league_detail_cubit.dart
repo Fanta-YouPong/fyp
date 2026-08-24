@@ -189,6 +189,9 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
   Uint8List? _bytesLogo;
   String? _richiestaLogo;
 
+  /// Uscita già partita: vedi [esci].
+  bool _uscitaInCorso = false;
+
   void avvia() {
     emit(const LeagueDetailLoading());
     _legaSub = _service.leagueStream(_leagueId).listen(
@@ -216,20 +219,26 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
     if (l == null || m == null) return; // si attende l'altra metà
 
     final precedente = state;
+    // AGGIORNARE NON È RICOMINCIARE. Lo stream porta lega e membri, e basta:
+    // tutto il resto — un invito che sta partendo, un logo a metà, l'errore
+    // con accanto il suo «Riprova» — appartiene a un'operazione dell'utente
+    // che lo stream non sa nemmeno essere in corso.
+    //
+    // Ricostruire lo stato da zero azzerava quei flag: un membro che entrava
+    // mentre l'invito era in volo RIABILITAVA il pulsante, e il secondo tocco
+    // metteva in giro un secondo codice valido per un solo gesto. Stessa cosa
+    // per il caricamento del logo, che dura secondi ed è proprio la finestra
+    // in cui lo stream si muove di sicuro.
+    //
+    // `errore` resta invece di passaggio, ed è voluto: è la notifica una
+    // tantum già consumata dalla SnackBar quando è stata emessa. Conservarla
+    // la rifarebbe comparire a ogni aggiornamento dello stream. `logoErrore`
+    // è l'opposto — sta scritto nella pagina accanto al comando per rimediare
+    // — e per questo sopravvive.
     emit(
-      LeagueDetailReady(
-        league: l,
-        membri: m,
-        currentUid: _currentUid,
-        standings: precedente is LeagueDetailReady
-            ? precedente.standings
-            : const [],
-        standingsInCorso:
-            precedente is LeagueDetailReady && precedente.standingsInCorso,
-        invitoGenerato: precedente is LeagueDetailReady
-            ? precedente.invitoGenerato
-            : null,
-      ),
+      precedente is LeagueDetailReady
+          ? precedente.copyWith(league: l, membri: m, azzeraErrore: true)
+          : LeagueDetailReady(league: l, membri: m, currentUid: _currentUid),
     );
 
     final firma = m.map((e) => e.uid).join(',');
@@ -422,19 +431,47 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
   /// Esce dalla lega. Il fondatore non passa di qui: cosa succede alla lega
   /// quando se ne va chi l'ha creata è una decisione di prodotto non ancora
   /// presa, e inventarla adesso significherebbe doverla disfare.
-  Future<void> esci() async {
+  ///
+  /// Restituisce `true` SOLO se il server ha confermato, ed è il segnale con
+  /// cui la pagina se ne va. Senza, l'unica notizia dell'uscita arrivava dalle
+  /// Security Rules che smettevano di concedere la lettura: l'utente restava
+  /// sul dettaglio finché non gli compariva «Lega non disponibile», cioè un
+  /// errore, per un gesto perfettamente riuscito.
+  ///
+  /// A conferma avvenuta gli stream si chiudono. Non è pulizia anticipata: da
+  /// quell'istante la lettura è negata, e tenerli aperti fa comunque lampeggiare
+  /// quella schermata sotto la navigazione appena avviata.
+  Future<bool> esci() async {
     final s = state;
-    if (s is! LeagueDetailReady) return;
+    // Il secondo tocco non deve partire: `leaveLeague` non ha un
+    // `clientRequestId` da cui il server possa riconoscere il duplicato, quindi
+    // qui la porta la si chiude e basta.
+    if (s is! LeagueDetailReady || _uscitaInCorso) return false;
+    _uscitaInCorso = true;
     try {
       await _service.leaveLeague(_leagueId);
+      // Le disdette NON si aspettano: `cancel()` smette di consegnare eventi
+      // all'istante, e il Future che restituisce riguarda la chiusura della
+      // sorgente a monte, che può non arrivare mai. Aspettarlo terrebbe fermo
+      // l'esito dell'uscita — cioè proprio il segnale con cui la pagina se ne
+      // va — dietro qualcosa che non serve a nessuno qui.
+      unawaited(_legaSub?.cancel() ?? Future<void>.value());
+      unawaited(_membriSub?.cancel() ?? Future<void>.value());
+      _legaSub = null;
+      _membriSub = null;
+      return true;
     } catch (e) {
+      // Non si è usciti: la porta si riapre, o un guasto di rete lascerebbe
+      // dentro l'utente senza più modo di riprovare.
+      _uscitaInCorso = false;
       final corrente = state;
-      if (corrente is! LeagueDetailReady) return;
+      if (corrente is! LeagueDetailReady) return false;
       emit(
         corrente.copyWith(
           errore: e is LeagueException ? e.messaggio : friendlyError(e),
         ),
       );
+      return false;
     }
   }
 

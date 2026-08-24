@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:fyp/core/models/league_errors.dart';
 import 'package:fyp/core/models/league_invite.dart';
 import 'package:fyp/core/models/league_model.dart';
 import 'package:fyp/core/theme/app_theme.dart';
 import 'package:fyp/features/leagues/invite_confirmation_page.dart';
+import 'package:fyp/features/leagues/league_detail_page.dart';
 import 'package:fyp/features/leagues/my_leagues_page.dart';
 
 import 'fake_leagues_service.dart';
@@ -267,6 +269,97 @@ void main() {
       expect(find.text('Bea'), findsOneWidget);
       expect(find.text('90.0'), findsOneWidget);
       expect(find.text('71.5'), findsOneWidget);
+    });
+  });
+
+  group('uscita dalla lega', () {
+    /// Router ridotto all'osso ma con la STESSA forma di quello vero: la lista
+    /// a `/leghe` e il dettaglio come sua figlia. È quello che serve per
+    /// verificare dove si finisce, che è il punto del difetto.
+    Widget conRouter(FakeLeaguesService fake, {String uid = 'u2'}) {
+      final router = GoRouter(
+        initialLocation: '/leghe/lega-1',
+        routes: [
+          GoRoute(
+            path: '/leghe',
+            builder: (c, s) => const Scaffold(body: Text('LISTA LEGHE')),
+            routes: [
+              GoRoute(
+                path: ':leagueId',
+                builder: (c, s) => LeagueDetailPage(
+                  leagueId: s.pathParameters['leagueId']!,
+                  serviceOverride: fake,
+                  uidOverride: uid,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      return MaterialApp.router(theme: buildAppTheme(), routerConfig: router);
+    }
+
+    FakeLeaguesService legaDiDue() => FakeLeaguesService(
+      lega: legaDiProva(memberCount: 2),
+      membri: [
+        membroDiProva('u1', role: LeagueRole.owner),
+        membroDiProva('u2'),
+      ],
+    );
+
+    testWidgets('uscita confermata: si torna alla lista, non a un errore', (
+      t,
+    ) async {
+      // IL DIFETTO: senza navigazione l'utente restava sul dettaglio finché le
+      // Rules non gli negavano la lettura, e allora leggeva «Lega non
+      // disponibile» — un errore, per un gesto riuscito e voluto.
+      final fake = legaDiDue();
+      await t.pumpWidget(conRouter(fake));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Esci dalla lega'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Esci'));
+      await t.pumpAndSettle();
+
+      expect(fake.usciteChiamate, 1);
+      expect(find.text('LISTA LEGHE'), findsOneWidget);
+      expect(find.byType(LeagueDetailPage), findsNothing);
+      expect(find.text('Lega non disponibile'), findsNothing);
+      fake.dispose();
+    });
+
+    testWidgets('uscita non riuscita: si resta, con il motivo', (t) async {
+      final fake = legaDiDue()
+        ..erroreUscita = const LeagueException('Riprova più tardi.');
+      await t.pumpWidget(conRouter(fake));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Esci dalla lega'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Esci'));
+      await t.pumpAndSettle();
+
+      // Portare alla lista dopo un'uscita fallita racconterebbe una cosa falsa.
+      expect(find.text('LISTA LEGHE'), findsNothing);
+      expect(find.byType(LeagueDetailPage), findsOneWidget);
+      expect(find.text('Riprova più tardi.'), findsOneWidget);
+      fake.dispose();
+    });
+
+    testWidgets('rinunciando non si esce e non ci si sposta', (t) async {
+      final fake = legaDiDue();
+      await t.pumpWidget(conRouter(fake));
+      await t.pumpAndSettle();
+
+      await t.tap(find.text('Esci dalla lega'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(TextButton, 'Annulla'));
+      await t.pumpAndSettle();
+
+      expect(fake.usciteChiamate, 0);
+      expect(find.byType(LeagueDetailPage), findsOneWidget);
+      fake.dispose();
     });
   });
 }

@@ -34,6 +34,7 @@ class FakeLeaguesService implements LeaguesService {
   Object? erroreInvite;
   Object? erroreStandings;
   Object? erroreLogo;
+  Object? erroreUscita;
 
   /// Identificativi e byte di ogni `setLogo`, in ordine.
   final List<String> logoRequestIds = [];
@@ -47,11 +48,22 @@ class FakeLeaguesService implements LeaguesService {
   );
 
   final List<String> createRequestIds = [];
+  final List<String> inviteRequestIds = [];
   final List<String> joinRequestIds = [];
   final List<String> revocati = [];
   final List<String> rimossi = [];
   int usciteChiamate = 0;
   int chiamateStandings = 0;
+
+  /// Cancelli per tenere una chiamata IN VOLO quanto serve.
+  ///
+  /// Servono a riprodurre l'unico momento in cui i difetti di concorrenza
+  /// esistono: mentre la callable non ha ancora risposto. Senza, ogni `await`
+  /// si risolve subito e la finestra in cui lo stream può calpestare lo stato
+  /// dell'operazione non si apre mai.
+  Completer<void>? cancelloInvito;
+  Completer<void>? cancelloUscita;
+  Completer<void>? cancelloLogo;
 
   final _legaController = StreamController<League?>.broadcast();
   final _membriController = StreamController<List<LeagueMember>>.broadcast();
@@ -108,6 +120,8 @@ class FakeLeaguesService implements LeaguesService {
     required String leagueId,
     required String clientRequestId,
   }) async {
+    inviteRequestIds.add(clientRequestId);
+    if (cancelloInvito != null) await cancelloInvito!.future;
     if (erroreInvite != null) throw erroreInvite!;
     return invitoDaGenerare;
   }
@@ -147,6 +161,7 @@ class FakeLeaguesService implements LeaguesService {
     // risposta persa carica una seconda immagine e lascia la prima orfana.
     logoRequestIds.add(clientRequestId);
     logoBytesInviati.add(bytes);
+    if (cancelloLogo != null) await cancelloLogo!.future;
     if (erroreLogo != null) throw erroreLogo!;
     return logoUrlDaRestituire;
   }
@@ -158,7 +173,11 @@ class FakeLeaguesService implements LeaguesService {
   }
 
   @override
-  Future<void> leaveLeague(String leagueId) async => usciteChiamate++;
+  Future<void> leaveLeague(String leagueId) async {
+    usciteChiamate++;
+    if (cancelloUscita != null) await cancelloUscita!.future;
+    if (erroreUscita != null) throw erroreUscita!;
+  }
 
   @override
   Future<void> removeMember({

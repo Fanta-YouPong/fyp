@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/league_errors.dart';
 import 'package:fyp/core/models/league_invite.dart';
@@ -430,6 +433,183 @@ void main() {
       final s = cubit.state as LeagueDetailReady;
       expect(s.errore, 'non autorizzato');
       expect(s.invitoGenerato, isNull);
+      await cubit.close();
+      fake.dispose();
+    });
+  });
+
+  group('operazioni in volo sul dettaglio', () {
+    /// Dettaglio già pronto: è la sola condizione in cui i comandi che qui si
+    /// provano sono raggiungibili.
+    Future<LeagueDetailCubit> pronto(
+      FakeLeaguesService fake, {
+      String uid = 'u1',
+    }) async {
+      final cubit = LeagueDetailCubit(
+        service: fake,
+        leagueId: 'lega-1',
+        currentUid: uid,
+      )..avvia();
+      await Future<void>.delayed(Duration.zero);
+      return cubit;
+    }
+
+    FakeLeaguesService legaConDueMembri() => FakeLeaguesService(
+      lega: legaDiProva(memberCount: 2),
+      membri: [
+        membroDiProva('u1', role: LeagueRole.owner),
+        membroDiProva('u2'),
+      ],
+    );
+
+    test('lo stream non riapre la porta mentre l\'invito è in volo', () async {
+      // IL DIFETTO in una riga: la pagina è viva, quindi mentre la callable
+      // risponde arrivano aggiornamenti dello stream (qualcuno entra, il nome
+      // cambia). Se ricostruire lo stato azzera `invitoInCorso`, il pulsante
+      // torna attivo DURANTE l'operazione e il secondo tocco genera un SECONDO
+      // invito valido: due codici in giro per un solo gesto.
+      final fake = legaConDueMembri()..cancelloInvito = Completer<void>();
+      final cubit = await pronto(fake);
+
+      unawaited(cubit.generaInvito());
+      await Future<void>.delayed(Duration.zero);
+      expect((cubit.state as LeagueDetailReady).invitoInCorso, isTrue);
+
+      // Un terzo membro entra mentre l'invito sta partendo.
+      fake.emettiLega(legaDiProva(memberCount: 3));
+      fake.emettiMembri([
+        membroDiProva('u1', role: LeagueRole.owner),
+        membroDiProva('u2'),
+        membroDiProva('u3'),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        (cubit.state as LeagueDetailReady).invitoInCorso,
+        isTrue,
+        reason: 'lo stream ha riabilitato il pulsante durante l\'operazione',
+      );
+
+      // Secondo tocco dentro la finestra: deve trovare la porta chiusa.
+      unawaited(cubit.generaInvito());
+      await Future<void>.delayed(Duration.zero);
+
+      fake.cancelloInvito!.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        fake.inviteRequestIds,
+        hasLength(1),
+        reason: 'un solo gesto dell\'utente, un solo invito generato',
+      );
+      final finale = cubit.state as LeagueDetailReady;
+      expect(finale.invitoInCorso, isFalse);
+      expect(finale.invitoGenerato, isNotNull);
+      await cubit.close();
+      fake.dispose();
+    });
+
+    test('lo stream non azzera il caricamento del logo in corso', () async {
+      // Stessa famiglia di difetto sull'altra operazione lunga: caricare
+      // un'immagine dura secondi, e in quei secondi lo stream si muove.
+      final fake = legaConDueMembri()..cancelloLogo = Completer<void>();
+      final cubit = await pronto(fake);
+
+      final invio = cubit.cambiaLogo(Uint8List.fromList([1, 2, 3]));
+      expect((cubit.state as LeagueDetailReady).logoInCorso, isTrue);
+
+      fake.emettiLega(legaDiProva(memberCount: 3));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        (cubit.state as LeagueDetailReady).logoInCorso,
+        isTrue,
+        reason: 'lo stream ha azzerato il caricamento del logo in corso',
+      );
+
+      // Nella finestra riaperta dal difetto, un secondo tentativo passava e
+      // caricava una seconda immagine: qui non deve nemmeno partire.
+      await cubit.cambiaLogo(Uint8List.fromList([9, 9, 9]));
+      fake.cancelloLogo!.complete();
+      await invio;
+      expect(fake.logoRequestIds, hasLength(1));
+      await cubit.close();
+      fake.dispose();
+    });
+
+    test(
+      'l\'errore del logo sopravvive a un aggiornamento della lega',
+      () async {
+        // L'errore del logo NON è una notifica di passaggio: è scritto nella
+        // pagina insieme al comando «Riprova». Un aggiornamento della lega non
+        // deve cancellare l'unico appiglio per rimediare.
+        final fake = legaConDueMembri()..erroreLogo = StateError('storage giù');
+        final cubit = await pronto(fake);
+
+        await cubit.cambiaLogo(Uint8List.fromList([1, 2, 3]));
+        expect((cubit.state as LeagueDetailReady).logoErrore, isNotNull);
+
+        fake.emettiLega(legaDiProva(memberCount: 3));
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          (cubit.state as LeagueDetailReady).logoErrore,
+          isNotNull,
+          reason: 'l\'errore è sparito insieme al comando per rimediare',
+        );
+        await cubit.close();
+        fake.dispose();
+      },
+    );
+
+    test('uscita riuscita: il cubit lo dice e smette di ascoltare', () async {
+      // Senza un esito la pagina non sa di doversene andare e resta ferma
+      // finché le Rules non negano la lettura: l'utente vede «Lega non
+      // disponibile» su una lega che ha appena lasciato di sua volontà.
+      final fake = legaConDueMembri();
+      final cubit = await pronto(fake, uid: 'u2');
+
+      final uscito = await cubit.esci();
+      expect(uscito, isTrue);
+      expect(fake.usciteChiamate, 1);
+
+      // Le Rules ora negano la lettura: lo stream tace o va in errore. Il
+      // dettaglio non deve più reagire, o la schermata cambierebbe sotto la
+      // navigazione appena avviata.
+      fake.emettiLega(null);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        cubit.state,
+        isA<LeagueDetailReady>(),
+        reason: 'il dettaglio ascolta ancora una lega che non è più sua',
+      );
+      await cubit.close();
+      fake.dispose();
+    });
+
+    test('uscita fallita: si resta dentro e lo si dice', () async {
+      final fake = legaConDueMembri()
+        ..erroreUscita = const LeagueException('non ora');
+      final cubit = await pronto(fake, uid: 'u2');
+
+      expect(await cubit.esci(), isFalse);
+      expect((cubit.state as LeagueDetailReady).errore, 'non ora');
+      await cubit.close();
+      fake.dispose();
+    });
+
+    test('doppio tocco su «Esci»: si esce una volta sola', () async {
+      final fake = legaConDueMembri()..cancelloUscita = Completer<void>();
+      final cubit = await pronto(fake, uid: 'u2');
+
+      final primo = cubit.esci();
+      await Future<void>.delayed(Duration.zero);
+      final secondo = cubit.esci();
+      fake.cancelloUscita!.complete();
+      final esiti = await Future.wait([primo, secondo]);
+
+      expect(fake.usciteChiamate, 1);
+      expect(esiti.where((e) => e).length, 1);
       await cubit.close();
       fake.dispose();
     });

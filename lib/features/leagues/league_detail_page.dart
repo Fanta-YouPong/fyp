@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/widgets/app_snackbar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/layout/responsive.dart';
@@ -829,6 +830,9 @@ class _BottoneEsci extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton.icon(
       onPressed: () async {
+        // Il router si prende PRIMA dei due await (conferma e uscita): dopo,
+        // questo context può già non essere più montato.
+        final router = GoRouter.of(context);
         final ok = await showConfirmDialog(
           context,
           title: 'Uscire dalla lega?',
@@ -838,7 +842,14 @@ class _BottoneEsci extends StatelessWidget {
           confirmLabel: 'Esci',
           destructive: true,
         );
-        if (ok) await cubit.esci();
+        if (!ok) return;
+        // Si va via SOLO a uscita confermata dal server. Se fallisce si resta
+        // qui, con il messaggio: portare l'utente alla lista dopo un'uscita
+        // non riuscita gli racconterebbe una cosa falsa. Stessa destinazione e
+        // stesso verbo dell'ingresso riuscito (InviteConfirmationPage): la
+        // lista è la casa delle leghe, e ci si arriva anche senza cronologia
+        // da cui tornare, per esempio da un link aperto da fuori.
+        if (await cubit.esci()) router.go('/leghe');
       },
       icon: const Icon(Icons.logout_rounded, size: 18),
       label: const Text('Esci dalla lega'),

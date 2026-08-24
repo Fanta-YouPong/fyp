@@ -122,6 +122,7 @@ class LeagueDetailReady extends LeagueDetailState {
     bool azzeraErrore = false,
     bool azzeraStandingsErrore = false,
     bool azzeraLogoErrore = false,
+    bool azzeraInvito = false,
   }) => LeagueDetailReady(
     league: league ?? this.league,
     membri: membri ?? this.membri,
@@ -132,7 +133,9 @@ class LeagueDetailReady extends LeagueDetailState {
         ? null
         : (standingsErrore ?? this.standingsErrore),
     invitoInCorso: invitoInCorso ?? this.invitoInCorso,
-    invitoGenerato: invitoGenerato ?? this.invitoGenerato,
+    invitoGenerato: azzeraInvito
+        ? null
+        : (invitoGenerato ?? this.invitoGenerato),
     logoInCorso: logoInCorso ?? this.logoInCorso,
     logoErrore: azzeraLogoErrore ? null : (logoErrore ?? this.logoErrore),
     errore: azzeraErrore ? null : (errore ?? this.errore),
@@ -375,15 +378,11 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
       final corrente = state;
       if (corrente is! LeagueDetailReady) return;
       // L'invito revocato sparisce dalla UI: lasciarlo condivisibile dopo la
-      // revoca inviterebbe a mandare un codice che non funziona.
-      emit(
-        LeagueDetailReady(
-          league: corrente.league,
-          membri: corrente.membri,
-          currentUid: corrente.currentUid,
-          standings: corrente.standings,
-        ),
-      );
+      // revoca inviterebbe a mandare un codice che non funziona. Sparisce
+      // QUELLO, però: ricostruire lo stato da zero spegneva anche un logo in
+      // caricamento e riapriva la porta a un secondo invio della stessa
+      // immagine. Era l'ultimo posto del cubit che lo faceva.
+      emit(corrente.copyWith(azzeraInvito: true));
     } catch (e) {
       final corrente = state;
       if (corrente is! LeagueDetailReady) return;

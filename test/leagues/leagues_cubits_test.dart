@@ -664,6 +664,40 @@ void main() {
       },
     );
 
+    test('revocare un invito non spegne il logo in caricamento', () async {
+      // Ultimo punto del cubit che ricostruiva lo stato da zero invece di
+      // aggiornarlo. Revocare un codice deve togliere QUEL codice, non tutto
+      // il resto: se durante la revoca stava salendo un logo, l'utente si
+      // ritrovava la barra di avanzamento sparita e la porta riaperta per un
+      // secondo caricamento della stessa immagine.
+      final fake = legaConDueMembri()..cancelloLogo = Completer<void>();
+      final cubit = await pronto(fake);
+
+      await cubit.generaInvito();
+      final invio = cubit.cambiaLogo(Uint8List.fromList([1, 2, 3]));
+      expect((cubit.state as LeagueDetailReady).logoInCorso, isTrue);
+
+      await cubit.revocaInvito(fake.invitoDaGenerare.inviteId);
+
+      final s = cubit.state as LeagueDetailReady;
+      // L'invito revocato sparisce: lasciarlo condivisibile inviterebbe a
+      // mandare un codice che non funziona.
+      expect(s.invitoGenerato, isNull);
+      expect(fake.revocati, hasLength(1));
+      // Ma il caricamento in corso resta in corso.
+      expect(
+        s.logoInCorso,
+        isTrue,
+        reason: 'la revoca ha azzerato un caricamento che stava andando',
+      );
+
+      fake.cancelloLogo!.complete();
+      await invio;
+      expect(fake.logoRequestIds, hasLength(1));
+      await cubit.close();
+      fake.dispose();
+    });
+
     test('uscita riuscita: il cubit lo dice e smette di ascoltare', () async {
       // Senza un esito la pagina non sa di doversene andare e resta ferma
       // finché le Rules non negano la lettura: l'utente vede «Lega non

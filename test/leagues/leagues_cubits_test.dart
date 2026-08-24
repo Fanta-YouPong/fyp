@@ -234,7 +234,7 @@ void main() {
         expect(s.requisitiHeadToHeadOk, isFalse);
         expect(s.league.membriMancantiPerAvvio, 1);
         // Niente partite inventate: la classifica non viene nemmeno chiesta.
-        expect(fake.chiamateStandings, 0);
+        expect(fake.ascoltiPunti, 0);
         expect(s.standings, isEmpty);
         await cubit.close();
         fake.dispose();
@@ -247,10 +247,7 @@ void main() {
         final fake = FakeLeaguesService(
           lega: legaDiProva(),
           membri: [membroDiProva('u1'), membroDiProva('u2')],
-          standings: const [
-            LeagueStanding(rank: 1, uid: 'u2', username: 'U2', punti: 90),
-            LeagueStanding(rank: 2, uid: 'u1', username: 'U1', punti: 50),
-          ],
+          punti: const {'u1': 50, 'u2': 90},
         );
         final cubit = LeagueDetailCubit(
           service: fake,
@@ -279,18 +276,18 @@ void main() {
       )..avvia();
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
-      expect(fake.chiamateStandings, 1);
-      // Cambia solo il nome della lega: non tocca la classifica, e rifarla
-      // costerebbe due query per niente a ogni modifica.
+      expect(fake.ascoltiPunti, 1);
+      // Cambia solo il nome della lega: l'insieme dei membri è lo stesso, e
+      // riaprire la query costerebbe due letture per niente a ogni modifica.
       fake.emettiLega(legaDiProva(name: 'Dopo'));
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
-      expect(fake.chiamateStandings, 1);
+      expect(fake.ascoltiPunti, 1);
       await cubit.close();
       fake.dispose();
     });
 
-    test('un membro nuovo fa ricalcolare la classifica', () async {
+    test('un membro nuovo fa riaprire la query dei punteggi', () async {
       final fake = FakeLeaguesService(
         lega: legaDiProva(),
         membri: [membroDiProva('u1')],
@@ -305,16 +302,121 @@ void main() {
       fake.emettiMembri([membroDiProva('u1'), membroDiProva('u2')]);
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
-      expect(fake.chiamateStandings, 2);
+      expect(fake.ascoltiPunti, 2);
+      expect(fake.uidsAscoltati.last, ['u1', 'u2']);
       await cubit.close();
       fake.dispose();
     });
+
+    test('i punteggi cambiano: la classifica interna si muove', () async {
+      // IL DIFETTO: la classifica interna si ricalcolava SOLO al cambio dei
+      // membri. Ma i punteggi cambiano quando la pipeline pubblica una
+      // giornata, che con i membri non c'entra niente: la classifica restava
+      // ferma a com'era all'apertura della pagina, e si aggiornava quasi mai
+      // — e comunque per il motivo sbagliato.
+      final fake = FakeLeaguesService(
+        lega: legaDiProva(),
+        membri: [membroDiProva('u1'), membroDiProva('u2')],
+        punti: const {'u1': 50, 'u2': 90},
+      );
+      final cubit = LeagueDetailCubit(
+        service: fake,
+        leagueId: 'lega-1',
+        currentUid: 'u1',
+      )..avvia();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      var s = cubit.state as LeagueDetailReady;
+      expect(s.standings.first.uid, 'u2');
+      expect(s.miaPosizione, 2);
+
+      // Giornata pubblicata: nessuno è entrato, nessuno è uscito.
+      fake.emettiPunti(const {'u1': 200, 'u2': 90});
+      await Future<void>.delayed(Duration.zero);
+
+      s = cubit.state as LeagueDetailReady;
+      expect(s.standings.first.uid, 'u1');
+      expect(s.standings.first.punti, 200);
+      expect(s.miaPosizione, 1);
+      // Una sola query aperta: l'insieme dei membri non è cambiato.
+      expect(fake.ascoltiPunti, 1);
+      await cubit.close();
+      fake.dispose();
+    });
+
+    test('un membro si rinomina: la classifica lo mostra subito', () async {
+      // Corollario dello stesso difetto: nome e squadra della riga vengono dai
+      // membri, ma finivano nella classifica solo quando la si rifaceva. Con
+      // lo stesso insieme di uid, un rinominarsi non si vedeva mai.
+      final fake = FakeLeaguesService(
+        lega: legaDiProva(),
+        membri: [
+          membroDiProva('u1', username: 'Vecchio'),
+          membroDiProva('u2'),
+        ],
+        punti: const {'u1': 200, 'u2': 90},
+      );
+      final cubit = LeagueDetailCubit(
+        service: fake,
+        leagueId: 'lega-1',
+        currentUid: 'u1',
+      )..avvia();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        (cubit.state as LeagueDetailReady).standings.first.username,
+        'Vecchio',
+      );
+
+      fake.emettiMembri([
+        membroDiProva('u1', username: 'Nuovo'),
+        membroDiProva('u2'),
+      ]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        (cubit.state as LeagueDetailReady).standings.first.username,
+        'Nuovo',
+      );
+      // Stessi uid: la query NON si riapre, si ricalcola e basta.
+      expect(fake.ascoltiPunti, 1);
+      await cubit.close();
+      fake.dispose();
+    });
+
+    test(
+      'scontri diretti: nessun ascolto dei punteggi, nemmeno ad avvio',
+      () async {
+        // La classifica a punti non esiste in questa modalità: aprire la query
+        // sarebbe pagare letture per una tabella che non si disegna.
+        final fake = FakeLeaguesService(
+          lega: legaDiProva(mode: LeagueMode.headToHead),
+          membri: [membroDiProva('u1'), membroDiProva('u2')],
+          punti: const {'u1': 50, 'u2': 90},
+        );
+        final cubit = LeagueDetailCubit(
+          service: fake,
+          leagueId: 'lega-1',
+          currentUid: 'u1',
+        )..avvia();
+        await Future<void>.delayed(Duration.zero);
+        await Future<void>.delayed(Duration.zero);
+
+        final s = cubit.state as LeagueDetailReady;
+        expect(fake.ascoltiPunti, 0);
+        expect(s.standings, isEmpty);
+        expect(s.standingsInCorso, isFalse);
+        await cubit.close();
+        fake.dispose();
+      },
+    );
 
     test('errore di classifica non abbatte la pagina', () async {
       final fake = FakeLeaguesService(
         lega: legaDiProva(),
         membri: [membroDiProva('u1')],
-      )..erroreStandings = Exception('boom');
+      )..errorePunti = Exception('boom');
       final cubit = LeagueDetailCubit(
         service: fake,
         leagueId: 'lega-1',

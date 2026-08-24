@@ -17,14 +17,17 @@ class FakeLeaguesService implements LeaguesService {
     this.leghe = const [],
     this.lega,
     this.membri = const [],
-    this.standings = const [],
+    this.punti = const {},
     this.preview,
   });
 
   List<LeagueMembershipSummary> leghe;
   League? lega;
   List<LeagueMember> membri;
-  List<LeagueStanding> standings;
+
+  /// Punteggi come li vede la classifica generale: la stessa mappa che il
+  /// client riceve dal vero `puntiStream`.
+  Map<String, double> punti;
   LeagueInvitePreview? preview;
 
   /// Errori da sollevare, per operazione.
@@ -32,7 +35,7 @@ class FakeLeaguesService implements LeaguesService {
   Object? erroreResolve;
   Object? erroreJoin;
   Object? erroreInvite;
-  Object? erroreStandings;
+  Object? errorePunti;
   Object? erroreLogo;
   Object? erroreUscita;
 
@@ -53,7 +56,14 @@ class FakeLeaguesService implements LeaguesService {
   final List<String> revocati = [];
   final List<String> rimossi = [];
   int usciteChiamate = 0;
-  int chiamateStandings = 0;
+
+  /// Quante volte è stato APERTO l'ascolto dei punteggi, e su quali uid.
+  ///
+  /// Non è un dettaglio: la query `whereIn` porta dentro un elenco fisso, e
+  /// riaprirla a ogni evento della lega significherebbe pagare due letture per
+  /// un cambio di nome.
+  int ascoltiPunti = 0;
+  final List<List<String>> uidsAscoltati = [];
 
   /// Cancelli per tenere una chiamata IN VOLO quanto serve.
   ///
@@ -67,6 +77,7 @@ class FakeLeaguesService implements LeaguesService {
 
   final _legaController = StreamController<League?>.broadcast();
   final _membriController = StreamController<List<LeagueMember>>.broadcast();
+  final _puntiController = StreamController<Map<String, double>>.broadcast();
 
   /// Emette una nuova versione della lega, per provare gli aggiornamenti in
   /// tempo reale (un membro entra e il conteggio si muove).
@@ -78,6 +89,13 @@ class FakeLeaguesService implements LeaguesService {
   void emettiMembri(List<LeagueMember> m) {
     membri = m;
     _membriController.add(m);
+  }
+
+  /// La pipeline ha pubblicato una giornata: i punteggi cambiano senza che sia
+  /// cambiato niente della lega.
+  void emettiPunti(Map<String, double> p) {
+    punti = p;
+    _puntiController.add(p);
   }
 
   @override
@@ -97,10 +115,12 @@ class FakeLeaguesService implements LeaguesService {
   }
 
   @override
-  Future<List<LeagueStanding>> pointsStandings(List<LeagueMember> m) async {
-    chiamateStandings++;
-    if (erroreStandings != null) throw erroreStandings!;
-    return standings;
+  Stream<Map<String, double>> puntiStream(List<String> uids) async* {
+    ascoltiPunti++;
+    uidsAscoltati.add(List.of(uids));
+    if (errorePunti != null) throw errorePunti!;
+    yield punti;
+    yield* _puntiController.stream;
   }
 
   @override
@@ -188,6 +208,7 @@ class FakeLeaguesService implements LeaguesService {
   void dispose() {
     _legaController.close();
     _membriController.close();
+    _puntiController.close();
   }
 }
 

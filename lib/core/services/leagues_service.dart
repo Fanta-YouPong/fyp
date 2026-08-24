@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -103,46 +104,87 @@ class LeaguesService {
       .snapshots()
       .map((snap) => snap.docs.map(LeagueMember.fromFirestore).toList());
 
-  /// Classifica della lega in modalità PUNTI.
+  /// Punteggi dei membri, IN TEMPO REALE.
   ///
   /// NON esiste un secondo punteggio fantasy: si legge la classifica generale
   /// già pubblicata (`classifiche/generale/entries`, dense ranking calcolato
   /// dalla pipeline) e la si RESTRINGE ai membri. Cambia la popolazione, non
-  /// il punteggio.
+  /// il punteggio. L'ordinamento lo fa [classificaDaPunti], che resta pura.
   ///
-  /// Niente N+1: le entries si prendono a blocchi di 30 per id documento, cioè
-  /// due query per una lega piena da 50, non cinquanta letture.
+  /// **È uno stream, e prima era una lettura sola.** I punteggi cambiano
+  /// quando la pipeline pubblica una giornata, cioè per un motivo che non ha
+  /// nulla a che vedere con i membri: con un `.get()` l'unico modo di rifare
+  /// la classifica interna era che qualcuno entrasse o uscisse dalla lega.
+  /// Restava ferma all'apertura della pagina, e si aggiornava quasi mai — e
+  /// comunque per il motivo sbagliato.
   ///
-  /// Un membro senza entry non viene inventato a zero: entra in fondo con
-  /// `punti == null`, e la UI mostra «—». Prima del primo calcolo stagionale
-  /// sono tutti così, ed è la verità.
-  Future<List<LeagueStanding>> pointsStandings(
-    List<LeagueMember> membri,
-  ) async {
-    if (membri.isEmpty) return const [];
+  /// La query è la stessa di prima, blocchi da 30 compresi: cambia solo che
+  /// resta in ascolto. Il documento della lega e i membri hanno già il loro
+  /// stream; questo è il terzo pezzo che mancava.
+  ///
+  /// Un membro senza entry non viene inventato a zero: non compare nella
+  /// mappa, [classificaDaPunti] lo mette in fondo con `punti == null` e la UI
+  /// mostra «—». Prima del primo calcolo stagionale sono tutti così, ed è la
+  /// verità.
+  Stream<Map<String, double>> puntiStream(List<String> uids) {
+    if (uids.isEmpty) return Stream.value(const {});
 
     final entries = _firestore
         .collection('classifiche')
         .doc('generale')
         .collection('entries');
 
-    final punti = <String, double>{};
-    for (var i = 0; i < membri.length; i += _maxWhereIn) {
-      final blocco = membri
-          .skip(i)
-          .take(_maxWhereIn)
-          .map((m) => m.uid)
-          .toList(growable: false);
-      final snap = await entries
-          .where(FieldPath.documentId, whereIn: blocco)
-          .get();
-      for (final doc in snap.docs) {
-        final valore = doc.data()['punti'];
-        if (valore is num) punti[doc.id] = valore.toDouble();
+    // Firestore accetta 30 valori per `whereIn`: una lega piena da 50 sta in
+    // due blocchi, non in cinquanta letture.
+    final blocchi = <List<String>>[
+      for (var i = 0; i < uids.length; i += _maxWhereIn)
+        uids.skip(i).take(_maxWhereIn).toList(growable: false),
+    ];
+
+    final parziali = List<Map<String, double>>.filled(blocchi.length, const {});
+    // Ogni blocco è uno stream a sé: si tengono i risultati per indice e si
+    // riemette l'UNIONE, o il secondo blocco cancellerebbe il primo. E si
+    // aspetta che tutti abbiano parlato almeno una volta, altrimenti la lega
+    // da 50 lampeggerebbe con mezza classifica.
+    final visti = List<bool>.filled(blocchi.length, false);
+    final sottoscrizioni =
+        <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+    late final StreamController<Map<String, double>> controller;
+
+    void ascolta() {
+      for (var i = 0; i < blocchi.length; i++) {
+        final indice = i;
+        sottoscrizioni.add(
+          entries
+              .where(FieldPath.documentId, whereIn: blocchi[indice])
+              .snapshots()
+              .listen((snap) {
+                final blocco = <String, double>{};
+                for (final doc in snap.docs) {
+                  final valore = doc.data()['punti'];
+                  if (valore is num) blocco[doc.id] = valore.toDouble();
+                }
+                parziali[indice] = blocco;
+                visti[indice] = true;
+                if (visti.contains(false)) return;
+                controller.add({for (final p in parziali) ...p});
+              }, onError: controller.addError),
+        );
       }
     }
 
-    return classificaDaPunti(membri, punti);
+    controller = StreamController<Map<String, double>>(
+      onListen: ascolta,
+      onCancel: () {
+        for (final s in sottoscrizioni) {
+          // Non si aspetta: `cancel()` smette di consegnare all'istante, e il
+          // Future che restituisce non serve a nessuno qui.
+          unawaited(s.cancel());
+        }
+        sottoscrizioni.clear();
+      },
+    );
+    return controller.stream;
   }
 
   /// Ordinamento e ranking della classifica di lega, ISOLATO dall'I/O per

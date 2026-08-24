@@ -176,12 +176,26 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
 
   StreamSubscription<League?>? _legaSub;
   StreamSubscription<List<LeagueMember>>? _membriSub;
+  StreamSubscription<Map<String, double>>? _puntiSub;
 
   League? _league;
   List<LeagueMember>? _membri;
 
-  /// Firma dei membri usata per non ricalcolare la classifica quando cambia
-  /// qualcosa che non la riguarda (per esempio il nome della lega).
+  /// Punteggi correnti dei membri, tenuti VIVI dal terzo stream.
+  ///
+  /// Non si azzera quando cambia la composizione della lega: i punteggi di chi
+  /// resta sono ancora quelli buoni, e buttarli farebbe lampeggiare «—» su
+  /// tutta la classifica ogni volta che qualcuno entra. Le voci di chi è
+  /// uscito restano nella mappa e semplicemente non vengono più cercate.
+  Map<String, double> _punti = const {};
+
+  /// Prima risposta dei punteggi ancora attesa: è ciò che la UI mostra come
+  /// caricamento.
+  bool _attesaPunti = false;
+
+  /// Insieme di uid attualmente ascoltato. Serve a decidere quando la QUERY va
+  /// rifatta — cioè solo se cambia la composizione della lega — e non quando
+  /// rifare il calcolo, che ora avviene a ogni evento.
   String _firmaMembri = '';
 
   /// Ultima immagine scelta e identificativo del suo tentativo: sopravvivono
@@ -218,6 +232,14 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
     final m = _membri;
     if (l == null || m == null) return; // si attende l'altra metà
 
+    // La composizione è cambiata: la query dei punteggi va rifatta, perché
+    // `whereIn` porta dentro un elenco fisso di uid.
+    final firma = m.map((e) => e.uid).join(',');
+    if (firma != _firmaMembri) {
+      _firmaMembri = firma;
+      _riascoltaPunti(l, m);
+    }
+
     final precedente = state;
     // AGGIORNARE NON È RICOMINCIARE. Lo stream porta lega e membri, e basta:
     // tutto il resto — un invito che sta partendo, un logo a metà, l'errore
@@ -237,45 +259,85 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
     // — e per questo sopravvive.
     emit(
       precedente is LeagueDetailReady
-          ? precedente.copyWith(league: l, membri: m, azzeraErrore: true)
-          : LeagueDetailReady(league: l, membri: m, currentUid: _currentUid),
+          ? precedente.copyWith(
+              league: l,
+              membri: m,
+              standings: _classifica(l, m),
+              standingsInCorso: _attesaPunti,
+              azzeraErrore: true,
+            )
+          : LeagueDetailReady(
+              league: l,
+              membri: m,
+              currentUid: _currentUid,
+              standings: _classifica(l, m),
+              standingsInCorso: _attesaPunti,
+            ),
     );
-
-    final firma = m.map((e) => e.uid).join(',');
-    if (firma != _firmaMembri) {
-      _firmaMembri = firma;
-      unawaited(_caricaStandings());
-    }
   }
 
-  Future<void> _caricaStandings() async {
+  /// La classifica non è più uno stato da conservare: è una FUNZIONE dei
+  /// membri correnti e dei punteggi correnti, e si ricalcola a ogni evento.
+  /// Così un cambio di nome o di squadra di un membro si vede subito, senza
+  /// dover far finta che sia cambiata la composizione della lega.
+  List<LeagueStanding> _classifica(League l, List<LeagueMember> m) =>
+      // Scontri diretti: la classifica esiste solo quando esistono i
+      // risultati, e i risultati non sono ancora definiti. Nessuna tabella
+      // finta, e nessuna lettura per costruirla.
+      l.mode == LeagueMode.headToHead
+      ? const []
+      : LeaguesService.classificaDaPunti(m, _punti);
+
+  /// (Ri)apre l'ascolto dei punteggi per l'insieme di membri corrente.
+  void _riascoltaPunti(League l, List<LeagueMember> m) {
+    _puntiSub?.cancel();
+    _puntiSub = null;
+    if (l.mode == LeagueMode.headToHead || m.isEmpty) {
+      _attesaPunti = false;
+      return;
+    }
+    _attesaPunti = true;
+    _puntiSub = _service
+        .puntiStream(m.map((e) => e.uid).toList(growable: false))
+        .listen(_aggiornaPunti, onError: _puntiFalliti);
+  }
+
+  void _aggiornaPunti(Map<String, double> punti) {
+    _punti = punti;
+    _attesaPunti = false;
     final s = state;
     if (s is! LeagueDetailReady) return;
-    // Scontri diretti: la classifica esiste solo quando esistono i risultati,
-    // e i risultati non sono ancora definiti. Nessuna tabella finta.
-    if (s.league.mode == LeagueMode.headToHead) return;
-
-    emit(s.copyWith(standingsInCorso: true, azzeraStandingsErrore: true));
-    try {
-      final classifica = await _service.pointsStandings(s.membri);
-      final corrente = state;
-      if (corrente is! LeagueDetailReady) return;
-      emit(corrente.copyWith(standings: classifica, standingsInCorso: false));
-    } catch (e) {
-      final corrente = state;
-      if (corrente is! LeagueDetailReady) return;
-      emit(
-        corrente.copyWith(
-          standingsInCorso: false,
-          standingsErrore: friendlyError(e),
-        ),
-      );
-    }
+    emit(
+      s.copyWith(
+        standings: _classifica(s.league, s.membri),
+        standingsInCorso: false,
+        azzeraStandingsErrore: true,
+      ),
+    );
   }
 
-  Future<void> ricaricaStandings() {
-    _firmaMembri = '';
-    return _caricaStandings();
+  void _puntiFalliti(Object e) {
+    _attesaPunti = false;
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    // La lega resta leggibile: cade la classifica, non la pagina.
+    emit(
+      s.copyWith(standingsInCorso: false, standingsErrore: friendlyError(e)),
+    );
+  }
+
+  /// Riapre l'ascolto dei punteggi dopo un guasto.
+  ///
+  /// NON azzera [_firmaMembri]: prima lo faceva, e il `_pubblica()` successivo
+  /// trovava la firma diversa e rifaceva una seconda volta un lavoro appena
+  /// fatto. La firma dice quale query è aperta, e qui la query è la stessa.
+  void ricaricaStandings() {
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    _riascoltaPunti(s.league, s.membri);
+    emit(
+      s.copyWith(standingsInCorso: _attesaPunti, azzeraStandingsErrore: true),
+    );
   }
 
   /// Genera un invito condivisibile. L'id di richiesta è nuovo a ogni
@@ -457,8 +519,10 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
       // va — dietro qualcosa che non serve a nessuno qui.
       unawaited(_legaSub?.cancel() ?? Future<void>.value());
       unawaited(_membriSub?.cancel() ?? Future<void>.value());
+      unawaited(_puntiSub?.cancel() ?? Future<void>.value());
       _legaSub = null;
       _membriSub = null;
+      _puntiSub = null;
       return true;
     } catch (e) {
       // Non si è usciti: la porta si riapre, o un guasto di rete lascerebbe
@@ -479,6 +543,7 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
   Future<void> close() {
     _legaSub?.cancel();
     _membriSub?.cancel();
+    _puntiSub?.cancel();
     return super.close();
   }
 }

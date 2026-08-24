@@ -54,6 +54,27 @@
 	     l'entitlement Associated Domains, cioe' configurazione di rilascio
 	     che qui non si tocca. Il router riconosce gia' anche la forma https,
 	     quindi aggiungere il Universal Link piu' avanti non cambia il codice. -->
+	<!-- Export compliance. L'app non implementa crittografia propria: usa solo
+	     HTTPS/TLS attraverso le API di sistema e gli SDK Firebase. Senza questa
+	     chiave OGNI caricamento su App Store Connect resta in «Missing
+	     Compliance» finche' qualcuno non risponde a mano al questionario, per
+	     ogni singola build.
+	     ATTENZIONE: e' una DICHIARAZIONE LEGALE del titolare dell'account, non
+	     una constatazione tecnica. Il valore qui riflette lo stato del codice
+	     (nessuna dipendenza di cifratura in pubspec.yaml); la responsabilita'
+	     della dichiarazione resta di chi pubblica. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<!-- Crashlytics SPENTO di default, in parita' con Android
+	     (AndroidManifest.xml: firebase_crashlytics_collection_enabled=false).
+	     Su Apple l'ASSENZA di questa chiave significa raccolta ATTIVA: senza,
+	     una build iOS di produzione avrebbe raccolto e inviato crash — il
+	     contrario di quanto dichiara il commento in main.dart — e per giunta
+	     senza simbolicazione, perche' non esiste una fase di upload dei dSYM.
+	     L'ordine giusto e' questo: prima si spegne, poi semmai si riaccende
+	     insieme ai dSYM. -->
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

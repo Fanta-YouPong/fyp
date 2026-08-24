@@ -2,6 +2,15 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/logo.png"
+  # ITMS-90717: App Store Connect RIFIUTA l'icona marketing 1024x1024 se ha un
+  # canale alfa, anche quando nessun pixel e' davvero trasparente. Il sorgente
+  # `assets/logo.png` e' RGBA e il default del pacchetto e' `false`: tutte e 21
+  # le icone iOS generate finora hanno il canale. Il rifiuto arriva al momento
+  # del caricamento, cioe' nel punto piu' costoso.
+  remove_alpha_ios: true
+  # Colore di fondo con cui si appiattisce la trasparenza: lo stesso blu del
+  # LaunchScreen, cosi' icona e schermata d'avvio non stridono.
+  background_color_ios: "#012452"
   web:
     generate: true
     image_path: "assets/logo.png"

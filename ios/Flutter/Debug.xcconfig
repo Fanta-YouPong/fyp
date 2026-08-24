@@ -1,3 +1,8 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
 #include "Generated.xcconfig"
 #include "AppLinks.xcconfig"
+
+// Ambiente APNs per l'entitlement `aps-environment` (Runner.entitlements).
+// Debug firma con un profilo di sviluppo: sandbox APNs.
+// (Profile eredita da Release.xcconfig, non da qui.)
+FYP_APS_ENVIRONMENT = development

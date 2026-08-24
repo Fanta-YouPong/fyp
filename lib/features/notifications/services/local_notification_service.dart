@@ -31,7 +31,27 @@ class LocalNotificationService {
     if (_inizializzato) return;
 
     const androidInit = AndroidInitializationSettings('ic_stat_notify');
-    const initSettings = InitializationSettings(android: androidInit);
+    // iOS/macOS: SENZA queste impostazioni `initialize` NON fallisce piano —
+    // lancia `ArgumentError('iOS settings must be set when targeting iOS
+    // platform')`. L'eccezione risaliva fino a `main.dart`, che chiama
+    // `init()` senza await: su iOS l'intero sottosistema notifiche moriva
+    // all'avvio, in silenzio e per tutta la vita del processo.
+    //
+    // I tre permessi restano a `false` di proposito: chiederli qui li
+    // chiederebbe all'AVVIO dell'app, prima che l'utente abbia scelto. Il
+    // permesso lo chiede `NotificationPermissionService.request()` quando si
+    // attiva l'interruttore nel Profilo, che è il momento in cui l'utente sa
+    // perché glielo si sta chiedendo.
+    const darwinInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+    const initSettings = InitializationSettings(
+      android: androidInit,
+      iOS: darwinInit,
+      macOS: darwinInit,
+    );
 
     await _plugin.initialize(
       initSettings,
@@ -76,11 +96,24 @@ class LocalNotificationService {
         (data['id']?.toString().hashCode ??
             DateTime.now().millisecondsSinceEpoch) &
         0x7fffffff;
+    // Il dettaglio Darwin è l'omologo di quello Android: senza, su iOS la
+    // notifica in foreground non comparirebbe. `presentBadge: false` perché
+    // l'app non gestisce un contatore sull'icona: incrementarlo senza mai
+    // azzerarlo lascerebbe un badge che non si spegne più.
+    const darwinDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: false,
+      presentSound: true,
+    );
     await _plugin.show(
       id,
       title,
       body,
-      const NotificationDetails(android: androidDetails),
+      const NotificationDetails(
+        android: androidDetails,
+        iOS: darwinDetails,
+        macOS: darwinDetails,
+      ),
       payload: jsonEncode(data),
     );
   }

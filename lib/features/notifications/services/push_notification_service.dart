@@ -34,7 +34,6 @@ class PushNotificationService {
 
   Future<void> init() async {
     if (_inizializzato) return;
-    _inizializzato = true;
 
     _local.onTap = (data) => onTapMessage?.call(data);
     await _local.init();
@@ -53,9 +52,38 @@ class PushNotificationService {
     // App aperta da stato terminato tramite tap sulla notifica.
     final iniziale = await _messaging.getInitialMessage();
     if (iniziale != null) _onOpened(iniziale);
+
+    // La sentinella si alza SOLO a inizializzazione riuscita. Prima stava in
+    // cima: se qualcosa più sopra lanciava — ed è quello che faceva
+    // `_local.init()` su iOS senza le impostazioni Darwin — un secondo
+    // tentativo usciva subito credendo di aver già fatto il lavoro, e il
+    // guasto diventava permanente per la vita del processo.
+    _inizializzato = true;
   }
 
-  Future<String?> getToken() => _messaging.getToken();
+  /// Token FCM del dispositivo, o `null` se non c'è nulla da registrare.
+  ///
+  /// **Su iOS c'è un passaggio in più che su Android non esiste.** FCM non
+  /// emette un token finché APNs non gli ha consegnato il proprio: se manca
+  /// l'entitlement `aps-environment`, o la rete APNs non risponde, o l'utente
+  /// è su simulatore, `getToken()` fallisce con un errore generico che risale
+  /// fino all'utente come «Riprova» — un consiglio inutile, perché riprovare
+  /// non cambia nulla.
+  ///
+  /// Qui la causa si distingue: [PushTokenIndisponibile] dice che il
+  /// dispositivo non è registrabile ORA e perché, invece di far finta che sia
+  /// un guasto passeggero.
+  Future<String?> getToken() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      final apns = await _messaging.getAPNSToken();
+      if (apns == null) {
+        throw const PushTokenIndisponibile(
+          'Il dispositivo non ha ancora ricevuto il token APNs di Apple.',
+        );
+      }
+    }
+    return _messaging.getToken();
+  }
 
   Stream<String> get onTokenRefresh => _messaging.onTokenRefresh;
 
@@ -85,4 +113,18 @@ class PushNotificationService {
       return const {};
     }
   }
+}
+
+/// Il dispositivo non può essere registrato per le notifiche in questo momento.
+///
+/// Non è un errore di rete e non è un permesso negato: è la terza causa, che
+/// prima si confondeva con le altre due. Su iOS significa quasi sempre che la
+/// build non porta l'entitlement `aps-environment`, oppure che è un simulatore.
+class PushTokenIndisponibile implements Exception {
+  const PushTokenIndisponibile(this.motivo);
+
+  final String motivo;
+
+  @override
+  String toString() => 'PushTokenIndisponibile: $motivo';
 }

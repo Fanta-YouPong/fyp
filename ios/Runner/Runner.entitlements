@@ -21,12 +21,39 @@
 	  automatico delle password, che qui non c'entra, e chiederlo allargherebbe
 	  l'entitlement senza motivo.
 
-	  Perche' non c'e' `aps-environment`: le notifiche sono gia' configurate
-	  altrove e aggiungerlo qui cambierebbe il comportamento del push.
+	  Perche' `aps-environment` c'e' ed e' una variabile: vedi sotto.
 	-->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:$(FYP_APPLINK_HOST)</string>
 	</array>
+
+	<!--
+	  NOTIFICHE PUSH.
+
+	  Questa chiave MANCAVA, e il commento che ne spiegava l'assenza diceva il
+	  falso: sosteneva che «le notifiche sono gia' configurate altrove», ma un
+	  altrove iOS non esisteva: nessun altro .entitlements, nessuna capability,
+	  nessun profilo. L'app chiedeva il permesso di notifica all'utente e poi
+	  non poteva riceverne nessuna, perche' senza questo entitlement iOS non
+	  registra il dispositivo presso APNs e FCM non emette mai un token.
+
+	  IL VALORE E' UNA VARIABILE, non una costante, perche' i due mondi vogliono
+	  due valori diversi e questo file e' condiviso fra Debug e Release
+	  (project.pbxproj: CODE_SIGN_ENTITLEMENTS e' lo stesso in entrambe):
+	    - Debug.xcconfig   -> development
+	    - Release.xcconfig -> production
+	  La firma di questo progetto e' MANUALE (vedi il workflow iOS fisico),
+	  quindi Xcode NON riscrive l'entitlement in fase di archive: se qui ci
+	  fosse `development` cablato, la build per TestFlight partirebbe con
+	  l'ambiente APNs sbagliato e le push non arriverebbero in produzione.
+
+	  PRIMA DELLA PROSSIMA BUILD FIRMATA: la capability Push Notifications va
+	  abilitata sull'App ID e i provisioning profile vanno rigenerati. Senza,
+	  la firma fallisce con «doesn't include the aps-environment entitlement».
+	  E' un errore chiaro e bloccante — molto meglio del silenzio di prima.
+	-->
+	<key>aps-environment</key>
+	<string>$(FYP_APS_ENVIRONMENT)</string>
 </dict>
 </plist>

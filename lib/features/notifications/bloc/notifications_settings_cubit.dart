@@ -5,6 +5,7 @@ import '../models/notification_preferences.dart';
 import '../services/notification_permission_service.dart';
 import '../services/notification_preferences_service.dart';
 import '../services/notifications_coordinator.dart';
+import '../services/push_notification_service.dart';
 
 class NotificationsSettingsState extends Equatable {
   const NotificationsSettingsState({
@@ -117,6 +118,14 @@ class NotificationsSettingsCubit extends Cubit<NotificationsSettingsState> {
       await _coordinator.registraDevice(_uid);
       emit(state.copyWith(busy: false));
       return null;
+    } on PushTokenIndisponibile {
+      // Terza causa, distinta dalle altre due. «Riprova» qui sarebbe una
+      // bugia: finché il dispositivo non ottiene il token di Apple, nessun
+      // numero di tentativi cambia l'esito.
+      _prefsCorrenti = _prefsCorrenti.copyWith(enabled: false);
+      emit(state.copyWith(enabled: false, busy: false));
+      return 'Questo dispositivo non è ancora abilitato alle notifiche push. '
+          'Riavvia l\'app; se il problema resta, scrivi al supporto.';
     } catch (e) {
       // Rollback visivo.
       _prefsCorrenti = _prefsCorrenti.copyWith(enabled: false);

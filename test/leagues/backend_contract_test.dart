@@ -140,6 +140,11 @@ const Map<String, dynamic> kElencoInvitiRegistrato = {
   'troncato': false,
 };
 
+/// `NOME_MAX` di gestfyp (`functions/leagues.js`), MISURATO contro la beta:
+/// `renameLeague` accetta 31 caratteri, quindi il tetto del server non è 30.
+/// Il client ne usa 30 di proposito — vedi il test che li confronta.
+const int kServerNomeMaxCaratteri = 40;
+
 /// Risposta di `renameLeague`. Stessa provenienza dell'elenco qui sopra.
 ///
 /// Il server restituisce il nome NORMALIZZATO da `validaNome`, che può non
@@ -412,16 +417,44 @@ void main() {
       expect(kRinominaRegistrata['ok'], isTrue);
     });
 
-    test('i limiti del client sono quelli del server', () {
-      // `LeagueRules` dichiara 3–30; gestfyp `validaNome` usa NOME_MIN/
-      // NOME_MAX con gli stessi valori e risponde NAME_INVALID fuori da lì.
-      // Se i due divergessero, il client rifiuterebbe nomi buoni o
-      // manderebbe nomi che il server scarta.
+    test('il client è PIÙ STRETTO del server sul nome, e va saputo', () {
+      // MISURATO contro la beta, non dedotto: `renameLeague` ACCETTA un nome
+      // di 31 caratteri e lo salva. Il server usa `NOME_MAX = 40`
+      // (gestfyp `functions/leagues.js`), il client `nomeMaxCaratteri = 30`.
+      //
+      // Non è un difetto di sicurezza — la direzione è quella innocua: il
+      // client rifiuta PRIMA di chiamare, quindi non manda mai un nome che il
+      // server scarterebbe. Ma i due numeri non combaciano, e questo test lo
+      // registra invece di affermare il contrario.
+      //
+      // Le due conseguenze, entrambe reali:
+      //  1. un nome fra 31 e 40 caratteri è legittimo per il backend e
+      //     l'utente non può darlo;
+      //  2. una lega rinominata dalla console gestfyp può avere un nome che
+      //     la finestra di rinomina del client non riesce a rimandare
+      //     indietro senza accorciarlo.
+      //
+      // Allineare i due numeri è una decisione di PRODOTTO (quanto può essere
+      // lungo il nome di una lega), non una correzione: il testo mostrato
+      // all'utente dice «da 3 a 30 caratteri» ed è copy approvato. Registrata
+      // in FINAL_INTEGRATION_REPORT.md.
       expect(LeagueRules.nomeMinCaratteri, 3);
       expect(LeagueRules.nomeMaxCaratteri, 30);
+      expect(
+        kServerNomeMaxCaratteri,
+        40,
+        reason: 'se il server cambia NOME_MAX, questo test va rimisurato',
+      );
+      expect(
+        LeagueRules.nomeMaxCaratteri,
+        lessThanOrEqualTo(kServerNomeMaxCaratteri),
+        reason: 'il client non deve MAI essere più permissivo del server',
+      );
+
       expect(validaNomeLega('ab'), isNotNull);
-      expect(validaNomeLega('a' * 31), isNotNull);
       expect(validaNomeLega('a' * 30), isNull);
+      // Il client lo rifiuta, il server lo accetterebbe: è la differenza.
+      expect(validaNomeLega('a' * 31), isNotNull);
     });
 
     test('NAME_INVALID del server ha già il suo messaggio', () {

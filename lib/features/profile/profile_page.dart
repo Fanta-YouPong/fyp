@@ -327,24 +327,47 @@ class _ProfilePageState extends State<ProfilePage> {
                         localError = null;
                       });
 
+                      // Il Navigator si cattura PRIMA di ogni await: dopo,
+                      // il BuildContext non e' piu' garantito valido.
+                      final navigator = Navigator.of(context);
                       try {
                         // 1. Re-autenticazione silenziosa
                         await _authService.reauthenticate(
                           passwordController.text,
                         );
 
-                        // 2. Chiusura preventiva del Dialog prima del cambio di root
-                        if (context.mounted) {
-                          Navigator.of(context).pop();
-                        }
-
-                        // 3. Esecuzione fatale
+                        // 2. Esecuzione fatale.
+                        //
+                        // IL DIFETTO CHE CHIUDE: il dialogo veniva chiuso QUI
+                        // SOPRA, prima della cancellazione, «preventivamente»
+                        // in vista del cambio di root. Ma se `deleteAccount()`
+                        // falliva — rete assente, sessione non piu' recente —
+                        // il `setState` del catch cadeva su un dialogo gia'
+                        // smontato: l'errore non lo vedeva NESSUNO. L'utente
+                        // restava con l'account intatto, senza una riga che
+                        // glielo dicesse, convinto di averlo cancellato.
+                        //
+                        // La pulizia dei dati NON si fa da qui e non si
+                        // aspetta: `cleanupUserData` e' un trigger sulla
+                        // cancellazione dell'utente, gira dopo, lato server, e
+                        // ritenta da solo. Il client ha una cosa sola da
+                        // interpretare — se l'account e' stato cancellato — e
+                        // duplicare quella pulizia significherebbe tentare
+                        // scritture che le Security Rules negano comunque.
                         await _authService.deleteAccount();
+
+                        // 3. Riuscita: si chiude il dialogo. Al cambio di root
+                        // pensa la guardia del router, che osserva lo stato di
+                        // autenticazione.
+                        if (navigator.mounted) navigator.pop();
                       } catch (e) {
-                        setState(() {
-                          isLoading = false;
-                          localError = friendlyError(e);
-                        });
+                        // Il dialogo e' ancora aperto: l'errore si vede.
+                        if (context.mounted) {
+                          setState(() {
+                            isLoading = false;
+                            localError = friendlyError(e);
+                          });
+                        }
                       }
                     },
                     child: const Text(

@@ -6,23 +6,6 @@ import '../../../core/models/league_model.dart';
 import '../../../core/services/leagues_service.dart';
 import '../../../core/utils/error_messages.dart';
 
-/// Validazione del nome lega, PURA e condivisa fra campo di testo e submit.
-///
-/// È solo UX: il server rivalida e può rifiutare per motivi che il client non
-/// conosce (per esempio un filtro sui contenuti). Restituisce `null` quando va
-/// bene, il motivo altrimenti.
-String? validaNomeLega(String raw) {
-  final nome = raw.trim();
-  if (nome.isEmpty) return 'Dai un nome alla lega.';
-  if (nome.length < LeagueRules.nomeMinCaratteri) {
-    return 'Almeno ${LeagueRules.nomeMinCaratteri} caratteri.';
-  }
-  if (nome.length > LeagueRules.nomeMaxCaratteri) {
-    return 'Massimo ${LeagueRules.nomeMaxCaratteri} caratteri.';
-  }
-  return null;
-}
-
 class CreateLeagueState extends Equatable {
   const CreateLeagueState({
     this.nome = '',

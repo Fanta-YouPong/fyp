@@ -286,6 +286,53 @@ class LeaguesService {
     'inviteId': inviteId,
   });
 
+  /// Gli inviti ATTIVI della lega. Riservata a owner/admin: il permesso lo
+  /// riverifica il server, qui si nasconde soltanto la sezione.
+  ///
+  /// È ciò che rendeva [revokeInvite] quasi inutile: revocare vuole il token,
+  /// e il token il client ce l'aveva solo in memoria, nella sessione in cui
+  /// l'invito era stato generato. Chiuso il telefono, un codice condiviso per
+  /// sbaglio restava valido e nessuna schermata poteva nemmeno dire che
+  /// esistesse.
+  ///
+  /// Il server manda SOLO gli attivi: revocati, scaduti ed esauriti sono già
+  /// filtrati e non arrivano. Lo storico dei revocati vive nella console
+  /// amministrativa, che è il posto in cui serve.
+  ///
+  /// Non porta `clientRequestId`: è una lettura, non crea niente (V2).
+  Future<LeagueInviteList> listInvites(String leagueId) async {
+    final res = await _chiama('listLeagueInvites', {'leagueId': leagueId});
+    return LeagueInviteList.fromCallable(res);
+  }
+
+  /// Rinomina la lega. Riservata a owner/admin.
+  ///
+  /// Il nome è DENORMALIZZATO in tre posti — il documento lega, lo specchio
+  /// `users/{uid}/leagues/{leagueId}` di ogni membro, e l'anteprima
+  /// dell'invito — e il client non ha modo di riconciliarli. Non ci prova: è
+  /// il server a riscrivere ogni specchio nella stessa transazione, e il nome
+  /// nuovo torna al client dallo stream della lega come qualsiasi altro
+  /// cambiamento.
+  ///
+  /// Restituisce il nome NORMALIZZATO dal server, che può non essere quello
+  /// mandato (spazi ai bordi, spazi doppi). Non lo si scrive nello stato: si
+  /// legge per dirlo a chi ha rinominato, mentre la pagina lo riceve dallo
+  /// stream.
+  ///
+  /// Nessun `clientRequestId`: una rinomina non crea niente, quindi il server
+  /// non ha una chiave da cui riconoscere il duplicato e **il doppio tocco lo
+  /// deve fermare il client** (V2).
+  Future<String> renameLeague({
+    required String leagueId,
+    required String name,
+  }) async {
+    final res = await _chiama('renameLeague', {
+      'leagueId': leagueId,
+      'name': name.trim(),
+    });
+    return res['name']?.toString() ?? '';
+  }
+
   /// Risolve un token d'invito in un'anteprima.
   ///
   /// È il server a dire se chi guarda può entrare: `viewerState` dipende da

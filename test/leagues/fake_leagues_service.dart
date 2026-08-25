@@ -38,6 +38,7 @@ class FakeLeaguesService implements LeaguesService {
   Object? errorePunti;
   Object? erroreLogo;
   Object? erroreUscita;
+  Object? erroreRevoca;
 
   /// Identificativi e byte di ogni `setLogo`, in ordine.
   final List<String> logoRequestIds = [];
@@ -57,6 +58,26 @@ class FakeLeaguesService implements LeaguesService {
   final List<String> rimossi = [];
   int usciteChiamate = 0;
 
+  /// Elenco che risponde a `listInvites`, e quante volte è stato chiesto.
+  ///
+  /// Il CONTEGGIO conta quanto l'elenco: dopo una generazione o una revoca la
+  /// lista va riletta una volta sola, e una pagina che la rilegge a ogni
+  /// emissione dello stream pagherebbe una callable per ogni membro che entra.
+  LeagueInviteList elencoInviti = const LeagueInviteList();
+  int elenchiInvitiChiesti = 0;
+  Object? erroreElencoInviti;
+  Completer<void>? cancelloElencoInviti;
+
+  /// Nomi passati a `renameLeague`, in ordine, e l'esito da restituire.
+  final List<String> rinominati = [];
+  Object? erroreRinomina;
+  Completer<void>? cancelloRinomina;
+
+  /// Nome che il server restituisce: `null` = restituisce quello ricevuto,
+  /// già ripulito. Valorizzarlo serve a provare che il client mostra il nome
+  /// NORMALIZZATO dal server e non quello digitato.
+  String? nomeNormalizzatoDaRestituire;
+
   /// Quante volte è stato APERTO l'ascolto dei punteggi, e su quali uid.
   ///
   /// Non è un dettaglio: la query `whereIn` porta dentro un elenco fisso, e
@@ -74,6 +95,7 @@ class FakeLeaguesService implements LeaguesService {
   Completer<void>? cancelloInvito;
   Completer<void>? cancelloUscita;
   Completer<void>? cancelloLogo;
+  Completer<void>? cancelloRevoca;
 
   final _legaController = StreamController<League?>.broadcast();
   final _membriController = StreamController<List<LeagueMember>>.broadcast();
@@ -152,6 +174,27 @@ class FakeLeaguesService implements LeaguesService {
     required String inviteId,
   }) async {
     revocati.add(inviteId);
+    if (cancelloRevoca != null) await cancelloRevoca!.future;
+    if (erroreRevoca != null) throw erroreRevoca!;
+  }
+
+  @override
+  Future<LeagueInviteList> listInvites(String leagueId) async {
+    elenchiInvitiChiesti++;
+    if (cancelloElencoInviti != null) await cancelloElencoInviti!.future;
+    if (erroreElencoInviti != null) throw erroreElencoInviti!;
+    return elencoInviti;
+  }
+
+  @override
+  Future<String> renameLeague({
+    required String leagueId,
+    required String name,
+  }) async {
+    rinominati.add(name);
+    if (cancelloRinomina != null) await cancelloRinomina!.future;
+    if (erroreRinomina != null) throw erroreRinomina!;
+    return nomeNormalizzatoDaRestituire ?? name.trim();
   }
 
   @override
@@ -275,6 +318,22 @@ LeagueInvitePreview anteprimaDiProva({
   memberCount: memberCount,
   inviterUsername: inviterUsername,
   standingsPreview: standingsPreview,
+);
+
+/// Una riga di `listLeagueInvites`, come la manda il server.
+///
+/// [creatoDa] è l'uid: la pagina lo risolve in un nome cercando fra i membri,
+/// e lo mostra solo se NON è chi sta guardando.
+LeagueInviteSummary invitoAttivoDiProva(
+  String inviteId, {
+  DateTime? createdAt,
+  int useCount = 0,
+  String? creatoDa,
+}) => LeagueInviteSummary(
+  inviteId: inviteId,
+  createdAt: createdAt,
+  useCount: useCount,
+  createdBy: creatoDa,
 );
 
 /// Token con la forma giusta (16–64 caratteri base64url), come quelli veri.

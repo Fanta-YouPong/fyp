@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/league_model.dart';
 import 'package:fyp/core/services/leagues_service.dart';
-import 'package:fyp/features/leagues/bloc/create_league_cubit.dart';
 
 import 'fake_leagues_service.dart';
 

@@ -94,6 +94,30 @@ abstract final class LeagueRules {
       membri >= minMembriHeadToHead && membri.isEven;
 }
 
+/// Validazione del nome lega, PURA e condivisa da chi un nome lo SCEGLIE.
+///
+/// È solo UX: il server rivalida con `validaNome` e può rifiutare per motivi
+/// che il client non conosce. Restituisce `null` quando va bene, il motivo
+/// altrimenti.
+///
+/// **Sta qui, accanto a [LeagueRules], e non nel cubit di creazione.** Ci è
+/// nata insieme alla creazione, quando creare era l'unico modo di dare un nome
+/// a una lega; da quando si può anche RINOMINARE sono due schermate a
+/// chiedersi la stessa cosa, e la seconda avrebbe dovuto importare il cubit
+/// della prima per una funzione pura. I limiti li dichiara [LeagueRules]:
+/// questa è la frase che li racconta a chi sta scrivendo.
+String? validaNomeLega(String raw) {
+  final nome = raw.trim();
+  if (nome.isEmpty) return 'Dai un nome alla lega.';
+  if (nome.length < LeagueRules.nomeMinCaratteri) {
+    return 'Almeno ${LeagueRules.nomeMinCaratteri} caratteri.';
+  }
+  if (nome.length > LeagueRules.nomeMaxCaratteri) {
+    return 'Massimo ${LeagueRules.nomeMaxCaratteri} caratteri.';
+  }
+  return null;
+}
+
 /// Lega privata canonica (`leagues/{leagueId}`), scritta SOLO dal backend.
 class League extends Equatable {
   final String id;

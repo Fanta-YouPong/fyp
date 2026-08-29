@@ -505,6 +505,31 @@ L'unico commit è **questo rapporto**, `docs/release/FINAL_INTEGRATION_GATE.md`.
 Push **non forzato**, esclusivamente su `auto/fyp-final-integration-gate`.
 Mai su `main`.
 
+```
+git push origin auto/fyp-final-integration-gate:auto/fyp-final-integration-gate
+ * [new branch]      auto/fyp-final-integration-gate -> auto/fyp-final-integration-gate
+```
+
+| Riferimento | SHA |
+| --- | --- |
+| HEAD locale | `1fbee0cde14bf19b471efaf55336f37143366726` |
+| `origin/auto/fyp-final-integration-gate` | `1fbee0cde14bf19b471efaf55336f37143366726` |
+
+`git ls-remote origin auto/fyp-final-integration-gate` conferma lo stesso SHA:
+locale e remoto coincidono.
+
+Riferimenti remoti **non toccati**, riletti dopo il push:
+
+| Riferimento | SHA | Nota |
+| --- | --- | --- |
+| `refs/heads/main` | `d320133211a96214c8f00ffdfedb6b01325ef7c5` | **invariato** rispetto alla lettura di inizio gate |
+| `refs/heads/auto/fyp-leagues-product-adoption` | `66eefe7c1…` | invariato |
+| `refs/heads/auto/fyp-leagues-integration` | `30ae9098a…` | invariato |
+
+Il commit successivo a questa tabella è l'unico altro di questo gate: aggiunge
+qui il proprio predecessore, perché un rapporto che dichiara il push non può
+contenere lo SHA di sé stesso.
+
 ---
 
 ## R. Produzione intatta

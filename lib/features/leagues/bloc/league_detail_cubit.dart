@@ -5,6 +5,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/models/league_errors.dart';
+import '../../../core/models/league_h2h.dart';
 import '../../../core/models/league_invite.dart';
 import '../../../core/models/league_model.dart';
 import '../../../core/services/leagues_service.dart';
@@ -56,6 +57,14 @@ class LeagueDetailReady extends LeagueDetailState {
     this.rinominaErrore,
     this.logoInCorso = false,
     this.logoErrore,
+    this.calendario,
+    this.classificaH2H,
+    this.giornate = const [],
+    this.h2hInCorso = false,
+    this.h2hErrore,
+    this.trasferimentoInCorso = false,
+    this.trasferimentoErrore,
+    this.scioglimentoInCorso = false,
     this.errore,
   });
 
@@ -108,6 +117,37 @@ class LeagueDetailReady extends LeagueDetailState {
   /// deve far sparire un invito appena generato, e la via d'uscita è diversa
   /// (qui «Riprova» rispedisce la stessa immagine).
   final String? logoErrore;
+
+  /// Il girone CONGELATO, `null` finche' la competizione non e' partita.
+  /// Non lo produce il client: lo legge.
+  final H2HCalendario? calendario;
+
+  /// Classifica head-to-head come la scrive il server: dense rank sui soli
+  /// punti H2H, nessun tie-break sportivo.
+  final H2HClassifica? classificaH2H;
+
+  /// Le giornate gia' agganciate, in ordine di calendario della lega.
+  final List<H2HGiornata> giornate;
+
+  /// Prima lettura dei documenti head-to-head ancora in volo.
+  final bool h2hInCorso;
+
+  /// Errore della sola sezione scontri diretti: la lega resta leggibile, cade
+  /// il tabellone e non la pagina.
+  final String? h2hErrore;
+
+  /// Cessione della lega in volo. Ferma il secondo tocco: `clientRequestId`
+  /// rende innocuo il doppio invio lato server, ma due dialoghi aperti sulla
+  /// stessa lega manderebbero due destinatari diversi.
+  final bool trasferimentoInCorso;
+
+  /// Errore della sola cessione: vive nel dialogo, accanto all'elenco dei
+  /// membri fra cui scegliere, e non nella SnackBar della pagina sotto.
+  final String? trasferimentoErrore;
+
+  /// Scioglimento in volo.
+  final bool scioglimentoInCorso;
+
   final String? errore;
 
   LeagueRole get mioRuolo => membri
@@ -121,8 +161,49 @@ class LeagueDetailReady extends LeagueDetailState {
   /// callable riverifica il ruolo lato server.
   bool get possoAmministrare => mioRuolo.puoAmministrare;
 
-  /// La lega può ancora accogliere qualcuno: sotto i 50 e non archiviata.
-  bool get puoInvitare => !league.piena && league.status.accettaIngressi;
+  /// La lega può ancora accogliere qualcuno: sotto i 50, non archiviata e —
+  /// questa e' la condizione nuova — con la competizione non ancora partita.
+  ///
+  /// **`createLeagueInvite` resta consentita su una lega avviata**, ed e'
+  /// deliberato lato server: `listLeagueInvites` e `revokeLeagueInvite` devono
+  /// continuare a funzionare per ripulire i link vecchi. Ma un invito creato
+  /// dopo l'avvio e' un link che non fara' entrare nessuno — `joinLeague`
+  /// risponde `JOIN_CLOSED_AFTER_START` — e nascondere il comando e' compito
+  /// del client, che `competitionStartedAt` ce l'ha.
+  bool get puoInvitare => !league.piena && league.accettaIngressi;
+
+  /// Sono il proprietario: e' il ruolo che apre le due azioni irreversibili.
+  ///
+  /// **Non basta [possoAmministrare]**, che mette `owner` e `admin` sullo
+  /// stesso piano ed e' giusto per inviti e rimozioni. Cedere e sciogliere la
+  /// lega sono owner-only, e il server rifiuta anche un `admin`.
+  bool get sonoProprietario => mioRuolo == LeagueRole.owner;
+
+  /// I membri a cui la lega si puo' cedere: tutti tranne il proprietario.
+  ///
+  /// `admin` non compare come categoria a parte perche' **nessuna operazione
+  /// lo assegna**: il ruolo esiste nel vocabolario e non nel prodotto. Se un
+  /// giorno esistesse, sarebbe comunque un destinatario legittimo.
+  List<LeagueMember> get candidatiTrasferimento => membri
+      .where((m) => m.role != LeagueRole.owner && m.uid != currentUid)
+      .toList(growable: false);
+
+  /// Il comando «Trasferisci proprietà» ha senso: sono proprietario, la lega
+  /// e' viva e c'e' almeno un altro membro a cui darla. Il permesso lo
+  /// riverifica `transferLeagueOwnership`.
+  bool get puoTrasferire =>
+      sonoProprietario &&
+      league.status != LeagueStatus.archived &&
+      candidatiTrasferimento.isNotEmpty;
+
+  /// Il comando «Sciogli lega». Consentito **in qualsiasi momento**,
+  /// competizione avviata compresa — una lega che il proprietario non vuole
+  /// piu' e che nessuno puo' chiudere e' un posto occupato per sempre — ma
+  /// **non su una lega archiviata dalla console**: quella e' una sospensione
+  /// dichiarata reversibile, e scioglierla renderebbe definitivo cio' che un
+  /// moderatore aveva scelto di poter disfare (`LEAGUE_UNAVAILABLE`).
+  bool get puoSciogliere =>
+      sonoProprietario && league.status != LeagueStatus.archived;
 
   /// L'elenco come lo disegna la pagina: quello del server, più l'invito
   /// APPENA generato se la rilettura non l'ha ancora portato.
@@ -158,10 +239,12 @@ class LeagueDetailReady extends LeagueDetailState {
       possoAmministrare && league.status != LeagueStatus.archived;
 
   /// Rimuovere un membro è sicuro finché la competizione non è partita: dopo,
-  /// toglierlo cambierebbe risultati già prodotti. In `active` il controllo
-  /// non compare, e la decisione su cosa fare dopo l'avvio resta aperta.
+  /// toglierlo cambierebbe risultati già prodotti (il server risponde
+  /// `REMOVAL_UNDEFINED_AFTER_START`).
   bool get puoRimuovereMembri =>
-      possoAmministrare && league.status == LeagueStatus.forming;
+      possoAmministrare &&
+      league.status == LeagueStatus.forming &&
+      !league.competizioneAvviata;
 
   /// Posizione dell'utente nella classifica di lega, `null` se non c'è ancora.
   int? get miaPosizione {
@@ -173,12 +256,78 @@ class LeagueDetailReady extends LeagueDetailState {
 
   /// Scontri diretti ancora fermi: la competizione non è iniziata. Non si
   /// mostrano partite, perché non esistono.
+  ///
+  /// La condizione e' `competitionStartedAt`, non lo `status`: e' il campo che
+  /// il backend valorizza nell'istante in cui congela il calendario, ed e' lo
+  /// stesso da cui dipendono il divieto d'ingresso e il blocco della
+  /// modalita'. Passare per `status` avrebbe significato dedurre da un indice
+  /// cio' che un campo dice per esteso.
   bool get headToHeadInFormazione =>
-      league.mode == LeagueMode.headToHead &&
-      league.status == LeagueStatus.forming;
+      league.mode == LeagueMode.headToHead && !league.competizioneAvviata;
+
+  /// Scontri diretti PARTITI: c'e' un tabellone da mostrare.
+  bool get headToHeadAvviata =>
+      league.mode == LeagueMode.headToHead && league.competizioneAvviata;
 
   bool get requisitiHeadToHeadOk =>
       LeagueRules.headToHeadAvviabile(league.memberCount);
+
+  /// L'ultima giornata agganciata, cioe' lo scontro appena concluso.
+  /// `null` finche' non ne e' stata calcolata nessuna.
+  H2HGiornata? get ultimaGiornata => giornate.isEmpty ? null : giornate.last;
+
+  /// Il turno che si giochera' alla prossima fantagiornata pubblicata.
+  ///
+  /// Proiettato con l'aritmetica del contratto e con gli incontri PRESI dal
+  /// calendario congelato: nessun accoppiamento nasce qui. La base e'
+  /// `giornateCalcolate` della classifica quando c'e' — e' il conteggio che il
+  /// server tiene — e il numero di giornate lette quando la classifica non e'
+  /// ancora arrivata.
+  H2HProssimoTurno? get prossimoTurno => proiettaProssimoTurno(
+    calendario,
+    classificaH2H?.giornateCalcolate ?? giornate.length,
+  );
+
+  /// Il mio scontro nell'ultima giornata calcolata, `null` se non ne ho uno.
+  H2HRisultato? get mioUltimoScontro => ultimaGiornata?.risultatoDi(currentUid);
+
+  /// Il mio prossimo avversario, `null` se non e' proiettabile.
+  String? get mioProssimoAvversario =>
+      prossimoTurno?.incontroDi(currentUid)?.avversarioDi(currentUid);
+
+  /// La mia riga di classifica head-to-head.
+  H2HVoceClassifica? get miaVoceH2H => classificaH2H?.voceDi(currentUid);
+
+  /// Nome da mostrare per un uid del tabellone.
+  ///
+  /// **I documenti della competizione portano soli uid**, e il nome si risolve
+  /// dalla membership viva che questa pagina sta gia' leggendo. Un uid senza
+  /// membership e' un partecipante che se n'e' andato: si mostra l'uid, che e'
+  /// esattamente cio' che deve comparire dopo una cancellazione dell'account —
+  /// non si cerca un nome altrove, e non si scrive «Utente eliminato», che
+  /// sarebbe un'affermazione che il client non puo' fare.
+  String nomePerUid(String uid) {
+    for (final m in membri) {
+      if (m.uid == uid) {
+        if (m.teamName.isNotEmpty) return m.teamName;
+        if (m.username.isNotEmpty) return m.username;
+        return uid;
+      }
+    }
+    return uid;
+  }
+
+  /// Avatar da mostrare per un uid del tabellone, stringa vuota se non c'e'.
+  /// Stessa regola di [nomePerUid]: si guarda la membership viva e basta.
+  String avatarPerUid(String uid) {
+    for (final m in membri) {
+      if (m.uid == uid) return m.profileImageUrl ?? '';
+    }
+    return '';
+  }
+
+  /// `true` se l'uid non ha (piu') una membership nella lega.
+  bool senzaMembership(String uid) => !membri.any((m) => m.uid == uid);
 
   LeagueDetailReady copyWith({
     League? league,
@@ -197,6 +346,14 @@ class LeagueDetailReady extends LeagueDetailState {
     String? rinominaErrore,
     bool? logoInCorso,
     String? logoErrore,
+    H2HCalendario? calendario,
+    H2HClassifica? classificaH2H,
+    List<H2HGiornata>? giornate,
+    bool? h2hInCorso,
+    String? h2hErrore,
+    bool? trasferimentoInCorso,
+    String? trasferimentoErrore,
+    bool? scioglimentoInCorso,
     String? errore,
     bool azzeraErrore = false,
     bool azzeraStandingsErrore = false,
@@ -204,6 +361,8 @@ class LeagueDetailReady extends LeagueDetailState {
     bool azzeraInvito = false,
     bool azzeraInvitiErrore = false,
     bool azzeraRinominaErrore = false,
+    bool azzeraH2HErrore = false,
+    bool azzeraTrasferimentoErrore = false,
   }) => LeagueDetailReady(
     league: league ?? this.league,
     membri: membri ?? this.membri,
@@ -230,6 +389,16 @@ class LeagueDetailReady extends LeagueDetailState {
         : (rinominaErrore ?? this.rinominaErrore),
     logoInCorso: logoInCorso ?? this.logoInCorso,
     logoErrore: azzeraLogoErrore ? null : (logoErrore ?? this.logoErrore),
+    calendario: calendario ?? this.calendario,
+    classificaH2H: classificaH2H ?? this.classificaH2H,
+    giornate: giornate ?? this.giornate,
+    h2hInCorso: h2hInCorso ?? this.h2hInCorso,
+    h2hErrore: azzeraH2HErrore ? null : (h2hErrore ?? this.h2hErrore),
+    trasferimentoInCorso: trasferimentoInCorso ?? this.trasferimentoInCorso,
+    trasferimentoErrore: azzeraTrasferimentoErrore
+        ? null
+        : (trasferimentoErrore ?? this.trasferimentoErrore),
+    scioglimentoInCorso: scioglimentoInCorso ?? this.scioglimentoInCorso,
     errore: azzeraErrore ? null : (errore ?? this.errore),
   );
 
@@ -252,6 +421,14 @@ class LeagueDetailReady extends LeagueDetailState {
     rinominaErrore,
     logoInCorso,
     logoErrore,
+    calendario,
+    classificaH2H,
+    giornate,
+    h2hInCorso,
+    h2hErrore,
+    trasferimentoInCorso,
+    trasferimentoErrore,
+    scioglimentoInCorso,
     errore,
   ];
 }
@@ -279,9 +456,15 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
   StreamSubscription<League?>? _legaSub;
   StreamSubscription<List<LeagueMember>>? _membriSub;
   StreamSubscription<Map<String, double>>? _puntiSub;
+  StreamSubscription<H2HCalendario?>? _calendarioSub;
+  StreamSubscription<H2HClassifica?>? _classificaH2HSub;
+  StreamSubscription<List<H2HGiornata>>? _giornateSub;
 
   League? _league;
   List<LeagueMember>? _membri;
+
+  /// Prima risposta dei documenti head-to-head ancora attesa.
+  bool _attesaH2H = false;
 
   /// Punteggi correnti dei membri, tenuti VIVI dal terzo stream.
   ///
@@ -307,6 +490,22 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
 
   /// Uscita già partita: vedi [esci].
   bool _uscitaInCorso = false;
+
+  /// Scioglimento già partito: come [_uscitaInCorso], ma per la lega intera.
+  bool _scioglimentoPartito = false;
+
+  /// I tre stream head-to-head sono già aperti.
+  ///
+  /// Si aprono alla PRIMA emissione che dice `mode == headToHead`, non in
+  /// [avvia]: la modalita' arriva dal documento della lega, che al momento
+  /// dell'avvio non e' ancora stato letto. Aprirli comunque su una lega
+  /// `points` sarebbe pagare tre listener per tre documenti che non esistono.
+  bool _h2hAscoltato = false;
+
+  /// Identificativo del TENTATIVO di cessione. Uno per operazione, come vuole
+  /// il registro condiviso: si riusa nei retry dello stesso tentativo e si
+  /// rigenera dopo un rifiuto di merito, che e' un tentativo nuovo.
+  String _richiestaTrasferimento = LeaguesService.nuovoClientRequestId();
 
   /// L'elenco degli inviti è già stato chiesto almeno una volta.
   ///
@@ -341,6 +540,13 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
     final l = _league;
     final m = _membri;
     if (l == null || m == null) return; // si attende l'altra metà
+
+    // Scontri diretti: i tre documenti della competizione si leggono solo per
+    // le leghe che ne hanno uno, e una volta sola.
+    if (!_h2hAscoltato && l.mode == LeagueMode.headToHead) {
+      _h2hAscoltato = true;
+      _ascoltaH2H();
+    }
 
     // La composizione è cambiata: la query dei punteggi va rifatta, perché
     // `whereIn` porta dentro un elenco fisso di uid.
@@ -382,6 +588,7 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
               currentUid: _currentUid,
               standings: _classifica(l, m),
               standingsInCorso: _attesaPunti,
+              h2hInCorso: _attesaH2H,
             ),
     );
 
@@ -731,9 +938,185 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
     }
   }
 
-  /// Esce dalla lega. Il fondatore non passa di qui: cosa succede alla lega
-  /// quando se ne va chi l'ha creata è una decisione di prodotto non ancora
-  /// presa, e inventarla adesso significherebbe doverla disfare.
+  // --- SCONTRI DIRETTI -----------------------------------------------------
+
+  /// Apre i tre stream della competizione.
+  ///
+  /// Tre documenti e tre listener, non una lettura sola: il calendario NASCE
+  /// mentre la pagina puo' essere aperta (la lega si avvia alla prima
+  /// fantagiornata pubblicata, senza che nessuno prema niente), la classifica
+  /// si riscrive a ogni giornata, e le giornate si aggiungono. Con dei `.get()`
+  /// il tabellone sarebbe corretto solo all'apertura della schermata.
+  void _ascoltaH2H() {
+    _attesaH2H = true;
+    _calendarioSub = _service
+        .h2hCalendarioStream(_leagueId)
+        .listen((c) => _aggiornaH2H(calendario: c), onError: _h2hFallito);
+    _classificaH2HSub = _service
+        .h2hClassificaStream(_leagueId)
+        .listen((c) => _aggiornaH2H(classifica: c), onError: _h2hFallito);
+    _giornateSub = _service
+        .h2hGiornateStream(_leagueId)
+        .listen((g) => _aggiornaH2H(giornate: g), onError: _h2hFallito);
+  }
+
+  /// Un pezzo del tabellone e' arrivato.
+  ///
+  /// I tre stream emettono in tempi diversi e l'attesa si spegne al PRIMO che
+  /// parla: il calendario e la classifica possono non esistere ancora — una
+  /// lega appena avviata non ha classifica finche' la prima giornata non e'
+  /// calcolata — e aspettarli tutti e tre lascerebbe girare l'indicatore su
+  /// una lega che non ha semplicemente niente da mostrare.
+  void _aggiornaH2H({
+    H2HCalendario? calendario,
+    H2HClassifica? classifica,
+    List<H2HGiornata>? giornate,
+  }) {
+    _attesaH2H = false;
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    emit(
+      s.copyWith(
+        calendario: calendario,
+        classificaH2H: classifica,
+        giornate: giornate,
+        h2hInCorso: false,
+        azzeraH2HErrore: true,
+      ),
+    );
+  }
+
+  void _h2hFallito(Object e) {
+    _attesaH2H = false;
+    final s = state;
+    if (s is! LeagueDetailReady) return;
+    // Cade il tabellone, non la pagina: membri e comandi restano.
+    emit(s.copyWith(h2hInCorso: false, h2hErrore: friendlyError(e)));
+  }
+
+  // --- PROPRIETA' ----------------------------------------------------------
+
+  /// Cede la lega a un altro membro.
+  ///
+  /// Restituisce `true` solo a conferma del server. Dopo, **non si scrive
+  /// niente nello stato**: il ruolo nuovo — mio e suo — arriva dallo stream
+  /// dei membri, che e' la sola fonte da cui questa pagina lo ha mai preso.
+  /// Scriverlo a mano vorrebbe dire tenere in memoria un proprietario che il
+  /// server potrebbe gia' aver cambiato di nuovo, ed e' esattamente il
+  /// «caching locale del vecchio owner» che qui non deve esistere.
+  ///
+  /// L'identificativo di richiesta SOPRAVVIVE al guasto di rete, cosi' un
+  /// «Riprova» ritrova il trasferimento gia' avvenuto (`idempotente: true`)
+  /// invece di ricevere `NOT_AUTHORIZED` da un server che non ci riconosce
+  /// piu' come proprietari. Si rigenera solo dopo un rifiuto di merito, che e'
+  /// un tentativo nuovo: riusarlo li' varrebbe `REQUEST_ID_INVALID`, perche'
+  /// il registro e' condiviso da tutte le callable di lega.
+  Future<bool> trasferisciProprieta(String uid) async {
+    final s = state;
+    if (s is! LeagueDetailReady || s.trasferimentoInCorso) return false;
+    if (uid.isEmpty || uid == s.currentUid) return false;
+    emit(
+      s.copyWith(trasferimentoInCorso: true, azzeraTrasferimentoErrore: true),
+    );
+    try {
+      await _service.transferOwnership(
+        leagueId: _leagueId,
+        uid: uid,
+        clientRequestId: _richiestaTrasferimento,
+      );
+      // Il tentativo e' chiuso: il prossimo trasferimento e' un'altra
+      // operazione e vuole un'altra chiave.
+      _richiestaTrasferimento = LeaguesService.nuovoClientRequestId();
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return true;
+      emit(
+        corrente.copyWith(
+          trasferimentoInCorso: false,
+          azzeraTrasferimentoErrore: true,
+        ),
+      );
+      return true;
+    } catch (e) {
+      if (e is LeagueException && e.codice != null) {
+        _richiestaTrasferimento = LeaguesService.nuovoClientRequestId();
+      }
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return false;
+      emit(
+        corrente.copyWith(
+          trasferimentoInCorso: false,
+          trasferimentoErrore: e is LeagueException
+              ? e.messaggio
+              : friendlyError(e),
+        ),
+      );
+      return false;
+    }
+  }
+
+  /// Scioglie la lega. Restituisce `true` solo a conferma del server, ed e' il
+  /// segnale con cui la pagina se ne va.
+  ///
+  /// A conferma avvenuta **tutti gli stream si chiudono**. Non e' pulizia
+  /// anticipata: lo specchio `users/{uid}/leagues/{leagueId}` viene cancellato
+  /// nella stessa transazione, e lasciare in ascolto una schermata che sta per
+  /// sparire la fa lampeggiare sotto la navigazione appena avviata — o peggio,
+  /// le fa raccontare come guasto un'operazione perfettamente riuscita.
+  ///
+  /// `giaSciolta: true` **non e' un errore**: e' l'idempotenza per natura, e
+  /// per chi ha premuto significa la stessa cosa: la lega e' chiusa. Si va via
+  /// lo stesso.
+  Future<bool> sciogli() async {
+    final s = state;
+    if (s is! LeagueDetailReady || _scioglimentoPartito) return false;
+    _scioglimentoPartito = true;
+    emit(s.copyWith(scioglimentoInCorso: true, azzeraErrore: true));
+    try {
+      await _service.dissolveLeague(_leagueId);
+      _chiudiStream();
+      return true;
+    } catch (e) {
+      // Non si e' sciolta: la porta si riapre, o un guasto di rete lascerebbe
+      // il proprietario senza piu' modo di riprovare.
+      _scioglimentoPartito = false;
+      final corrente = state;
+      if (corrente is! LeagueDetailReady) return false;
+      emit(
+        corrente.copyWith(
+          scioglimentoInCorso: false,
+          errore: e is LeagueException ? e.messaggio : friendlyError(e),
+        ),
+      );
+      return false;
+    }
+  }
+
+  /// Chiude ogni ascolto. Le disdette NON si aspettano: `cancel()` smette di
+  /// consegnare eventi all'istante, e il Future che restituisce riguarda la
+  /// chiusura della sorgente a monte, che puo' non arrivare mai.
+  void _chiudiStream() {
+    for (final s in [
+      _legaSub,
+      _membriSub,
+      _puntiSub,
+      _calendarioSub,
+      _classificaH2HSub,
+      _giornateSub,
+    ]) {
+      unawaited(s?.cancel() ?? Future<void>.value());
+    }
+    _legaSub = null;
+    _membriSub = null;
+    _puntiSub = null;
+    _calendarioSub = null;
+    _classificaH2HSub = null;
+    _giornateSub = null;
+  }
+
+  /// Esce dalla lega. Il fondatore non passa di qui: il server rifiuta con
+  /// `OWNER_CANNOT_LEAVE`, e la sua via d'uscita e' un'altra — [trasferisciProprieta]
+  /// oppure [sciogli]. Farlo uscire e basta lascerebbe una lega senza
+  /// proprietario, che il modello non ammette.
   ///
   /// Restituisce `true` SOLO se il server ha confermato, ed è il segnale con
   /// cui la pagina se ne va. Senza, l'unica notizia dell'uscita arrivava dalle
@@ -753,17 +1136,12 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
     _uscitaInCorso = true;
     try {
       await _service.leaveLeague(_leagueId);
-      // Le disdette NON si aspettano: `cancel()` smette di consegnare eventi
-      // all'istante, e il Future che restituisce riguarda la chiusura della
-      // sorgente a monte, che può non arrivare mai. Aspettarlo terrebbe fermo
-      // l'esito dell'uscita — cioè proprio il segnale con cui la pagina se ne
-      // va — dietro qualcosa che non serve a nessuno qui.
-      unawaited(_legaSub?.cancel() ?? Future<void>.value());
-      unawaited(_membriSub?.cancel() ?? Future<void>.value());
-      unawaited(_puntiSub?.cancel() ?? Future<void>.value());
-      _legaSub = null;
-      _membriSub = null;
-      _puntiSub = null;
+      // Da qui in poi la lettura e' negata: tenere aperti gli stream fa
+      // comunque lampeggiare questa schermata sotto la navigazione appena
+      // avviata. Aspettare le disdette terrebbe fermo l'esito dell'uscita —
+      // cioe' proprio il segnale con cui la pagina se ne va — dietro
+      // qualcosa che non serve a nessuno qui.
+      _chiudiStream();
       return true;
     } catch (e) {
       // Non si è usciti: la porta si riapre, o un guasto di rete lascerebbe
@@ -782,9 +1160,7 @@ class LeagueDetailCubit extends Cubit<LeagueDetailState> {
 
   @override
   Future<void> close() {
-    _legaSub?.cancel();
-    _membriSub?.cancel();
-    _puntiSub?.cancel();
+    _chiudiStream();
     return super.close();
   }
 }

@@ -474,12 +474,21 @@ class _Azione extends StatelessWidget {
         ],
       ),
 
+      // Il motivo del server VINCE sulla frase generica quando c'è: «la
+      // competizione è già iniziata» e «la lega è stata sciolta» sono due
+      // fatti diversi, e nessuno dei due è «forse è archiviata». Il generico
+      // resta per l'anteprima, che quel motivo non ce l'ha: il contratto lo
+      // dice esplicitamente, `resolveLeagueInvite` risponde
+      // `leagueUnavailable` per entrambi e la distinzione arriva solo dal
+      // rifiuto di `joinLeague`.
       InviteViewerState.leagueUnavailable => Column(
         children: [
-          const _Avviso(
+          _Avviso(
             messaggio:
+                state.motivoChiusura ??
                 'Questa lega non è più disponibile: potrebbe essere stata '
-                'archiviata da chi la amministra.',
+                    'archiviata da chi la amministra, oppure la sua '
+                    'competizione è già iniziata.',
             colore: AppColors.textSecondary,
             sfondo: AppColors.surfaceDim,
             icona: Icons.inventory_2_outlined,

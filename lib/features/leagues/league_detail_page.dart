@@ -25,6 +25,7 @@ import '../../core/widgets/rank_row.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/skeletons.dart';
 import 'bloc/league_detail_cubit.dart';
+import 'widgets/h2h_board.dart';
 import 'widgets/league_logo_editor.dart';
 import 'widgets/league_visuals.dart';
 
@@ -193,6 +194,11 @@ class _Contenuto extends StatelessWidget {
           _Classifica(state: state, cubit: cubit),
           const SizedBox(height: AppSpacing.lg),
         ],
+        // SCONTRI DIRETTI. Tre superfici, in quest'ordine: il proprio
+        // incontro (la domanda per cui si apre la pagina), la classifica (la
+        // seconda), il calendario di tutti (la terza, ed e' la piu' lunga —
+        // sta in fondo).
+        if (state.headToHeadAvviata) ..._sezioniH2H(context, state),
         SectionHeader(
           title: 'Membri',
           count: '${state.membri.length}/${LeagueRules.maxMembri}',
@@ -202,9 +208,73 @@ class _Contenuto extends StatelessWidget {
           (m) => _RigaMembro(membro: m, state: state, cubit: cubit),
         ),
         const SizedBox(height: AppSpacing.xl),
-        if (state.mioRuolo != LeagueRole.owner) _BottoneEsci(cubit: cubit),
+        // Il proprietario non esce: cede la lega, oppure la scioglie. Sono le
+        // sue due vie d'uscita, e stanno insieme in fondo alla pagina come
+        // «Esci dalla lega» sta per tutti gli altri.
+        if (state.sonoProprietario)
+          _GestioneLega(state: state, cubit: cubit)
+        else
+          _BottoneEsci(cubit: cubit),
       ],
     );
+  }
+
+  /// Le tre superfici degli scontri diretti, o il loro guasto.
+  List<Widget> _sezioniH2H(BuildContext context, LeagueDetailReady state) {
+    if (state.h2hErrore != null) {
+      return [
+        const SectionHeader(title: 'Scontri diretti'),
+        ErrorState(message: state.h2hErrore!),
+        const SizedBox(height: AppSpacing.lg),
+      ];
+    }
+    if (state.h2hInCorso && state.calendario == null) {
+      return const [
+        SectionHeader(title: 'Scontri diretti'),
+        SkeletonBox(height: 140),
+        SizedBox(height: AppSpacing.lg),
+      ];
+    }
+    final classifica = state.classificaH2H;
+    return [
+      H2HScontroCard(
+        currentUid: state.currentUid,
+        nome: state.nomePerUid,
+        ultimaGiornata: state.ultimaGiornata,
+        prossimo: state.prossimoTurno,
+        turniPerCiclo: state.calendario?.turniPerCiclo ?? 0,
+      ),
+      const SizedBox(height: AppSpacing.lg),
+      const SectionHeader(title: 'Classifica scontri diretti'),
+      if (classifica == null)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+          child: Text(
+            'La classifica compare dopo la prima giornata calcolata.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        )
+      else
+        H2HClassificaTabella(
+          classifica: classifica,
+          currentUid: state.currentUid,
+          nome: state.nomePerUid,
+          avatar: state.avatarPerUid,
+        ),
+      const SizedBox(height: AppSpacing.lg),
+      SectionHeader(
+        title: 'Calendario',
+        count: state.giornate.isEmpty ? null : '${state.giornate.length}',
+      ),
+      H2HCalendarioLista(
+        giornate: state.giornate,
+        currentUid: state.currentUid,
+        nome: state.nomePerUid,
+        prossimo: state.prossimoTurno,
+        turniPerCiclo: state.calendario?.turniPerCiclo ?? 0,
+      ),
+      const SizedBox(height: AppSpacing.lg),
+    ];
   }
 }
 
@@ -369,8 +439,12 @@ class _PillolaPosizione extends StatelessWidget {
 ///
 /// Dice cosa manca in modo verificabile — quanti membri e perché il numero
 /// deve essere pari — invece di mostrare un calendario o dei match inventati.
-/// Come si giocheranno quelle sfide non è ancora deciso, e questa schermata
-/// non finge il contrario.
+///
+/// **Non c'è un pulsante «Avvia», e non è una dimenticanza.** La lega entra
+/// nella fase competitiva alla prima fantagiornata pubblicata mentre è
+/// ammissibile: il calendario si congela lì, insieme ai primi risultati veri,
+/// senza una transizione manuale che qualcuno potrebbe dimenticare di premere
+/// — o premere due volte.
 class _RiquadroFormazione extends StatelessWidget {
   const _RiquadroFormazione({required this.state});
 
@@ -449,8 +523,8 @@ class _RiquadroFormazione extends StatelessWidget {
           ),
           if (state.requisitiHeadToHeadOk)
             Text(
-              'I requisiti sono soddisfatti: il calendario delle sfide arriverà '
-              'con la prossima versione.',
+              'I requisiti sono soddisfatti: il calendario si genera da solo '
+              'alla prossima giornata calcolata. Non c\'è nulla da avviare.',
               style: Theme.of(context).textTheme.bodySmall,
             ),
         ],
@@ -477,11 +551,20 @@ class _SezioneInvito extends StatelessWidget {
           color: schema.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
+        // TRE motivi, non due. Prima erano «piena» e «archiviata», e una lega
+        // avviata cadeva sulla seconda: leggeva «archiviata» una lega
+        // perfettamente viva, che sta giocando. Il motivo vero è il terzo, ed
+        // è quello che spiega perché non servirà nemmeno riprovare domani.
         child: Text(
           state.league.piena
               ? 'La lega è al completo: ${LeagueRules.maxMembri} membri su '
                     '${LeagueRules.maxMembri}. Per invitare qualcuno deve prima '
                     'uscire qualcun altro.'
+              : state.league.competizioneAvviata
+              ? 'La competizione di questa lega è già iniziata: il calendario '
+                    'è congelato sui membri di quel momento e non si entra '
+                    'più. Un codice generato adesso non farebbe entrare '
+                    'nessuno.'
               : 'Questa lega è archiviata e non accetta nuovi membri.',
           style: tema.textTheme.bodySmall,
         ),
@@ -921,9 +1004,10 @@ class _RigaMembro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Il fondatore non si rimuove: cosa succede a una lega senza fondatore è
-    // una decisione di prodotto ancora aperta. Nemmeno se stessi, per cui
-    // esiste "Esci dalla lega" più in basso.
+    // Il fondatore non si rimuove (`OWNER_CANNOT_BE_REMOVED`) e non esce
+    // (`OWNER_CANNOT_LEAVE`): prima cede la lega o la scioglie, e i due
+    // comandi stanno nella sezione «Gestione della lega». Nemmeno se stessi,
+    // per cui esiste "Esci dalla lega" più in basso.
     final rimuovibile =
         state.puoRimuovereMembri &&
         membro.role != LeagueRole.owner &&
@@ -1070,6 +1154,469 @@ class _BottoneEsci extends StatelessWidget {
       icon: const Icon(Icons.logout_rounded, size: 18),
       label: const Text('Esci dalla lega'),
       style: TextButton.styleFrom(foregroundColor: AppColors.error),
+    );
+  }
+}
+
+/// **Gestione della lega**, riservata al proprietario.
+///
+/// Le due azioni che solo lui puo' fare, e che nessun altro comando della
+/// pagina sostituisce: cedere la lega, e scioglierla. Stanno insieme, in
+/// fondo, dove per tutti gli altri c'e' «Esci dalla lega» — perche' per il
+/// proprietario sono esattamente quello: le sue vie d'uscita.
+///
+/// Il proprietario non esce e non si rimuove (`OWNER_CANNOT_LEAVE`,
+/// `OWNER_CANNOT_BE_REMOVED`), e finche' queste due azioni non esistevano non
+/// aveva nessuna via: doveva chiedere a un amministratore di piattaforma di
+/// archiviargli la lega, il che sospende senza liberare il posto nel limite
+/// delle cinque.
+class _GestioneLega extends StatelessWidget {
+  const _GestioneLega({required this.state, required this.cubit});
+
+  final LeagueDetailReady state;
+  final LeagueDetailCubit cubit;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final schema = tema.colorScheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader(title: 'Gestione della lega'),
+        Text(
+          'Sei il fondatore: non puoi uscire dalla lega che hai creato. Puoi '
+          'passarla a un altro membro, oppure scioglierla.',
+          style: tema.textTheme.bodySmall?.copyWith(
+            color: schema.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (state.puoTrasferire)
+          _AzioneGestione(
+            icona: Icons.swap_horiz_rounded,
+            etichetta: 'Trasferisci proprietà',
+            descrizione:
+                'La lega passa a un altro membro. Tu resti dentro, come '
+                'membro.',
+            inCorso: state.trasferimentoInCorso,
+            onPremuto: () => _apriTrasferimento(context, cubit),
+          )
+        else if (state.league.status != LeagueStatus.archived)
+          // Il comando NON compare quando non c'e' nessuno a cui cedere: un
+          // bottone che apre un elenco vuoto e' peggio della sua assenza.
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+            child: Text(
+              'Per passare la lega a qualcun altro serve almeno un altro '
+              'membro.',
+              style: tema.textTheme.bodySmall?.copyWith(
+                color: schema.onSurfaceVariant,
+              ),
+            ),
+          ),
+        if (state.puoSciogliere)
+          _AzioneGestione(
+            icona: Icons.delete_forever_outlined,
+            etichetta: 'Sciogli lega',
+            descrizione: 'La lega si chiude per tutti. È definitivo.',
+            distruttiva: true,
+            inCorso: state.scioglimentoInCorso,
+            onPremuto: () => _apriScioglimento(context, cubit),
+          ),
+      ],
+    );
+  }
+}
+
+/// Un comando della sezione di gestione: icona, etichetta, una riga di
+/// conseguenza, e l'attesa quando la callable e' in volo.
+///
+/// Il bersaglio tattile e' [AppLayout.minTouchTarget] anche quando il testo
+/// sta in meno: sono le due azioni piu' pesanti della schermata, e sbagliare
+/// tocco qui costa piu' che altrove.
+class _AzioneGestione extends StatelessWidget {
+  const _AzioneGestione({
+    required this.icona,
+    required this.etichetta,
+    required this.descrizione,
+    required this.onPremuto,
+    this.distruttiva = false,
+    this.inCorso = false,
+  });
+
+  final IconData icona;
+  final String etichetta;
+  final String descrizione;
+  final VoidCallback onPremuto;
+  final bool distruttiva;
+  final bool inCorso;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final schema = tema.colorScheme;
+    final tinta = distruttiva ? schema.error : schema.primary;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: OutlinedButton(
+        onPressed: inCorso ? null : onPremuto,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: tinta,
+          side: BorderSide(color: tinta.withValues(alpha: 0.5)),
+          alignment: Alignment.centerLeft,
+          minimumSize: const Size.fromHeight(AppLayout.minTouchTarget),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+        ),
+        child: Row(
+          children: [
+            if (inCorso)
+              const SizedBox(
+                height: 20,
+                width: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(icona, size: 20),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    etichetta,
+                    style: tema.textTheme.titleSmall?.copyWith(color: tinta),
+                  ),
+                  Text(
+                    descrizione,
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: schema.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Apre la scelta del nuovo proprietario e annuncia l'esito.
+///
+/// **Non naviga via a trasferimento riuscito**, ed e' voluto: chi cede la lega
+/// resta dentro come membro, e la pagina che sta guardando e' ancora sua da
+/// guardare. Cambia solo cosa puo' farci — e lo cambia lo stream dei membri,
+/// che porta il ruolo nuovo senza che nessuno lo scriva a mano.
+Future<void> _apriTrasferimento(
+  BuildContext context,
+  LeagueDetailCubit cubit,
+) async {
+  // Catturato PRIMA dell'await: dopo, questo context puo' gia' non essere piu'
+  // montato.
+  final messenger = ScaffoldMessenger.of(context);
+  final nuovo = await showDialog<LeagueMember>(
+    context: context,
+    builder: (_) =>
+        BlocProvider.value(value: cubit, child: const _DialogoTrasferimento()),
+  );
+  if (nuovo == null) return;
+  final nome = nuovo.username.isEmpty ? 'il nuovo fondatore' : nuovo.username;
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(content: Text('La lega è ora di $nome. Tu resti nella lega.')),
+    );
+}
+
+/// Scelta del nuovo proprietario.
+///
+/// Un elenco dei membri con selezione singola e una conferma esplicita che
+/// **nomina la persona**: «Trasferisci» da solo non dice a chi, ed e' l'unica
+/// cosa che chi preme deve poter rileggere prima di premere.
+///
+/// Chi guarda non compare fra i candidati: cedere la lega a se stessi e'
+/// `TRANSFER_TO_SELF` lato server, e offrirlo qui vorrebbe dire proporre un
+/// gesto che ha come unico esito un errore.
+class _DialogoTrasferimento extends StatefulWidget {
+  const _DialogoTrasferimento();
+
+  @override
+  State<_DialogoTrasferimento> createState() => _DialogoTrasferimentoState();
+}
+
+class _DialogoTrasferimentoState extends State<_DialogoTrasferimento> {
+  String? _scelto;
+
+  Future<void> _conferma(LeagueMember membro) async {
+    // Catturati prima degli await, per la regola di sempre.
+    final navigator = Navigator.of(context);
+    final cubit = context.read<LeagueDetailCubit>();
+    final nome = membro.username.isEmpty ? membro.uid : membro.username;
+
+    final ok = await showConfirmDialog(
+      context,
+      title: 'Passare la lega a $nome?',
+      message:
+          '$nome diventerà il fondatore e potrà invitare, rimuovere membri, '
+          'rinominare e sciogliere la lega.\n\n'
+          'Tu resterai nella lega come membro, ma senza questi comandi. '
+          'Per riavere la lega dovrà essere $nome a ripassartela.',
+      confirmLabel: 'Trasferisci',
+      destructive: true,
+    );
+    if (!ok) return;
+    if (await cubit.trasferisciProprieta(membro.uid)) {
+      navigator.pop(membro);
+    }
+    // Rifiutato: l'errore e' gia' nello stato e si legge dentro questa
+    // finestra, che resta aperta con la scelta fatta.
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return BlocBuilder<LeagueDetailCubit, LeagueDetailState>(
+      builder: (context, state) {
+        if (state is! LeagueDetailReady) return const SizedBox.shrink();
+        final candidati = state.candidatiTrasferimento;
+        final inCorso = state.trasferimentoInCorso;
+        final scelto = candidati.where((m) => m.uid == _scelto).firstOrNull;
+
+        return AlertDialog(
+          title: const Text('Trasferisci proprietà'),
+          content: SizedBox(
+            width: AppLayout.formMaxWidth,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Scegli chi diventerà il fondatore della lega.',
+                  style: tema.textTheme.bodySmall,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final m in candidati)
+                        RadioListTile<String>(
+                          value: m.uid,
+                          // ignore: deprecated_member_use
+                          groupValue: _scelto,
+                          // ignore: deprecated_member_use
+                          onChanged: inCorso
+                              ? null
+                              : (v) => setState(() => _scelto = v),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            m.username.isEmpty ? m.uid : m.username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: m.teamName.isEmpty
+                              ? null
+                              : Text(
+                                  m.teamName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (state.trasferimentoErrore != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    state.trasferimentoErrore!,
+                    style: tema.textTheme.bodySmall?.copyWith(
+                      color: tema.colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: inCorso ? null : () => Navigator.of(context).pop(),
+              child: const Text('Annulla'),
+            ),
+            FilledButton(
+              // Il secondo tocco non deve partire: due dialoghi che partono
+              // insieme manderebbero due destinatari diversi, e l'idempotenza
+              // lato server non li distingue — sono due operazioni.
+              onPressed: scelto == null || inCorso
+                  ? null
+                  : () => _conferma(scelto),
+              child: inCorso
+                  ? const SizedBox(
+                      height: 16,
+                      width: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Text('Continua'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Chiede lo scioglimento e, a conferma del server, se ne va.
+///
+/// Il router si prende PRIMA dei due await: dopo, questo context puo' gia' non
+/// essere montato. Si va via SOLO a scioglimento confermato — se fallisce si
+/// resta qui, con il messaggio, perche' portare l'utente alla lista dopo uno
+/// scioglimento non riuscito gli racconterebbe una cosa falsa.
+Future<void> _apriScioglimento(
+  BuildContext context,
+  LeagueDetailCubit cubit,
+) async {
+  final router = GoRouter.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (_) =>
+        BlocProvider.value(value: cubit, child: const _DialogoScioglimento()),
+  );
+  if (ok != true) return;
+  if (await cubit.sciogli()) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('La lega è stata sciolta')));
+    // Stessa destinazione e stesso verbo dell'uscita riuscita: la lista e' la
+    // casa delle leghe, e ci si arriva anche senza cronologia da cui tornare.
+    router.go('/leghe');
+  }
+}
+
+/// Conferma dello scioglimento: le conseguenze, una per riga, prima del
+/// bottone.
+///
+/// Non e' un `showConfirmDialog` con una frase piu' lunga. Lo scioglimento fa
+/// **cinque** cose diverse e una sola di esse — «la lega sparisce» — e'
+/// intuibile: che gli inviti smettano di funzionare, che il posto fra le
+/// cinque leghe torni libero, che lo storico resti e che non si torni indietro
+/// sono quattro fatti che nessuno indovina, e che si scoprirebbero dopo.
+class _DialogoScioglimento extends StatelessWidget {
+  const _DialogoScioglimento();
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final schema = tema.colorScheme;
+    final stato = context.watch<LeagueDetailCubit>().state;
+    final nome = stato is LeagueDetailReady ? stato.league.name : 'la lega';
+    final membri = stato is LeagueDetailReady ? stato.league.memberCount : 0;
+
+    const conseguenze = <(IconData, String)>[
+      (
+        Icons.visibility_off_outlined,
+        'La lega sparisce da «Le mie leghe» di tutti i membri.',
+      ),
+      (
+        Icons.key_off_outlined,
+        'Tutti i codici d\'invito attivi vengono revocati.',
+      ),
+      (
+        Icons.login_rounded,
+        'Nessuno può più entrare, e chi c\'è dentro non la ritrova.',
+      ),
+      (
+        Icons.check_circle_outline_rounded,
+        'Il posto torna libero: potrai crearne un\'altra al suo posto.',
+      ),
+      (
+        Icons.history_rounded,
+        'Lo storico resta conservato, ma non è più consultabile dall\'app.',
+      ),
+    ];
+
+    return AlertDialog(
+      title: const Text('Sciogliere la lega?'),
+      content: SizedBox(
+        width: AppLayout.formMaxWidth,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                membri > 1
+                    ? 'Stai per chiudere «$nome» per tutti i suoi $membri '
+                          'membri.'
+                    : 'Stai per chiudere «$nome».',
+                style: tema.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              for (final c in conseguenze)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(c.$1, size: 18, color: schema.onSurfaceVariant),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(c.$2, style: tema.textTheme.bodySmall),
+                      ),
+                    ],
+                  ),
+                ),
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: schema.errorContainer,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.warning_amber_rounded,
+                      size: 18,
+                      color: schema.onErrorContainer,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Non si torna indietro: una lega sciolta non si '
+                        'ripristina.',
+                        style: tema.textTheme.bodySmall?.copyWith(
+                          color: schema.onErrorContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Annulla'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          style: FilledButton.styleFrom(
+            backgroundColor: schema.error,
+            foregroundColor: schema.onError,
+          ),
+          child: const Text('Sciogli la lega'),
+        ),
+      ],
     );
   }
 }

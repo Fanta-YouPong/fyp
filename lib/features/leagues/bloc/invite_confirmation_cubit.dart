@@ -64,13 +64,37 @@ class InviteReady extends InviteConfirmationState {
   /// motivo del rifiuto se il tentativo d'ingresso ne ha rivelato uno più
   /// aggiornato. È il caso reale del cinquantunesimo membro: l'anteprima
   /// diceva «puoi entrare», nel frattempo la lega si è riempita.
+  ///
+  /// `JOIN_CLOSED_AFTER_START` e `LEAGUE_DISSOLVED` finiscono su
+  /// `leagueUnavailable`, che è ciò che il server stesso manda in anteprima
+  /// per una lega avviata: quel vocabolario è chiuso dal contratto e un valore
+  /// nuovo sarebbe un ramo che nessuno ha scritto. Il MOTIVO esatto non si
+  /// perde — vive in [motivoChiusura], e la pagina lo mostra al posto della
+  /// frase generica.
   InviteViewerState get statoEffettivo => switch (codiceErroreJoin) {
     LeagueErrorCodes.alreadyMember => InviteViewerState.alreadyMember,
     LeagueErrorCodes.leagueFull => InviteViewerState.leagueFull,
     LeagueErrorCodes.leagueLimitReached => InviteViewerState.userAtLeagueLimit,
     LeagueErrorCodes.entitlementMissing => InviteViewerState.entitlementMissing,
     LeagueErrorCodes.leagueUnavailable => InviteViewerState.leagueUnavailable,
+    LeagueErrorCodes.joinClosedAfterStart =>
+      InviteViewerState.leagueUnavailable,
+    LeagueErrorCodes.leagueDissolved => InviteViewerState.leagueUnavailable,
     _ => preview.viewerState,
+  };
+
+  /// Il motivo per cui questa lega è chiusa, quando il server l'ha detto.
+  ///
+  /// L'anteprima non lo sa: `resolveLeagueInvite` risponde `leagueUnavailable`
+  /// sia per una lega archiviata sia per una la cui competizione è partita, e
+  /// il contratto lo dichiara — il motivo esatto arriva dal rifiuto di
+  /// `joinLeague`, che è l'unico posto in cui la decisione conta. Finché
+  /// nessuno ha provato a entrare vale `null`, e la pagina dice la frase
+  /// generica, che è comunque vera.
+  String? get motivoChiusura => switch (codiceErroreJoin) {
+    LeagueErrorCodes.joinClosedAfterStart => erroreJoin,
+    LeagueErrorCodes.leagueDissolved => erroreJoin,
+    _ => null,
   };
 
   bool get puoEntrare =>

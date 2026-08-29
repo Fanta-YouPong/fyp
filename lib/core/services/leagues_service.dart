@@ -8,6 +8,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 import '../constants/backend.dart';
 import '../models/league_errors.dart';
+import '../models/league_h2h.dart';
 import '../models/league_invite.dart';
 import '../models/league_model.dart';
 import 'sessione_sentinella.dart';
@@ -103,6 +104,53 @@ class LeaguesService {
       .orderBy('joinedAt')
       .snapshots()
       .map((snap) => snap.docs.map(LeagueMember.fromFirestore).toList());
+
+  // --- SCONTRI DIRETTI -----------------------------------------------------
+  //
+  // Lettura DIRETTA delle tre collection, come per la lega e per l'elenco dei
+  // membri: non c'e' una callable, perche' sarebbe un endpoint per rispondere
+  // a una domanda a cui le Security Rules rispondono gia'. Scrittura: NESSUN
+  // client, proprietario compreso. Una competizione i cui risultati li scrive
+  // un partecipante non e' una competizione.
+
+  /// Il girone congelato, `leagues/{id}/h2h/calendario`.
+  ///
+  /// E' uno stream e non una lettura sola perche' il documento NASCE mentre la
+  /// pagina puo' essere aperta: la lega si avvia alla prima fantagiornata
+  /// pubblicata, senza che nessuno prema niente. Con un `.get()` chi stava
+  /// guardando il riquadro «in formazione» ci sarebbe rimasto davanti.
+  Stream<H2HCalendario?> h2hCalendarioStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .collection('h2h')
+      .doc('calendario')
+      .snapshots()
+      .map((doc) => doc.exists ? H2HCalendario.fromFirestore(doc) : null);
+
+  /// La classifica head-to-head, `leagues/{id}/h2h/classifica`.
+  Stream<H2HClassifica?> h2hClassificaStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .collection('h2h')
+      .doc('classifica')
+      .snapshots()
+      .map((doc) => doc.exists ? H2HClassifica.fromFirestore(doc) : null);
+
+  /// Le giornate gia' giocate, in ordine di calendario della LEGA.
+  ///
+  /// L'ordinamento e' su `indice` e non sull'id del documento: gli id sono le
+  /// fantagiornate reali (`g01`, `g07`, …) e una lega che parte a stagione
+  /// avviata ha `g07` come propria PRIMA giornata. Ordinare per id
+  /// funzionerebbe per coincidenza finche' gli id restano ordinabili come
+  /// stringhe, e smetterebbe di funzionare senza che nessuno lo colleghi a
+  /// questa riga.
+  Stream<List<H2HGiornata>> h2hGiornateStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .collection('h2hGiornate')
+      .orderBy('indice')
+      .snapshots()
+      .map((snap) => snap.docs.map(H2HGiornata.fromFirestore).toList());
 
   /// Punteggi dei membri, IN TEMPO REALE.
   ///
@@ -362,6 +410,60 @@ class LeaguesService {
 
   Future<void> removeMember({required String leagueId, required String uid}) =>
       _chiama('removeLeagueMember', {'leagueId': leagueId, 'uid': uid});
+
+  /// Cede la lega a un altro membro. **Riservata al proprietario**: nemmeno un
+  /// `admin` di lega puo' chiamarla, e il server lo riverifica.
+  ///
+  /// Il **vecchio proprietario resta nella lega** come `member`. Cedere la
+  /// lega non e' lasciarla, e farlo uscire sarebbe stata una seconda
+  /// operazione nascosta dentro la prima.
+  ///
+  /// [clientRequestId] e' OBBLIGATORIO e va riusato nei retry dello STESSO
+  /// tentativo: senza registro di idempotenza, il ritentativo di un
+  /// trasferimento riuscito arriverebbe quando chi chiama non e' piu'
+  /// proprietario e riceverebbe `NOT_AUTHORIZED` — un errore che descrive
+  /// esattamente il successo appena ottenuto.
+  ///
+  /// **UN IDENTIFICATIVO VALE PER UNA SOLA OPERAZIONE.** Il registro e'
+  /// condiviso da tutte le callable di lega e la chiave non porta
+  /// l'operazione: riusare per un trasferimento un identificativo gia' speso
+  /// per una creazione, o per il trasferimento di un'ALTRA lega, viene
+  /// rifiutato con `REQUEST_ID_INVALID`. Se ne genera uno nuovo per ogni
+  /// operazione — vedi [nuovoClientRequestId].
+  Future<LeagueTransferResult> transferOwnership({
+    required String leagueId,
+    required String uid,
+    required String clientRequestId,
+  }) async {
+    final res = await _chiama('transferLeagueOwnership', {
+      'leagueId': leagueId,
+      'uid': uid,
+      'clientRequestId': clientRequestId,
+    });
+    return LeagueTransferResult.fromCallable(res);
+  }
+
+  /// Scioglie la lega. **Riservata al proprietario**, consentita in qualsiasi
+  /// momento, competizione avviata compresa.
+  ///
+  /// **E' un SOFT DELETE, non una cancellazione**: `status: archived` piu'
+  /// `dissolvedAt`, inviti attivi tutti revocati, specchi
+  /// `users/{uid}/leagues/{leagueId}` cancellati — la lega sparisce da «Le mie
+  /// leghe» di tutti — e `leaguesCount` di ogni membro giu' di uno subito, cosi'
+  /// il posto nel limite di cinque e' riutilizzabile all'istante. Lo storico
+  /// resta dov'e'.
+  ///
+  /// **Non e' reversibile**, e non per severita': lo scioglimento ha gia'
+  /// restituito i posti, e ripristinarlo vorrebbe dire ri-occuparli a nome di
+  /// persone che nel frattempo possono averne riempiti altri.
+  ///
+  /// Nessun `clientRequestId`: e' idempotente per natura — sciogliere due
+  /// volte risponde `giaSciolta: true` e `postiLiberati: 0`, senza un secondo
+  /// decremento.
+  Future<LeagueDissolveResult> dissolveLeague(String leagueId) async {
+    final res = await _chiama('dissolveLeague', {'leagueId': leagueId});
+    return LeagueDissolveResult.fromCallable(res);
+  }
 
   /// Carica il logo della lega inviando i BYTE al server.
   ///

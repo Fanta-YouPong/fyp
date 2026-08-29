@@ -1029,18 +1029,146 @@ async function stagioneRipristina(prima) {
 }
 
 /**
+ * FIXTURE PER LA REVISIONE SUL DISPOSITIVO.
+ *
+ * L'E2E pulisce dietro di se', ed e' giusto: una prova che lascia residui non
+ * e' una prova. Ma la revisione fisica ha bisogno del contrario — dati vivi,
+ * su cui aprire l'app e guardare — e ha bisogno che siano gli STESSI dati che
+ * l'E2E ha verificato, o si guarderebbero due cose diverse.
+ *
+ * `h1` esce con due leghe: una head-to-head con il calendario congelato,
+ * quattro giornate giocate e la classifica, e una a punti con tre membri e
+ * due inviti attivi, su cui provare rinomina, cessione e scioglimento.
+ *
+ * Accesso sul dispositivo: `fyp-cli-e2e-h1@fyp-e2e.invalid`, password
+ * `E2e-fyp-cli-e2e-h1-2026!`.
+ *
+ * @return {Promise<void>} Nulla.
+ */
+async function fixtureRevisione() {
+  console.log("\n== fixture per la revisione sul dispositivo");
+
+  const rischio = await legheChePartirebbero();
+  check(rischio.length === 0,
+      "nessuna lega VERA verrebbe avviata dalla fixture", rischio);
+  if (rischio.length > 0) return;
+
+  // LEGA A PUNTI, di cui h1 e' proprietario: e' quella su cui si provano
+  // rinomina, inviti attivi, cessione e scioglimento.
+  const punti = await chiama("h1", "createLeague", {
+    name: "Amici del ping pong", mode: "points", clientRequestId: req(),
+  });
+  check(punti.ok, "fixture: lega a punti creata", punti);
+  if (punti.ok) {
+    const inv = await chiama("h1", "createLeagueInvite", {
+      leagueId: punti.result.leagueId, clientRequestId: req(),
+    });
+    for (const chi of ["h2", "h3"]) {
+      await chiama(chi, "joinLeague", {
+        inviteId: inv.result.inviteId, clientRequestId: req(),
+      });
+    }
+    // Un SECONDO invito attivo: l'elenco con due righe e' quello che va
+    // guardato, non quello con una.
+    await chiama("h1", "createLeagueInvite", {
+      leagueId: punti.result.leagueId, clientRequestId: req(),
+    });
+    // Punteggi nella classifica generale, o la lega a punti mostrerebbe tre
+    // «—» e la schermata non direbbe niente.
+    const generale = {};
+    generale[UID.h1] = 312.5;
+    generale[UID.h2] = 280;
+    generale[UID.h3] = 280;
+    for (const [uid, p] of Object.entries(generale)) {
+      await db.collection("classifiche").doc("generale").collection("entries")
+          .doc(uid).set({
+            uid, username: uid.toUpperCase(), teamName: `${uid} TT`, punti: p,
+          });
+    }
+    console.log(`  lega a punti: ${punti.result.leagueId}`);
+  }
+
+  // LEGA HEAD-TO-HEAD, avviata e con quattro giornate giocate: la quarta e'
+  // il turno 1 del secondo ciclo, cosi' il calendario mostra la ripetizione.
+  const h2hId = await creaLegaH2H("Sfide fra amici", ["h1", "h2", "h3", "h4"]);
+  check(!!h2hId, "fixture: lega head-to-head creata");
+  if (!h2hId) return;
+
+  for (let i = 0; i < GIORNATE.length; i++) {
+    const p = {};
+    p[UID.h1] = 84.5 - i;
+    p[UID.h2] = 66 + i;
+    p[UID.h3] = 66;
+    p[UID.h4] = 71 + 2 * i;
+    await scriviPunteggi(GIORNATE[i], p);
+    const arrivo = await pubblicaEAttendi(GIORNATE[i], h2hId, i + 1);
+    check(arrivo, `fixture: giornata ${i + 1} materializzata`);
+    if (!arrivo) return;
+  }
+
+  const c = await competizione(h2hId);
+  check(c.calendario !== null && c.giornate.length === 4 &&
+    c.classifica !== null,
+  "fixture: calendario, quattro giornate e classifica pronti");
+  console.log(`  lega head-to-head: ${h2hId}`);
+  console.log("\n  ACCESSO SUL DISPOSITIVO:");
+  console.log("    fyp-cli-e2e-h1@fyp-e2e.invalid / E2e-fyp-cli-e2e-h1-2026!");
+}
+
+/**
  * Entrata.
  * @return {Promise<void>} Nulla.
  */
 async function main() {
   console.log(`E2E client leghe private su ${PROGETTO}`);
+  const fase = process.env.FYP_E2E_FASE || "prova";
+  console.log(`fase: ${fase}`);
+
+  // Lo stato precedente di `config/season` si scrive su file appena lo si
+  // tocca. La fixture della revisione e il suo smontaggio sono due esecuzioni
+  // separate, e fra le due non c'e' nessuna memoria: ricordarselo non e'
+  // possibile, e indovinarlo sarebbe peggio che non ripristinare affatto.
+  const memoria = path.join(process.cwd(), "build",
+      "e2e-leghe-client-beta-stagione.json");
+
+  if (fase === "pulizia") {
+    let prima;
+    if (fs.existsSync(memoria)) {
+      prima = JSON.parse(fs.readFileSync(memoria, "utf8")).stagione;
+      await stagioneRipristina(prima === undefined ? null : prima);
+    } else {
+      console.log("  nessuna memoria della stagione: non la si tocca");
+    }
+    await pulisci();
+    check(true, "fixture della revisione smontata");
+    const residuiOra = (await db.collection("leagues").get()).docs
+        .filter((d) => (d.data().ownerUid || "").startsWith(PREFISSO));
+    check(residuiOra.length === 0, "nessuna lega sintetica residua",
+        residuiOra.map((d) => d.id));
+    console.log(`\nESITO: ${ok} ok, ${ko} ko`);
+    process.exit(ko > 0 ? 1 : 0);
+  }
+
   let stagionePrima = null;
   try {
     console.log("\n== 0. preparazione");
     await pulisci();
     await seed();
     stagionePrima = await stagioneApplica();
+    fs.mkdirSync(path.dirname(memoria), {recursive: true});
+    fs.writeFileSync(memoria,
+        JSON.stringify({stagione: stagionePrima}, null, 2));
     check(true, "account sintetici creati e stagione impostata a 2026-27");
+
+    if (fase === "fixture") {
+      // Si semina e si LASCIA in piedi, per la revisione sul dispositivo. Lo
+      // smontaggio e' un'esecuzione a parte: `FYP_E2E_FASE=pulizia`.
+      await fixtureRevisione();
+      console.log(`\nESITO: ${ok} ok, ${ko} ko`);
+      console.log("la fixture resta in piedi: smontala con " +
+        "FYP_E2E_FASE=pulizia");
+      process.exit(ko > 0 ? 1 : 0);
+    }
 
     await provaPoints();
     await provaH2H();

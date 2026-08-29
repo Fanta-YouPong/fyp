@@ -12,6 +12,7 @@ library;
 
 import '../account_status/account_status.dart';
 import '../app_mode/app_mode_errors.dart';
+import 'league_model.dart';
 
 /// Codici che il backend può mettere in `details.codice` rifiutando
 /// un'operazione di lega. Devono combaciare con gestfyp `functions/leagues.js`.
@@ -92,6 +93,28 @@ abstract final class LeagueErrorCodes {
   /// associata all'annata sbagliata resta sbagliata per sempre. Per il
   /// giocatore è un'attesa; per i dati sarebbe stato un danno permanente.
   static const String seasonNotConfigured = 'SEASON_NOT_CONFIGURED';
+
+  // --- Codici delle DECISIONI DI PRODOTTO chiuse ---------------------------
+  //
+  // Tre rifiuti nuovi, tutti additivi: nessuno dei codici sopra cambia
+  // significato. Un client che non li conoscesse mostrerebbe il `message` del
+  // server — un testo scritto per un log — invece di una frase che si legge.
+
+  /// La competizione e' partita: la lega non accetta piu' partecipanti.
+  ///
+  /// Il calendario e' congelato sugli uid presenti all'avvio: farne entrare
+  /// uno in piu' significherebbe riscrivere il girone a partite gia' giocate.
+  /// Il controllo del server e' su `competitionStartedAt`, non sulla
+  /// modalita': le leghe `points` non lo valorizzano mai e non lo incontrano.
+  static const String joinClosedAfterStart = 'JOIN_CLOSED_AFTER_START';
+
+  /// Il proprietario ha provato a cedere la lega a se stesso.
+  static const String transferToSelf = 'TRANSFER_TO_SELF';
+
+  /// La lega e' stata SCIOLTA: da li' non si esce, non si viene tolti e non
+  /// si cede niente. E' definitivo — lo scioglimento ha gia' restituito i
+  /// posti nel limite di cinque leghe.
+  static const String leagueDissolved = 'LEAGUE_DISSOLVED';
 }
 
 /// Estrae il codice macchina dal `details` di una `FirebaseFunctionsException`.
@@ -121,8 +144,14 @@ const Map<String, String> _messaggi = {
       'Questo invito è scaduto. Chiedi un nuovo codice a chi ti ha invitato.',
   LeagueErrorCodes.leagueUnavailable: 'Questa lega non è più disponibile.',
   LeagueErrorCodes.notAuthorized: 'Non hai i permessi per questa operazione.',
+  // I due numeri arrivano da [LeagueRules], che e' lo specchio dichiarato di
+  // `NOME_MIN`/`NOME_MAX` del server: scriverli a mano qui era il modo in cui
+  // il messaggio e la validazione sono rimasti a dire 30 mentre il server
+  // accettava 40.
   LeagueErrorCodes.nameInvalid:
-      'Il nome della lega non è valido. Usa da 3 a 30 caratteri.',
+      'Il nome della lega non è valido. Usa da '
+      '${LeagueRules.nomeMinCaratteri} a ${LeagueRules.nomeMaxCaratteri} '
+      'caratteri.',
   LeagueErrorCodes.modeInvalid: 'Modalità di lega non valida.',
 
   // Codici aggiuntivi del backend.
@@ -147,6 +176,16 @@ const Map<String, String> _messaggi = {
   // voleva solo creare una lega con gli amici. Dice cosa succede e cosa fare.
   LeagueErrorCodes.seasonNotConfigured:
       'La stagione FantaYouPong non è ancora aperta. Riprova più tardi.',
+
+  // Il testo NON parla di «calendario congelato»: e' vero, e' il motivo, e non
+  // e' quello che chi ha ricevuto un invito ha bisogno di sapere. Dice cosa e'
+  // successo e perche' non si puo' rimediare con un altro codice.
+  LeagueErrorCodes.joinClosedAfterStart:
+      'La competizione di questa lega è già iniziata: non accetta più nuovi '
+      'membri.',
+  LeagueErrorCodes.transferToSelf: 'La lega è già tua.',
+  LeagueErrorCodes.leagueDissolved:
+      "Questa lega è stata sciolta da chi l'aveva creata.",
 };
 
 /// Tutti i codici noti al client, per le verifiche di copertura: nessuno deve
@@ -172,6 +211,9 @@ const Set<String> kLeagueErrorCodesNoti = {
   LeagueErrorCodes.statusTransitionInvalid,
   LeagueErrorCodes.logoUploadUnavailable,
   LeagueErrorCodes.seasonNotConfigured,
+  LeagueErrorCodes.joinClosedAfterStart,
+  LeagueErrorCodes.transferToSelf,
+  LeagueErrorCodes.leagueDissolved,
 };
 
 /// Traduce l'errore di una callable di lega in un messaggio per il giocatore.

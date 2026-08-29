@@ -430,13 +430,15 @@ void main() {
       fake.dispose();
     });
 
-    test('trenta caratteri passano, trentuno no', () async {
+    test('quaranta caratteri passano, quarantuno no', () async {
       final (fake, cubit) = await dettaglio();
 
-      expect(await cubit.rinomina('a' * 31), isNull);
+      // 40 e' `NOME_MAX` del server, e ora anche del client: un nome di 40 non
+      // deve piu' fermarsi qui senza nemmeno partire.
+      expect(await cubit.rinomina('a' * 41), isNull);
       expect(fake.rinominati, isEmpty);
-      expect(await cubit.rinomina('a' * 30), isNotNull);
-      expect(fake.rinominati, ['a' * 30]);
+      expect(await cubit.rinomina('a' * 40), isNotNull);
+      expect(fake.rinominati, ['a' * 40]);
 
       await cubit.close();
       fake.dispose();

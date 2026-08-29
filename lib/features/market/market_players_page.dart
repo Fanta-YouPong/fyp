@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
+import '../../core/constants/fyp_rules.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/page_header.dart';
+import '../../core/widgets/player_row_card.dart';
 import '../../core/widgets/player_detail_sheet.dart';
 import '../../core/theme/score_colors.dart';
 import 'bloc/market_bloc.dart';
@@ -16,6 +21,19 @@ enum PlayerSort { prezzoDesc, prezzoAsc, mediaDesc, nomeAsc, nomeDesc }
 /// Badge compatto della media voti VIVA (`stats.media`): colore della scala
 /// punteggi FYP + presenze a voto; "—" grigio per chi non ha ancora voti.
 /// Riusato dalla pagina acquisti e dal listino in consultazione.
+/// Media viva dell'atleta con il numero di presenze che la contestualizza.
+///
+/// Tre cose cambiate:
+/// - il numero si scrive **all'italiana** (`6,2`), non `6.2`;
+/// - i tre ruoli di colore arrivano dai token (`votePill`) invece che dalla
+///   tinta con un'opacita' calcolata, che sulle fasce chiare non regge il
+///   contrasto AA;
+/// - la cifra e' in **Archivo tabulare**: in una colonna di medie le cifre
+///   ballavano fra le righe.
+///
+/// Resta un chip e non una `VoteBadge`: la pastiglia del voto dice UN voto, qui
+/// si dice una media insieme al numero di partite su cui e' calcolata — che
+/// senza le presenze sarebbe un numero senza peso.
 class MediaBadge extends StatelessWidget {
   const MediaBadge({super.key, required this.player});
 
@@ -24,23 +42,43 @@ class MediaBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = player.media;
-    final colore = scoreColor(media);
-    final testo = media == null
-        ? 'media S.V.'
-        : 'media ${media.toStringAsFixed(1)} · ${player.presenzeAVoto} pres.';
+    // Le soglie restano in `scoreColor()`: qui si prende la tinta gia' decisa.
+    final tinta = scoreColor(media);
+    final pastiglia = AppColors.votePill(tinta);
+    final valore = media == null
+        ? 'S.V.'
+        : media.toStringAsFixed(1).replaceAll('.', ',');
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: colore.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(6),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: 3,
       ),
-      child: Text(
-        testo,
-        style: TextStyle(
-          color: colore,
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
-        ),
+      decoration: BoxDecoration(
+        color: pastiglia.fondo,
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+        border: Border.all(color: tinta),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            valore,
+            style: AppNumeric.delta.copyWith(
+              fontSize: 12,
+              color: pastiglia.inchiostro,
+            ),
+          ),
+          if (media != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            Text(
+              '· ${player.presenzeAVoto}',
+              style: AppNumeric.delta.copyWith(
+                fontSize: 11,
+                color: pastiglia.inchiostro,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -109,46 +147,27 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
         final currentTargetCategory = state.currentCategoryIndex + 1;
 
         return Scaffold(
-          appBar: AppBar(
-            iconTheme: const IconThemeData(color: AppColors.textPrimary),
-            title: const Text(
-              'Acquista',
-              style: TextStyle(
-                color: AppColors.brandBlue,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            actions: [
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  child: Text(
-                    '${draft.remainingBudget} CR',
-                    style: const TextStyle(
-                      color: AppColors.selected,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-              ),
-              TextButton.icon(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.check_rounded),
-                label: const Text(
-                  'Fine',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.brandBlue,
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
           body: Column(
             children: [
-              _buildCountersHeader(draft, currentTargetCategory),
+              // Testata del design system: il titolo dice cosa si sta
+              // facendo, il sottotitolo PER QUALE categoria — che qui e' il
+              // vincolo. Il budget residuo non e' piu' un'azione dell'AppBar:
+              // e' un dato, e sta nella fascia dei contatori insieme agli
+              // altri.
+              PageHeader(
+                leading: IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  tooltip: 'Chiudi',
+                  onPressed: () => Navigator.pop(context),
+                ),
+                title: 'Scegli un atleta',
+                subtitle: '$currentTargetCategoryª categoria · dal listino',
+                trailing: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Fine'),
+                ),
+              ),
+              _buildCountersHeader(context, draft, currentTargetCategory),
               Container(
                 color: AppColors.surface,
                 padding: const EdgeInsets.symmetric(
@@ -347,103 +366,66 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                 final isCardActive =
                                     isSelectable || isAlreadySelected;
 
-                                return Opacity(
-                                  opacity: isCardActive ? 1.0 : 0.4,
-                                  child: Container(
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 4,
-                                    ),
-                                    // Il colore sta sul Material e non qui:
-                                    // rendendo tappabile il ListTile, l'ink
-                                    // splash dipinge sul Material piu' vicino,
-                                    // e uno sfondo sul Container lo coprirebbe.
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isAlreadySelected
-                                            ? AppColors.selected.withValues(
-                                                alpha: 0.4,
-                                              )
-                                            : AppColors.border,
-                                      ),
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: Material(
-                                      color: isAlreadySelected
-                                          ? AppColors.selectedSoft
-                                          : AppColors.surface,
-                                      child: ListTile(
-                                        // Il tap apre la scheda: l'azione di
-                                        // acquisto vive nel trailing e ha il suo
-                                        // onPressed, quindi non si sovrappongono.
-                                        onTap: () => showPlayerDetailSheet(
+                                // OGNI DIVIETO PORTA IL SUO MOTIVO.
+                                //
+                                // Prima la riga non acquistabile era resa con
+                                // `Opacity(0.4)` e un'icona: un rifiuto muto, e
+                                // per giunta con il nome reso illeggibile
+                                // insieme al resto. Ora la riga dice se il
+                                // problema sono i crediti o la quota gia'
+                                // piena — due situazioni diverse, con due
+                                // rimedi diversi.
+                                final motivo = isCardActive
+                                    ? null
+                                    : isCategoryFull
+                                    ? '$currentTargetCategoryª categoria già '
+                                          'completa'
+                                    : 'Ti mancano '
+                                          '${player.prezzo - draft.remainingBudget} '
+                                          'CR per prenderlo';
+
+                                return Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    AppLayout.pagePadding,
+                                    0,
+                                    AppLayout.pagePadding,
+                                    AppSpacing.sm,
+                                  ),
+                                  child: PlayerRowCard(
+                                    name: player.nome,
+                                    // Niente media: mentre si compone la rosa
+                                    // la scelta deve reggersi su categoria,
+                                    // genere e prezzo, non sul rendimento
+                                    // passato. La media resta nel riepilogo
+                                    // della Rosa e nel listino.
+                                    meta:
+                                        '${player.categoria}ª · '
+                                        '${player.sesso} · ${player.prezzo} CR',
+                                    reason: motivo,
+                                    categoria: player.categoria,
+                                    avatarUrl: player.avatarUrl,
+                                    state: isAlreadySelected
+                                        ? PlayerRowState.scelto
+                                        : isCardActive
+                                        ? PlayerRowState.normale
+                                        : PlayerRowState.bloccato,
+                                    // Il tap apre la scheda: l'azione di
+                                    // acquisto vive in coda e ha il suo
+                                    // onPressed, quindi non si sovrappongono.
+                                    onTap: () =>
+                                        showPlayerDetailSheet(context, player),
+                                    trailing: [
+                                      AbsorbPointer(
+                                        absorbing: !isCardActive,
+                                        child: _buildTrailingAction(
                                           context,
                                           player,
-                                        ),
-                                        leading: CircleAvatar(
-                                          backgroundImage:
-                                              player.avatarUrl.trim().isEmpty
-                                              ? null
-                                              : NetworkImage(player.avatarUrl),
-                                          child: player.avatarUrl.trim().isEmpty
-                                              ? const Icon(
-                                                  Icons.person_outline_rounded,
-                                                )
-                                              : null,
-                                        ),
-                                        title: Text(
-                                          player.nome,
-                                          style: TextStyle(
-                                            color: isSelectable
-                                                ? AppColors.textPrimary
-                                                : AppColors.textSecondary,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-                                        // Gerarchia: categoria/sesso, poi
-                                        // prezzo. Niente fascia (dato tecnico,
-                                        // mai esposto) e niente media: mentre
-                                        // si compone la rosa la scelta deve
-                                        // reggersi su categoria, genere e
-                                        // prezzo, non sul rendimento passato.
-                                        // La media resta nel riepilogo della
-                                        // Rosa e nel listino in consultazione.
-                                        isThreeLine: false,
-                                        subtitle: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '${player.categoria}ª ${player.sesso}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textSecondary,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              '${player.prezzo} CR',
-                                              style: const TextStyle(
-                                                color: AppColors.warning,
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        trailing: AbsorbPointer(
-                                          absorbing: !isCardActive,
-                                          child: _buildTrailingAction(
-                                            context,
-                                            player,
-                                            isAlreadySelected,
-                                            isCategoryFull,
-                                            isBudgetInsufficient,
-                                          ),
+                                          isAlreadySelected,
+                                          isCategoryFull,
+                                          isBudgetInsufficient,
                                         ),
                                       ),
-                                    ),
+                                    ],
                                   ),
                                 );
                               },
@@ -777,59 +759,118 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     );
   }
 
-  Widget _buildCountersHeader(var draft, int category) {
+  /// Contatori sulla **superficie di comando**: categoria, rosa, crediti.
+  ///
+  /// Tre cose cambiate, tutte con un motivo:
+  /// - il navy e' `brandDark`, non `brandBlue`: erano due superfici scure
+  ///   diverse per lo stesso ruolo nella stessa app;
+  /// - il completamento porta la **spunta**, non il solo colore — e non usa
+  ///   piu' `gold`, che e' il token della 1ª CATEGORIA e qui significava
+  ///   un'altra cosa;
+  /// - i numeri sono in Archivo tabulare: senza, le cifre ballavano a ogni
+  ///   acquisto.
+  ///
+  /// I CREDITI entrano qui perche' sono la terza quota che vincola la scelta,
+  /// e stavano nell'AppBar come se fossero un'azione.
+  Widget _buildCountersHeader(BuildContext context, var draft, int category) {
     final catCount = draft.getPlayersByCategory(category).length;
     final catMax = MarketDraft.categoryLimits[category] ?? 0;
     final totalCount = draft.players.length;
     final totalMax = MarketDraft.totalRosterSize;
 
-    return Container(
-      color: AppColors.brandBlue,
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _buildCounterItem(
-            'Cat. $category',
-            '$catCount / $catMax',
-            catCount == catMax,
-          ),
-          Container(
-            width: 1,
-            height: 30,
-            color: Colors.white.withValues(alpha: 0.3),
-          ),
-          _buildCounterItem(
-            'Roster Totale',
-            '$totalCount / $totalMax',
-            totalCount == totalMax,
-          ),
-        ],
+    return ColoredBox(
+      color: AppColors.brandDark,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          spacing: AppSpacing.sm,
+          children: [
+            _buildCounterItem(
+              context,
+              '$categoryª categoria',
+              '$catCount',
+              '/ $catMax',
+              catCount == catMax,
+            ),
+            _buildCounterItem(
+              context,
+              'Rosa',
+              '$totalCount',
+              '/ $totalMax',
+              totalCount == totalMax,
+            ),
+            _buildCounterItem(
+              context,
+              'Crediti',
+              '${draft.remainingBudget}',
+              'su ${FypRules.maxBudget}',
+              false,
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildCounterItem(String label, String value, bool isComplete) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.8),
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+  Widget _buildCounterItem(
+    BuildContext context,
+    String label,
+    String valore,
+    String quota,
+    bool isComplete,
+  ) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          // Bianco velato: l'unica trasparenza ammessa sul navy.
+          color: AppColors.onBrandVeil,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
-        const SizedBox(height: 4),
-        Text(
-          value,
-          style: TextStyle(
-            color: isComplete ? AppColors.gold : Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppColors.onBrandMuted,
+                    ),
+                  ),
+                ),
+                if (isComplete)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 16,
+                    color: AppColors.successBright,
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              valore,
+              style: AppNumeric.price.copyWith(
+                fontSize: 22,
+                color: isComplete ? AppColors.successBright : Colors.white,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              quota,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: AppColors.onBrandFaint),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

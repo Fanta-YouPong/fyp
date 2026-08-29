@@ -267,4 +267,62 @@ void main() {
       );
     });
   });
+
+  group("codice d'invito scritto o incollato da una persona", () {
+    const codice = 'AbC123_-xyz9876543210QwErTy';
+
+    test('gli spazi di dettatura non lo invalidano', () {
+      // Chi detta un codice lo spezza in gruppi, e chi lo scrive li ricopia.
+      expect(normalizzaCodiceInvito(' AbC1 23_- xyz9876543210QwErTy '), codice);
+      expect(codiceInvitoBenFormato('AbC1 23_-xyz9876543210QwErTy'), isTrue);
+    });
+
+    test('le maiuscole NON vengono toccate', () {
+      // L'alfabeto e' base64url: `a` e `A` sono due caratteri diversi, e
+      // "correggere" il maiuscolo trasformerebbe un codice valido in uno
+      // inesistente. Il giorno in cui il backend emettera' un alfabeto
+      // case-insensitive, questo test va cambiato INSIEME a quella scelta.
+      expect(
+        normalizzaCodiceInvito('abc123_-xyz9876543210qwerty'),
+        'abc123_-xyz9876543210qwerty',
+      );
+    });
+
+    test(
+      "il trattino resta: e' un carattere del codice, non un separatore",
+      () {
+        expect(normalizzaCodiceInvito('AbC123_-xyz9876543210QwErTy'), codice);
+      },
+    );
+
+    test("cio' che non ha forma di codice viene fermato prima della rete", () {
+      expect(codiceInvitoBenFormato(''), isFalse);
+      expect(codiceInvitoBenFormato('ciao'), isFalse);
+      expect(codiceInvitoBenFormato('non valido!'), isFalse);
+      // Troppo corto per essere un token odierno. La validita' vera la
+      // stabilisce comunque il server: questa e' solo cortesia verso la rete.
+      expect(codiceInvitoBenFormato('ABC123'), isFalse);
+    });
+
+    test('accetta il codice nudo', () {
+      expect(codiceDaTestoIncollato(codice), codice);
+    });
+
+    test("estrae il codice da un vecchio indirizzo d'invito", () {
+      // Chi riceve un messaggio inoltrato incolla tutto quanto: rispondergli
+      // "codice non valido" mentre il codice e' li' dentro sarebbe esatto e
+      // inutile.
+      expect(
+        codiceDaTestoIncollato('https://esempio.invalid/invito/$codice'),
+        codice,
+      );
+      expect(codiceDaTestoIncollato('fyp://invite/$codice'), codice);
+    });
+
+    test("non inventa un codice quando non ce n'e' uno", () {
+      expect(codiceDaTestoIncollato('  '), isNull);
+      expect(codiceDaTestoIncollato('https://esempio.invalid/'), isNull);
+      expect(codiceDaTestoIncollato('buongiorno'), isNull);
+    });
+  });
 }

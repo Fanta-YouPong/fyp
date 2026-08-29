@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../bloc/lineup_bloc.dart';
 import '../bloc/lineup_event.dart';
 import '../bloc/lineup_state.dart';
@@ -35,34 +36,34 @@ Future<void> showSwapSheet({
     titolo = 'Panchina piena: chi esce?';
   }
 
+  // Fondo e raggio arrivano dal BottomSheetTheme: erano riscritti qui con un
+  // raggio 20 che non appartiene alla scala — il token del foglietto e'
+  // `AppRadius.sheet` (22), e tenerlo inline faceva di questo l'unico
+  // foglietto dell'app con una curvatura sua.
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: AppColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
     builder: (sheetContext) {
       return SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(
+            AppLayout.pagePadding,
+            AppSpacing.sm,
+            AppLayout.pagePadding,
+            AppSpacing.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(titolo, style: Theme.of(sheetContext).textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.xs),
               Text(
-                titolo,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 16,
-                  color: AppColors.textPrimary,
-                ),
+                'Entra ${entrante.nome} · ${entrante.categoria}ª categoria',
+                style: Theme.of(
+                  sheetContext,
+                ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
               ),
-              const SizedBox(height: 4),
-              Text(
-                'Entra: ${entrante.nome} (${entrante.categoria}ª)',
-                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.md),
               Flexible(
                 child: ListView(
                   shrinkWrap: true,
@@ -72,10 +73,12 @@ Future<void> showSwapSheet({
                         player: uscente,
                         actions: [
                           IconButton(
+                            // Gradino d'icona di riga (21), non un 28 fuori
+                            // scala. Il target resta 48 per costruzione.
                             icon: const Icon(
                               Icons.swap_horiz_rounded,
                               color: AppColors.brandBlue,
-                              size: 28,
+                              size: 21,
                             ),
                             tooltip: 'Scambia',
                             onPressed: () {

@@ -1,63 +1,25 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/models/giornata_score_model.dart';
+import '../../../core/utils/score_format.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/theme/score_colors.dart';
+import '../../../core/widgets/player_avatar_circle.dart';
+import '../../../core/widgets/player_row_card.dart';
+import '../../../core/widgets/vote_badge.dart';
 import 'voto_breakdown_widgets.dart';
 
 /// Widget condivisi delle pagelle, riusati da Home, Squadra, Dettaglio
 /// Giornata e (Fase B) dettaglio Classifica: un'unica resa dei voti così
 /// che le schermate restino coerenti.
 
+/// Numero all'italiana con la virgola decimale, senza lo zero superfluo.
+String _numeroIt(double v) =>
+    v.toStringAsFixed(v % 1 == 0 ? 0 : 1).replaceAll('.', ',');
+
 /// Ruolo di uno slot nella pagella completa (Squadra).
 enum RuoloPagella { titolare, panchina, riserva }
-
-/// Voto badge "pill" colorato secondo la scala unica; [voto] null ⇒ S.V.
-class VotoBadge extends StatelessWidget {
-  const VotoBadge({super.key, required this.voto, this.compatto = false});
-
-  final double? voto;
-  final bool compatto;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = voto;
-    final color = scoreColor(v);
-    final label = v == null ? 'S.V.' : v.toStringAsFixed(v % 1 == 0 ? 0 : 1);
-    return Container(
-      constraints: BoxConstraints(minWidth: compatto ? 40 : 56),
-      padding: EdgeInsets.symmetric(
-        horizontal: compatto ? 8 : 12,
-        vertical: compatto ? 4 : 8,
-      ),
-      // NIENTE `alignment`: `Container.alignment` avvolge il figlio in un
-      // `Align`, che si espande alla massima larghezza CONCESSA. In un `Row` i
-      // figli non-flex ricevono vincoli illimitati e non si notava; nel layout
-      // verticale dello slot pagella, che e' un `Column`, la pastiglia
-      // diventava larga quanto lo schermo (800 px misurati). La cifra si centra
-      // con `textAlign`, che non ha quell'effetto: la `minWidth` continua a
-      // fare da larghezza minima e il contenuto piu' largo continua ad
-      // allargare il riquadro.
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(compatto ? 8 : 12),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.5),
-      ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        semanticsLabel: v == null ? 'Senza voto' : 'Voto $label',
-        style: TextStyle(
-          color: color,
-          fontWeight: FontWeight.w900,
-          fontSize: compatto ? 14 : 18,
-        ),
-      ),
-    );
-  }
-}
 
 /// Card compatta orizzontale per lo slider Home "Le tue pagelle".
 class PagellaCompactCard extends StatelessWidget {
@@ -83,13 +45,14 @@ class PagellaCompactCard extends StatelessWidget {
     final larghezza = breakdown == null
         ? 110.0
         : preferredBreakdownWidth.clamp(110.0, maxVisibleWidth).toDouble();
-    final avatarWidget = CircleAvatar(
+    // Avatar CONDIVISO, tinto della categoria: era un CircleAvatar con
+    // l'icona generica di una persona su fondo blu, cioè lo stesso disegno per
+    // tutti e quattro i blocchi. Il ripiego sulle iniziali dice almeno chi è.
+    final avatarWidget = PlayerAvatarCircle(
+      avatarUrl: avatar,
+      name: nome,
       radius: 22,
-      backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
-      backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-      child: avatar.isEmpty
-          ? const Icon(Icons.person, color: AppColors.brandBlue)
-          : null,
+      categoria: player?.categoria,
     );
     final infoWidget = Column(
       mainAxisSize: MainAxisSize.min,
@@ -106,23 +69,29 @@ class PagellaCompactCard extends StatelessWidget {
         ),
         Text(
           player != null
-              ? '${player!.categoria}ª Cat'
+              ? '${player!.categoria}ª categoria'
               : (slot.sostituito ? 'Subentrato' : ''),
-          style: TextStyle(color: AppColors.textDisabled, fontSize: 12),
+          overflow: TextOverflow.ellipsis,
+          maxLines: 1,
+          // `textDisabled` indica un CONTROLLO DISABILITATO: usarlo come
+          // grigio chiaro generico faceva sembrare spenta un'etichetta viva.
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
         ),
       ],
     );
     Widget breakdownSummary() => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        VotoBadge(voto: slot.votoFinale, compatto: true),
+        VoteBadge(value: slot.votoFinale, variant: VoteBadgeVariant.riga),
         const SizedBox(width: 6),
         VotoDeltaChip(delta: breakdown!.delta),
       ],
     );
-    final legacySummaryWidget = VotoBadge(
-      voto: slot.votoFinale,
-      compatto: true,
+    final legacySummaryWidget = VoteBadge(
+      value: slot.votoFinale,
+      variant: VoteBadgeVariant.riga,
     );
     // spaceBetween + mainAxisSize.min sui blocchi: si adatta all'altezza del
     // ListView senza overflow (i "bottom overflowed by Npx" nascevano dalle
@@ -133,6 +102,7 @@ class PagellaCompactCard extends StatelessWidget {
       padding: breakdown == null
           ? const EdgeInsets.symmetric(horizontal: 10, vertical: 12)
           : const EdgeInsets.all(8),
+      categoria: player?.categoria,
       semanticsLabel: 'Pagella di $nome',
       semanticsValue: _pagellaSemanticsValue(
         slot,
@@ -188,59 +158,114 @@ class PagellaSlotCard extends StatelessWidget {
     final displayedPlayer = slot.votoPolitico ? titolare : effettivo;
     final usaLayoutVerticale =
         slot.breakdown != null && MediaQuery.textScalerOf(context).scale(1) > 1;
-    final avatarWidget = CircleAvatar(
-      backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
-      backgroundImage: effettivo != null && effettivo.avatarUrl.isNotEmpty
-          ? NetworkImage(effettivo.avatarUrl)
-          : null,
-      child: effettivo == null || effettivo.avatarUrl.isEmpty
-          ? const Icon(Icons.person, color: AppColors.brandBlue)
-          : null,
+    // AVATAR con le iniziali tinte della categoria: era un `CircleAvatar` con
+    // la stessa icona di persona per tutti e undici gli slot.
+    final avatarWidget = PlayerAvatarCircle(
+      avatarUrl: effettivo?.avatarUrl ?? '',
+      name: nome,
+      radius: 21,
+      categoria: effettivo?.categoria,
     );
+
+    // COME SI E' ARRIVATI A QUEL NUMERO, riga per riga.
+    //
+    // Il design chiama questo componente «slot di pagella con la sua
+    // scomposizione»: sotto il nome sta il conto — voto di base, bonus, malus —
+    // non un'etichetta di ruolo. Prima la riga sotto il nome diceva «1ª
+    // categoria» (che si vede gia' dal dorso e dall'avatar) oppure una
+    // pastiglia di stato, e il conto restava nascosto dietro un tap.
+    final breakdown = slot.breakdown;
+    final scomposizione = <InlineSpan>[];
+    if (breakdown != null) {
+      scomposizione.add(
+        TextSpan(
+          text: '${_numeroIt(breakdown.base)} voto',
+          style: const TextStyle(color: AppColors.textTertiary),
+        ),
+      );
+      if (breakdown.delta > 0) {
+        scomposizione.add(
+          TextSpan(
+            text: '  ·  +${_numeroIt(breakdown.delta)} bonus',
+            style: const TextStyle(color: AppColors.successInk),
+          ),
+        );
+      } else if (breakdown.delta < 0) {
+        // Meno TIPOGRAFICO (−), non il trattino: e' il segno che il design
+        // system usa nei numeri.
+        scomposizione.add(
+          TextSpan(
+            text: '  ·  −${_numeroIt(breakdown.delta.abs())} malus',
+            style: const TextStyle(color: AppColors.error),
+          ),
+        );
+      }
+    }
+
     final infoWidget = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Text(
           nome,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: AppColors.textPrimary,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        Text.rich(
+          TextSpan(
+            children: scomposizione.isNotEmpty
+                ? scomposizione
+                : [
+                    TextSpan(
+                      text: effettivo != null
+                          ? '${effettivo.categoria}ª categoria'
+                          : 'Titolare',
+                    ),
+                  ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.textTertiary,
           ),
         ),
-        const SizedBox(height: 4),
-        if (slot.votoPolitico)
-          PagellaBadge(
-            'Voto politico: nessun sostituto idoneo',
-            AppColors.warning,
-            AppColors.warningSoft,
-          )
-        else if (slot.sostituito)
-          PagellaBadge(
-            'Subentrato per ${titolare?.nome ?? slot.titolareId}',
-            AppColors.info,
-            AppColors.infoSoft,
-          )
-        else
-          Text(
-            effettivo != null
-                ? '${effettivo.categoria}ª categoria'
-                : 'Titolare',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-          ),
-        if (slot.overrideVoto)
-          PagellaBadge(
-            'Voto assegnato d\'ufficio dall\'admin',
-            AppColors.silver,
-            AppColors.silverSoft,
-          ),
       ],
     );
+
+    // Le NOTE stanno sotto la riga, non dentro il nome: sono spiegazioni di
+    // cio' che e' successo allo slot, e schiacciate accanto al nome
+    // rubavano la riga della scomposizione.
+    final note = <(IconData, String, Color)>[
+      if (slot.votoPolitico)
+        (
+          Icons.gavel_rounded,
+          'Voto politico: nessun sostituto idoneo',
+          AppColors.warning,
+        ),
+      if (slot.sostituito)
+        (
+          Icons.swap_vert_rounded,
+          'Subentrato per ${titolare?.nome ?? slot.titolareId}',
+          AppColors.brandBlue,
+        ),
+      if (slot.overrideVoto)
+        (
+          Icons.verified_rounded,
+          'Voto assegnato d\'ufficio dall\'admin',
+          AppColors.textSecondary,
+        ),
+    ];
     final summaryWidget = usaLayoutVerticale
         ? Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              VotoBadge(voto: slot.votoFinale),
+              VoteBadge(
+                value: slot.votoFinale,
+                variant: VoteBadgeVariant.pagella,
+                votoPolitico: slot.votoPolitico,
+              ),
               const SizedBox(height: 6),
               VotoDeltaChip(delta: slot.breakdown!.delta),
             ],
@@ -278,8 +303,9 @@ class PagellaSlotCard extends StatelessWidget {
           );
 
     return _PagellaCardSurface(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
+      categoria: effettivo?.categoria,
+      margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
       semanticsLabel: 'Pagella di $nome',
       semanticsValue: _pagellaSemanticsValue(
         slot,
@@ -290,20 +316,44 @@ class PagellaSlotCard extends StatelessWidget {
       ),
       excludeChildSemantics: onPlayerTap == null,
       onTap: () => showVotoBreakdownSheet(context, slot),
-      child: usaLayoutVerticale
-          ? Column(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (usaLayoutVerticale)
+            Column(
               children: [
                 playerWidget,
                 const SizedBox(height: 12),
                 Align(alignment: Alignment.centerRight, child: summaryWidget),
               ],
             )
-          : Row(
+          else
+            Row(
               children: [
                 Expanded(child: playerWidget),
                 summaryWidget,
               ],
             ),
+          for (final (icona, testo, tinta) in note) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Icon(icona, size: 18, color: tinta),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    testo,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -318,6 +368,7 @@ class _PagellaCardSurface extends StatelessWidget {
     required this.onTap,
     required this.child,
     this.excludeChildSemantics = true,
+    this.categoria,
   });
 
   final double? width;
@@ -329,9 +380,17 @@ class _PagellaCardSurface extends StatelessWidget {
   final Widget child;
   final bool excludeChildSemantics;
 
+  /// Categoria dell'atleta: disegna il **dorso** a sinistra della card.
+  ///
+  /// È lo stesso segno della riga atleta, e uno slot di pagella è uno dei tre
+  /// posti in cui il design system lo ammette. Senza, la card della pagella
+  /// era l'unico posto dove un atleta compariva senza la sua categoria.
+  final int? categoria;
+
   @override
   Widget build(BuildContext context) {
-    const radius = BorderRadius.all(Radius.circular(16));
+    final radius = BorderRadius.circular(AppRadius.lg);
+    final cat = categoria;
     return Container(
       width: width,
       margin: margin,
@@ -361,7 +420,29 @@ class _PagellaCardSurface extends StatelessWidget {
               excludeFromSemantics: true,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                child: Padding(padding: padding, child: child),
+                // Il dorso e' una striscia in OVERLAY: con
+                // `Row(crossAxisAlignment: stretch)` riceverebbe vincoli di
+                // altezza tight, che in un contesto non limitato valgono
+                // infinito.
+                child: cat == null
+                    ? Padding(padding: padding, child: child)
+                    : Stack(
+                        children: [
+                          Padding(
+                            padding: padding.add(
+                              const EdgeInsets.only(left: AppStroke.spine),
+                            ),
+                            child: child,
+                          ),
+                          Positioned(
+                            left: 0,
+                            top: 0,
+                            bottom: 0,
+                            width: AppStroke.spine,
+                            child: ColoredBox(color: AppColors.categoria(cat)),
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -428,86 +509,23 @@ class PagellaRosterRow extends StatelessWidget {
       RuoloPagella.panchina => 'Panchina',
       RuoloPagella.riserva => 'Non schierato',
     };
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          key: Key('pagella-roster-player-${player.id}'),
-          onTap: onPlayerTap == null ? null : () => onPlayerTap!(player),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                if (order != null) ...[
-                  Container(
-                    width: 24,
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '$order',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
-                  backgroundImage: player.avatarUrl.isNotEmpty
-                      ? NetworkImage(player.avatarUrl)
-                      : null,
-                  child: player.avatarUrl.isEmpty
-                      ? const Icon(
-                          Icons.person,
-                          color: AppColors.brandBlue,
-                          size: 20,
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        player.nome,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        nota != null
-                            ? '$etichettaRuolo · $nota · ${player.categoria}ª cat'
-                            : '$etichettaRuolo · ${player.categoria}ª cat',
-                        style: TextStyle(
-                          color: AppColors.textDisabled,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                VotoBadge(voto: voto, compatto: true),
-              ],
-            ),
-          ),
-        ),
+    // RIGA ATLETA condivisa: dorso di categoria, avatar con le iniziali
+    // tinte, pastiglia del voto in coda. Era una card a raggio 16 con la
+    // solita icona di persona e la riga di contesto scritta con
+    // `textDisabled`, il token del controllo DISABILITATO.
+    return Padding(
+      key: Key('pagella-roster-player-${player.id}'),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: PlayerRowCard(
+        name: player.nome,
+        meta: nota != null
+            ? '$etichettaRuolo · $nota · ${player.categoria}ª'
+            : '$etichettaRuolo · ${player.categoria}ª',
+        categoria: player.categoria,
+        avatarUrl: player.avatarUrl,
+        index: order == null ? null : '$orderº',
+        onTap: onPlayerTap == null ? null : () => onPlayerTap!(player),
+        trailing: [VoteBadge(value: voto, variant: VoteBadgeVariant.riga)],
       ),
     );
   }
@@ -560,7 +578,10 @@ class UfficioView extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${punteggio.toStringAsFixed(0)} punti d\'ufficio',
+                      // NON si arrotonda: il mezzo punto esiste nel
+                      // regolamento, e `toStringAsFixed(0)` mostrava 45 a chi
+                      // aveva ricevuto 44,5 — un punteggio mai assegnato.
+                      '${formattaPunti(punteggio.toDouble())} punti d\'ufficio',
                       style: const TextStyle(
                         fontWeight: FontWeight.w900,
                         fontSize: 16,

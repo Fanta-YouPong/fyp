@@ -101,7 +101,10 @@ class _Modulo extends StatelessWidget {
     final erroreNome = state.nome.isEmpty ? null : validaNomeLega(state.nome);
 
     return ListView(
-      padding: const EdgeInsets.all(AppLayout.pagePadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppLayout.pagePadding,
+        vertical: AppSpacing.lg,
+      ),
       children: [
         Center(
           child: LeagueLogo(

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/error_state.dart';
 import 'bloc/notification_center_cubit.dart';
 import 'models/app_notification.dart';
@@ -75,14 +77,10 @@ class _CenterViewState extends State<_CenterView> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      // Colori e tipografia dall'AppBarTheme: erano riscritti inline, e
+      // questa era una delle sei pagine col titolo blu in peso 900.
       appBar: AppBar(
-        title: const Text(
-          'Notifiche',
-          style: TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        title: const Text('Notifiche'),
         actions: [
           BlocBuilder<NotificationCenterCubit, NotificationCenterState>(
             builder: (context, state) {
@@ -101,9 +99,10 @@ class _CenterViewState extends State<_CenterView> {
         builder: (context, state) {
           switch (state.status) {
             case CenterStatus.loading:
-              return const Center(
-                child: CircularProgressIndicator(color: AppColors.brandBlue),
-              );
+              // Scheletro condiviso invece dello spinner nudo: la lista ha
+              // gia' la sua forma, e uno spinner al centro di uno schermo
+              // vuoto non dice che sta arrivando un elenco.
+              return const SkeletonList(count: 6);
             case CenterStatus.error:
               return ErrorState(
                 message: 'Non è stato possibile caricare le notifiche.',
@@ -122,17 +121,18 @@ class _CenterViewState extends State<_CenterView> {
               return ListView.separated(
                 controller: _scroll,
                 itemCount: state.items.length + (state.hasMore ? 1 : 0),
-                separatorBuilder: (_, __) =>
-                    const Divider(height: 1, indent: 60),
+                // Il rientro allinea il divisore al testo, non alla
+                // pastiglia dell'icona: 40 di pastiglia piu' 12 di gap piu'
+                // il padding di pagina.
+                separatorBuilder: (_, __) => const Divider(
+                  height: 1,
+                  indent: AppLayout.pagePadding + 40 + AppSpacing.md,
+                ),
                 itemBuilder: (context, i) {
                   if (i >= state.items.length) {
                     return const Padding(
                       padding: EdgeInsets.all(16),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: AppColors.brandBlue,
-                        ),
-                      ),
+                      child: Center(child: CircularProgressIndicator()),
                     );
                   }
                   final n = state.items[i];

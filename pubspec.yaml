@@ -2,7 +2,7 @@ name: fyp
 description: "FantaYouPong — il fantasy del tennistavolo italiano"
 publish_to: 'none'
 
-version: 0.1.0+2
+version: 1.0.0+3
 
 environment:
   sdk: ^3.9.0
@@ -64,3 +64,33 @@ flutter:
     # Solo i livelli separati dell'animazione nativa. GIF, WebP, tavole
     # diagnostiche e JSON restano fuori dal bundle (vedi docs/loader/).
     - assets/animations/fyp_loader/
+
+  # Due famiglie, due mestieri: Manrope scrive, Archivo conta.
+  #
+  # Sono i .ttf STATICI tracciati in assets/fonts/, uno per peso. Le cartelle
+  # assets/fonts/Manrope/ e assets/fonts/Archivo/ contengono gli scaricamenti
+  # grezzi con i VARIABLE font e NON entrano nel bundle: Flutter non interpola
+  # gli assi di un variable font dichiarato così, quindi un peso 500 chiesto su
+  # un file variabile verrebbe sintetizzato e non disegnato.
+  #
+  # I pesi sono esattamente quelli che tokens/fonts.css dichiara: Manrope
+  # 400/500/600/700/800, Archivo 700/800. Licenza OFL 1.1, assets/fonts/OFL-*.txt.
+  fonts:
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Manrope-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Manrope-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Manrope-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Manrope-ExtraBold.ttf
+          weight: 800
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Archivo-ExtraBold.ttf
+          weight: 800

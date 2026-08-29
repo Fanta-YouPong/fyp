@@ -1,3 +1,8 @@
 #include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"
 #include "Generated.xcconfig"
 #include "AppLinks.xcconfig"
+
+// Ambiente APNs per l'entitlement `aps-environment` (Runner.entitlements).
+// Release e' cio' che finisce su TestFlight e App Store: APNs di produzione.
+// La firma qui e' manuale, quindi Xcode non corregge questo valore da solo.
+FYP_APS_ENVIRONMENT = production

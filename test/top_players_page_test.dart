@@ -283,7 +283,9 @@ void main() {
       await _showPage(tester, repository, 'Alice');
 
       final failures = <String>[];
-      final values = ['9', '8.5', '8'];
+      // Virgola: il podio scriveva `8.5` mentre le righe sotto scrivevano
+      // `8,5`, lo stesso voto in due lingue nella stessa schermata.
+      final values = ['9', '8,5', '8'];
       for (var posizione = 1; posizione <= 3; posizione++) {
         final podium = find.byKey(ValueKey('top-player-podium-$posizione'));
         for (final text in ['$posizione°', values[posizione - 1]]) {

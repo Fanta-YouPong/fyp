@@ -20,7 +20,9 @@ non modificarla da qui, non creare dipendenze tra le due repo.
   `firebase_auth`, `cloud_firestore`, `cloud_functions`, `firebase_storage`,
   `image_picker`, `image_cropper`.
 - Routing: `go_router` con `StatefulShellRoute.indexedStack` a 5 branch
-  (`/home`, `/team`, `/market`, `/leaderboard`, `/profile`) + rotte auth/onboarding.
+  (`/home`, `/team`, `/market`, `/leaderboard`, `/leghe`) + rotte auth/onboarding.
+  Il **Profilo NON è un ramo**: è una rotta di primo livello aperta con `push`
+  dall'avatar in testata, presente in tutte e cinque le schermate.
   Guardia centralizzata in `resolveRedirect()` ([lib/core/router/app_router.dart](lib/core/router/app_router.dart)).
 - Stato: BLoC per Market/Lineup/Leaderboard/UserDetail; stream Firestore per profilo
   e calendario. `AuthServiceScope`/`AuthScope` (InheritedWidget) al posto di singleton.

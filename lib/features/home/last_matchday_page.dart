@@ -7,14 +7,33 @@ import '../../core/services/players_query.dart';
 import '../../core/services/scores_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/theme/score_colors.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/utils/score_format.dart';
+import '../../core/widgets/command_surface.dart';
+import '../../core/theme/app_theme.dart';
+import '../scores/pagelle_logic.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/error_state.dart';
+import '../../core/widgets/player_row_card.dart';
+import '../../core/widgets/status_banner.dart';
+import '../../core/widgets/vote_badge.dart';
 
 /// Dettaglio REALE del punteggio di una giornata (piano v3 B13): gli 11
 /// slot titolari con voto, sostituzioni, voto politico e override, dal
 /// documento `users/{uid}/scores/{giornataId}` scritto dal motore.
 /// Dall'AppBar si accede allo storico delle giornate calcolate.
+///
+/// ⚠️ **NON RAGGIUNGIBILE dall'app.** Nessuna rotta e nessuna schermata la
+/// monta: il verdetto della Home apre `/team?giornata=…`, cioè
+/// `PagelleSquadraView`. Lo era già prima del redesign — verificato sul commit
+/// di base — quindi non è una regressione introdotta qui.
+///
+/// È riverniciata insieme al resto perché una pagina ferma allo stile
+/// precedente, il giorno in cui qualcuno la ricollega, tornerebbe a schermo
+/// con l'aspetto di due redesign fa. La sua funzione propria — lo **storico
+/// delle giornate**, che `PagelleSquadraView` non offre di proposito — resta
+/// il motivo per cui non viene cancellata: ricollegarla o rimuoverla è una
+/// decisione di prodotto, non di presentazione.
 class LastMatchdayPage extends StatefulWidget {
   const LastMatchdayPage({
     super.key,
@@ -134,26 +153,19 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
             return const Center(child: CircularProgressIndicator());
           }
           if (snap.hasError) {
-            return _messaggio(
-              icona: Icons.wifi_off,
-              testo:
-                  'Impossibile caricare il dettaglio.\n'
-                  // hasError garantisce che error non sia null.
-                  '${friendlyError(snap.error!)}',
-              azione: TextButton(
-                onPressed: () =>
-                    setState(() => _future = _carica(widget.giornataId)),
-                child: const Text('Riprova'),
-              ),
+            // hasError garantisce che error non sia null.
+            return ErrorState(
+              message: friendlyError(snap.error!),
+              onRetry: () =>
+                  setState(() => _future = _carica(widget.giornataId)),
             );
           }
           final dati = snap.data;
           if (dati == null) {
-            return _messaggio(
-              icona: Icons.hourglass_empty,
-              testo:
-                  'Nessuna giornata calcolata finora.\n'
-                  'I punteggi compariranno qui dopo la pubblicazione.',
+            return const EmptyState(
+              icon: Icons.hourglass_empty_rounded,
+              title: 'Nessuna giornata calcolata finora.',
+              message: 'I punteggi compariranno qui dopo la pubblicazione.',
             );
           }
           return _dettaglio(dati);
@@ -162,31 +174,13 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
     );
   }
 
-  Widget _messaggio({
-    required IconData icona,
-    required String testo,
-    Widget? azione,
-  }) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icona, size: 48, color: AppColors.textDisabled),
-            const SizedBox(height: AppSpacing.md),
-            Text(testo, textAlign: TextAlign.center),
-            if (azione != null) azione,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _dettaglio(_DatiGiornata dati) {
     final score = dati.score;
     return ListView(
-      padding: const EdgeInsets.all(AppLayout.pagePadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppLayout.pagePadding,
+        vertical: AppSpacing.lg,
+      ),
       children: [
         _cardTotale(score),
         const SizedBox(height: AppSpacing.md),
@@ -198,45 +192,21 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
     );
   }
 
+  /// Totale sulla **superficie di comando**: era una card `brandBlue` con il
+  /// bianco al 70% per l'occhiello — un bianco trasparente, che
+  /// `app_colors.dart` vieta esplicitamente perché cambia tinta col fondo e
+  /// non è misurabile.
   Widget _cardTotale(GiornataScoreModel score) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.brandBlue,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Row(
+    return CommandSurface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'GIORNATA ${score.giornataId.toUpperCase()}',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const Text(
-                  'Punteggio squadra',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-          ),
+          CommandLabel(etichettaGiornata(score.giornataId)),
+          const SizedBox(height: 2),
           Text(
             formattaPunti(score.punti),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-            ),
+            style: AppNumeric.score.copyWith(color: Colors.white),
           ),
         ],
       ),
@@ -252,31 +222,20 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   /// schermata continuerebbe a dire 44 accanto a un totale diverso — e la
   /// contraddizione sarebbe visibile all'utente nella stessa pagina.
   Widget _cardUfficio(GiornataScoreModel score) {
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.warningSoft,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.warning),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.gavel, color: AppColors.warning),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'VOTO D\'UFFICIO: nessuna formazione salvata entro la '
-              'deadline. Alla squadra sono stati assegnati '
-              '${formattaPunti(score.punti)} punti '
-              '(regolamento §8.7), senza dettaglio per atleta.',
-              style: const TextStyle(fontSize: 13),
-            ),
-          ),
-        ],
-      ),
+    return StatusBanner(
+      kind: StatusKind.warning,
+      icon: Icons.gavel_rounded,
+      title: 'Voto d\'ufficio',
+      message:
+          'Nessuna formazione salvata entro la deadline: alla squadra sono '
+          'stati assegnati ${formattaPunti(score.punti)} punti '
+          '(regolamento §8.7), senza dettaglio per atleta.',
     );
   }
 
+  /// Slot di pagella: la RIGA ATLETA condivisa. Il motivo dello slot —
+  /// voto politico, subentro, correzione d'ufficio — sta nella riga di
+  /// contesto, dove il componente lo scrive nell'inchiostro d'avviso.
   Widget _cardSlot(ScoreDetail slot, Map<String, PlayerModel> players) {
     final effettivo = players[slot.playerId];
     final titolare = players[slot.titolareId];
@@ -284,110 +243,33 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
         ? (titolare?.nome ?? slot.titolareId)
         : (effettivo?.nome ?? slot.playerId);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: AppColors.brandBlueSoft,
-            backgroundImage: effettivo != null && effettivo.avatarUrl.isNotEmpty
-                ? NetworkImage(effettivo.avatarUrl)
-                : null,
-            child: effettivo == null || effettivo.avatarUrl.isEmpty
-                ? const Icon(Icons.person, color: AppColors.brandBlue)
-                : null,
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  nome,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                if (slot.votoPolitico)
-                  _badge(
-                    'Voto politico: nessun sostituto idoneo',
-                    AppColors.warning,
-                    AppColors.warningSoft,
-                  )
-                else if (slot.sostituito)
-                  _badge(
-                    'Subentrato per '
-                    '${titolare?.nome ?? slot.titolareId}',
-                    AppColors.info,
-                    AppColors.infoSoft,
-                  )
-                else
-                  Text(
-                    // Niente fascia: e' un dato tecnico del listino, mai
-                    // esposto all'utente in nessuna schermata.
-                    effettivo != null
-                        ? '${effettivo.categoria}ª categoria'
-                        : 'Titolare',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                if (slot.overrideVoto)
-                  // Slate e non viola: l'override e' un'annotazione di
-                  // sistema, e resta distinguibile da warning e info senza
-                  // aggiungere un colore alla palette.
-                  _badge(
-                    'Voto assegnato d\'ufficio dall\'admin',
-                    AppColors.silver,
-                    AppColors.silverSoft,
-                  ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: scoreColor(slot.votoFinale).withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              slot.votoFinale.toStringAsFixed(slot.votoFinale % 1 == 0 ? 0 : 1),
-              style: TextStyle(
-                color: scoreColor(slot.votoFinale),
-                fontWeight: FontWeight.w900,
-                fontSize: 18,
-              ),
-            ),
+    final motivo = slot.votoPolitico
+        ? 'Voto politico: nessun sostituto idoneo'
+        : slot.sostituito
+        ? 'Subentrato per ${titolare?.nome ?? slot.titolareId}'
+        : slot.overrideVoto
+        ? "Voto assegnato d'ufficio dall'admin"
+        : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: PlayerRowCard(
+        name: nome,
+        // Niente fascia: e' un dato tecnico del listino, mai esposto.
+        meta: effettivo != null
+            ? '${effettivo.categoria}ª categoria'
+            : 'Titolare',
+        reason: motivo,
+        categoria: effettivo?.categoria ?? 4,
+        avatarUrl: effettivo?.avatarUrl ?? '',
+        trailing: [
+          VoteBadge(
+            value: slot.votoFinale,
+            variant: VoteBadgeVariant.pagella,
+            votoPolitico: slot.votoPolitico,
           ),
         ],
       ),
-    );
-  }
-
-  /// Coppia esplicita testo/fondo invece di un MaterialColor con shade50 e
-  /// shade800: le sfumature Material non esistono nella palette semantica, e
-  /// prendendole si rientrava dalla finestra nel colore hard-coded.
-  Widget _badge(String testo, Color colore, Color coloreSoft) {
-    return Container(
-      margin: const EdgeInsets.only(top: 2),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.xs,
-        vertical: 2,
-      ),
-      decoration: BoxDecoration(
-        color: coloreSoft,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
-      child: Text(testo, style: TextStyle(fontSize: 11, color: colore)),
     );
   }
 }

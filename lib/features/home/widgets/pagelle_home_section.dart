@@ -6,8 +6,8 @@ import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/services/players_query.dart';
 import '../../../core/services/scores_repository.dart';
-import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../scores/pagelle_logic.dart';
 import '../../scores/widgets/pagella_widgets.dart';
 
@@ -71,22 +71,16 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'I tuoi Top Players',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  Text(
-                    etichettaGiornata(dati.giornata.id),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                ],
+              // Intestazione di sezione CONDIVISA, non una riga costruita a
+              // mano: il titolo era in `titleLarge` (18/700 navy, il ruolo
+              // della AppBar) mentre ogni altra sezione dell'app usa `title`
+              // (16/800). E il nome era inglese — «Top Players» — dove il
+              // sistema vieta le stringhe in inglese rivolte all'utente e la
+              // riga sopra dice già «Migliori giocatori».
+              SectionHeader(
+                title: 'I tuoi migliori',
+                meta: etichettaGiornata(dati.giornata.id),
               ),
-              const SizedBox(height: AppSpacing.md),
               SizedBox(
                 height: 152,
                 child: ListView.builder(

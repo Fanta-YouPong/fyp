@@ -3,11 +3,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/moderation/blocked_users_store.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/classifica_entry.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/score_format.dart';
+import '../../core/widgets/profile_avatar_button.dart';
+import '../../core/widgets/app_filter_chip.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/error_state.dart';
+import '../../core/widgets/rank_row.dart';
+import '../../core/widgets/status_banner.dart';
 import '../notifications/widgets/notification_bell.dart';
 import 'bloc/leaderboard_bloc.dart';
 import 'bloc/leaderboard_event.dart';
@@ -38,59 +47,38 @@ class _LeaderboardView extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      // Colori e tipografia dall'AppBarTheme: erano riscritti inline.
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          'Classifica',
-          style: TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
+        title: const Text('Classifica'),
         actions: [
           IconButton(
             tooltip: 'Migliori giocatori',
-            icon: const Icon(Icons.stars_rounded, color: AppColors.brandBlue),
+            // `stars_rounded` e' una stella PIENA dentro un cerchio pieno:
+            // in una testata di sole icone di contorno leggeva come un
+            // pallino nero. Il set del sistema e' di contorno, tranne la tab
+            // attiva.
+            icon: const Icon(Icons.star_outline_rounded),
             onPressed: () => context.push('/top-players'),
           ),
-          const NotificationBell(),
-          const SizedBox(width: 4),
+          const NotificationBell(color: AppColors.textPrimary),
+          // Varco verso il Profilo, che ha lasciato la barra in fondo.
+          const ProfileAvatarButton(),
+          const SizedBox(width: AppSpacing.xs),
         ],
       ),
       body: BlocBuilder<LeaderboardBloc, LeaderboardState>(
         builder: (context, state) {
           if (state is LeaderboardLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.brandBlue),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
           if (state is LeaderboardError) {
             final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    friendlyError(state.message),
-                    style: const TextStyle(color: AppColors.error),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.brandBlue,
-                    ),
-                    onPressed: () => context.read<LeaderboardBloc>().add(
-                      LoadLeaderboard(uid),
-                    ),
-                    child: const Text(
-                      'Riprova',
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
+            // Stato d'errore CONDIVISO: era costruito a mano qui e, quasi
+            // identico, una seconda volta dentro `_TabBody`.
+            return ErrorState(
+              message: friendlyError(state.message),
+              onRetry: () =>
+                  context.read<LeaderboardBloc>().add(LoadLeaderboard(uid)),
             );
           }
           if (state is LeaderboardChiusa) {
@@ -125,36 +113,50 @@ class _ChipsRow extends StatelessWidget {
           '${d.month.toString().padLeft(2, '0')}';
     }
 
-    return SizedBox(
-      height: 56,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: ChoiceChip(
-              label: const Text('Generale'),
-              selected: state.selectedTab == 'generale',
-              selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
-              onSelected: (_) => context.read<LeaderboardBloc>().add(
-                SelectClassifica('generale'),
-              ),
-            ),
+    // `AppFilterChip`, la chip condivisa dell'app: erano `ChoiceChip` grezze
+    // con il fondo derivato per alpha. L'accento distingue la classifica
+    // GENERALE (blu di brand) da quella DI GIORNATA (viola): due classifiche
+    // diverse non devono sembrare la stessa.
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: SizedBox(
+        height: 60,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayout.pagePadding,
+            vertical: AppSpacing.sm,
           ),
-          // Solo giornate CALCOLATE: le altre restano nascoste.
-          for (final g in state.giornate)
+          children: [
             Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                label: Text('G${g.numero}${data(g)}'),
-                selected: state.selectedTab == g.id,
-                selectedColor: AppColors.accentGiornata.withValues(alpha: 0.15),
-                onSelected: (_) =>
-                    context.read<LeaderboardBloc>().add(SelectClassifica(g.id)),
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: AppFilterChip(
+                label: 'Generale',
+                selected: state.selectedTab == 'generale',
+                onTap: () => context.read<LeaderboardBloc>().add(
+                  SelectClassifica('generale'),
+                ),
               ),
             ),
-        ],
+            // Solo giornate CALCOLATE: le altre restano nascoste.
+            for (final g in state.giornate)
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: AppFilterChip(
+                  label: 'Giornata ${g.numero}${data(g)}',
+                  selected: state.selectedTab == g.id,
+                  accent: AppColors.accentGiornata,
+                  accentSoft: AppColors.brandBlueSoft,
+                  onTap: () => context.read<LeaderboardBloc>().add(
+                    SelectClassifica(g.id),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -170,35 +172,14 @@ class _TabBody extends StatelessWidget {
     final tabId = state.selectedTab;
 
     if (state.loadingTabs.contains(tabId) && !state.cache.containsKey(tabId)) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.brandBlue),
-      );
+      return const Center(child: CircularProgressIndicator());
     }
     final errore = state.errori[tabId];
     if (errore != null && !state.cache.containsKey(tabId)) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              friendlyError(errore),
-              style: const TextStyle(color: AppColors.error),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.brandBlue,
-              ),
-              onPressed: () =>
-                  context.read<LeaderboardBloc>().add(SelectClassifica(tabId)),
-              child: const Text(
-                'Riprova',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-          ],
-        ),
+      return ErrorState(
+        message: friendlyError(errore),
+        onRetry: () =>
+            context.read<LeaderboardBloc>().add(SelectClassifica(tabId)),
       );
     }
     final tab = state.cache[tabId];
@@ -256,53 +237,20 @@ class _ClassificaChiusa extends StatelessWidget {
   }
 
   Widget _contenuto(BuildContext context, VoidCallback ricarica) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.brandBlue.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.emoji_events_outlined,
-                size: 56,
-                color: AppColors.brandBlue,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Classifica non ancora disponibile',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'La classifica sarà disponibile dopo il calcolo della prima '
-              'giornata.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              key: const ValueKey('classifica-chiusa-aggiorna'),
-              onPressed: ricarica,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Aggiorna'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.brandBlue,
-              ),
-            ),
-          ],
-        ),
+    // Stato vuoto CONDIVISO: era costruito a mano, con un'icona da 56 fuori
+    // da ogni gradino della scala e un titolo in peso 900 che nessun ruolo
+    // tipografico dell'app usa.
+    return EmptyState(
+      icon: Icons.emoji_events_outlined,
+      title: 'Classifica non ancora disponibile',
+      message:
+          'Comparirà dopo il calcolo della prima giornata: non c\'è ancora '
+          'nulla da ordinare.',
+      action: OutlinedButton.icon(
+        key: const ValueKey('classifica-chiusa-aggiorna'),
+        onPressed: ricarica,
+        icon: const Icon(Icons.refresh_rounded, size: 20),
+        label: const Text('Aggiorna'),
       ),
     );
   }
@@ -328,14 +276,16 @@ class _EntriesList extends StatelessWidget {
 
     if (entries.isEmpty) {
       return ListView(
+        // Scorrevole anche a contenuto corto: il pull-to-refresh e' l'unico
+        // modo di riprovare senza chiudere l'app.
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          Container(
+          SizedBox(
             height: MediaQuery.of(context).size.height * 0.6,
-            alignment: Alignment.center,
-            child: Text(
-              'Nessuna squadra in classifica.',
-              style: TextStyle(color: AppColors.textDisabled),
+            child: const EmptyState(
+              icon: Icons.leaderboard_rounded,
+              title: 'Nessuna squadra in classifica.',
+              message: 'Tira giù per aggiornare.',
             ),
           ),
         ],
@@ -345,19 +295,29 @@ class _EntriesList extends StatelessWidget {
     return Column(
       children: [
         if (top50Pieno)
-          Container(
-            width: double.infinity,
-            color: AppColors.warningSoft,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Text(
-              'Top 50 — la lista non mostra tutti i partecipanti.',
-              style: TextStyle(fontSize: 12, color: AppColors.warning),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppLayout.pagePadding,
+              AppSpacing.md,
+              AppLayout.pagePadding,
+              0,
+            ),
+            child: const StatusBanner(
+              kind: StatusKind.info,
+              message:
+                  'Vedi le prime 50 squadre. La tua posizione resta in fondo '
+                  'allo schermo anche se sei più giù.',
             ),
           ),
         Expanded(
           child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppLayout.pagePadding,
+              AppSpacing.md,
+              AppLayout.pagePadding,
+              AppSpacing.xl,
+            ),
             itemCount: entries.length,
             itemBuilder: (context, index) {
               final e = entries[index];
@@ -369,31 +329,28 @@ class _EntriesList extends StatelessWidget {
             },
           ),
         ),
+        // La propria riga resta ancorata in fondo quando si e' fuori dalla
+        // Top 50. E' una delle tre fasce fisse del sistema: bordo superiore,
+        // non un'ombra verso l'alto.
         if (mia != null)
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, -4),
-                ),
-              ],
-            ),
-            padding: const EdgeInsets.only(
-              top: 16,
-              left: 16,
-              right: 16,
-              bottom: 24,
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(top: BorderSide(color: AppColors.border)),
             ),
             child: SafeArea(
               top: false,
-              child: _EntryCard(
-                entry: mia,
-                isCurrentUser: true,
-                isGenerale: isGenerale,
-                isSticky: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppLayout.pagePadding,
+                  vertical: AppSpacing.md,
+                ),
+                child: _EntryCard(
+                  entry: mia,
+                  isCurrentUser: true,
+                  isGenerale: isGenerale,
+                  isSticky: true,
+                ),
               ),
             ),
           ),
@@ -402,6 +359,22 @@ class _EntriesList extends StatelessWidget {
   }
 }
 
+/// Riga di classifica: **adattatore** del componente condiviso [RankRow].
+///
+/// Cosa cambia rispetto a prima, e perche':
+///
+/// - **la casella della posizione non e' piu' un cerchio con il bordo spesso**.
+///   Era 40×40, cerchiata, con l'ordinale «12º» dentro e il corpo che scendeva
+///   a 12 oltre il centesimo posto — cioe' un numero rimpicciolito per farlo
+///   entrare, che e' esattamente cio' che il design vieta. Ora e' la casella
+///   quadrata a raggio `sm` del sistema, e cresce con il contenuto.
+/// - **la riga «sei tu» e' la stessa riga su superficie navy**, non una riga
+///   tinta al 5% con un bordo al 50% e un distintivo «TU». Il badge spariva
+///   nella riga sticky, dove non serviva perche' quella riga E' l'utente.
+/// - **il punteggio si scrive all'italiana** (`78,5`): era `toStringAsFixed(1)`
+///   col punto decimale, accanto a pastiglie di voto che scrivono `13,0`.
+/// - **il podio ha i suoi tre inchiostri**, gia' separati dalle categorie
+///   atleta nei token.
 class _EntryCard extends StatelessWidget {
   const _EntryCard({
     required this.entry,
@@ -417,144 +390,35 @@ class _EntryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = isGenerale ? AppColors.brandBlue : AppColors.accentGiornata;
-    Color positionColor = AppColors.textDisabled;
-    if (entry.rank == 1) {
-      positionColor = AppColors.gold;
-    } else if (entry.rank == 2) {
-      positionColor = AppColors.silver;
-    } else if (entry.rank == 3) {
-      positionColor = AppColors.bronze;
-    } else if (isCurrentUser) {
-      positionColor = accent;
-    }
-    final highlight = isCurrentUser || isSticky;
-
-    final card = Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: highlight
-            ? accent.withValues(alpha: 0.05)
-            : (isGenerale
-                  ? Colors.white
-                  : AppColors.accentGiornata.withValues(alpha: 0.02)),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: entry.rank <= 3 || highlight
-              ? positionColor.withValues(alpha: 0.5)
-              : (isGenerale
-                    ? AppColors.border
-                    : AppColors.accentGiornata.withValues(alpha: 0.25)),
-          width: entry.rank <= 3 || highlight ? 2 : 1,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: positionColor.withValues(alpha: 0.1),
-              border: Border.all(color: positionColor, width: 2),
-            ),
-            child: Text(
-              '${entry.rank}º',
-              style: TextStyle(
-                color: positionColor,
-                fontWeight: FontWeight.bold,
-                fontSize: entry.rank > 99 ? 12 : 16,
-              ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        entry.teamName,
-                        style: TextStyle(
-                          color: AppColors.textPrimary,
-                          fontWeight: highlight
-                              ? FontWeight.w900
-                              : FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isCurrentUser) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text(
-                          'TU',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Mister: ${entry.username}',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                entry.punti.toStringAsFixed(1),
-                style: TextStyle(
-                  color: highlight ? accent : AppColors.textPrimary,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 20,
-                ),
-              ),
-              Text(
-                'PT',
-                style: TextStyle(
-                  color: AppColors.textDisabled,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-
     return Padding(
-      padding: EdgeInsets.only(bottom: isSticky ? 0 : 12),
-      child: isGenerale
-          // Solo la GENERALE apre il dettaglio (modal rosa/formazione);
-          // le classifiche di giornata NON caricano né mostrano formazioni.
-          ? GestureDetector(
-              onTap: () => showUserDetailSheet(
+      padding: EdgeInsets.only(bottom: isSticky ? 0 : AppSpacing.sm),
+      child: RankRow(
+        position: entry.rank,
+        // Utente bloccato: nome e foto sono mascherati, posizione e punteggio
+        // NO. Il punteggio è un fatto di gioco calcolato dal server e la
+        // posizione è dense ranking: togliere una riga farebbe leggere
+        // «1, 2, 4» come una squalifica, e rinumerare sarebbe raccontare una
+        // classifica che non esiste. Si nasconde ciò che è stato scelto da
+        // una persona, cioè l'unica parte che si può abusare.
+        name: nomeMascherato(context, entry.uid, entry.teamName),
+        meta: BlockedUsersScope.isBloccato(context, entry.uid)
+            ? 'Nascosto su questo dispositivo'
+            : 'Mister ${entry.username}',
+        // Niente «PT» sotto ogni riga: in una colonna di cinquanta punteggi
+        // l'unita' e' implicita, e ripeterla cinquanta volte e' rumore. Lo
+        // slot sotto il punteggio nel design porta un DELTA, non un'unita'.
+        score: formattaPunti(entry.punti),
+        avatarUrl: urlMascherato(
+          context,
+          entry.uid,
+          entry.profileImageUrl ?? '',
+        ),
+        isMe: isCurrentUser || isSticky,
+        accent: isGenerale ? AppColors.brandBlue : AppColors.accentGiornata,
+        // Solo la GENERALE apre il dettaglio (rosa e formazione): le
+        // classifiche di giornata non caricano ne' mostrano formazioni.
+        onTap: isGenerale
+            ? () => showUserDetailSheet(
                 context,
                 UserModel(
                   id: entry.uid,
@@ -564,10 +428,9 @@ class _EntryCard extends StatelessWidget {
                   punteggioTotale: entry.punti,
                   profileImageUrl: entry.profileImageUrl,
                 ),
-              ),
-              child: card,
-            )
-          : card,
+              )
+            : null,
+      ),
     );
   }
 }

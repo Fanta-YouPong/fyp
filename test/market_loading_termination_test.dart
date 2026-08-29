@@ -246,7 +246,7 @@ void main() {
         );
         expect(find.textContaining('TimeoutException'), findsNothing);
         // E non c'è un mercato finto vuoto sotto: niente rosa, niente listino.
-        expect(find.text('Mercato - Categoria 1'), findsNothing);
+        expect(find.text('Componi la rosa'), findsNothing);
         expect(find.textContaining('Posto libero'), findsNothing);
         expect(find.text('BUDGET RESIDUO'), findsNothing);
       },
@@ -371,7 +371,7 @@ void main() {
       expect(bloc.state.status, MarketStatus.initial);
       expect(bloc.state.allPlayers, hasLength(3));
       expect(find.byType(ErrorState), findsNothing);
-      expect(find.text('Mercato - Categoria 1'), findsOneWidget);
+      expect(find.text('Componi la rosa'), findsOneWidget);
     });
 
     testWidgets(
@@ -402,7 +402,7 @@ void main() {
           findsNothing,
           reason: 'la rosa in lavorazione resta a schermo',
         );
-        expect(find.text('Mercato - Categoria 1'), findsOneWidget);
+        expect(find.text('Componi la rosa'), findsOneWidget);
       },
     );
   });

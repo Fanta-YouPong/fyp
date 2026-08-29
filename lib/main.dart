@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'core/account_status/account_status_notifier.dart';
 import 'core/app_mode/app_mode_notifier.dart';
 import 'core/constants/environment.dart';
+import 'core/moderation/blocked_users_store.dart';
 import 'core/router/app_router.dart';
 import 'core/router/auth_notifier.dart';
 import 'core/services/auth_service.dart';
@@ -94,6 +95,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
   late final NotificationsCoordinator _notifications;
   late final NotificationNavigationService _notificationNavigation;
   late final PendingInviteCoordinator _invitiPendenti;
+  late final BlockedUsersStore _utentiBloccati;
 
   @override
   void initState() {
@@ -128,6 +130,11 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     _invitiPendenti.ripristina().then((_) {
       if (mounted && _invitiPendenti.pendente != null) _router.refresh();
     });
+    // Elenco locale degli utenti bloccati. La lettura da disco e'
+    // asincrona e non blocca l'avvio: finche' non arriva, l'elenco e' vuoto e
+    // si mostra tutto — il comportamento giusto mentre non si sa ancora, e
+    // l'unico che non nasconde qualcuno per sbaglio.
+    _utentiBloccati = BlockedUsersStore()..carica();
     _connectivity = ConnectivityNotifier()..avvia();
     _notifications = NotificationsCoordinator();
     // La navigazione al tap passa dal router: il servizio tipizzato conserva la
@@ -184,56 +191,59 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     // AuthServiceScope espone l'unica istanza condivisa di AuthService; AuthScope
     // rende l'AuthNotifier raggiungibile dalle pagine (es. onboarding). Entrambi
     // stanno sopra MaterialApp.router, senza singleton globali mutabili.
-    return AuthServiceScope(
-      service: _authService,
-      child: NotificationsScope(
-        coordinator: _notifications,
-        child: NotificationNavigationScope(
-          service: _notificationNavigation,
-          child: AuthScope(
-            notifier: _authNotifier,
-            // AppModeScope sopra il router: la schermata di manutenzione (e ogni
-            // futura UI reattiva alla modalità) legge lo stato globale da qui.
-            child: AppModeScope(
-              notifier: _appMode,
-              // AccountStatusScope sopra il router: la schermata di blocco
-              // legge lo stato di moderazione dell'utente da qui.
-              child: AccountStatusScope(
-                notifier: _accountStatus,
-                // I dati precaricati durante il loader: le schermate li leggono
-                // da qui per nascere popolate invece di ripartire da uno spinner.
-                child: PrefetchScope(
-                  data: _prefetch.data,
-                  child: MaterialApp.router(
-                    title: 'FantaYouPong',
-                    debugShowCheckedModeBanner: false,
-                    // Tema centralizzato: unica fonte di verità per colori, tipografia
-                    // e stile dei componenti (lib/core/theme/app_theme.dart).
-                    theme: buildAppTheme(),
-                    // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
-                    // sopra ogni rotta invece che schermata per schermata: la regola
-                    // vale sempre, e ripeterla a mano è il modo in cui una schermata
-                    // nuova se ne dimentica.
-                    // Il gate offline sta SOPRA il router e sotto di sé non tocca
-                    // nulla: rotta corrente, stato dei bloc e sessione restano dove
-                    // sono, e al ritorno della linea l'utente si ritrova dov'era.
-                    //
-                    // Il loader sta sopra a TUTTO: mentre copre lo schermo il
-                    // redirect raggiunge la destinazione definitiva e il prefetch
-                    // riempie i dati, così alla fine della dissolvenza l'app è già
-                    // sulla rotta giusta e con le schermate popolate. Sopra anche
-                    // al gate offline, altrimenti in avvio senza rete si vedrebbe
-                    // il banner di disconnessione al posto del loader.
-                    builder: (context, child) => FypBootstrapGate(
-                      readiness: _readiness,
-                      child: DismissKeyboard(
-                        child: ConnectionGate(
-                          notifier: _connectivity,
-                          child: child ?? const SizedBox.shrink(),
+    return BlockedUsersScope(
+      store: _utentiBloccati,
+      child: AuthServiceScope(
+        service: _authService,
+        child: NotificationsScope(
+          coordinator: _notifications,
+          child: NotificationNavigationScope(
+            service: _notificationNavigation,
+            child: AuthScope(
+              notifier: _authNotifier,
+              // AppModeScope sopra il router: la schermata di manutenzione (e ogni
+              // futura UI reattiva alla modalità) legge lo stato globale da qui.
+              child: AppModeScope(
+                notifier: _appMode,
+                // AccountStatusScope sopra il router: la schermata di blocco
+                // legge lo stato di moderazione dell'utente da qui.
+                child: AccountStatusScope(
+                  notifier: _accountStatus,
+                  // I dati precaricati durante il loader: le schermate li leggono
+                  // da qui per nascere popolate invece di ripartire da uno spinner.
+                  child: PrefetchScope(
+                    data: _prefetch.data,
+                    child: MaterialApp.router(
+                      title: 'FantaYouPong',
+                      debugShowCheckedModeBanner: false,
+                      // Tema centralizzato: unica fonte di verità per colori, tipografia
+                      // e stile dei componenti (lib/core/theme/app_theme.dart).
+                      theme: buildAppTheme(),
+                      // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
+                      // sopra ogni rotta invece che schermata per schermata: la regola
+                      // vale sempre, e ripeterla a mano è il modo in cui una schermata
+                      // nuova se ne dimentica.
+                      // Il gate offline sta SOPRA il router e sotto di sé non tocca
+                      // nulla: rotta corrente, stato dei bloc e sessione restano dove
+                      // sono, e al ritorno della linea l'utente si ritrova dov'era.
+                      //
+                      // Il loader sta sopra a TUTTO: mentre copre lo schermo il
+                      // redirect raggiunge la destinazione definitiva e il prefetch
+                      // riempie i dati, così alla fine della dissolvenza l'app è già
+                      // sulla rotta giusta e con le schermate popolate. Sopra anche
+                      // al gate offline, altrimenti in avvio senza rete si vedrebbe
+                      // il banner di disconnessione al posto del loader.
+                      builder: (context, child) => FypBootstrapGate(
+                        readiness: _readiness,
+                        child: DismissKeyboard(
+                          child: ConnectionGate(
+                            notifier: _connectivity,
+                            child: child ?? const SizedBox.shrink(),
+                          ),
                         ),
                       ),
+                      routerConfig: _router,
                     ),
-                    routerConfig: _router,
                   ),
                 ),
               ),

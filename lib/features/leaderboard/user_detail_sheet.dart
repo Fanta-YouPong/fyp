@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/moderation/blocked_users_store.dart';
 import '../../core/utils/error_messages.dart';
+import '../../core/utils/score_format.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/report_sheet.dart';
 import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import 'bloc/user_detail_bloc.dart';
@@ -48,7 +53,9 @@ class UserDetailSheet extends StatelessWidget {
         return Container(
           decoration: const BoxDecoration(
             color: AppColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(AppRadius.sheet),
+            ),
           ),
           child: Column(
             children: [
@@ -223,7 +230,7 @@ class _Contenuto extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.brandBlue,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         children: [
@@ -238,7 +245,7 @@ class _Contenuto extends StatelessWidget {
             ),
           ),
           Text(
-            totale.toStringAsFixed(totale % 1 == 0 ? 0 : 1),
+            formattaPunti(totale),
             style: const TextStyle(
               color: Colors.white,
               fontSize: 26,
@@ -288,7 +295,7 @@ class _SheetHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  user.teamName,
+                  nomeMascherato(context, user.id, user.teamName),
                   style: const TextStyle(
                     color: AppColors.textPrimary,
                     fontSize: 18,
@@ -299,7 +306,9 @@ class _SheetHeader extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Mister: ${user.username}',
+                  BlockedUsersScope.isBloccato(context, user.id)
+                      ? 'Nascosto su questo dispositivo'
+                      : 'Mister: ${user.username}',
                   style: TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 13,
@@ -311,8 +320,11 @@ class _SheetHeader extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              // Lo stesso campo è già scritto con [formattaPunti] in home e nel
+              // profilo. Qui usciva `1204.5`, cioè lo stesso numero in due
+              // lingue diverse a seconda della schermata.
               Text(
-                user.punteggioTotale.toStringAsFixed(1),
+                formattaPunti(user.punteggioTotale),
                 style: const TextStyle(
                   color: AppColors.brandBlue,
                   fontWeight: FontWeight.w900,
@@ -329,8 +341,67 @@ class _SheetHeader extends StatelessWidget {
               ),
             ],
           ),
+          // Segnala e blocca. Questa scheda è il posto giusto: è l'unico
+          // punto dell'app dove si guarda DA VICINO il profilo scelto da
+          // un'altra persona — nome squadra, nome utente, immagine. Se
+          // qualcosa è offensivo, è qui che lo si vede.
+          _MenuModerazione(user: user),
         ],
       ),
+    );
+  }
+}
+
+class _MenuModerazione extends StatelessWidget {
+  const _MenuModerazione({required this.user});
+
+  final UserModel user;
+
+  @override
+  Widget build(BuildContext context) {
+    final store = BlockedUsersScope.maybeOf(context);
+    final bloccato = store?.bloccato(user.id) ?? false;
+    return PopupMenuButton<String>(
+      tooltip: 'Altro',
+      icon: Icon(
+        Icons.more_vert_rounded,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+      onSelected: (voce) async {
+        switch (voce) {
+          case 'segnala':
+            await showReportSheet(
+              context,
+              target: ReportTarget(
+                tipo: ReportTargetType.utente,
+                id: user.id,
+                nomeVisibile: user.teamName.isEmpty
+                    ? user.username
+                    : user.teamName,
+              ),
+            );
+          case 'blocca':
+            await store?.blocca(user.id);
+            if (context.mounted) {
+              showAppSnack(
+                context,
+                'Nome e immagine di questo utente non ti verranno più '
+                'mostrati su questo dispositivo.',
+                kind: SnackKind.success,
+              );
+            }
+          case 'sblocca':
+            await store?.sblocca(user.id);
+        }
+      },
+      itemBuilder: (context) => [
+        const PopupMenuItem(value: 'segnala', child: Text('Segnala')),
+        if (store != null)
+          PopupMenuItem(
+            value: bloccato ? 'sblocca' : 'blocca',
+            child: Text(bloccato ? 'Sblocca utente' : 'Blocca utente'),
+          ),
+      ],
     );
   }
 }

@@ -14,25 +14,34 @@ abstract final class AppSpacing {
 
 /// Raggi di curvatura.
 abstract final class AppRadius {
-  /// Badge e pastiglia del voto.
+  /// Chip di etichetta e micro-etichetta.
   ///
-  /// Gradino aggiunto dal redesign 2026. Gli altri gradini NON sono stati
-  /// toccati: il redesign li ri-punta widget per widget, e i loro valori
-  /// cambiano solo quando nessuna call-site dipende più dai vecchi numeri
-  /// (docs/design-export-inventory.md §7.3).
+  /// NON è il raggio della pastiglia del voto: quella ha metriche di
+  /// componente proprie (8 · 9 · 9 · 10) in `vote_badge.dart`, dipendenti dal
+  /// contesto e deliberatamente scollegate da questa scala.
   static const double xs = 6;
 
-  /// Elementi piccoli: badge, chip.
-  static const double sm = 8;
+  /// Chip, quota, casella indice.
+  static const double sm = 9;
 
-  /// Standard: bottoni, input, card compatte.
+  /// Bottone e campo di testo.
   static const double md = 12;
 
-  /// Card e contenitori principali.
-  static const double lg = 16;
+  /// Card e riga atleta.
+  static const double lg = 14;
 
-  /// Sheet e superfici modali.
-  static const double xl = 20;
+  /// Card di comando: la superficie che porta l'azione principale della
+  /// schermata. Un solo gradino sopra la card normale, non un contenitore
+  /// diverso.
+  static const double xl = 18;
+
+  /// Bottom sheet.
+  ///
+  /// Era servito da [xl] finché quel gradino valeva 20. Con la revision
+  /// adottata i due ruoli si separano — comando 18, foglietto 22 — e tenerli
+  /// sullo stesso token avrebbe fatto scivolare in silenzio tutti i foglietti
+  /// dell'app insieme alla card di comando della Home.
+  static const double sheet = 22;
 }
 
 /// Breakpoint semantici (cambiano il LAYOUT, non i componenti).
@@ -46,8 +55,14 @@ abstract final class AppBreakpoints {
 
 /// Vincoli di layout condivisi.
 abstract final class AppLayout {
-  /// Padding orizzontale di pagina.
-  static const double pagePadding = 16;
+  /// Padding **ORIZZONTALE** di pagina.
+  ///
+  /// Il token del design system è dichiarato orizzontale, e non governa lo
+  /// spazio verticale: usarlo anche lì (`EdgeInsets.all`) gonfiava ogni pagina
+  /// di 2px in alto e in basso quando è passato da 16 a 18, abbastanza da
+  /// spingere l'ultimo bottone di una pagina fuori dallo schermo. Il ritmo
+  /// verticale resta quello della scala di spaziatura.
+  static const double pagePadding = 18;
 
   /// Larghezza massima del contenuto su viewport medium.
   static const double contentMaxWidthMedium = 720;
@@ -60,4 +75,24 @@ abstract final class AppLayout {
 
   /// Altezza minima dei target touch principali.
   static const double minTouchTarget = 48;
+}
+
+/// Spessori di tratto.
+///
+/// Non sono raggi né spaziature: descrivono **quanto è spesso un segno**, e
+/// nel design system hanno tre valori con tre usi precisi.
+abstract final class AppStroke {
+  /// Bordo standard di card, riga, campo.
+  static const double hairline = 1;
+
+  /// Contorno tratteggiato: uno slot vuoto, un posto che aspetta di essere
+  /// riempito.
+  static const double dashed = 1.5;
+
+  /// **Dorso di categoria**: il bordo sinistro colorato della riga atleta.
+  ///
+  /// È il dispositivo visivo più riconoscibile del redesign, e vale solo lì —
+  /// riga atleta, slot di pagella, card di slot mancante. Non è un accento
+  /// decorativo da appoggiare a una card qualsiasi.
+  static const double spine = 3;
 }

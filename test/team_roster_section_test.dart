@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/player_model.dart';
-import 'package:fyp/core/theme/score_colors.dart';
+import 'package:fyp/core/widgets/player_avatar_circle.dart';
+import 'package:fyp/core/widgets/vote_badge.dart';
 import 'package:fyp/features/team/models/roster_filter.dart';
 import 'package:fyp/features/team/team_roster_section.dart';
 import 'package:fyp/core/widgets/player_detail_sheet.dart';
@@ -113,27 +114,32 @@ void main() {
   ) async {
     await tester.pumpWidget(app(TeamRosterSection(players: roster)));
 
-    expect(find.text('1ª Categoria'), findsOneWidget);
-    expect(find.text('2ª Categoria'), findsOneWidget);
+    // Sentence case: il maiuscoletto e' riservato allo slot `label`, e
+    // «1ª Categoria» era un titolo con la maiuscola in mezzo alla frase.
+    expect(find.text('1ª categoria'), findsOneWidget);
+    expect(find.text('2ª categoria'), findsOneWidget);
     expect(find.text('Anna Maria Rossi'), findsOneWidget);
-    expect(find.text('F · 21 CR'), findsOneWidget);
-    expect(find.text('7.4'), findsOneWidget);
+    // La riga di contesto e' una sola stringa unita dal puntino medio, il
+    // separatore di casa del sistema.
+    expect(find.text('2ª · F · 21 CR'), findsOneWidget);
+    // La media passa dalla PASTIGLIA DEL VOTO condivisa: numeri all'italiana e
+    // scala colori unica, invece di un Text colorato a mano con `7.4`.
+    expect(find.text('7,4'), findsOneWidget);
+    expect(find.text('7.4'), findsNothing);
     expect(find.text('S.V.'), findsOneWidget);
     expect(
       tester
-          .widget<Text>(find.byKey(const Key('roster-average-f4')))
-          .style
-          ?.color,
-      scoreColor(7.4),
+          .widget<VoteBadge>(find.byKey(const Key('roster-average-f4')))
+          .value,
+      7.4,
     );
     expect(
       tester
-          .widget<Text>(find.byKey(const Key('roster-average-f1')))
-          .style
-          ?.color,
-      scoreColor(null),
+          .widget<VoteBadge>(find.byKey(const Key('roster-average-f1')))
+          .value,
+      isNull,
     );
-    expect(find.textContaining('Rank'), findsNothing);
+    expect(find.textContaining('rank'), findsNothing);
     expect(find.textContaining('fascia', findRichText: true), findsNothing);
   });
 
@@ -157,12 +163,14 @@ void main() {
     await tester.tap(find.byKey(const Key('roster-category-2')));
     await tester.pump();
 
-    expect(find.text('Rank 7'), findsOneWidget);
-    expect(find.text('25 anni'), findsOneWidget);
-    final avatar = tester.widget<CircleAvatar>(
-      find.byKey(const Key('roster-avatar-dated')),
-    );
-    expect(avatar.radius, greaterThanOrEqualTo(32));
+    // Rank ed eta' entrano nella stessa riga di contesto, dopo categoria,
+    // sesso e prezzo. Erano tre `Text` nudi dentro un `Wrap`, senza alcun
+    // ruolo tipografico dichiarato.
+    expect(find.text('2ª · F · 24 CR · rank 7 · 25 anni'), findsOneWidget);
+    // L'avatar NON cambia piu' misura fra vista compatta e dettagliata: nel
+    // design la riga atleta ha un solo diametro, e due misure per lo stesso
+    // componente facevano sembrare due elenchi diversi la stessa rosa.
+    expect(find.byType(PlayerAvatarCircle), findsOneWidget);
   });
 
   testWidgets('selected category hides invalid or future ages', (tester) async {
@@ -196,9 +204,13 @@ void main() {
     await tester.tap(find.byKey(const Key('roster-category-2')));
     await tester.pump();
 
-    expect(find.text('Non disponibile'), findsNWidgets(2));
-    expect(find.text('0 anni'), findsNothing);
-    expect(find.text('-1 anni'), findsNothing);
+    // Un'eta' non plausibile ora NON compare affatto: «Non disponibile» era
+    // l'unica parola lunga della riga e annunciava un dato mancante che
+    // l'utente non puo' comunque fornire.
+    expect(find.textContaining('Non disponibile'), findsNothing);
+    expect(find.textContaining('anni'), findsNothing);
+    expect(find.text('2ª · F · 18 CR · rank 1'), findsOneWidget);
+    expect(find.text('2ª · F · 19 CR · rank 2'), findsOneWidget);
   });
 
   testWidgets(
@@ -235,7 +247,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Nessun giocatore con questi filtri.'), findsOneWidget);
+    expect(find.text('Nessun atleta con questi filtri.'), findsOneWidget);
     expect(find.byKey(const Key('roster-name-filter')), findsOneWidget);
     expect(find.byKey(const Key('roster-category-filter')), findsOneWidget);
     expect(find.byKey(const Key('roster-gender-filter')), findsOneWidget);
@@ -306,8 +318,12 @@ void main() {
     );
     await tester.pump();
 
+    // ACCESSIBILITA' SOPRA IL DESIGN: il design tronca il nome con l'ellissi
+    // su una riga sola, ma a corpo ingrandito l'ellissi *cancella* il nome, e
+    // perdere contenuto quando si ingrandisce il testo e' ciò che
+    // l'accessibilita' vieta. Sopra il 130% la riga concede una seconda riga.
     final name = tester.widget<Text>(find.text(longName));
-    expect(name.overflow, isNot(TextOverflow.ellipsis));
+    expect(name.maxLines, 2);
     expect(tester.takeException(), isNull);
     expect(find.byType(Scrollable), findsWidgets);
   });

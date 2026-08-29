@@ -1,23 +1,34 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_snackbar.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:go_router/go_router.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/constants/backend.dart';
 import '../../core/constants/environment.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/constants/fyp_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/utils/score_format.dart';
+import '../../core/widgets/error_state.dart';
+import '../../core/widgets/metric_card.dart';
+import '../../core/widgets/player_avatar_circle.dart';
+import '../../core/widgets/section_header.dart';
+import '../../core/widgets/settings_group.dart';
 import '../../core/widgets/status_banner.dart';
+import '../../core/widgets/support_dialog.dart';
 import '../../core/models/user_model.dart';
+import '../../core/moderation/blocked_users_store.dart';
 import '../../core/services/documenti_service.dart';
 import '../notifications/services/notification_permission_service.dart';
 import '../notifications/services/notification_preferences_service.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_profile_section.dart';
+import 'blocked_users_page.dart';
 import 'documento_page.dart';
 import 'widgets/cambia_password_dialog.dart';
 import 'widgets/modifica_profilo_dialog.dart';
@@ -67,31 +78,32 @@ class _ProfilePageState extends State<ProfilePage> {
   /// Il blocco `ListTile` + `Container` + `BoxDecoration` era ricopiato per
   /// ogni riga: sei copie della stessa struttura, che le voci nuove avrebbero
   /// portato a dieci.
+  /// Voce di impostazione: ora e' la riga condivisa [SettingsRow].
+  ///
+  /// Il sottotitolo diventa il VALORE a destra dell'etichetta. Era una seconda
+  /// riga sotto il titolo, e con quindici voci in fila la pagina diventava un
+  /// muro di trenta righe: nel design system la riga di impostazione e' alta
+  /// una riga sola, e il contesto sta a destra dove si legge di sfuggita.
   Widget _voce({
     required IconData icona,
     required Color colore,
     required String titolo,
     String? sottotitolo,
     VoidCallback? onTap,
+    bool danger = false,
   }) {
-    return ListTile(
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: colore.withValues(alpha: 0.1),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icona, color: colore),
-      ),
-      title: Text(titolo, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: sottotitolo == null ? null : Text(sottotitolo),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textDisabled,
-      ),
+    return SettingsRow(
+      icon: icona,
+      label: titolo,
+      value: sottotitolo,
       onTap: onTap,
+      danger: danger,
     );
   }
+
+  /// Quanti utenti sono nascosti su questo dispositivo.
+  int _utentiBloccatiQuanti(BuildContext context) =>
+      BlockedUsersScope.maybeOf(context)?.quanti ?? 0;
 
   void _apriDocumento(TipoDocumento tipo) {
     Navigator.of(
@@ -102,68 +114,24 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _modificaProfilo(UserModel user) async {
     final salvato = await mostraModificaProfilo(context, user: user);
     if (salvato == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Profilo aggiornato.')));
+      showAppSnack(context, 'Profilo aggiornato.', kind: SnackKind.success);
     }
   }
 
   Future<void> _cambiaPassword() async {
     final ok = await mostraCambiaPassword(context, authService: _authService);
     if (ok == true && mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Password aggiornata.')));
+      showAppSnack(context, 'Password aggiornata.', kind: SnackKind.success);
     }
   }
 
-  /// Contatto di supporto.
+  /// Contatto di supporto: il dialogo CONDIVISO.
   ///
-  /// L'indirizzo si mostra e si copia invece di aprire il client di posta:
-  /// aggiungere `url_launcher` solo per un mailto significherebbe una
-  /// dipendenza e la configurazione delle query di intent su Android, e su web
-  /// il risultato dipende comunque da come è configurato il browser. Un
-  /// indirizzo copiabile funziona ovunque allo stesso modo.
-  Future<void> _mostraSupporto() async {
-    final email = await _documenti.emailSupporto();
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Supporto'),
-        content: email.isEmpty
-            ? const Text(
-                'Il contatto di supporto non è ancora stato pubblicato.',
-              )
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Per segnalare un problema scrivi a:'),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    email,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ],
-              ),
-        actions: [
-          if (email.isNotEmpty)
-            TextButton(
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: email));
-                Navigator.of(context).pop();
-              },
-              child: const Text('Copia indirizzo'),
-            ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Chiudi'),
-          ),
-        ],
-      ),
-    );
-  }
+  /// Era costruito qui e solo qui, cioe' dentro la schermata che un account
+  /// bloccato non puo' aprire. Ora vive in `core/widgets/support_dialog.dart`
+  /// e lo usano entrambe le schermate.
+  Future<void> _mostraSupporto() =>
+      showSupportDialog(context, documenti: _documenti);
 
   @override
   void didChangeDependencies() {
@@ -269,7 +237,7 @@ class _ProfilePageState extends State<ProfilePage> {
           builder: (context, setState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
               title: const Row(
                 children: [
@@ -359,24 +327,47 @@ class _ProfilePageState extends State<ProfilePage> {
                         localError = null;
                       });
 
+                      // Il Navigator si cattura PRIMA di ogni await: dopo,
+                      // il BuildContext non e' piu' garantito valido.
+                      final navigator = Navigator.of(context);
                       try {
                         // 1. Re-autenticazione silenziosa
                         await _authService.reauthenticate(
                           passwordController.text,
                         );
 
-                        // 2. Chiusura preventiva del Dialog prima del cambio di root
-                        if (context.mounted) {
-                          Navigator.of(context).pop();
-                        }
-
-                        // 3. Esecuzione fatale
+                        // 2. Esecuzione fatale.
+                        //
+                        // IL DIFETTO CHE CHIUDE: il dialogo veniva chiuso QUI
+                        // SOPRA, prima della cancellazione, «preventivamente»
+                        // in vista del cambio di root. Ma se `deleteAccount()`
+                        // falliva — rete assente, sessione non piu' recente —
+                        // il `setState` del catch cadeva su un dialogo gia'
+                        // smontato: l'errore non lo vedeva NESSUNO. L'utente
+                        // restava con l'account intatto, senza una riga che
+                        // glielo dicesse, convinto di averlo cancellato.
+                        //
+                        // La pulizia dei dati NON si fa da qui e non si
+                        // aspetta: `cleanupUserData` e' un trigger sulla
+                        // cancellazione dell'utente, gira dopo, lato server, e
+                        // ritenta da solo. Il client ha una cosa sola da
+                        // interpretare — se l'account e' stato cancellato — e
+                        // duplicare quella pulizia significherebbe tentare
+                        // scritture che le Security Rules negano comunque.
                         await _authService.deleteAccount();
+
+                        // 3. Riuscita: si chiude il dialogo. Al cambio di root
+                        // pensa la guardia del router, che osserva lo stato di
+                        // autenticazione.
+                        if (navigator.mounted) navigator.pop();
                       } catch (e) {
-                        setState(() {
-                          isLoading = false;
-                          localError = friendlyError(e);
-                        });
+                        // Il dialogo e' ancora aperto: l'errore si vede.
+                        if (context.mounted) {
+                          setState(() {
+                            isLoading = false;
+                            localError = friendlyError(e);
+                          });
+                        }
                       }
                     },
                     child: const Text(
@@ -437,9 +428,7 @@ class _ProfilePageState extends State<ProfilePage> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        showAppSnack(context, friendlyError(e), kind: SnackKind.error);
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -454,9 +443,7 @@ class _ProfilePageState extends State<ProfilePage> {
       await _authService.deleteProfileImage();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
+        showAppSnack(context, friendlyError(e), kind: SnackKind.error);
       }
     } finally {
       if (mounted) setState(() => _isUploadingImage = false);
@@ -521,7 +508,9 @@ class _ProfilePageState extends State<ProfilePage> {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
       ),
       builder: (context) => SafeArea(
         child: Column(
@@ -559,28 +548,24 @@ class _ProfilePageState extends State<ProfilePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
+      // Colori e tipografia dall'AppBarTheme: erano riscritti inline.
       appBar: AppBar(
-        title: const Text(
-          'Profilo',
-          style: TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        backgroundColor: Colors.white,
-        elevation: 0,
-        actions: const [NotificationBell(), SizedBox(width: 4)],
+        title: const Text('Profilo'),
+        actions: const [
+          NotificationBell(color: AppColors.textPrimary),
+          SizedBox(width: AppSpacing.xs),
+        ],
       ),
       body: StreamBuilder<UserModel?>(
         stream: _userProfileStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.brandBlue),
-            );
+            return const Center(child: CircularProgressIndicator());
           }
           if (snapshot.hasError) {
-            return Center(child: Text(friendlyError(snapshot.error!)));
+            // Stato d'errore CONDIVISO: era un `Text` centrato, senza icona e
+            // senza uscita.
+            return ErrorState(message: friendlyError(snapshot.error!));
           }
 
           final user = snapshot.data;
@@ -589,223 +574,199 @@ class _ProfilePageState extends State<ProfilePage> {
             padding: const EdgeInsets.all(16),
             children: [
               if (user != null) ...[
-                // MODIFICA: Avatar Dinamico e Interattivo
-                Center(
-                  child: GestureDetector(
-                    onTap: _isUploadingImage
-                        ? null
-                        : () => _showImageOptions(user.profileImageUrl != null),
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        ClipOval(
-                          child: Container(
-                            width: 100,
-                            height: 100,
-                            color: AppColors.brandBlue.withValues(alpha: 0.1),
-                            child:
-                                (user.profileImageUrl != null &&
-                                    user.profileImageUrl!.isNotEmpty)
-                                ? Image.network(
-                                    user.profileImageUrl!,
-                                    fit: BoxFit.cover,
-                                    loadingBuilder:
-                                        (context, child, loadingProgress) {
-                                          if (loadingProgress == null) {
-                                            return child;
-                                          }
-                                          return const Center(
-                                            child: SizedBox(
-                                              width: 24,
-                                              height: 24,
-                                              child: CircularProgressIndicator(
-                                                color: AppColors.brandBlue,
-                                                strokeWidth: 2,
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                    errorBuilder: (context, error, stackTrace) {
-                                      // Se l'immagine fallisce (es. blocco CORS su Web), mostriamo l'icona
-                                      return const Icon(
-                                        Icons.person,
-                                        size: 50,
-                                        color: AppColors.brandBlue,
-                                      );
-                                    },
-                                  )
-                                : const Icon(
-                                    Icons.person,
-                                    size: 50,
-                                    color: AppColors.brandBlue,
-                                  ),
+                // TESTATA DEL PROFILO: avatar, identita', metriche.
+                //
+                // Era un avatar centrato con sotto due righe di testo — nome
+                // in 24 e squadra in `textDisabled`, il token del controllo
+                // DISABILITATO usato come grigio chiaro. Ora l'avatar sta a
+                // sinistra e l'identita' accanto, come nel design: si legge in
+                // una riga sola invece che in tre centrate.
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: _isUploadingImage
+                          ? null
+                          : () =>
+                                _showImageOptions(user.profileImageUrl != null),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          PlayerAvatarCircle(
+                            avatarUrl: user.profileImageUrl ?? '',
+                            name: user.teamName.isEmpty
+                                ? user.username
+                                : user.teamName,
+                            radius: 44,
                           ),
-                        ),
-                        if (_isUploadingImage)
-                          const CircularProgressIndicator(
-                            color: AppColors.gold,
-                          ),
-                        Positioned(
-                          bottom: 0,
-                          right: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: const Icon(
-                              Icons.edit_rounded,
-                              size: 16,
-                              color: AppColors.brandBlue,
+                          if (_isUploadingImage)
+                            const CircularProgressIndicator(),
+                          Positioned(
+                            bottom: 0,
+                            right: 0,
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: AppColors.brandDark,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: AppColors.background,
+                                  width: 2,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.photo_camera_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: AppSpacing.lg),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            user.teamName.isEmpty
+                                ? user.username
+                                : user.teamName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            user.username,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(color: AppColors.textTertiary),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                Text(
-                  user.username,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                  ),
+                const SizedBox(height: AppSpacing.lg),
+
+                // METRICHE. Non c'erano affatto, benche' punteggio e rosa
+                // fossero gia' nello stream del profilo: la pagina che parla
+                // di te non diceva come stai andando. Restano le DUE che i
+                // dati gia' caricati permettono di scrivere: aggiungerne
+                // altre vorrebbe dire interrogare altre collezioni, che e'
+                // una modifica di comportamento e non di presentazione.
+                Row(
+                  spacing: AppSpacing.md,
+                  children: [
+                    Expanded(
+                      child: MetricCard(
+                        value: formattaPunti(user.punteggioTotale),
+                        unit: 'PT',
+                        label: 'Totale',
+                        sub: 'da inizio stagione',
+                        brand: true,
+                      ),
+                    ),
+                    Expanded(
+                      child: MetricCard(
+                        value: '${user.roster.length}',
+                        label: 'In rosa',
+                        sub: 'su ${FypRules.totalRosterSize}',
+                      ),
+                    ),
+                  ],
                 ),
-                Text(
-                  user.teamName,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    color: AppColors.textDisabled,
-                  ),
-                ),
-                const SizedBox(height: 32),
+                const SizedBox(height: AppSpacing.lg),
               ],
 
               // Promemoria verifica email (§5.1) — mai bloccante in beta.
               if (!_emailVerified) _buildVerificaEmailBanner(),
 
-              // Leghe private. Qui e non in una sesta scheda in fondo: la barra
-              // ne ha gia' cinque, e una in piu' restringerebbe le altre per
-              // una funzione che non si usa a ogni sessione. Il Profilo e' gia'
-              // il posto delle cose che riguardano "me": la mia squadra, i miei
-              // dati, e ora le mie leghe.
-              const Text(
-                'Leghe',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.brandBlue,
-                ),
+              // Le Leghe private NON sono piu' qui: hanno una scheda propria
+              // in fondo, al posto del Profilo. La voce e' stata TOLTA, non
+              // lasciata come scorciatoia: duplicare una destinazione della
+              // barra dentro il Profilo insegna a cercarla nel posto
+              // sbagliato, ed e' esattamente l'abitudine da cui si viene.
+              //
+              // GRUPPI, non un elenco piatto. Le voci erano `ListTile`
+              // sciolte sul fondo pagina, separate da `Divider(height: 32)` e
+              // da intestazioni in blu peso 700: non si capiva dove finisse
+              // una sezione e cominciasse l'altra.
+              const SectionHeader(title: 'Il tuo profilo'),
+              SettingsGroup(
+                children: [
+                  if (user != null)
+                    _voce(
+                      icona: Icons.badge_outlined,
+                      colore: AppColors.brandBlue,
+                      titolo: 'Modifica profilo',
+                      sottotitolo: 'Nome e squadra',
+                      onTap: () => _modificaProfilo(user),
+                    ),
+                ],
               ),
-              const SizedBox(height: 8),
-              _voce(
-                icona: Icons.shield_outlined,
-                colore: AppColors.brandBlue,
-                titolo: 'Leghe private',
-                sottotitolo: 'Sfida i tuoi amici nelle leghe su invito',
-                onTap: () => context.push('/leghe'),
-              ),
-              const Divider(height: 32),
+              const SizedBox(height: AppSpacing.lg),
 
-              if (user != null) ...[
-                const Text(
-                  'Profilo',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.brandBlue,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _voce(
-                  icona: Icons.badge_outlined,
-                  colore: AppColors.brandBlue,
-                  titolo: 'Modifica profilo',
-                  sottotitolo: 'Nome utente e nome squadra',
-                  onTap: () => _modificaProfilo(user),
-                ),
-                const Divider(height: 32),
-              ],
+              const SectionHeader(title: 'Sicurezza'),
 
-              const Text(
-                'Sicurezza',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.brandBlue,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Tasto Reimposta Password
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.warning.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.lock_reset_rounded,
-                    color: AppColors.warning,
-                  ),
-                ),
-                title: const Text(
-                  'Reimposta Password',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                subtitle: const Text('Invia una mail di ripristino'),
-                onTap: () async {
-                  try {
-                    final currentUser = _authService.currentUser;
-                    if (currentUser?.email != null) {
-                      await _authService.sendPasswordResetEmail(
-                        currentUser!.email!,
-                      );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+              SettingsGroup(
+                children: [
+                  // Reimposta via mail e cambio in-app stanno accanto: il
+                  // primo obbliga a uscire dall'app e ad avere accesso alla
+                  // casella, cioe' proprio cio' che puo' mancare quando si
+                  // vuole cambiare una password perche' la si crede
+                  // compromessa.
+                  _voce(
+                    icona: Icons.lock_reset_rounded,
+                    colore: AppColors.warning,
+                    titolo: 'Reimposta password',
+                    sottotitolo: 'Via email',
+                    onTap: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      try {
+                        final currentUser = _authService.currentUser;
+                        if (currentUser?.email != null) {
+                          await _authService.sendPasswordResetEmail(
+                            currentUser!.email!,
+                          );
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text('Email di ripristino inviata.'),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        messenger.showSnackBar(
                           const SnackBar(
                             content: Text(
-                              'Email di ripristino inviata con successo.',
+                              'Non siamo riusciti a inviare l\'email. Riprova.',
                             ),
                           ),
                         );
                       }
-                    }
-                  } catch (e) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Errore durante l\'invio. Riprova.'),
-                        ),
-                      );
-                    }
-                  }
-                },
+                    },
+                  ),
+                  _voce(
+                    icona: Icons.password_rounded,
+                    colore: AppColors.warning,
+                    titolo: 'Cambia password',
+                    sottotitolo: 'Password attuale',
+                    onTap: _cambiaPassword,
+                  ),
+                ],
               ),
-
-              // Cambio password IN-APP, accanto al ripristino via mail: quello
-              // obbliga a uscire dall'app e ad avere accesso alla casella,
-              // cioè proprio ciò che può mancare quando si vuole cambiare una
-              // password perché la si crede compromessa.
-              _voce(
-                icona: Icons.password_rounded,
-                colore: AppColors.warning,
-                titolo: 'Cambia password',
-                sottotitolo: 'Serve la password attuale',
-                onTap: _cambiaPassword,
-              ),
+              const SizedBox(height: AppSpacing.lg),
 
               // Sezione Notifiche: mostrata solo a utente caricato (serve uid e
               // preferenza). Unico toggle generale, coerente con le altre
               // sezioni; le impostazioni di dettaglio non vivono qui.
               if (user != null) ...[
-                const Divider(height: 32),
+                const SizedBox(height: AppSpacing.lg),
                 NotificationsProfileSection(
                   user: user,
                   permissionService: widget.permissionService,
@@ -813,148 +774,120 @@ class _ProfilePageState extends State<ProfilePage> {
                 ),
               ],
 
-              const Divider(height: 32),
-              const Text(
-                'Informazioni e supporto',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.brandBlue,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Il regolamento era raggiungibile SOLO dal mercato, e solo
-              // subito dopo la prima creazione della rosa: chi lo chiudeva non
-              // aveva più modo di riaprirlo. Privacy e termini non esistevano
-              // affatto, e sono requisiti di pubblicazione sugli store, non
-              // rifiniture.
-              _voce(
-                icona: Icons.gavel_rounded,
-                colore: AppColors.brandBlue,
-                titolo: 'Regolamento',
-                sottotitolo: 'Le regole del gioco',
-                onTap: () => _apriDocumento(TipoDocumento.regolamento),
-              ),
-              _voce(
-                icona: Icons.privacy_tip_outlined,
-                colore: AppColors.textDisabled,
-                titolo: 'Informativa privacy',
-                onTap: () => _apriDocumento(TipoDocumento.privacy),
-              ),
-              _voce(
-                icona: Icons.description_outlined,
-                colore: AppColors.textDisabled,
-                titolo: 'Termini di servizio',
-                onTap: () => _apriDocumento(TipoDocumento.termini),
-              ),
-              _voce(
-                icona: Icons.support_agent_rounded,
-                colore: AppColors.textDisabled,
-                titolo: 'Supporto',
-                sottotitolo: 'Segnala un problema',
-                onTap: _mostraSupporto,
-              ),
-
-              const Divider(height: 32),
-              const Text(
-                'Account',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.brandBlue,
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // Versione: all'utente la sola versione, pulita. Numero di build,
-              // ambiente, projectId e commit sono diagnostica — non dicono
-              // nulla a chi gioca e rendevano la riga un blocco tecnico di due
-              // righe.
-              //
-              // Restano però raggiungibili con un tap, e non per scrupolo:
-              // senza commit una segnalazione di un tester non è collegabile a
-              // un codice preciso (REL-02/DAT-02), ed è stato proprio uno SHA
-              // discordante a rivelare che le build beta impacchettavano
-              // codice vecchio. Toglierlo del tutto avrebbe spento l'unico
-              // segnale che quel difetto emetteva.
-              FutureBuilder<PackageInfo>(
-                future: PackageInfo.fromPlatform(),
-                builder: (context, snap) {
-                  final info = snap.data;
-                  final versione = info == null ? '…' : info.version;
-                  return ListTile(
-                    leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.surfaceDim,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.info_outline_rounded,
-                        color: AppColors.textDisabled,
+              const SizedBox(height: AppSpacing.lg),
+              const SectionHeader(title: 'Informazioni e supporto'),
+              SettingsGroup(
+                children: [
+                  // Il regolamento era raggiungibile SOLO dal mercato, e solo
+                  // subito dopo la prima creazione della rosa: chi lo chiudeva non
+                  // aveva più modo di riaprirlo. Privacy e termini non esistevano
+                  // affatto, e sono requisiti di pubblicazione sugli store, non
+                  // rifiniture.
+                  _voce(
+                    icona: Icons.gavel_rounded,
+                    colore: AppColors.brandBlue,
+                    titolo: 'Regolamento',
+                    onTap: () => _apriDocumento(TipoDocumento.regolamento),
+                  ),
+                  _voce(
+                    icona: Icons.privacy_tip_outlined,
+                    colore: AppColors.textDisabled,
+                    titolo: 'Informativa privacy',
+                    onTap: () => _apriDocumento(TipoDocumento.privacy),
+                  ),
+                  _voce(
+                    icona: Icons.description_outlined,
+                    colore: AppColors.textDisabled,
+                    titolo: 'Termini di servizio',
+                    onTap: () => _apriDocumento(TipoDocumento.termini),
+                  ),
+                  _voce(
+                    icona: Icons.support_agent_rounded,
+                    colore: AppColors.textDisabled,
+                    titolo: 'Supporto',
+                    sottotitolo: 'Segnala un problema',
+                    onTap: _mostraSupporto,
+                  ),
+                  // Un blocco senza un posto dove disfarlo è una porta che si
+                  // chiude e basta: chi blocca per sbaglio resterebbe senza
+                  // rimedio. Il conteggio a destra dice se c'è qualcosa da
+                  // guardare, senza dover entrare.
+                  _voce(
+                    icona: Icons.visibility_off_outlined,
+                    colore: AppColors.textDisabled,
+                    titolo: 'Utenti bloccati',
+                    sottotitolo: '${_utentiBloccatiQuanti(context)}',
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const BlockedUsersPage(),
                       ),
                     ),
-                    title: const Text(
-                      'Versione',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Text('Versione $versione'),
-                    trailing: const Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.textDisabled,
-                    ),
-                    onTap: info == null
-                        ? null
-                        : () => _mostraDettagliTecnici(context, info),
-                  );
-                },
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
+
+              const SectionHeader(title: 'Account'),
+              SettingsGroup(
+                children: [
+                  // Versione: all'utente la sola versione, pulita. Numero di
+                  // build, ambiente, projectId e commit sono diagnostica —
+                  // non dicono nulla a chi gioca. Restano pero' raggiungibili
+                  // con un tap, e non per scrupolo: senza commit una
+                  // segnalazione di un tester non e' collegabile a un codice
+                  // preciso (REL-02/DAT-02), ed e' stato proprio uno SHA
+                  // discordante a rivelare che le build beta impacchettavano
+                  // codice vecchio.
+                  FutureBuilder<PackageInfo>(
+                    future: PackageInfo.fromPlatform(),
+                    builder: (context, snap) {
+                      final info = snap.data;
+                      return SettingsRow(
+                        icon: Icons.info_outline_rounded,
+                        label: 'Versione',
+                        // Il valore NON ripete la parola del titolo: era
+                        // «Versione» sopra e «Versione 1.2.3» sotto.
+                        value: info?.version ?? '…',
+                        onTap: info == null
+                            ? null
+                            : () => _mostraDettagliTecnici(context, info),
+                      );
+                    },
+                  ),
+                  SettingsRow(
+                    icon: Icons.logout_rounded,
+                    label: 'Esci',
+                    danger: true,
+                    onTap: () => _authService.signOut(),
+                  ),
+                  SettingsRow(
+                    icon: Icons.delete_forever_rounded,
+                    label: 'Elimina account',
+                    danger: true,
+                    onTap: () => _showDeleteAccountDialog(context),
+                  ),
+                ],
               ),
 
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceDim,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.logout_rounded,
-                    color: AppColors.textDisabled,
+              const SizedBox(height: AppSpacing.xl),
+              // Etichetta TECNICA: micro-dato di sistema, in maiuscoletto con
+              // il tracking largo. E' il posto in cui il design system mette
+              // l'identita' della build.
+              Center(
+                child: Text(
+                  'FANTAYOUPONG · ${kFypEnv.toUpperCase()}',
+                  style: AppTypography.technical.copyWith(
+                    color: AppColors.textTertiary,
                   ),
                 ),
-                title: const Text(
-                  'Logout',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-                onTap: () => _authService.signOut(),
               ),
 
-              ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.error.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.delete_forever_rounded,
-                    color: AppColors.error,
-                  ),
-                ),
-                title: const Text(
-                  'Elimina Account',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.error,
-                  ),
-                ),
-                onTap: () => _showDeleteAccountDialog(context),
-              ),
-
-              const SizedBox(
-                height: 100,
-              ), // Spazio per scavalcare la bottom navbar
+              // Coda di pagina. Erano 100 px per scavalcare la barra in
+              // fondo, che sotto questa pagina non c'e' piu': il Profilo si
+              // apre SOPRA la shell e non ha nulla da scavalcare. Restano
+              // due spazi di respiro, che servono a non far finire l'ultima
+              // riga incollata al bordo.
+              const SizedBox(height: AppSpacing.xl),
             ],
           );
         },

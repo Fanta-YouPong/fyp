@@ -8,6 +8,12 @@ import '../../core/models/player_model.dart';
 import '../../core/services/players_query.dart';
 import '../../core/services/scores_repository.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
+import '../../core/utils/score_format.dart';
+import '../../core/widgets/app_filter_chip.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/section_header.dart';
 import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import 'services/lineup_service.dart';
@@ -198,41 +204,42 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   Widget _selettoreGiornata() {
     // Ordine decrescente: l'ultima calcolata per prima.
     final giornate = widget.giornate.reversed.toList();
-    return SizedBox(
-      height: 52,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        children: [
-          for (var i = 0; i < giornate.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text(
-                  etichettaGiornata(giornate[i].id) +
+    // `AppFilterChip`, la chip condivisa dell'app: era una `ChoiceChip` grezza
+    // con un fondo derivato per alpha e uno stile scritto a mano, mentre la
+    // scheda Rosa della stessa feature usava gia' quella condivisa.
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      child: SizedBox(
+        height: 60,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayout.pagePadding,
+            vertical: AppSpacing.sm,
+          ),
+          children: [
+            for (var i = 0; i < giornate.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: AppFilterChip(
+                  label:
+                      etichettaGiornata(giornate[i].id) +
                       (i == 0 ? ' · ultima' : ''),
-                ),
-                selected: giornate[i].id == _gid,
-                onSelected: (_) => _cambiaGiornata(giornate[i].id),
-                selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
-                labelStyle: TextStyle(
-                  color: giornate[i].id == _gid
-                      ? AppColors.brandBlue
-                      : AppColors.textPrimary,
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
+                  selected: giornate[i].id == _gid,
+                  onTap: () => _cambiaGiornata(giornate[i].id),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _contenuto(_Riepilogo r) {
     final score = r.score!;
-    // Slot titolari nell'ordine dello snapshot.
-    final slotPerTitolare = {for (final d in score.dettaglio) d.titolareId: d};
     final ordineTitolari = r.titolari;
     final subentrati = score.dettaglio
         .where((d) => d.sostituito)
@@ -242,12 +249,40 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       for (final d in score.dettaglio.where((d) => d.sostituito))
         d.playerId: d.votoFinale,
     };
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    // IL TOTALE STA IN FONDO, NON IN CIMA.
+    //
+    // Era la prima card della lista: usciva dallo schermo al primo scroll,
+    // proprio mentre si leggono gli undici voti che lo compongono. Nel design
+    // e' la barra fissa in fondo — «TOTALE GIORNATA», con la scomposizione in
+    // slot accanto — e resta a schermo per tutta la scorsa.
+    return Column(
       children: [
-        _cardTotale(score),
-        const SizedBox(height: 12),
-        _titoloSezione('Titolari'),
+        Expanded(
+          child: _lista(score, ordineTitolari, r, subentrati, votiSubentrati),
+        ),
+        _barraTotale(score),
+      ],
+    );
+  }
+
+  Widget _lista(
+    GiornataScoreModel score,
+    List<String> ordineTitolari,
+    _Riepilogo r,
+    Set<String> subentrati,
+    Map<String, double> votiSubentrati,
+  ) {
+    // Slot titolari nell'ordine dello snapshot.
+    final slotPerTitolare = {for (final d in score.dettaglio) d.titolareId: d};
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+        AppLayout.pagePadding,
+        AppSpacing.xl,
+      ),
+      children: [
+        _titoloSezione('Titolari', ordineTitolari.length),
         for (final tid in ordineTitolari)
           if (slotPerTitolare[tid] != null)
             PagellaSlotCard(
@@ -256,8 +291,8 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               onPlayerTap: widget.onPlayerTap,
             ),
         if (r.panchina.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          _titoloSezione('Panchina'),
+          const SizedBox(height: AppSpacing.md),
+          _titoloSezione('Panchina', r.panchina.length),
           for (var i = 0; i < r.panchina.length; i++)
             if (r.players[r.panchina[i]] != null)
               PagellaRosterRow(
@@ -275,66 +310,83 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     );
   }
 
-  Widget _cardTotale(GiornataScoreModel score) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.brandBlue,
-        borderRadius: BorderRadius.circular(16),
+  /// Barra del totale di giornata: **una delle tre fasce fisse**.
+  ///
+  /// Il numero e' quello piu' grande della schermata (46, Archivo tabulare) e
+  /// accanto c'e' la sua scomposizione in slot — quanti titolari, quante
+  /// sostituzioni, quanti voti politici — perche' un totale senza il conto di
+  /// cio' che lo compone e' un numero che si puo' solo credere.
+  ///
+  /// Era una card `brandBlue` in cima alla lista: una TERZA superficie scura
+  /// con un terzo valore di blu (qui `brandBlue`, `brandBlue` nel selettore
+  /// del Mercato, `brandDark` nel componente condiviso), e il numero scritto
+  /// col punto decimale.
+  Widget _barraTotale(GiornataScoreModel score) {
+    final slot = score.dettaglio.length;
+    final sostituzioni = score.dettaglio.where((d) => d.sostituito).length;
+    final politici = score.dettaglio.where((d) => d.votoPolitico).length;
+    final parti = <String>[
+      '$slot ${slot == 1 ? 'slot' : 'slot'}',
+      if (sostituzioni > 0)
+        '$sostituzioni ${sostituzioni == 1 ? 'sostituzione' : 'sostituzioni'}',
+      if (politici > 0)
+        '$politici ${politici == 1 ? 'voto politico' : 'voti politici'}',
+    ];
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.border)),
       ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Text(
-              'Punteggio squadra',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppLayout.pagePadding,
+            vertical: 14,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'TOTALE GIORNATA',
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      parti.join(' · '),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textTertiary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+              const SizedBox(width: AppSpacing.md),
+              Text(
+                formattaPunti(score.punteggioFinale),
+                style: AppNumeric.score,
+              ),
+            ],
           ),
-          Text(
-            score.punteggioFinale.toStringAsFixed(
-              score.punteggioFinale % 1 == 0 ? 0 : 1,
-            ),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _titoloSezione(String t) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8),
-    child: Text(
-      t,
-      style: TextStyle(
-        color: AppColors.textSecondary,
-        fontWeight: FontWeight.w900,
-        fontSize: 14,
-      ),
-    ),
-  );
+  Widget _titoloSezione(String t, int quanti) =>
+      SectionHeader(title: t, count: '$quanti');
 
-  Widget _stato(IconData icona, String testo, {Widget? azione}) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icona, size: 48, color: AppColors.textDisabled),
-          const SizedBox(height: 12),
-          Text(testo, textAlign: TextAlign.center),
-          if (azione != null) ...[const SizedBox(height: 8), azione],
-        ],
-      ),
-    ),
-  );
+  Widget _stato(IconData icona, String testo, {Widget? azione}) =>
+      EmptyState(icon: icona, title: testo, action: azione);
 }
 
 class _Riepilogo {

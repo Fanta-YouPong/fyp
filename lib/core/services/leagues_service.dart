@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -7,6 +8,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 
 import '../constants/backend.dart';
 import '../models/league_errors.dart';
+import '../models/league_h2h.dart';
 import '../models/league_invite.dart';
 import '../models/league_model.dart';
 import 'sessione_sentinella.dart';
@@ -103,46 +105,134 @@ class LeaguesService {
       .snapshots()
       .map((snap) => snap.docs.map(LeagueMember.fromFirestore).toList());
 
-  /// Classifica della lega in modalità PUNTI.
+  // --- SCONTRI DIRETTI -----------------------------------------------------
+  //
+  // Lettura DIRETTA delle tre collection, come per la lega e per l'elenco dei
+  // membri: non c'e' una callable, perche' sarebbe un endpoint per rispondere
+  // a una domanda a cui le Security Rules rispondono gia'. Scrittura: NESSUN
+  // client, proprietario compreso. Una competizione i cui risultati li scrive
+  // un partecipante non e' una competizione.
+
+  /// Il girone congelato, `leagues/{id}/h2h/calendario`.
+  ///
+  /// E' uno stream e non una lettura sola perche' il documento NASCE mentre la
+  /// pagina puo' essere aperta: la lega si avvia alla prima fantagiornata
+  /// pubblicata, senza che nessuno prema niente. Con un `.get()` chi stava
+  /// guardando il riquadro «in formazione» ci sarebbe rimasto davanti.
+  Stream<H2HCalendario?> h2hCalendarioStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .collection('h2h')
+      .doc('calendario')
+      .snapshots()
+      .map((doc) => doc.exists ? H2HCalendario.fromFirestore(doc) : null);
+
+  /// La classifica head-to-head, `leagues/{id}/h2h/classifica`.
+  Stream<H2HClassifica?> h2hClassificaStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .collection('h2h')
+      .doc('classifica')
+      .snapshots()
+      .map((doc) => doc.exists ? H2HClassifica.fromFirestore(doc) : null);
+
+  /// Le giornate gia' giocate, in ordine di calendario della LEGA.
+  ///
+  /// L'ordinamento e' su `indice` e non sull'id del documento: gli id sono le
+  /// fantagiornate reali (`g01`, `g07`, …) e una lega che parte a stagione
+  /// avviata ha `g07` come propria PRIMA giornata. Ordinare per id
+  /// funzionerebbe per coincidenza finche' gli id restano ordinabili come
+  /// stringhe, e smetterebbe di funzionare senza che nessuno lo colleghi a
+  /// questa riga.
+  Stream<List<H2HGiornata>> h2hGiornateStream(String leagueId) => _firestore
+      .collection('leagues')
+      .doc(leagueId)
+      .collection('h2hGiornate')
+      .orderBy('indice')
+      .snapshots()
+      .map((snap) => snap.docs.map(H2HGiornata.fromFirestore).toList());
+
+  /// Punteggi dei membri, IN TEMPO REALE.
   ///
   /// NON esiste un secondo punteggio fantasy: si legge la classifica generale
   /// già pubblicata (`classifiche/generale/entries`, dense ranking calcolato
   /// dalla pipeline) e la si RESTRINGE ai membri. Cambia la popolazione, non
-  /// il punteggio.
+  /// il punteggio. L'ordinamento lo fa [classificaDaPunti], che resta pura.
   ///
-  /// Niente N+1: le entries si prendono a blocchi di 30 per id documento, cioè
-  /// due query per una lega piena da 50, non cinquanta letture.
+  /// **È uno stream, e prima era una lettura sola.** I punteggi cambiano
+  /// quando la pipeline pubblica una giornata, cioè per un motivo che non ha
+  /// nulla a che vedere con i membri: con un `.get()` l'unico modo di rifare
+  /// la classifica interna era che qualcuno entrasse o uscisse dalla lega.
+  /// Restava ferma all'apertura della pagina, e si aggiornava quasi mai — e
+  /// comunque per il motivo sbagliato.
   ///
-  /// Un membro senza entry non viene inventato a zero: entra in fondo con
-  /// `punti == null`, e la UI mostra «—». Prima del primo calcolo stagionale
-  /// sono tutti così, ed è la verità.
-  Future<List<LeagueStanding>> pointsStandings(
-    List<LeagueMember> membri,
-  ) async {
-    if (membri.isEmpty) return const [];
+  /// La query è la stessa di prima, blocchi da 30 compresi: cambia solo che
+  /// resta in ascolto. Il documento della lega e i membri hanno già il loro
+  /// stream; questo è il terzo pezzo che mancava.
+  ///
+  /// Un membro senza entry non viene inventato a zero: non compare nella
+  /// mappa, [classificaDaPunti] lo mette in fondo con `punti == null` e la UI
+  /// mostra «—». Prima del primo calcolo stagionale sono tutti così, ed è la
+  /// verità.
+  Stream<Map<String, double>> puntiStream(List<String> uids) {
+    if (uids.isEmpty) return Stream.value(const {});
 
     final entries = _firestore
         .collection('classifiche')
         .doc('generale')
         .collection('entries');
 
-    final punti = <String, double>{};
-    for (var i = 0; i < membri.length; i += _maxWhereIn) {
-      final blocco = membri
-          .skip(i)
-          .take(_maxWhereIn)
-          .map((m) => m.uid)
-          .toList(growable: false);
-      final snap = await entries
-          .where(FieldPath.documentId, whereIn: blocco)
-          .get();
-      for (final doc in snap.docs) {
-        final valore = doc.data()['punti'];
-        if (valore is num) punti[doc.id] = valore.toDouble();
+    // Firestore accetta 30 valori per `whereIn`: una lega piena da 50 sta in
+    // due blocchi, non in cinquanta letture.
+    final blocchi = <List<String>>[
+      for (var i = 0; i < uids.length; i += _maxWhereIn)
+        uids.skip(i).take(_maxWhereIn).toList(growable: false),
+    ];
+
+    final parziali = List<Map<String, double>>.filled(blocchi.length, const {});
+    // Ogni blocco è uno stream a sé: si tengono i risultati per indice e si
+    // riemette l'UNIONE, o il secondo blocco cancellerebbe il primo. E si
+    // aspetta che tutti abbiano parlato almeno una volta, altrimenti la lega
+    // da 50 lampeggerebbe con mezza classifica.
+    final visti = List<bool>.filled(blocchi.length, false);
+    final sottoscrizioni =
+        <StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>[];
+    late final StreamController<Map<String, double>> controller;
+
+    void ascolta() {
+      for (var i = 0; i < blocchi.length; i++) {
+        final indice = i;
+        sottoscrizioni.add(
+          entries
+              .where(FieldPath.documentId, whereIn: blocchi[indice])
+              .snapshots()
+              .listen((snap) {
+                final blocco = <String, double>{};
+                for (final doc in snap.docs) {
+                  final valore = doc.data()['punti'];
+                  if (valore is num) blocco[doc.id] = valore.toDouble();
+                }
+                parziali[indice] = blocco;
+                visti[indice] = true;
+                if (visti.contains(false)) return;
+                controller.add({for (final p in parziali) ...p});
+              }, onError: controller.addError),
+        );
       }
     }
 
-    return classificaDaPunti(membri, punti);
+    controller = StreamController<Map<String, double>>(
+      onListen: ascolta,
+      onCancel: () {
+        for (final s in sottoscrizioni) {
+          // Non si aspetta: `cancel()` smette di consegnare all'istante, e il
+          // Future che restituisce non serve a nessuno qui.
+          unawaited(s.cancel());
+        }
+        sottoscrizioni.clear();
+      },
+    );
+    return controller.stream;
   }
 
   /// Ordinamento e ranking della classifica di lega, ISOLATO dall'I/O per
@@ -244,6 +334,53 @@ class LeaguesService {
     'inviteId': inviteId,
   });
 
+  /// Gli inviti ATTIVI della lega. Riservata a owner/admin: il permesso lo
+  /// riverifica il server, qui si nasconde soltanto la sezione.
+  ///
+  /// È ciò che rendeva [revokeInvite] quasi inutile: revocare vuole il token,
+  /// e il token il client ce l'aveva solo in memoria, nella sessione in cui
+  /// l'invito era stato generato. Chiuso il telefono, un codice condiviso per
+  /// sbaglio restava valido e nessuna schermata poteva nemmeno dire che
+  /// esistesse.
+  ///
+  /// Il server manda SOLO gli attivi: revocati, scaduti ed esauriti sono già
+  /// filtrati e non arrivano. Lo storico dei revocati vive nella console
+  /// amministrativa, che è il posto in cui serve.
+  ///
+  /// Non porta `clientRequestId`: è una lettura, non crea niente (V2).
+  Future<LeagueInviteList> listInvites(String leagueId) async {
+    final res = await _chiama('listLeagueInvites', {'leagueId': leagueId});
+    return LeagueInviteList.fromCallable(res);
+  }
+
+  /// Rinomina la lega. Riservata a owner/admin.
+  ///
+  /// Il nome è DENORMALIZZATO in tre posti — il documento lega, lo specchio
+  /// `users/{uid}/leagues/{leagueId}` di ogni membro, e l'anteprima
+  /// dell'invito — e il client non ha modo di riconciliarli. Non ci prova: è
+  /// il server a riscrivere ogni specchio nella stessa transazione, e il nome
+  /// nuovo torna al client dallo stream della lega come qualsiasi altro
+  /// cambiamento.
+  ///
+  /// Restituisce il nome NORMALIZZATO dal server, che può non essere quello
+  /// mandato (spazi ai bordi, spazi doppi). Non lo si scrive nello stato: si
+  /// legge per dirlo a chi ha rinominato, mentre la pagina lo riceve dallo
+  /// stream.
+  ///
+  /// Nessun `clientRequestId`: una rinomina non crea niente, quindi il server
+  /// non ha una chiave da cui riconoscere il duplicato e **il doppio tocco lo
+  /// deve fermare il client** (V2).
+  Future<String> renameLeague({
+    required String leagueId,
+    required String name,
+  }) async {
+    final res = await _chiama('renameLeague', {
+      'leagueId': leagueId,
+      'name': name.trim(),
+    });
+    return res['name']?.toString() ?? '';
+  }
+
   /// Risolve un token d'invito in un'anteprima.
   ///
   /// È il server a dire se chi guarda può entrare: `viewerState` dipende da
@@ -273,6 +410,60 @@ class LeaguesService {
 
   Future<void> removeMember({required String leagueId, required String uid}) =>
       _chiama('removeLeagueMember', {'leagueId': leagueId, 'uid': uid});
+
+  /// Cede la lega a un altro membro. **Riservata al proprietario**: nemmeno un
+  /// `admin` di lega puo' chiamarla, e il server lo riverifica.
+  ///
+  /// Il **vecchio proprietario resta nella lega** come `member`. Cedere la
+  /// lega non e' lasciarla, e farlo uscire sarebbe stata una seconda
+  /// operazione nascosta dentro la prima.
+  ///
+  /// [clientRequestId] e' OBBLIGATORIO e va riusato nei retry dello STESSO
+  /// tentativo: senza registro di idempotenza, il ritentativo di un
+  /// trasferimento riuscito arriverebbe quando chi chiama non e' piu'
+  /// proprietario e riceverebbe `NOT_AUTHORIZED` — un errore che descrive
+  /// esattamente il successo appena ottenuto.
+  ///
+  /// **UN IDENTIFICATIVO VALE PER UNA SOLA OPERAZIONE.** Il registro e'
+  /// condiviso da tutte le callable di lega e la chiave non porta
+  /// l'operazione: riusare per un trasferimento un identificativo gia' speso
+  /// per una creazione, o per il trasferimento di un'ALTRA lega, viene
+  /// rifiutato con `REQUEST_ID_INVALID`. Se ne genera uno nuovo per ogni
+  /// operazione — vedi [nuovoClientRequestId].
+  Future<LeagueTransferResult> transferOwnership({
+    required String leagueId,
+    required String uid,
+    required String clientRequestId,
+  }) async {
+    final res = await _chiama('transferLeagueOwnership', {
+      'leagueId': leagueId,
+      'uid': uid,
+      'clientRequestId': clientRequestId,
+    });
+    return LeagueTransferResult.fromCallable(res);
+  }
+
+  /// Scioglie la lega. **Riservata al proprietario**, consentita in qualsiasi
+  /// momento, competizione avviata compresa.
+  ///
+  /// **E' un SOFT DELETE, non una cancellazione**: `status: archived` piu'
+  /// `dissolvedAt`, inviti attivi tutti revocati, specchi
+  /// `users/{uid}/leagues/{leagueId}` cancellati — la lega sparisce da «Le mie
+  /// leghe» di tutti — e `leaguesCount` di ogni membro giu' di uno subito, cosi'
+  /// il posto nel limite di cinque e' riutilizzabile all'istante. Lo storico
+  /// resta dov'e'.
+  ///
+  /// **Non e' reversibile**, e non per severita': lo scioglimento ha gia'
+  /// restituito i posti, e ripristinarlo vorrebbe dire ri-occuparli a nome di
+  /// persone che nel frattempo possono averne riempiti altri.
+  ///
+  /// Nessun `clientRequestId`: e' idempotente per natura — sciogliere due
+  /// volte risponde `giaSciolta: true` e `postiLiberati: 0`, senza un secondo
+  /// decremento.
+  Future<LeagueDissolveResult> dissolveLeague(String leagueId) async {
+    final res = await _chiama('dissolveLeague', {'leagueId': leagueId});
+    return LeagueDissolveResult.fromCallable(res);
+  }
 
   /// Carica il logo della lega inviando i BYTE al server.
   ///

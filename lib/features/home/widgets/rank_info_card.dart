@@ -50,9 +50,12 @@ class _RankInfoCardState extends State<RankInfoCard> {
           value = rank == null ? '-' : '$rank°';
         }
         return MetricCard(
-          icon: Icons.leaderboard_rounded,
           value: value,
           label: 'Posizione',
+          // La metrica principale della coppia: la cifra passa
+          // all'inchiostro di brand. Una sola per riga.
+          brand: true,
+          sub: 'classifica generale',
           onTap: () => context.go('/leaderboard'),
         );
       },

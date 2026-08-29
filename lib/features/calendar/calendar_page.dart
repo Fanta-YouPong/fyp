@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/services/season_service.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import 'formazione_giornata_view.dart';
 
 /// Calendario completo delle giornate (sola lettura). Raggiungibile
@@ -15,15 +16,7 @@ class CalendarPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Calendario',
-          style: TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Calendario')),
       body: StreamBuilder<List<FantagiornataModel>>(
         stream: SeasonService().giornateStream,
         builder: (context, snap) {
@@ -144,13 +137,10 @@ class _GiornataCard extends StatelessWidget {
                       height: 1,
                     ),
                   ),
-                  const Text(
+                  Text(
                     'GIORN.',
-                    style: TextStyle(
+                    style: AppTypography.technical.copyWith(
                       color: AppColors.brandBlue,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 8,
-                      letterSpacing: 0.5,
                     ),
                   ),
                 ],
@@ -219,7 +209,7 @@ class _GiornataCard extends StatelessWidget {
 
   (String, Color) _stato(StatoGiornata s) => switch (s) {
     StatoGiornata.programmata => ('In programma', AppColors.textSecondary),
-    StatoGiornata.aperta => ('Schierabile', AppColors.success),
+    StatoGiornata.aperta => ('Schierabile', AppColors.successInk),
     StatoGiornata.chiusa => ('In attesa voti', AppColors.warning),
     StatoGiornata.calcolata => ('Conclusa', AppColors.brandBlue),
   };

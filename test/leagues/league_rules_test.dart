@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/league_model.dart';
 import 'package:fyp/core/services/leagues_service.dart';
-import 'package:fyp/features/leagues/bloc/create_league_cubit.dart';
 
 import 'fake_leagues_service.dart';
 
@@ -47,13 +46,36 @@ void main() {
       expect(validaNomeLega(''), isNotNull);
       expect(validaNomeLega('   '), isNotNull);
       expect(validaNomeLega('ab'), isNotNull);
-      expect(validaNomeLega('a' * 31), isNotNull);
+      // 41 e' il primo rifiuto: il tetto e' 40, ed e' quello del server.
+      expect(validaNomeLega('a' * 41), isNotNull);
     });
 
     test('accetta i casi limite e ignora gli spazi ai bordi', () {
       expect(validaNomeLega('abc'), isNull);
-      expect(validaNomeLega('a' * 30), isNull);
+      expect(validaNomeLega('a' * 40), isNull);
       expect(validaNomeLega('  Amici del ping pong  '), isNull);
+    });
+
+    test('40 vale, 41 no: il confine e\' quello del server', () {
+      // Il valore non e' scelto qui: `NOME_MAX = 40` sta in
+      // gestfyp/functions/leagues.js e il contratto client lo dichiara. Un
+      // client piu' STRETTO rifiuta nomi che il server accetterebbe, e chi
+      // digita non capisce perche'; uno piu' PERMISSIVO fa scoprire il
+      // rifiuto dopo aver atteso la callable.
+      expect(LeagueRules.nomeMaxCaratteri, 40);
+      expect(validaNomeLega('a' * 40), isNull);
+      expect(validaNomeLega('a' * 41), isNotNull);
+    });
+
+    test('il limite si applica al nome NORMALIZZATO, non al grezzo', () {
+      // Il server normalizza prima di misurare: spazi ai bordi tolti, spazi
+      // interni collassati. Misurare il grezzo avrebbe rifiutato un nome che
+      // il server accetta, per due spazi che il server toglie da se'.
+      final conDoppi = '${'a' * 20}  ${'b' * 18}'; // 40 grezzi, 39 normalizzati
+      expect(conDoppi.length, 40);
+      expect(normalizzaNomeLega(conDoppi).length, 39);
+      expect(validaNomeLega(conDoppi), isNull);
+      expect(normalizzaNomeLega('  Lega   Rossi  '), 'Lega Rossi');
     });
   });
 

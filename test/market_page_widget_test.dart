@@ -11,6 +11,7 @@ import 'package:fyp/features/market/bloc/market_bloc.dart';
 import 'package:fyp/features/market/bloc/market_event.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_page.dart';
+import 'package:fyp/features/market/widgets/roster_slot_placeholder.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
 import 'package:fyp/features/market/services/market_closed_notice_service.dart';
 
@@ -346,7 +347,7 @@ void main() {
     ) async {
       await _showMarket(tester, open: true, completed: false);
 
-      expect(find.text('Mercato - Categoria 1'), findsOneWidget);
+      expect(find.text('Componi la rosa'), findsOneWidget);
       expect(find.text('Ultima possibilità'), findsNothing);
       expect(find.byKey(const ValueKey('market-edit')), findsNothing);
     });
@@ -356,7 +357,7 @@ void main() {
     ) async {
       await _showMarket(tester, open: false, completed: false);
 
-      expect(find.text('Mercato - Categoria 1'), findsOneWidget);
+      expect(find.text('Componi la rosa'), findsOneWidget);
       expect(find.text('Ultima possibilità'), findsOneWidget);
       expect(find.byKey(const ValueKey('market-edit')), findsNothing);
     });
@@ -516,7 +517,7 @@ void main() {
       expect(result.bloc.state.draft.isRosterComplete, isTrue);
       expect(find.text('Consultazione listino'), findsOneWidget);
       expect(find.byKey(const ValueKey('market-edit')), findsNothing);
-      expect(find.text('Mercato - Categoria 1'), findsNothing);
+      expect(find.text('Componi la rosa'), findsNothing);
     });
 
     testWidgets('a mercato aperto NON compare il reminder "Mercato chiuso"', (
@@ -609,10 +610,14 @@ void main() {
       await tester.pump();
 
       // La vista si apre sulla 1ª categoria, che ne richiede 3.
+      // Lo slot libero ora porta la SIGLA di categoria condivisa invece di
+      // ripeterla nella frase, e il primo posto si annuncia come il prossimo:
+      // «Prossimo posto libero», poi «Posto libero · 2°», «· 3°».
       expect(
-        find.textContaining('Posto libero · 1ª categoria'),
+        find.byType(RosterSlotPlaceholder),
         findsNWidgets(MarketDraft.categoryLimits[1]!),
       );
+      expect(find.text('Prossimo posto libero'), findsOneWidget);
       expect(find.textContaining('Nessun giocatore di'), findsNothing);
     });
 
@@ -631,7 +636,7 @@ void main() {
       await tester.pump();
 
       expect(
-        find.textContaining('Posto libero · 1ª categoria'),
+        find.byType(RosterSlotPlaceholder),
         findsNWidgets(MarketDraft.categoryLimits[1]! - 1),
       );
       expect(find.text('Giocatrice Originale'), findsOneWidget);

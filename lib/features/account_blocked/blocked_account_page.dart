@@ -1,3 +1,4 @@
+import '../../core/widgets/support_dialog.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/account_status/account_status_notifier.dart';
@@ -52,6 +53,16 @@ class BlockedAccountPage extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 24),
+                // Il contatto di supporto sta ANCHE qui, ed e' il posto dove
+                // serve di piu': chi e' stato bloccato non puo' aprire il
+                // Profilo, cioe' l'unica schermata che lo conteneva. La sola
+                // persona che ha bisogno di scrivere era l'unica senza voce.
+                TextButton.icon(
+                  onPressed: () => showSupportDialog(context),
+                  icon: const Icon(Icons.support_agent_rounded, size: 18),
+                  label: const Text('Contatta il supporto'),
+                ),
+                const SizedBox(height: 4),
                 TextButton(
                   onPressed: () => AuthServiceScope.of(context).signOut(),
                   child: const Text('Esci'),

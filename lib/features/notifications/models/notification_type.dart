@@ -103,7 +103,7 @@ enum NotificationType {
       case NotificationCategory.formation:
         return AppColors.brandBlue;
       case NotificationCategory.results:
-        return AppColors.success;
+        return AppColors.successInk;
       case NotificationCategory.ranking:
         return AppColors.warning;
       case NotificationCategory.admin:

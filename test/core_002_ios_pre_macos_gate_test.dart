@@ -51,6 +51,106 @@ void main() {
     );
   });
 
+  group('manifesto della privacy', () {
+    // Obbligatorio da maggio 2024. Mancava, e senza il caricamento su App
+    // Store Connect si ferma con ITMS-91061. Non lo aggiungono ne' `flutter`
+    // ne' `pod install`: qui si verifica che ci sia E che sia REGISTRATO, che
+    // sono due cose diverse.
+    test('esiste e dichiara la posizione dell\'app sul tracciamento', () {
+      final manifesto = File('ios/Runner/PrivacyInfo.xcprivacy');
+      expect(
+        manifesto.existsSync(),
+        isTrue,
+        reason: 'ios/Runner/PrivacyInfo.xcprivacy non esiste',
+      );
+
+      final testo = _read('ios/Runner/PrivacyInfo.xcprivacy');
+      for (final chiave in [
+        'NSPrivacyTracking',
+        'NSPrivacyTrackingDomains',
+        'NSPrivacyAccessedAPITypes',
+        'NSPrivacyCollectedDataTypes',
+      ]) {
+        expect(
+          testo,
+          contains('<key>$chiave</key>'),
+          reason: 'chiave obbligatoria assente: $chiave',
+        );
+      }
+
+      // Nessun SDK pubblicitario, nessun IDFA, nessun ATTrackingManager.
+      expect(
+        testo,
+        matches(
+          RegExp(r'<key>NSPrivacyTracking</key>\s*<false/>', multiLine: true),
+        ),
+      );
+      // Un dominio elencato con `NSPrivacyTracking` a `false` è una
+      // contraddizione che Apple respinge: qui l'array deve restare vuoto.
+      expect(
+        testo,
+        matches(
+          RegExp(
+            r'<key>NSPrivacyTrackingDomains</key>\s*<array/>',
+            multiLine: true,
+          ),
+        ),
+      );
+    });
+
+    test('è registrato nel target, non solo appoggiato nella cartella', () {
+      // IL MODO IN CUI QUESTA COSA FALLISCE IN SILENZIO: il file sta nel
+      // repository, sembra fatto, e non finisce dentro l'app perché nessuno
+      // l'ha messo nella fase Resources. Apple lo segnala solo al caricamento.
+      final progetto = _read('ios/Runner.xcodeproj/project.pbxproj');
+
+      final riferimento = RegExp(
+        r'([0-9A-F]{24}) /\* PrivacyInfo\.xcprivacy \*/ = \{isa = PBXFileReference;[^}]*path = PrivacyInfo\.xcprivacy;',
+      ).firstMatch(progetto);
+      expect(
+        riferimento,
+        isNotNull,
+        reason: 'nessuna PBXFileReference per PrivacyInfo.xcprivacy',
+      );
+      final idFile = riferimento!.group(1)!;
+
+      final costruzione = RegExp(
+        r'([0-9A-F]{24}) /\* PrivacyInfo\.xcprivacy in Resources \*/ = \{isa = PBXBuildFile; fileRef = ([0-9A-F]{24})',
+      ).firstMatch(progetto);
+      expect(
+        costruzione,
+        isNotNull,
+        reason: 'nessuna PBXBuildFile per PrivacyInfo.xcprivacy',
+      );
+      expect(
+        costruzione!.group(2),
+        idFile,
+        reason: 'la PBXBuildFile punta a un file diverso',
+      );
+      final idCostruzione = costruzione.group(1)!;
+
+      // Nel gruppo Runner: senza, il file non si vede in Xcode.
+      expect(
+        progetto,
+        contains('$idFile /* PrivacyInfo.xcprivacy */,'),
+        reason: 'non elencato fra i figli del gruppo Runner',
+      );
+
+      // Nella fase Resources del target Runner: è QUESTA che lo mette dentro
+      // l'app. Le altre tre righe da sole non servono a niente.
+      final resources = RegExp(
+        r'97C146EC1CF9000F007C117D /\* Resources \*/ = \{.*?runOnlyForDeploymentPostprocessing',
+        dotAll: true,
+      ).firstMatch(progetto);
+      expect(resources, isNotNull, reason: 'fase Resources non trovata');
+      expect(
+        resources!.group(0),
+        contains('$idCostruzione /* PrivacyInfo.xcprivacy in Resources */'),
+        reason: 'il manifesto non entra nel bundle: manca dalla fase Resources',
+      );
+    });
+  });
+
   test('missing Podfile.lock uses an isolated secretless bootstrap job', () {
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final plan = _job(workflow, 'plan');

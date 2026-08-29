@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/giornata_score_model.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/score_colors.dart';
+import '../../../core/widgets/vote_badge.dart';
 import 'pagella_widgets.dart';
 
 /// Delta bonus/malus leggibile anche senza affidarsi al colore.
@@ -39,23 +42,30 @@ class VotoDeltaChip extends StatelessWidget {
         ? AppColors.inkMalus
         : AppColors.inkNeutro;
 
+    // Fondo dai TOKEN (`votePill`), non dalla tinta con un'opacita' calcolata:
+    // il design system dichiara che l'alpha non regge il contrasto AA su tutte
+    // le fasce, ed e' il motivo per cui ogni famiglia ha il suo `-soft`.
+    final pastiglia = AppColors.votePill(color);
     return Semantics(
       container: true,
       label: semanticsLabel ?? defaultSemanticsLabel,
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: 3,
+          ),
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: color.withValues(alpha: 0.35)),
+            color: pastiglia.fondo,
+            borderRadius: BorderRadius.circular(AppRadius.xs),
+            border: Border.all(color: color),
           ),
           child: Text(
             text,
-            style: TextStyle(
+            // E' un NUMERO: Archivo tabulare, come ogni altra cifra dell'app.
+            style: AppNumeric.delta.copyWith(
+              fontSize: 12,
               color: foregroundColor,
-              fontWeight: FontWeight.w900,
-              fontSize: 13,
             ),
           ),
         ),
@@ -74,13 +84,21 @@ class VotoBreakdownSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final breakdown = slot.breakdown;
     if (breakdown == null) {
-      return VotoBadge(voto: slot.votoFinale);
+      return VoteBadge(
+        value: slot.votoFinale,
+        variant: VoteBadgeVariant.pagella,
+        votoPolitico: slot.votoPolitico,
+      );
     }
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        VotoBadge(voto: slot.votoFinale),
+        VoteBadge(
+          value: slot.votoFinale,
+          variant: VoteBadgeVariant.pagella,
+          votoPolitico: slot.votoPolitico,
+        ),
         const SizedBox(width: 8),
         VotoDeltaChip(delta: breakdown.delta),
       ],
@@ -111,21 +129,27 @@ class _VotoBreakdownSheet extends StatelessWidget {
       heightFactor: 0.9,
       child: Material(
         color: AppColors.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        // Raggio del FOGLIETTO dal token (22): era 24, scritto a mano, e
+        // questo era l'unico foglietto dell'app con una curvatura sua.
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+              padding: const EdgeInsets.fromLTRB(
+                AppLayout.pagePadding,
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.sm,
+              ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Dettaglio voto',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                      ),
+                      style: Theme.of(context).textTheme.headlineMedium,
                     ),
                   ),
                   CloseButton(onPressed: () => Navigator.of(context).pop()),
@@ -194,7 +218,11 @@ class _VotoBreakdownSheet extends StatelessWidget {
                     const Divider(height: 28),
                     _ValueRow(
                       label: 'Voto finale',
-                      trailing: VotoBadge(voto: slot.votoFinale),
+                      trailing: VoteBadge(
+                        value: slot.votoFinale,
+                        variant: VoteBadgeVariant.pagella,
+                        votoPolitico: slot.votoPolitico,
+                      ),
                     ),
                   ],
                 ),
@@ -218,9 +246,12 @@ class _FallbackMessage extends StatelessWidget {
         color: AppColors.surfaceDim,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: const Text(
-        'Dettaglio bonus e malus non disponibile per questa giornata',
+      child: Text(
+        'Il dettaglio di bonus e malus non è disponibile per questa giornata.',
         textAlign: TextAlign.center,
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
       ),
     );
   }
@@ -233,9 +264,11 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Slot `label` del sistema: maiuscoletto con il tracking largo. Era un
+    // 13/w900, cioe' un peso che nessun ruolo tipografico dell'app usa.
     return Text(
-      label,
-      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+      label.toUpperCase(),
+      style: Theme.of(context).textTheme.labelSmall,
     );
   }
 }

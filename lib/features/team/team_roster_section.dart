@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/constants/fyp_rules.dart';
 import '../../core/models/player_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
-import '../../core/theme/score_colors.dart';
+import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/player_row_card.dart';
+import '../../core/widgets/section_header.dart';
+import '../../core/widgets/vote_badge.dart';
 import 'models/roster_filter.dart';
 import '../../core/widgets/player_detail_sheet.dart';
 
@@ -61,13 +65,15 @@ class _TeamRosterSectionState extends State<TeamRosterSection> {
         ),
         Expanded(
           child: players.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text(
-                      'Nessun giocatore con questi filtri.',
-                      textAlign: TextAlign.center,
-                    ),
+              // Stato vuoto CONDIVISO, e mai un vicolo cieco: il passo
+              // successivo — togliere i filtri — sta dentro lo stato stesso.
+              ? EmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'Nessun atleta con questi filtri.',
+                  message: 'Prova ad allargare la ricerca.',
+                  action: OutlinedButton(
+                    onPressed: _azzera,
+                    child: const Text('Azzera i filtri'),
                   ),
                 )
               : _category == null
@@ -226,18 +232,24 @@ class _GroupedRoster extends StatelessWidget {
     final categories =
         players.map((player) => player.categoria).toSet().toList()..sort();
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.sm,
+        AppLayout.pagePadding,
+        AppSpacing.xl,
+      ),
       children: [
         for (final category in categories) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-            child: Text(
-              '$categoryª Categoria',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: AppColors.brandBlue,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+          // Intestazione di sezione condivisa: la quota di categoria e' una
+          // regola di gioco e va scritta, non lasciata contare.
+          SectionHeader(
+            title: '$categoryª categoria',
+            count:
+                '${players.where((p) => p.categoria == category).length}'
+                ' / ${FypRules.rosterCategoryLimits[category] ?? 0}',
+            complete:
+                players.where((p) => p.categoria == category).length ==
+                FypRules.rosterCategoryLimits[category],
           ),
           for (final player in players.where(
             (player) => player.categoria == category,
@@ -267,14 +279,26 @@ class _CategoryRoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.md,
+        AppLayout.pagePadding,
+        AppSpacing.xl,
+      ),
       itemCount: players.length,
       itemBuilder: (context, index) {
         final player = players[index];
+        // Un'eta' non plausibile (data mancante o futura) NON si annuncia
+        // come «Non disponibile» dentro la riga di contesto: in una riga fitta
+        // sarebbe l'unica parola lunga, e direbbe che manca un dato che
+        // l'utente non puo' comunque fornire. Semplicemente non compare.
+        final eta = isPlausiblePlayerBirthDate(player.dataNascita, now)
+            ? playerAgeLabel(player.dataNascita, now)
+            : null;
         return _RosterCard(
           player: player,
           detailed: true,
-          ageLabel: playerAgeLabel(player.dataNascita, now),
+          ageLabel: eta,
           onTap: onPlayerTap == null ? null : () => onPlayerTap!(player),
         );
       },
@@ -297,74 +321,35 @@ class _RosterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: Key('roster-player-${player.id}'),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _avatar(player, detailed ? 34 : 24),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      player.nome,
-                      softWrap: true,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 5,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text('${player.sesso} · ${player.prezzo} CR'),
-                        if (detailed) Text('Rank ${player.rank}'),
-                        if (detailed) Text(ageLabel!),
-                        Text(
-                          player.media?.toStringAsFixed(1) ?? 'S.V.',
-                          key: Key('roster-average-${player.id}'),
-                          style: TextStyle(
-                            color: scoreColor(player.media),
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+    // RIGA ATLETA del design system, non una Card generica: dorso di
+    // categoria, avatar con le iniziali tinte, media nella pastiglia del voto.
+    // Era una `Card` con un avatar che mostrava la stessa icona di persona per
+    // tutti e la media scritta `7.5` col punto decimale.
+    final meta = <String>[
+      '${player.categoria}ª',
+      player.sesso,
+      '${player.prezzo} CR',
+      if (detailed) 'rank ${player.rank}',
+      if (detailed && ageLabel != null) ageLabel!,
+    ].join(' · ');
 
-  Widget _avatar(PlayerModel player, double radius) {
-    final hasAvatar = player.avatarUrl.trim().isNotEmpty;
-    return CircleAvatar(
-      key: Key('roster-avatar-${player.id}'),
-      radius: radius,
-      backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
-      backgroundImage: hasAvatar ? NetworkImage(player.avatarUrl) : null,
-      child: hasAvatar
-          ? null
-          : Icon(
-              Icons.person_outline_rounded,
-              size: radius,
-              color: AppColors.brandBlue,
-            ),
+    return Padding(
+      key: Key('roster-player-${player.id}'),
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: PlayerRowCard(
+        name: player.nome,
+        meta: meta,
+        categoria: player.categoria,
+        avatarUrl: player.avatarUrl,
+        onTap: onTap,
+        trailing: [
+          VoteBadge(
+            key: Key('roster-average-${player.id}'),
+            value: player.media,
+            variant: VoteBadgeVariant.riga,
+          ),
+        ],
+      ),
     );
   }
 }

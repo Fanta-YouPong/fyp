@@ -4,6 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/models/user_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/app_snackbar.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/settings_group.dart';
 import '../../../core/widgets/status_banner.dart';
 import '../bloc/notifications_settings_cubit.dart';
 import '../models/notification_preferences.dart';
@@ -153,56 +156,40 @@ class _SezioneViewState extends State<_SezioneView>
   Widget build(BuildContext context) {
     return BlocBuilder<NotificationsSettingsCubit, NotificationsSettingsState>(
       builder: (context, state) {
+        // Stessa forma delle altre sezioni del Profilo: intestazione
+        // condivisa e riga dentro un gruppo. Era l'ultima sezione con
+        // l'intestazione blu in peso 700 e una `ListTile` sciolta, quindi
+        // sembrava appartenere a un'altra pagina.
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Notifiche',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.brandBlue,
-              ),
-            ),
-            const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: const BoxDecoration(
-                  color: AppColors.brandBlueSoft,
-                  shape: BoxShape.circle,
+            const SectionHeader(title: 'Notifiche'),
+            SettingsGroup(
+              children: [
+                SettingsRow(
+                  icon: Icons.notifications_rounded,
+                  label: 'Notifiche',
+                  value: state.toggleAcceso ? 'Attive' : 'Spente',
+                  trailing: state.busy
+                      ? const SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Switch(
+                          value: state.toggleAcceso,
+                          activeThumbColor: AppColors.brandBlue,
+                          // Se il sistema blocca, il toggle non è azionabile
+                          // verso ON: l'unica via è aprire le impostazioni.
+                          onChanged: state.bloccatoDalSistema
+                              ? null
+                              : (v) => _onToggle(v),
+                        ),
                 ),
-                child: const Icon(
-                  Icons.notifications_rounded,
-                  color: AppColors.brandBlue,
-                ),
-              ),
-              title: const Text(
-                'Notifiche',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                'Ricevi promemoria e aggiornamenti importanti',
-              ),
-              trailing: state.busy
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Switch(
-                      value: state.toggleAcceso,
-                      activeThumbColor: AppColors.brandBlue,
-                      // Se il sistema blocca, il toggle non è azionabile verso
-                      // ON: l'unica via è aprire le impostazioni (banner sotto).
-                      onChanged: state.bloccatoDalSistema
-                          ? null
-                          : (v) => _onToggle(v),
-                    ),
+              ],
             ),
             if (state.bloccatoDalSistema) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: AppSpacing.sm),
               StatusBanner(
                 kind: StatusKind.warning,
                 title: 'Notifiche bloccate dal sistema',

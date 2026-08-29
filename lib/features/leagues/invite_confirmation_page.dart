@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/layout/responsive.dart';
+import '../../core/utils/score_format.dart';
 import '../../core/models/league_invite.dart';
 import '../../core/models/league_model.dart';
 import '../../core/services/leagues_service.dart';
@@ -122,7 +123,10 @@ class _Scheletro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.all(AppLayout.pagePadding),
+    padding: EdgeInsets.symmetric(
+      horizontal: AppLayout.pagePadding,
+      vertical: AppSpacing.lg,
+    ),
     child: Column(
       children: [
         SkeletonBox(height: 96, width: 96),
@@ -160,7 +164,7 @@ class _InvitoNonValido extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.link_off_rounded,
+                Icons.key_off_outlined,
                 size: 32,
                 color: AppColors.error,
               ),
@@ -207,7 +211,10 @@ class _Anteprima extends StatelessWidget {
     final invitante = p.inviterUsername ?? p.ownerUsername;
 
     return ListView(
-      padding: const EdgeInsets.all(AppLayout.pagePadding),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppLayout.pagePadding,
+        vertical: AppSpacing.lg,
+      ),
       children: [
         const SizedBox(height: AppSpacing.lg),
         Center(
@@ -311,7 +318,10 @@ class _AnteprimaClassifica extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    r.punti == null ? '—' : r.punti!.toStringAsFixed(1),
+                    // Stessa scrittura della classifica che si vedrà entrando
+                    // (`league_detail_page`): l'anteprima di una lega non può
+                    // scrivere i punti in un altro modo dalla lega stessa.
+                    r.punti == null ? '—' : formattaPunti(r.punti!),
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
                 ],
@@ -380,7 +390,7 @@ class _Azione extends StatelessWidget {
         children: [
           const _Avviso(
             messaggio: 'Sei già in questa lega',
-            colore: AppColors.success,
+            colore: AppColors.successInk,
             sfondo: AppColors.successSoft,
             icona: Icons.check_circle_outline_rounded,
           ),
@@ -464,12 +474,21 @@ class _Azione extends StatelessWidget {
         ],
       ),
 
+      // Il motivo del server VINCE sulla frase generica quando c'è: «la
+      // competizione è già iniziata» e «la lega è stata sciolta» sono due
+      // fatti diversi, e nessuno dei due è «forse è archiviata». Il generico
+      // resta per l'anteprima, che quel motivo non ce l'ha: il contratto lo
+      // dice esplicitamente, `resolveLeagueInvite` risponde
+      // `leagueUnavailable` per entrambi e la distinzione arriva solo dal
+      // rifiuto di `joinLeague`.
       InviteViewerState.leagueUnavailable => Column(
         children: [
-          const _Avviso(
+          _Avviso(
             messaggio:
+                state.motivoChiusura ??
                 'Questa lega non è più disponibile: potrebbe essere stata '
-                'archiviata da chi la amministra.',
+                    'archiviata da chi la amministra, oppure la sua '
+                    'competizione è già iniziata.',
             colore: AppColors.textSecondary,
             sfondo: AppColors.surfaceDim,
             icona: Icons.inventory_2_outlined,

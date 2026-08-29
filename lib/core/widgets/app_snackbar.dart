@@ -12,7 +12,7 @@ void showAppSnack(
   SnackKind kind = SnackKind.info,
 }) {
   final (color, icon) = switch (kind) {
-    SnackKind.success => (AppColors.success, Icons.check_circle_rounded),
+    SnackKind.success => (AppColors.successInk, Icons.check_circle_rounded),
     SnackKind.error => (AppColors.error, Icons.error_outline_rounded),
     SnackKind.info => (AppColors.brandDark, Icons.info_outline_rounded),
   };

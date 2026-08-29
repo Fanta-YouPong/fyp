@@ -154,10 +154,13 @@ void main() {
     await tester.pumpAndSettle();
 
     final row = find.byKey(const Key('pagella-roster-player-b0'));
+    // La pastiglia canonica scrive il voto all'italiana, con la virgola.
     expect(
-      find.descendant(of: row, matching: find.text('7.5')),
+      find.descendant(of: row, matching: find.text('7,5')),
       findsOneWidget,
     );
+    // "SV" senza punti non deve MAI comparire: un voto assente si scrive
+    // "S.V." e non e' uno zero.
     expect(find.descendant(of: row, matching: find.text('SV')), findsNothing);
   });
 }

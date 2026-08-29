@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/theme/app_colors.dart';
+import 'package:fyp/core/theme/app_theme.dart';
+import 'package:fyp/core/theme/app_tokens.dart';
+import 'package:fyp/core/widgets/command_surface.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/features/home/widgets/next_matchday_card.dart';
@@ -45,6 +49,7 @@ Future<void> _showCard(
 }) async {
   await tester.pumpWidget(
     MaterialApp(
+      theme: buildAppTheme(),
       home: Scaffold(
         body: Center(
           child: NextMatchdayCard(
@@ -99,7 +104,9 @@ Future<void> _showRoutedCard(
   );
   addTearDown(router.dispose);
 
-  await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+  await tester.pumpWidget(
+    MaterialApp.router(routerConfig: router, theme: buildAppTheme()),
+  );
   await tester.pump();
 }
 
@@ -123,7 +130,7 @@ void main() {
       find.byKey(const ValueKey('next-matchday-open-team')),
       findsOneWidget,
     );
-    expect(find.text('SCHIERA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Schiera formazione'), findsOneWidget);
     expect(find.text('FORMAZIONI NON ANCORA APERTE'), findsNothing);
     expect(find.text('VEDI CALENDARIO'), findsNothing);
     expect(
@@ -146,7 +153,7 @@ void main() {
 
     const key = ValueKey('next-matchday-open-team');
     expect(find.byKey(key), findsOneWidget);
-    expect(find.text('SCHIERA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Schiera formazione'), findsOneWidget);
     expect(_button(tester, key).onPressed, isNotNull);
 
     await tester.tap(find.byKey(key));
@@ -165,7 +172,7 @@ void main() {
 
     const key = ValueKey('next-matchday-view-lineup');
     expect(find.byKey(key), findsOneWidget);
-    expect(find.text('VEDI LA TUA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Vedi la tua formazione'), findsOneWidget);
     expect(_button(tester, key).onPressed, isNotNull);
 
     await tester.tap(find.byKey(key));
@@ -192,10 +199,10 @@ void main() {
 
     expect(find.text('SI APRE TRA'), findsOneWidget);
     expect(find.text('IN PROGRAMMA'), findsOneWidget);
-    expect(find.text('FORMAZIONE BLOCCATA'), findsNothing);
+    expect(find.text('Formazione bloccata'), findsNothing);
     // Nessun invito a schierare: la finestra e' chiusa.
     expect(find.byKey(const ValueKey('next-matchday-open-team')), findsNothing);
-    expect(find.text('VEDI LA TUA FORMAZIONE'), findsOneWidget);
+    expect(find.text('Vedi la tua formazione'), findsOneWidget);
     // Il countdown e' quello verso l'apertura (2 ore), non verso la deadline.
     expect(find.text('02'), findsOneWidget);
     expect(find.textContaining('si aprono'), findsOneWidget);
@@ -328,14 +335,14 @@ void main() {
         find.byKey(const ValueKey('next-matchday-open-team')),
         findsNothing,
       );
-      expect(find.text('SCHIERA FORMAZIONE'), findsNothing);
+      expect(find.text('Schiera formazione'), findsNothing);
       expect(
         find.byKey(const ValueKey('next-matchday-view-lineup')),
         findsOneWidget,
       );
       // La finestra ricevuta e' stale (diceva "aperta"): la card se ne
       // accorge dal proprio orologio e mostra l'attesa del calcolo.
-      expect(find.text('PUNTEGGI IN CALCOLO'), findsOneWidget);
+      expect(find.text('Punteggi in calcolo'), findsOneWidget);
     },
   );
 
@@ -410,24 +417,40 @@ void main() {
           of: find.text('GIORNI'),
           matching: find.byType(LayoutBuilder),
         );
+        // La card di comando e' la SUPERFICIE DI COMANDO condivisa, non un
+        // Container qualsiasi tinto di navy: cercarla per decorazione
+        // significava riscrivere qui la regola dell'unico blocco scuro.
         final decoratedCard = find.ancestor(
           of: cta,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is Container &&
-                widget.decoration is BoxDecoration &&
-                (widget.decoration! as BoxDecoration).gradient != null,
-          ),
+          matching: find.byType(CommandSurface),
         );
         expect(cta, findsOneWidget);
         expect(countdown, findsOneWidget);
         expect(decoratedCard, findsOneWidget);
+
+        // Superficie NAVY PIATTA: niente gradiente, niente ombra.
+        final navy = tester.widget<Ink>(
+          find.descendant(of: decoratedCard, matching: find.byType(Ink)).first,
+        );
+        final deco = navy.decoration! as BoxDecoration;
+        expect(deco.color, AppColors.brandDark);
+        expect(deco.gradient, isNull);
+        expect(deco.boxShadow, anyOf(isNull, isEmpty));
         expect(find.byType(FittedBox), findsNothing);
         expect(
           find.descendant(of: countdown, matching: find.byType(Transform)),
           findsNothing,
         );
-        expect(tester.getSize(cta).width, lessThanOrEqualTo(680));
+        // Il bottone non attraversa un viewport desktop: la card e' vincolata
+        // alla larghezza di contenuto `medium` e il padding della superficie
+        // di comando e' quello di pagina (18, come nel design approvato: era
+        // `AppSpacing.xl`, cioe' 24 senza una fonte).
+        expect(
+          tester.getSize(cta).width,
+          lessThanOrEqualTo(
+            AppLayout.contentMaxWidthMedium - 2 * AppLayout.pagePadding,
+          ),
+        );
         expect(tester.getSize(decoratedCard).height, lessThanOrEqualTo(360));
         expect(tester.takeException(), isNull);
       },

@@ -97,7 +97,9 @@ void main() {
     await _showPlayers(tester, catalog: [player]);
 
     expect(find.text('Media Presente'), findsOneWidget);
-    expect(find.text('10 CR'), findsOneWidget);
+    // Categoria, genere e prezzo stanno in UNA riga di contesto unita dal
+    // puntino medio: erano tre `Text` impilati dentro il sottotitolo.
+    expect(find.textContaining('10 CR'), findsOneWidget);
     expect(find.textContaining('media'), findsNothing);
     expect(find.textContaining('pres.'), findsNothing);
     expect(tester.takeException(), isNull);

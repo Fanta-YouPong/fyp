@@ -99,7 +99,19 @@ Future<String> initializeFirebase() async {
     // solo monitoring in questa fase; enforcement rinviato e coordinato col
     // backend condiviso. NON sotto emulatori (là non ha senso e ostacolerebbe
     // le call).
-    await activateAppCheck();
+    //
+    // In try/catch PERCHÉ È MONITORING. Su iOS il provider è App Attest, che
+    // richiede una capability sull'App ID: se manca, o se il dispositivo non
+    // la supporta, l'attivazione fallisce. Lasciata nuda, quell'eccezione
+    // farebbe abortire il bootstrap e manderebbe l'app alla schermata di
+    // errore d'avvio — cioè un livello di difesa opzionale impedirebbe di
+    // usare l'app. L'ordine di importanza è l'opposto: prima l'app funziona,
+    // poi il monitoring. Il guasto resta visibile nel log.
+    try {
+      await activateAppCheck();
+    } catch (e) {
+      logBootstrap('App Check non attivato: $e');
+    }
   }
 
   return env;

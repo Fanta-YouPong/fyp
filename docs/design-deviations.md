@@ -26,6 +26,80 @@ stesso intento in una piattaforma diversa.
 
 ---
 
+## A-bis. Scostamenti di prodotto decisi dopo l'adozione del design
+
+Il Design System descrive i componenti, non decide quali destinazioni stiano
+nella barra. Queste sono decisioni di prodotto prese **dopo** l'adozione della
+revision congelata: si registrano qui perché chi confronta il codice con il
+kit non le scambi per un errore d'implementazione.
+
+### A-bis.1 · Le Leghe private nella barra, il Profilo fuori
+
+**Cambiamento.** La quinta destinazione della barra era `Profilo`; ora è
+`Leghe`. Il Profilo è una rotta di primo livello, aperta con `push`
+dall'avatar in testata presente su tutte e cinque le schermate.
+
+**Perché.** Le Leghe private erano raggiungibili da **un solo punto in tutta
+l'app**: una voce dentro il Profilo. Una barra di navigazione porta i posti in
+cui si torna, e una competizione con gli amici è esattamente questo; il
+Profilo è impostazioni, documenti e dati anagrafici, che si aprono quando
+servono. Gli ingressi al Profilo passano da uno a cinque, non a zero.
+
+**Vincoli tenuti fermi.** Restano **cinque** destinazioni: nessuna sesta, come
+già raccomandato in `docs/future-features/navigation.md`. Gli indici cablati
+`0` (Oggi) e `1` (Squadra) non cambiano significato, perché lo scambio avviene
+in posizione 4.
+
+**Difesa contro la regressione.** `test/navigation_shell_contract_test.dart`
+verifica che destinazioni e rami restino in numero uguale — un controllo che
+prima non esisteva e che nessun test poteva sostituire, perché nessuno tocca
+tutte le schede.
+
+### A-bis.2 · Gli inviti alle leghe viaggiano come CODICE, non come link
+
+**Cambiamento.** La sezione invito mostra, copia e condivide il **codice**
+d'invito. Il messaggio condiviso non contiene alcun indirizzo del sito: solo
+il codice e, quando noti, i link agli store per scaricare l'app. `MyLeaguesPage`
+ha un campo per entrare scrivendo o incollando il codice.
+
+**Perché.** Un link d'invito porta con sé un dominio, cioè un pezzo
+d'infrastruttura che l'invito non richiede: se non è associato all'app si apre
+il browser, se cambia gli inviti vecchi muoiono, e nel frattempo dentro l'app
+compare un indirizzo che con le leghe non c'entra. Un codice si legge, si
+detta e si incolla senza dipendere da nulla.
+
+**Limite dichiarato.** Il codice odierno è il token opaco emesso da
+`createLeagueInvite`: 32 caratteri, quindi **incollabile ma non comodo da
+digitare**. Renderlo corto e dettabile è lavoro di backend, e va rilasciato
+**insieme** al cambio delle costanti in `lib/core/services/invite_link.dart`
+(vedi il commento su `kInviteCodeLunghezzaMin`): cambiarne una sola delle due
+rompe in silenzio la cattura degli inviti pendenti.
+
+### A-bis.3 · Segnalazione e blocco locale (requisito degli store)
+
+**Aggiunta.** Un foglio di segnalazione a motivi chiusi su utenti e leghe, un
+elenco locale di utenti nascosti, e il contatto di supporto raggiungibile
+anche da un account bloccato.
+
+**Perché non è nel Design System.** Il kit non copre la moderazione. I
+componenti usati sono tutti già suoi (foglio modale, dialogo di conferma,
+`StatusBanner`, `EmptyState`, `SettingsRow`): non è stato introdotto alcun
+pattern nuovo.
+
+**Limite dichiarato, e scritto anche nella UI.** Il blocco è
+**per-dispositivo**: nasconde nome e immagine a chi blocca, non rimuove nulla
+per gli altri e non impedisce all'altra persona di vedere il profilo. Una
+segnalazione persistita lato server richiederebbe una collezione e una regola,
+che vivono in **gestfyp**.
+
+**Perché si maschera invece di far sparire.** Le posizioni in classifica sono
+dense ranking calcolato dal server: togliere una riga farebbe leggere «1, 2, 4»
+come una squalifica, e rinumerare sarebbe raccontare una classifica che non
+esiste. Il punteggio è un fatto di gioco; il nome è la parte scelta da una
+persona, e quindi la sola che si può abusare.
+
+---
+
 ## B. Regolamento e accessibilità che prevalgono sul design
 
 Casi in cui una regola di gioco o un requisito di accessibilità **vince** sulla
@@ -39,6 +113,15 @@ resa visiva. Questi vanno rispettati anche quando il design mostra altro.
 | **`S.V.` con i punti**, mai `SV`, mai `0` | Un voto assente non è uno zero: lo zero vero è un voto negativo e resta rosso | Regolamento + copy di prodotto |
 | **Il colore non è mai l'unico segnale** | Accanto alla tinta c'è sempre una cifra, un'icona o una parola | Accessibilità (daltonismo) |
 | **Ogni divieto porta il suo motivo, con i numeri** | Un elemento non selezionabile è attenuato **e** spiega perché | Regola di prodotto; nel DS è la regola di copy dichiarata più importante |
+| **La tinta di riuscita non scrive** | `success` **#0FA47A** resta la TINTA del DS e fa solo tratti e velature; ogni glifo e ogni fondo pieno con testo bianco sopra usa `successInk` **#0F7A5A** (`--fyp-success-ink`) | Accessibilità: misurato, #0FA47A dà **3.18:1** sul bianco e **2.83:1** su `successSoft`, sotto AA testo e — sul soft — sotto anche la soglia 3:1 del non testo. Con l'inchiostro si sale a 5.31:1 e 4.73:1, **meglio** del 5.02/4.52 del verde unico precedente |
+
+**Perché il ruolo INK non è un'aggiunta al DS.** `tokens/colors.css` dichiara in
+testa il modello a tre ruoli — «ogni famiglia semantica ha TINTA (bordo/segno),
+`-soft` (superficie) e `-ink` (testo sopra il soft). Mai una sola tinta con
+opacità diverse: l'alpha calcolato non regge il contrasto AA su tutte le fasce»
+— e definisce `--fyp-success-ink` esplicitamente. Adottare solo la tinta
+significherebbe implementare metà del token e romperne il contratto.
+`selected` / `selectedSoft` / `selectedInk` restano alias del verde di riuscita.
 
 ---
 
@@ -72,3 +155,13 @@ che vanno prese quando si arriverà a implementarle.
 - **Striscia globale** (sessione scaduta, sola lettura, regole disallineate):
   tre widget esistono nel repo, il DS non copre il pattern e il suo `Banner`
   esplicitamente non è quel componente.
+- **`error` su `errorSoft` non passa AA per il testo — DEBITO APERTO.**
+  Misurato: `error` **#E11D48** su `errorSoft` **#FDECEF** è **4.12:1**, sotto
+  la soglia 4.5:1 del testo normale (passa il 3:1 del non testo). **Non è una
+  regressione**: con il vecchio `errorSoft` #FDEDF1 era 4.15:1, quindi il
+  difetto precede il redesign e il nuovo valore del DS non lo ha introdotto.
+  Manca un `errorInk`, esattamente come mancava il `successInk` prima che la
+  Fase 3a lo adottasse — e `colors.css` lo dichiara già,
+  `--fyp-error-ink:#BE123C`. **Non lo si è inventato qui**: chiuderlo richiede
+  di classificare i chiamanti di `error` fra testo e tratto, come si è fatto
+  per `success`, e non è lavoro della fase tipografica.

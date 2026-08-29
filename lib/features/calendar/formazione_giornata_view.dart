@@ -109,12 +109,8 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
       appBar: AppBar(
         title: Text(
           calcolata
-              ? 'Pagella · G${widget.giornata.numero}'
-              : 'Formazione · G${widget.giornata.numero}',
-          style: const TextStyle(
-            color: AppColors.brandBlue,
-            fontWeight: FontWeight.w900,
-          ),
+              ? 'Pagella · giornata ${widget.giornata.numero}'
+              : 'Formazione · giornata ${widget.giornata.numero}',
         ),
       ),
       // Una sola resa delle pagelle in tutta l'app: quella della sezione
@@ -172,7 +168,7 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
   }
 
   Widget _bannerStato(bool chiusa, bool congelata) {
-    final color = chiusa ? AppColors.textSecondary : AppColors.success;
+    final color = chiusa ? AppColors.textSecondary : AppColors.successInk;
     // Distinguere le due cose è il punto: una formazione ancora modificabile
     // e una congelata si assomigliano a schermo, ma solo una delle due è
     // quella che verrà valutata.

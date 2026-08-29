@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
+import 'package:fyp/core/widgets/vote_badge.dart';
 import 'package:fyp/features/scores/widgets/pagella_widgets.dart';
 import 'package:fyp/features/scores/widgets/voto_breakdown_widgets.dart';
 
@@ -82,8 +83,8 @@ void main() {
         ),
       );
 
-      expect(find.byType(VotoBadge), findsOneWidget);
-      expect(find.text('8.5'), findsOneWidget);
+      expect(find.byType(VoteBadge), findsOneWidget);
+      expect(find.text('8,5'), findsOneWidget);
       expect(find.byType(VotoDeltaChip), findsNothing);
     });
 
@@ -107,7 +108,7 @@ void main() {
         ),
       );
 
-      expect(find.byType(VotoBadge), findsOneWidget);
+      expect(find.byType(VoteBadge), findsOneWidget);
       expect(find.byType(VotoDeltaChip), findsOneWidget);
       expect(find.text('▲ +1,5'), findsOneWidget);
       expect(find.bySemanticsLabel('Bonus totale più 1,5'), findsOneWidget);
@@ -124,17 +125,17 @@ void main() {
 
       expect(
         find.text(
-          'Dettaglio bonus e malus non disponibile per questa giornata',
+          'Il dettaglio di bonus e malus non è disponibile per questa giornata.',
         ),
         findsOneWidget,
       );
       expect(find.text('Voto base'), findsNothing);
-      expect(find.text('Eventi'), findsNothing);
+      expect(find.text('EVENTI'), findsNothing);
       expect(find.text('Subtotale pre-arrotondamento'), findsNothing);
       expect(find.text('Arrotondamento'), findsNothing);
       expect(find.text('Voto finale'), findsOneWidget);
-      expect(find.byType(VotoBadge), findsOneWidget);
-      expect(find.text('8.5'), findsOneWidget);
+      expect(find.byType(VoteBadge), findsOneWidget);
+      expect(find.text('8,5'), findsOneWidget);
     });
 
     testWidgets('mostra tutti i dati autoritativi del breakdown', (
@@ -186,8 +187,10 @@ void main() {
       expect(find.text('▲ +0,5'), findsOneWidget);
       expect(find.bySemanticsLabel('Arrotondamento più 0,5'), findsOneWidget);
       expect(find.text('Voto finale'), findsOneWidget);
-      expect(find.byType(VotoBadge), findsOneWidget);
-      expect(find.text('7'), findsOneWidget);
+      expect(find.byType(VoteBadge), findsOneWidget);
+      // La pastiglia canonica scrive sempre un decimale con la virgola: il
+      // voto finale 7 si legge "7,0", non "7".
+      expect(find.text('7,0'), findsOneWidget);
     });
 
     testWidgets('mantiene visibili tutti i badge di stato', (tester) async {

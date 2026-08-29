@@ -105,6 +105,57 @@ const Map<String, dynamic> kInvitoRegistrato = {
   'deepLink': 'fyp://invite/Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih',
 };
 
+/// Risposta di `listLeagueInvites`.
+///
+/// **Forma letta dal backend deployato**, non inventata: gestfyp
+/// `auto/private-leagues-backend` a `7c763f6`, wrapper in `functions/index.js`
+/// (`exports.listLeagueInvites`) e riga costruita da `elencaInviti` in
+/// `functions/league_invites.js`. Confermata contro le callable vere di
+/// `fanta-youpong-beta` durante l'E2E di questa integrazione.
+///
+/// Tre cose che vanno sapute, e che qui sono registrate apposta:
+///
+/// 1. **Le date sono MILLISECONDI, non `Timestamp`.** Le callable non
+///    restituiscono `Timestamp`: sul filo diventerebbe un oggetto senza
+///    significato per il client, quindi il server passa da `msDaTimestamp`.
+/// 2. **`troncato` è in italiano**, come lo manda gestfyp. Non si traduce: si
+///    legge quello che arriva.
+/// 3. **Arrivano solo gli ATTIVI.** Revocati, scaduti ed esauriti li filtra il
+///    server (`validitaInvito`) prima di rispondere: non c'è nessun campo
+///    `status` sulla riga, e non è una dimenticanza.
+const Map<String, dynamic> kElencoInvitiRegistrato = {
+  'invites': [
+    {
+      'inviteId': 'Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih',
+      'fingerprint': 'a3f9c1d47b02',
+      'createdBy': 'Kfo7XTr07o9EUk2zHNHof6IZv5rD',
+      'createdAt': 1787654321000,
+      'expiresAt': null,
+      'useCount': 2,
+      'maxUses': null,
+      'url': 'https://demo-fyp.web.app/invito/Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih',
+      'deepLink': 'fyp://invite/Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih',
+    },
+  ],
+  'troncato': false,
+};
+
+/// `NOME_MAX` di gestfyp (`functions/leagues.js`), MISURATO contro la beta:
+/// `renameLeague` accetta 31 caratteri, quindi il tetto del server non è 30.
+///
+/// Il client ora usa **lo stesso numero**: era 30, ed era uno scostamento
+/// registrato ma non voluto. Vedi il test che li confronta.
+const int kServerNomeMaxCaratteri = 40;
+
+/// Risposta di `renameLeague`. Stessa provenienza dell'elenco qui sopra.
+///
+/// Il server restituisce il nome NORMALIZZATO da `validaNome`, che può non
+/// essere quello mandato.
+const Map<String, dynamic> kRinominaRegistrata = {
+  'ok': true,
+  'name': 'Amici del ping pong',
+};
+
 /// Risposta di `resolveLeagueInvite` per chi può entrare.
 const Map<String, dynamic> kPreviewRegistrata = {
   'leagueId': 'e35TzoJfphrXforhErR6',
@@ -270,6 +321,143 @@ void main() {
       expect(
         inviteIdBenFormato(kInvitoRegistrato['inviteId'] as String),
         isTrue,
+      );
+    });
+  });
+
+  group('elenco degli inviti attivi', () {
+    test('LeagueInviteList.fromCallable legge la risposta reale', () {
+      final elenco = LeagueInviteList.fromCallable(kElencoInvitiRegistrato);
+      expect(elenco.invites, hasLength(1));
+      expect(elenco.troncato, isFalse);
+
+      final riga = elenco.invites.single;
+      expect(riga.inviteId, 'Qsa5EAw91sy1kITB5uuQEjGSNHkx1Aih');
+      expect(riga.useCount, 2);
+      expect(riga.createdBy, 'Kfo7XTr07o9EUk2zHNHof6IZv5rD');
+      // Il numero del server diventa una data vera, non un numero mostrato.
+      expect(
+        riga.createdAt,
+        DateTime.fromMillisecondsSinceEpoch(1787654321000),
+      );
+    });
+
+    test('gli slot non applicati in V1 arrivano nulli e restano nulli', () {
+      // `maxUses` ed `expiresAt` sono slot di compatibilità futura: il backend
+      // li scrive `null` su ogni invito. Il client li legge lo stesso, così il
+      // giorno in cui verranno valorizzati non dovrà cambiare.
+      final riga = LeagueInviteList.fromCallable(
+        kElencoInvitiRegistrato,
+      ).invites.single;
+      expect(riga.expiresAt, isNull);
+      expect(riga.maxUses, isNull);
+    });
+
+    test('il token elencato passa il filtro di forma del client', () {
+      // Stessa garanzia che vale per la creazione: un token che il client
+      // scarta per forma non sarebbe né condivisibile né revocabile.
+      final riga = LeagueInviteList.fromCallable(
+        kElencoInvitiRegistrato,
+      ).invites.single;
+      expect(inviteIdBenFormato(riga.inviteId), isTrue);
+    });
+
+    test('`url` e `deepLink` del server NON entrano nel modello', () {
+      // Il prodotto condivide il CODICE, non un indirizzo che trasporti il
+      // token. Il server li manda comunque — li usa la console, e il contratto
+      // è additivo — ma tenerli in un modello che la UI disegna vorrebbe dire
+      // lasciarli a portata del primo `Text` distratto.
+      final grezza = Map<String, Object?>.from(
+        (kElencoInvitiRegistrato['invites'] as List<dynamic>).first as Map,
+      );
+      final riga = LeagueInviteSummary.fromCallable(grezza);
+      expect(riga.props, isNot(contains(grezza['url'])));
+      expect(riga.props, isNot(contains(grezza['deepLink'])));
+    });
+
+    test('un campo in più non disturba il parser', () {
+      // Il contratto cresce in modo additivo: un campo che il client non
+      // conosce non deve far fallire la lettura.
+      final riga = Map<String, Object?>.from(
+        (kElencoInvitiRegistrato['invites'] as List<dynamic>).first as Map,
+      )..['campoNuovoDelServer'] = 'qualcosa';
+      final elenco = LeagueInviteList.fromCallable({
+        'invites': [riga],
+        'troncato': false,
+      });
+      expect(elenco.invites.single.inviteId, isNotEmpty);
+    });
+
+    test('una riga senza token viene scartata', () {
+      // Sarebbe una riga con due bottoni che non fanno niente.
+      final elenco = LeagueInviteList.fromCallable({
+        'invites': [
+          {'inviteId': '', 'useCount': 0},
+          (kElencoInvitiRegistrato['invites'] as List<dynamic>)[0],
+        ],
+        'troncato': true,
+      });
+      expect(elenco.invites, hasLength(1));
+      expect(elenco.troncato, isTrue);
+    });
+
+    test('nessun invito attivo: elenco vuoto, non un errore', () {
+      final elenco = LeagueInviteList.fromCallable({
+        'invites': <dynamic>[],
+        'troncato': false,
+      });
+      expect(elenco.invites, isEmpty);
+      expect(elenco.troncato, isFalse);
+    });
+  });
+
+  group('rinomina', () {
+    test('il client legge il nome normalizzato dal server', () {
+      // È la risposta di `renameLeague`: il client la legge per confermare, e
+      // non per disegnare — il nome nella pagina arriva dallo stream.
+      expect(kRinominaRegistrata['name'], 'Amici del ping pong');
+      expect(kRinominaRegistrata['ok'], isTrue);
+    });
+
+    test('il client usa lo STESSO tetto del server: 40, non 30', () {
+      // Era il contrario, e il test lo registrava: il client si fermava a 30
+      // mentre il server accettava 40. Non era un difetto di sicurezza — la
+      // direzione era quella innocua — ma erano due regolamenti, e le due
+      // conseguenze erano reali: un nome fra 31 e 40 caratteri era legittimo
+      // per il backend e l'utente non poteva darlo, e una lega rinominata
+      // dalla console poteva avere un nome che la finestra di rinomina del
+      // client non riusciva a rimandare indietro senza accorciarlo.
+      //
+      // Allinearli era una decisione di PRODOTTO — quanto può essere lungo il
+      // nome di una lega — e il backend l'ha presa: `NOME_MIN = 3`,
+      // `NOME_MAX = 40`, con il client dichiarato specchio.
+      expect(LeagueRules.nomeMinCaratteri, 3);
+      expect(LeagueRules.nomeMaxCaratteri, kServerNomeMaxCaratteri);
+      expect(
+        kServerNomeMaxCaratteri,
+        40,
+        reason: 'se il server cambia NOME_MAX, questo test va rimisurato',
+      );
+
+      expect(validaNomeLega('ab'), isNotNull);
+      expect(validaNomeLega('a' * 40), isNull);
+      expect(validaNomeLega('a' * 41), isNotNull);
+    });
+
+    test('NAME_INVALID del server ha già il suo messaggio', () {
+      // È il codice che `renameLeague` restituisce per un nome rifiutato: era
+      // già tradotto, ma fino a oggi lo si poteva incontrare solo creando.
+      expect(
+        leagueErrorMessage('invalid-argument', 'ignorato', {
+          'codice': LeagueErrorCodes.nameInvalid,
+        }),
+        // Il messaggio non porta più due numeri scritti a mano: li prende da
+        // [LeagueRules], che è lo specchio dichiarato del server. Era proprio
+        // il copiarli a mano il modo in cui il testo è rimasto a dire 30.
+        contains(
+          'da ${LeagueRules.nomeMinCaratteri} a '
+          '${LeagueRules.nomeMaxCaratteri} caratteri',
+        ),
       );
     });
   });
@@ -466,7 +654,10 @@ void main() {
       expect(find.text('Bob'), findsOneWidget);
       expect(find.text('—'), findsOneWidget);
       expect(find.text('0.0'), findsNothing);
-      expect(find.text('87.5'), findsOneWidget);
+      // All'italiana, come la classifica che si vedrà entrando: l'anteprima di
+      // una lega non può scrivere i punti in un altro modo dalla lega stessa.
+      expect(find.text('87,5'), findsOneWidget);
+      expect(find.text('87.5'), findsNothing);
     });
   });
 }

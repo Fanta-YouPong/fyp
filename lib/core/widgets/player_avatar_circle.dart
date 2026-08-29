@@ -2,19 +2,42 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Avatar circolare del giocatore con fallback alle iniziali quando l'URL è
-/// vuoto o l'immagine non carica (es. CORS su web). Decorativo per gli screen
-/// reader: il nome è già nel testo della riga.
+/// Avatar circolare con ripiego sulle iniziali.
+///
+/// **L'errore di rete non si mostra mai**: URL vuoto, immagine che non carica
+/// (CORS sul web, offline) e caricamento in corso ricadono tutti sulle stesse
+/// iniziali, senza icone rotte e senza spazio vuoto.
+///
+/// Il ripiego è tinto della **categoria** dell'atleta quando la si conosce:
+/// fondo tenue della categoria, iniziali nel suo inchiostro. È lo stesso
+/// linguaggio del dorso della riga atleta, e permette di riconoscere la
+/// categoria anche dove la sigla non c'è. Senza [categoria] il ripiego resta
+/// sul brand — il caso dell'utente stesso, che una categoria non ce l'ha.
+///
+/// Decorativo per gli screen reader: il nome è già nel testo della riga.
 class PlayerAvatarCircle extends StatelessWidget {
   final String avatarUrl;
   final String name;
   final double radius;
+
+  /// Categoria dell'atleta (1-4). `null` ⇒ tinta di brand.
+  final int? categoria;
+
+  /// Sovrascrive il fondo del ripiego. Serve sopra la superficie navy, dove i
+  /// fondi tenui chiari non esistono e si usa il bianco velato.
+  final Color? background;
+
+  /// Sovrascrive il colore delle iniziali.
+  final Color? foreground;
 
   const PlayerAvatarCircle({
     super.key,
     required this.avatarUrl,
     required this.name,
     this.radius = 20,
+    this.categoria,
+    this.background,
+    this.foreground,
   });
 
   String get _initials {
@@ -30,20 +53,29 @@ class PlayerAvatarCircle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = categoria;
+    final fondo =
+        background ??
+        (c == null ? AppColors.brandBlueSoft : AppColors.categoriaSoft(c));
+    final inchiostro =
+        foreground ??
+        (c == null ? AppColors.brandDark : AppColors.categoriaInk(c));
+
     final fallback = Container(
       width: radius * 2,
       height: radius * 2,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-        color: AppColors.brandBlueSoft,
-        shape: BoxShape.circle,
-      ),
+      decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
       child: Text(
         _initials,
         style: TextStyle(
-          color: AppColors.brandDark,
-          fontWeight: FontWeight.w700,
-          fontSize: radius * 0.8,
+          color: inchiostro,
+          fontWeight: FontWeight.w800,
+          // 34% del DIAMETRO, come nel design system. Era il 40%, e su due
+          // iniziali larghe la coppia sfiorava il bordo del cerchio.
+          fontSize: radius * 0.68,
+          letterSpacing: radius * 0.04,
+          height: 1,
         ),
       ),
     );

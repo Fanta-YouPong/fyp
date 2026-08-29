@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_segmented.dart';
 
 enum TeamSection { formation, roster }
 
@@ -12,6 +12,13 @@ TeamSection resolveTeamSection({
   required bool hasSavedLineup,
 }) => selected ?? initialTeamSection(hasSavedLineup: hasSavedLineup);
 
+/// Selettore di sezione della pagina Squadra: Formazione | Rosa.
+///
+/// Nel design system questa è **navigazione di primo livello della schermata**,
+/// non un filtro di vista: sta attaccata alla testata, occupa tutta la
+/// larghezza e si segna con la sottolineatura. Era una pastiglia blu piena
+/// dentro una traccia blu all'8%, cioè la forma che il sistema riserva ai
+/// filtri — e per giunta alta 40dp, sotto il target minimo.
 class TeamSectionSwitch extends StatelessWidget {
   const TeamSectionSwitch({
     super.key = const Key('team-section-switch'),
@@ -26,67 +33,27 @@ class TeamSectionSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget segment({
-      required Key key,
-      required String label,
-      required TeamSection section,
-    }) {
-      final isSelected = selected == section;
-      return Expanded(
-        child: Semantics(
-          key: key,
-          button: true,
-          enabled: enabled,
-          selected: isSelected,
-          label: label,
-          child: InkWell(
-            excludeFromSemantics: true,
-            borderRadius: BorderRadius.circular(10),
-            onTap: !enabled || isSelected ? null : () => onSelected(section),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.brandBlue : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : AppColors.brandBlue,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: AppColors.brandBlue.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            segment(
-              key: const Key('team-section-formation'),
-              label: 'Formazione',
-              section: TeamSection.formation,
-            ),
-            segment(
-              key: const Key('team-section-roster'),
-              label: 'Rosa',
-              section: TeamSection.roster,
-            ),
-          ],
-        ),
+    return AppSegmented(
+      variant: SegmentedVariant.sottolineatura,
+      enabled: enabled,
+      value: selected.name,
+      onChanged: (id) => onSelected(
+        id == TeamSection.formation.name
+            ? TeamSection.formation
+            : TeamSection.roster,
       ),
+      items: const [
+        SegmentedItem(
+          id: 'formation',
+          label: 'Formazione',
+          key: Key('team-section-formation'),
+        ),
+        SegmentedItem(
+          id: 'roster',
+          label: 'Rosa',
+          key: Key('team-section-roster'),
+        ),
+      ],
     );
   }
 }

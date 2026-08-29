@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../app_mode/app_mode_notifier.dart';
 import '../layout/responsive.dart';
 import '../theme/app_colors.dart';
+import '../widgets/confirm_dialog.dart';
 import '../widgets/read_only_banner.dart';
 import '../widgets/regole_disallineate_banner.dart';
 import '../widgets/sessione_scaduta_banner.dart';
@@ -25,8 +26,17 @@ List<({int index, bool initialLocation})> bottomNavigationActions({
 
 /// Destinazioni principali: UNICA definizione condivisa da bottom bar
 /// (telefono) e navigation rail (tablet/desktop).
-const _destinations = [
-  (icon: Icons.home_outlined, selectedIcon: Icons.home_rounded, label: 'Home'),
+///
+/// **Pubblica perche' deve essere verificabile.** Questa lista e i rami dello
+/// `StatefulShellRoute` sono due elenchi paralleli tenuti allineati a mano:
+/// una destinazione in piu' qui, e toccarla chiamerebbe `goBranch` su un ramo
+/// che non esiste. Nessun test poteva accorgersene finche' la lista era
+/// privata, perche' nessun test tocca tutte e cinque le schede.
+const navigationDestinations = [
+  // «Oggi», non «Home»: e' il nome che il design da' alla destinazione, ed e'
+  // il titolo che la pagina stessa scrive in testata. La tab diceva «Home» e
+  // la pagina «Oggi»: due nomi per lo stesso posto.
+  (icon: Icons.bolt_outlined, selectedIcon: Icons.bolt_rounded, label: 'Oggi'),
   // Squadra usa `groups`: l'icona precedente era un pallone da CALCIO in
   // un'app di tennistavolo.
   (
@@ -44,10 +54,19 @@ const _destinations = [
     selectedIcon: Icons.leaderboard_rounded,
     label: 'Classifica',
   ),
+  // Quinta destinazione: le Leghe private, al posto del Profilo.
+  //
+  // Erano raggiungibili da UN SOLO punto in tutta l'app — una voce dentro il
+  // Profilo — cioè il posto dove non si va a cercare una competizione con gli
+  // amici. Lo scudo è la stessa icona che quella voce già usava: chi la
+  // conosceva la ritrova, in un posto migliore.
+  //
+  // Il Profilo non è sparito: si apre dall'avatar in testata, presente in
+  // tutte e cinque le schermate. Da uno a cinque ingressi.
   (
-    icon: Icons.person_outline_rounded,
-    selectedIcon: Icons.person_rounded,
-    label: 'Profilo',
+    icon: Icons.shield_outlined,
+    selectedIcon: Icons.shield_rounded,
+    label: 'Leghe',
   ),
 ];
 
@@ -75,45 +94,22 @@ class ScaffoldWithNavBar extends StatelessWidget {
     }
   }
 
-  Future<bool> _showExitAppDialog(BuildContext context) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text(
-          'Esci dall\'app',
-          style: TextStyle(
-            color: AppColors.electricBlue,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        content: const Text(
-          'Vuoi davvero uscire da Fanta YouPong?',
-          style: TextStyle(color: Colors.black87),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text(
-              'ANNULLA',
-              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'ESCI',
-              style: TextStyle(
-                color: AppColors.rubberRed,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
+  /// Conferma d'uscita: il dialogo CONDIVISO.
+  ///
+  /// Era l'ultimo dialogo costruito a mano dell'app, e l'unico rimasto sui due
+  /// alias legacy che il design system chiama esplicitamente un drift Tailwind
+  /// e non il brand: `electricBlue` per il titolo e `rubberRed` per l'azione.
+  /// Aveva anche le etichette urlate («ANNULLA», «ESCI») e un raggio 16 che
+  /// non appartiene alla scala.
+  Future<bool> _showExitAppDialog(BuildContext context) {
+    return showConfirmDialog(
+      context,
+      title: 'Uscire dall\'app?',
+      message: 'Torni alla schermata iniziale del telefono.',
+      confirmLabel: 'Esci',
+      cancelLabel: 'Resta',
+      destructive: true,
     );
-    return result ?? false;
   }
 
   @override
@@ -179,7 +175,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
                 selectedIndex: navigationShell.currentIndex,
                 onDestinationSelected: _goBranch,
                 destinations: [
-                  for (final d in _destinations)
+                  for (final d in navigationDestinations)
                     NavigationDestination(
                       icon: Icon(d.icon),
                       selectedIcon: Icon(d.selectedIcon),
@@ -215,7 +211,7 @@ class ScaffoldWithNavBar extends StatelessWidget {
         ),
       ),
       destinations: [
-        for (final d in _destinations)
+        for (final d in navigationDestinations)
           NavigationRailDestination(
             icon: Icon(d.icon),
             selectedIcon: Icon(d.selectedIcon),

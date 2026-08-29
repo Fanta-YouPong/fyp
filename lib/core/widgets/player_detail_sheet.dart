@@ -112,7 +112,12 @@ class PlayerDetailSheet extends StatelessWidget {
             ),
             _DetailValue(
               label: 'Media',
-              value: media?.toStringAsFixed(1) ?? 'S.V.',
+              // Una media è un VOTO: sempre un decimale, come la pastiglia e
+              // come le medie del mercato e della formazione. Quello che
+              // mancava era la virgola.
+              value: media == null
+                  ? 'S.V.'
+                  : media.toStringAsFixed(1).replaceAll('.', ','),
               valueColor: scoreColor(media),
             ),
             _DetailValue(

@@ -18,10 +18,11 @@ import 'app_tokens.dart';
 /// `TextTheme` di Material non può ospitarli: non ha un asse "numerico", e non
 /// sa esprimere «stesso slot, famiglia diversa a seconda del contenuto».
 ///
-/// **La famiglia Archivo NON è ancora impostata.** Arriva insieme al bundle dei
-/// font in `pubspec.yaml`: dichiararla prima farebbe puntare `fontFamily` a un
-/// font assente e Flutter ripiegherebbe in silenzio sul font di sistema, dando
-/// l'illusione che la tipografia sia a posto.
+/// La famiglia è **Archivo**, bundlata in `pubspec.yaml` con i pesi 700 e 800.
+/// Prima della Fase 3b questi stili erano senza `fontFamily` di proposito:
+/// dichiararla puntando a un font assente avrebbe fatto ripiegare Flutter in
+/// silenzio sul font di sistema, dando l'illusione che la tipografia fosse a
+/// posto.
 abstract final class AppNumeric {
   /// REGOLA per ogni stile di questa classe: cifre tabulari, sempre.
   ///
@@ -31,12 +32,16 @@ abstract final class AppNumeric {
   /// numero invece che accanto: là si stabilizza la scatola, qui la cifra.
   static const List<FontFeature> _tabular = [FontFeature.tabularFigures()];
 
+  /// I numeri hanno una famiglia propria: non e' una variante del testo.
+  static const String _archivo = 'Archivo';
+
   /// Totale di giornata: il numero più grande dell'app.
   static const TextStyle score = TextStyle(
     fontSize: 46,
     fontWeight: FontWeight.w800,
     letterSpacing: -1.38, // -.03em a 46px
     height: 1,
+    fontFamily: _archivo,
     fontFeatures: _tabular,
   );
 
@@ -45,6 +50,7 @@ abstract final class AppNumeric {
     fontSize: 26,
     fontWeight: FontWeight.w800,
     height: 1,
+    fontFamily: _archivo,
     fontFeatures: _tabular,
   );
 
@@ -53,6 +59,7 @@ abstract final class AppNumeric {
     fontSize: 19,
     fontWeight: FontWeight.w800,
     height: 1,
+    fontFamily: _archivo,
     fontFeatures: _tabular,
   );
 
@@ -65,6 +72,7 @@ abstract final class AppNumeric {
     fontSize: 17,
     fontWeight: FontWeight.w800,
     height: 1,
+    fontFamily: _archivo,
     fontFeatures: _tabular,
   );
 
@@ -73,7 +81,39 @@ abstract final class AppNumeric {
     fontSize: 11,
     fontWeight: FontWeight.w800,
     height: 1,
+    fontFamily: _archivo,
     fontFeatures: _tabular,
+  );
+}
+
+/// Etichetta TECNICA: micro-testo di sistema.
+///
+/// Timestamp, unita' di un conto alla rovescia, abbreviazioni di intestazione
+/// (`GIORN.`), marcatori di stato (`UFF.`), codici. Non e' un'etichetta
+/// qualunque piccola: e' un dato di SISTEMA, e il tracking largo fa il lavoro
+/// che nel vecchio export faceva il monospazio — separa i caratteri e segnala
+/// «questo non e' prosa».
+///
+/// Sta qui e non nel `textTheme` perche' Material non ha questo ruolo: i
+/// dodici slot sono gia' assegnati e nessuno di essi significa «micro-dato di
+/// sistema». Aggiungerne uno vorrebbe dire piegare `labelSmall`, che e'
+/// l'etichetta normale.
+///
+/// **Niente terza famiglia.** L'export usava IBM Plex Mono in 22 punti; il
+/// sistema ha due famiglie e questa e' Manrope 700, non un monospazio.
+///
+/// Il maiuscoletto NON e' applicato dallo stile: si scrive nella stringa dove
+/// e' semanticamente corretto. Uno stile che alza le lettere da solo rende
+/// impossibile scrivere un dato che maiuscolo non va.
+///
+/// Se l'elemento e' principalmente un NUMERO si usa [AppNumeric], non questo.
+abstract final class AppTypography {
+  /// `--fyp-technical-*`: 10.5 / 700 / tracking .08em / interlinea 1.2.
+  static const TextStyle technical = TextStyle(
+    fontSize: 10.5,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.84, // .08em a 10.5px
+    height: 1.2,
   );
 }
 
@@ -94,7 +134,7 @@ ThemeData buildAppTheme() {
     onSecondary: Colors.white,
     secondaryContainer: AppColors.brandBlueSoft,
     onSecondaryContainer: AppColors.brandDark,
-    tertiary: AppColors.success,
+    tertiary: AppColors.successInk,
     onTertiary: Colors.white,
     error: AppColors.error,
     onError: Colors.white,
@@ -108,27 +148,38 @@ ThemeData buildAppTheme() {
     outline: AppColors.border,
     outlineVariant: AppColors.divider,
     shadow: Colors.black,
-    scrim: Colors.black54,
+    scrim: AppColors.scrim,
     inverseSurface: AppColors.brandDark,
     onInverseSurface: Colors.white,
     inversePrimary: AppColors.brandBlueSoft,
   );
 
+  // La scala del DS ha SEI slot di testo, il textTheme di Material ne ha
+  // dodici: la mappa non e' 1:1 e non la si inventa. I sei allineamenti qui
+  // sotto sono quelli deterministici gia' fissati in
+  // docs/design-export-inventory.md §3.4; i sei slot Material senza
+  // corrispettivo nell'export (headlineSmall, titleLarge, titleSmall,
+  // bodyMedium, labelLarge, labelMedium) restano ai loro valori, perche'
+  // decidere cosa diventano e' una scelta di design, non una conversione.
   const textTheme = TextTheme(
-    // Numeri/valori in massima evidenza (punteggio, budget).
+    // DS `display` 40/800/-.03em/1.05.
+    // Le cifre tabulari NON vengono dall'export: sono gia' qui perche' questo
+    // slot porta punteggi e budget, e toglierle farebbe ballare le colonne.
     displaySmall: TextStyle(
-      fontSize: 32,
+      fontSize: 40,
       fontWeight: FontWeight.w800,
       color: AppColors.textPrimary,
+      letterSpacing: -1.2, // -.03em a 40px
       fontFeatures: [FontFeature.tabularFigures()],
-      height: 1.15,
+      height: 1.05,
     ),
-    // Titolo di pagina fuori AppBar.
+    // DS `headline` 22/800/-.015em/1.15. Titolo di pagina fuori AppBar.
     headlineMedium: TextStyle(
-      fontSize: 24,
+      fontSize: 22,
       fontWeight: FontWeight.w800,
       color: AppColors.textPrimary,
-      height: 1.2,
+      letterSpacing: -0.33, // -.015em a 22px
+      height: 1.15,
     ),
     headlineSmall: TextStyle(
       fontSize: 20,
@@ -143,12 +194,12 @@ ThemeData buildAppTheme() {
       color: AppColors.brandDark,
       height: 1.3,
     ),
-    // Titoli di card e sezione.
+    // DS `title` 16/800/1.25. Titoli di card e sezione.
     titleMedium: TextStyle(
       fontSize: 16,
-      fontWeight: FontWeight.w700,
+      fontWeight: FontWeight.w800,
       color: AppColors.textPrimary,
-      height: 1.3,
+      height: 1.25,
     ),
     titleSmall: TextStyle(
       fontSize: 14,
@@ -156,12 +207,12 @@ ThemeData buildAppTheme() {
       color: AppColors.textPrimary,
       height: 1.3,
     ),
-    // Corpo del testo.
+    // DS `body` 15/500/1.5. Corpo del testo.
     bodyLarge: TextStyle(
-      fontSize: 16,
-      fontWeight: FontWeight.w400,
+      fontSize: 15,
+      fontWeight: FontWeight.w500,
       color: AppColors.textPrimary,
-      height: 1.45,
+      height: 1.5,
     ),
     bodyMedium: TextStyle(
       fontSize: 14,
@@ -169,12 +220,12 @@ ThemeData buildAppTheme() {
       color: AppColors.textPrimary,
       height: 1.45,
     ),
-    // Testo di supporto: SEMPRE secondario, mai per contenuti primari.
+    // DS `body-sm` 13/500/1.45. Supporto: SEMPRE secondario.
     bodySmall: TextStyle(
       fontSize: 13,
-      fontWeight: FontWeight.w400,
+      fontWeight: FontWeight.w500,
       color: AppColors.textSecondary,
-      height: 1.4,
+      height: 1.45,
     ),
     // Testo dei bottoni.
     labelLarge: TextStyle(
@@ -188,12 +239,13 @@ ThemeData buildAppTheme() {
       color: AppColors.textSecondary,
       height: 1.2,
     ),
+    // DS `label` 11/700/.1em/1.2.
     labelSmall: TextStyle(
-      fontSize: 12,
-      fontWeight: FontWeight.w600,
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
       color: AppColors.textSecondary,
       height: 1.2,
-      letterSpacing: 0.2,
+      letterSpacing: 1.1, // .1em a 11px
     ),
   );
 
@@ -203,6 +255,10 @@ ThemeData buildAppTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    // Manrope e' il font dell'INTERFACCIA (`--fyp-font-ui`). Impostarlo qui lo
+    // applica a tutto il textTheme in un colpo solo; i numeri lo scavalcano
+    // slot per slot con Archivo, via AppNumeric.
+    fontFamily: 'Manrope',
     colorScheme: colorScheme,
     scaffoldBackgroundColor: AppColors.background,
     textTheme: textTheme,
@@ -262,9 +318,17 @@ ThemeData buildAppTheme() {
       ),
     ),
 
+    // BOTTONE PRIMARIO = INCHIOSTRO DI BRAND, non il blu d'azione.
+    //
+    // I due blu hanno due mestieri: `brandDark` #042E65 e' l'inchiostro
+    // (titoli, numeri, superfici di enfasi, **bottone primario**), `brandBlue`
+    // #0F64A6 e' l'azione TESTUALE (link, «Fine», «Password dimenticata?»,
+    // focus). Il primario riempito col blu d'azione lasciava il sistema senza
+    // il gradino piu' scuro proprio dove serve piu' peso, e rendeva
+    // indistinguibile un bottone pieno da un link.
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.brandBlue,
+        backgroundColor: AppColors.brandDark,
         foregroundColor: Colors.white,
         disabledBackgroundColor: AppColors.surfaceDim,
         disabledForegroundColor: AppColors.textDisabled,
@@ -281,8 +345,14 @@ ThemeData buildAppTheme() {
 
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.brandBlue,
+        backgroundColor: AppColors.brandDark,
         foregroundColor: Colors.white,
+        disabledBackgroundColor: AppColors.surfaceDim,
+        disabledForegroundColor: AppColors.textDisabled,
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: AppSpacing.md,
+        ),
         minimumSize: const Size(64, AppLayout.minTouchTarget),
         shape: roundedMd,
         textStyle: textTheme.labelLarge,
@@ -392,7 +462,9 @@ ThemeData buildAppTheme() {
       showDragHandle: true,
       dragHandleColor: AppColors.border,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
       ),
     ),
 

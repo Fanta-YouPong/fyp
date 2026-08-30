@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fyp/core/animations/fyp_loader/fyp_loader_animation.dart';
 import 'package:fyp/core/animations/fyp_loader/fyp_loader_spec.dart';
 import 'package:fyp/core/router/auth_notifier.dart';
 import 'package:fyp/features/bootstrap/bootstrap_gate.dart';
+import 'package:fyp/features/bootstrap/fyp_startup_screen.dart';
 
 /// Implementazione minima del contratto: il gate non ha bisogno di Firebase,
 /// solo di sapere quando lo stato iniziale è risolto.
@@ -39,15 +39,16 @@ Future<void> pumpGate(WidgetTester tester, FakeReadiness readiness) {
   );
 }
 
-/// Il loader copre l'app finché la dissolvenza non è finita.
-bool loaderIsMounted() => find.byType(FypLoaderAnimation).evaluate().isNotEmpty;
+/// La schermata d'avvio copre l'app finché la dissolvenza non è finita.
+bool loaderIsMounted() => find.byType(FypStartupScreen).evaluate().isNotEmpty;
 
-/// Avanza a piccoli passi finché la condizione non è vera.
+/// Avanza a piccoli passi finché la condizione non è vera, e dice **quanto**
+/// tempo è servito.
 ///
-/// Il gate concatena precaching, animazione e dissolvenza: fissare i tempi a
-/// mano renderebbe i test fragili senza verificare nulla di più. Le soglie
-/// precise dei punti di uscita sono coperte dai test del loader.
-Future<void> pumpUntil(
+/// Il tempo restituito è ciò che dimostra l'assenza di attese fabbricate: la
+/// copertura d'avvio deve togliersi entro la sola dissolvenza di consegna, non
+/// entro la durata di una scena.
+Future<Duration> pumpUntil(
   WidgetTester tester,
   bool Function() condition, {
   Duration limit = const Duration(seconds: 8),
@@ -55,12 +56,19 @@ Future<void> pumpUntil(
   const step = Duration(milliseconds: 16);
   var elapsed = Duration.zero;
   while (elapsed < limit) {
-    if (condition()) return;
+    if (condition()) return elapsed;
     await tester.pump(step);
     elapsed += step;
   }
   if (!condition()) fail('condizione non raggiunta entro $limit');
+  return elapsed;
 }
+
+/// Limite oltre il quale la copertura d'avvio starebbe a schermo per scelta di
+/// regia e non per lavoro reale: la sola dissolvenza di consegna, più il
+/// margine che copre la granularità dei pump.
+final _sogliaDiUscita =
+    FypLoaderSpec.handoffFade + const Duration(milliseconds: 120);
 
 void main() {
   testWidgets('una notifica durante la build non fa fallire il frame', (
@@ -109,10 +117,8 @@ void main() {
     // L'app è già montata sotto: può navigare senza che si veda nulla.
     expect(find.text('APP'), findsOneWidget);
 
-    // Smontiamo e lasciamo scadere il budget del precaching, altrimenti il
-    // binding segnala timer ancora pendenti a fine test.
     await tester.pumpWidget(const SizedBox());
-    await tester.pump(FypLoaderSpec.precacheBudget);
+    await tester.pump(const Duration(seconds: 1));
 
     readiness.dispose();
   });
@@ -126,9 +132,20 @@ void main() {
 
     readiness.becomeReady();
     await tester.pump();
-    expect(loaderIsMounted(), isTrue, reason: 'non sparisce all\'istante');
+    expect(loaderIsMounted(), isTrue, reason: 'la dissolvenza è iniziata');
 
-    await pumpUntil(tester, () => !loaderIsMounted());
+    final durata = await pumpUntil(tester, () => !loaderIsMounted());
+
+    // **Nessun tempo minimo.** La copertura se ne va appena il bootstrap è
+    // concluso, e l'unico tempo che resta è la dissolvenza di consegna. Prima
+    // qui c'erano circa 875 ms di scena obbligatoria (l'animazione non ha pose
+    // stabili intermedie, quindi il gate doveva lasciarla finire): è la
+    // regressione che questo limite impedisce di reintrodurre.
+    expect(
+      durata,
+      lessThan(_sogliaDiUscita),
+      reason: 'la schermata d\'avvio non deve durare più della dissolvenza',
+    );
 
     expect(find.text('APP'), findsOneWidget);
 
@@ -167,7 +184,11 @@ void main() {
     await tester.pump();
 
     expect(readiness.retries, 1);
-    expect(loaderIsMounted(), isTrue, reason: 'torna al loader');
+    expect(
+      loaderIsMounted(),
+      isTrue,
+      reason: 'lascia l\'errore e scopre l\'app',
+    );
 
     await pumpUntil(tester, () => !loaderIsMounted());
     expect(find.text('APP'), findsOneWidget);
@@ -202,6 +223,38 @@ void main() {
 
     expect(loaderIsMounted(), isFalse);
     expect(find.text('RIPROVA'), findsOneWidget);
+
+    readiness.dispose();
+  });
+
+  testWidgets('pronto già al mount: si scopre senza attendere nulla', (
+    tester,
+  ) async {
+    // Avvio a freddo velocissimo, o rimontaggio del gate: non arriva alcuna
+    // notifica dopo il mount, quindi senza una valutazione iniziale la
+    // copertura resterebbe a schermo per sempre.
+    final readiness = FakeReadiness()..becomeReady();
+    await pumpGate(tester, readiness);
+
+    final durata = await pumpUntil(tester, () => !loaderIsMounted());
+    expect(durata, lessThan(_sogliaDiUscita));
+    expect(find.text('APP'), findsOneWidget);
+
+    readiness.dispose();
+  });
+
+  testWidgets('scoperta l\'app, non resta nulla di pendente', (tester) async {
+    // Un tempo minimo tornerebbe più facilmente come timer che come costante:
+    // qui si verifica che, a bootstrap concluso, non resti nulla da far
+    // scadere e nessuna eccezione dietro l'angolo.
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+    readiness.becomeReady();
+    await pumpUntil(tester, () => !loaderIsMounted());
+    await tester.pump(const Duration(seconds: 30));
+
+    expect(loaderIsMounted(), isFalse);
+    expect(tester.takeException(), isNull);
 
     readiness.dispose();
   });

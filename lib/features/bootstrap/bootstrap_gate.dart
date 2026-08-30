@@ -3,22 +3,38 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
-import '../../core/animations/fyp_loader/fyp_loader_animation.dart';
 import '../../core/animations/fyp_loader/fyp_loader_spec.dart';
 import '../../core/router/auth_notifier.dart';
 import 'bootstrap_error_view.dart';
+import 'fyp_startup_screen.dart';
 import 'startup.dart';
 
-/// Copre l'app con il loader finché il bootstrap reale non è concluso, poi si
-/// dissolve una volta sola.
+/// Copre l'app con la schermata d'avvio finché il bootstrap reale non è
+/// concluso, poi si dissolve una volta sola.
 ///
 /// Sta dentro il `builder` di `MaterialApp.router`, quindi il router esiste già
-/// e sotto al loader ha il tempo di raggiungere la destinazione definitiva:
-/// quando la dissolvenza finisce, l'app è **già** sulla rotta giusta.
+/// e sotto alla copertura ha il tempo di raggiungere la destinazione
+/// definitiva: quando la dissolvenza finisce, l'app è **già** sulla rotta
+/// giusta.
 ///
-/// Responsabilità separate: qui vivono attesa, tempo massimo ed errore; il
-/// [FypLoaderAnimation] sottostante non sa nulla di autenticazione, e
-/// l'[AppReadiness] non sa nulla dell'animazione.
+/// ## L'uscita non aspetta più nulla
+///
+/// Prima la copertura era l'animazione nativa, e il gate era costretto a
+/// lasciarla finire: quella coreografia non ha pose stabili intermedie, quindi
+/// uscire a metà avrebbe tagliato un ribaltamento in corso. Il risultato era
+/// un minimo di circa 875 ms a schermo (la scena intera, accelerata di 1,6×)
+/// anche quando il bootstrap si chiudeva in 340 ms — cioè mezzo secondo di
+/// attesa fabbricata sopra un'attesa reale già conclusa.
+///
+/// Ora la copertura è ferma ([FypStartupScreen]) e si può togliere in
+/// qualunque istante: appena [AppReadiness.initialized] è vero parte la
+/// dissolvenza, e nient'altro. **Nessun tempo minimo, nessun timer di
+/// comodo**: la durata della schermata d'avvio è esattamente quella del
+/// lavoro che serviva davvero.
+///
+/// Responsabilità separate: qui vivono attesa, tempo massimo ed errore; la
+/// [FypStartupScreen] sottostante non sa nulla di autenticazione, e
+/// l'[AppReadiness] non sa nulla di come è dipinta.
 class FypBootstrapGate extends StatefulWidget {
   const FypBootstrapGate({
     super.key,
@@ -47,6 +63,14 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
   void initState() {
     super.initState();
     widget.readiness.addListener(_onAuthChanged);
+    // Il bootstrap può essere già concluso al momento del mount (avvio a
+    // freddo velocissimo, o rimontaggio): senza questa valutazione non
+    // arriverebbe mai una notifica e la copertura resterebbe a schermo.
+    if (widget.readiness.initialized) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onAuthChanged();
+      });
+    }
     _armTimeout();
   }
 
@@ -69,16 +93,18 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
 
   void _onAuthChanged() {
     if (!mounted) return;
-    // Il momento dell'uscita lo decide il loader: a noi basta propagargli il
-    // nuovo valore di `ready`.
-    //
-    // Il `setState` serve ANCHE quando la fase non cambia: e' la ricostruzione
-    // che porta al loader il nuovo valore di `ready`. Non si puo' quindi
-    // uscire prima, come verrebbe naturale vedendo un setState "a vuoto".
     _applica(() {
-      if (widget.readiness.initialized && _phase == _GatePhase.failed) {
-        // È arrivato comunque: torniamo al loader invece di lasciare l'errore.
-        _phase = _GatePhase.loading;
+      if (!widget.readiness.initialized) return;
+      if (_phase == _GatePhase.failed) {
+        // È arrivato comunque, dopo il tempo massimo: si riprende da dove si
+        // era, cioè scoprendo l'app.
+        _phase = _GatePhase.fading;
+        _timeout?.cancel();
+        return;
+      }
+      if (_phase == _GatePhase.loading) {
+        _timeout?.cancel();
+        _phase = _GatePhase.fading;
       }
     });
   }
@@ -102,17 +128,6 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
     setState(muta);
   }
 
-  void _onExitPointReached() {
-    if (!mounted || _phase != _GatePhase.loading) return;
-    _timeout?.cancel();
-    // Arriva DURANTE la build: `FypLoaderAnimation.didUpdateWidget` valuta
-    // l'uscita appena `ready` diventa vero e invoca questo callback in modo
-    // sincrono, mentre il framework sta costruendo l'AnimatedOpacity che lo
-    // contiene. Nei test non si vedeva perché quel percorso richiede gli
-    // asset già caricati; sul device lo sono, e l'app si copriva di rosso.
-    _applica(() => _phase = _GatePhase.fading);
-  }
-
   Future<void> _retry() async {
     if (_retrying) return;
     setState(() => _retrying = true);
@@ -124,8 +139,7 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
       if (!widget.readiness.initialized) {
         _phase = _GatePhase.failed;
       } else {
-        _phase = _GatePhase.loading;
-        _armTimeout();
+        _phase = _GatePhase.fading;
       }
     });
   }
@@ -156,10 +170,7 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
                     onRetry: _retry,
                     retrying: _retrying,
                   )
-                : FypLoaderAnimation(
-                    ready: widget.readiness.initialized,
-                    onExitPointReached: _onExitPointReached,
-                  ),
+                : const FypStartupScreen(),
           ),
         ),
       ],

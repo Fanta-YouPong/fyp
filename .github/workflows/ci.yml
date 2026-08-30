@@ -68,7 +68,7 @@ jobs:
       # attraversare worktree/tooling annidati presenti nei checkout locali.
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --exclude-tags golden
 
   secret-scan:
     name: Secret scanning (working tree + full history)

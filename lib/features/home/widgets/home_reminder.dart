@@ -79,23 +79,49 @@ class _HomeReminderState extends State<HomeReminder> {
   /// domanda è «è arrivato qualcosa?», e la si tiene da sé.
   bool _formazioneNota = false;
 
-  bool _avviato = false;
+  bool _innestato = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_avviato) return;
-    _avviato = true;
-
-    // Formazione letta durante la schermata d'avvio: copre l'attesa della
-    // prima emissione, così il promemoria è già deciso alla prima apertura
-    // invece di comparire un istante dopo.
-    final precaricata = PrefetchScope.maybeOf(context)?.savedLineup;
-    if (precaricata != null) {
-      _formazione = precaricata;
-      _formazioneNota = true;
+    if (!_innestato) {
+      _innestato = true;
+      // Formazione letta durante la schermata d'avvio: copre l'attesa della
+      // prima emissione, così il promemoria è già deciso alla prima apertura
+      // invece di comparire un istante dopo.
+      final precaricata = PrefetchScope.maybeOf(context)?.savedLineup;
+      if (precaricata != null) {
+        _formazione = precaricata;
+        _formazioneNota = true;
+      }
     }
+    _ascoltaSeServe();
+  }
 
+  @override
+  void didUpdateWidget(HomeReminder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // La rosa si completa mentre la Home è aperta: da quel momento la
+    // formazione serve, e l'ascolto va aperto adesso.
+    if (oldWidget.uid != widget.uid ||
+        !identical(oldWidget.lineupStream, widget.lineupStream)) {
+      _lineupSub?.cancel();
+      _lineupSub = null;
+      _formazione = null;
+      _formazioneNota = false;
+    }
+    _ascoltaSeServe();
+  }
+
+  /// Apre l'ascolto della formazione **solo quando può servire**.
+  ///
+  /// Senza rosa completa non esiste alcuna formazione da schierare — la pagina
+  /// Squadra non la mostra nemmeno — quindi tenere aperto un listener Firestore
+  /// su `lineups/current` sarebbe una lettura viva per un dato che non si può
+  /// nemmeno usare. Chi sta ancora componendo la rosa è per definizione chi ha
+  /// l'app aperta più a lungo su questa schermata.
+  void _ascoltaSeServe() {
+    if (_lineupSub != null || !widget.rosaCompletata) return;
     _lineupSub =
         (widget.lineupStream ?? LineupService().savedLineupStream(widget.uid))
             .listen(

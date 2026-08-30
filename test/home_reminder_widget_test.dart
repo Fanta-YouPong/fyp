@@ -202,6 +202,80 @@ void main() {
     }
   });
 
+  testWidgets('senza rosa completa non apre l\'ascolto della formazione', (
+    tester,
+  ) async {
+    // Senza rosa non esiste alcuna formazione da schierare: tenere aperto un
+    // listener Firestore su lineups/current sarebbe una lettura viva per un
+    // dato che non si puo' nemmeno usare — proprio a chi resta piu' a lungo
+    // su questa schermata.
+    var ascolti = 0;
+    final sorgente = Stream<FormazioneSalvata?>.multi((c) {
+      ascolti++;
+      c.add(_formazioneParziale);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HomeReminder(
+            uid: 'u1',
+            onboardingVisto: true,
+            rosaCompletata: false,
+            mancantiRosa: 5,
+            mercatoAperto: true,
+            lineupStream: sorgente,
+            giornateStream: Stream.value(_calendarioAperto()),
+            statoBetaStream: Stream.value(StatoBeta.assente),
+          ),
+        ),
+      ),
+    );
+    await posa(tester);
+
+    expect(ascolti, 0, reason: 'nessuna lettura viva quando non serve');
+    expect(_rosa, findsOneWidget);
+  });
+
+  testWidgets('completata la rosa, l\'ascolto si apre e il promemoria passa', (
+    tester,
+  ) async {
+    var ascolti = 0;
+    Stream<FormazioneSalvata?> sorgente() =>
+        Stream<FormazioneSalvata?>.multi((c) {
+          ascolti++;
+          c.add(_formazioneParziale);
+        });
+
+    Widget albero({required bool rosaCompletata}) => MaterialApp(
+      home: Scaffold(
+        body: HomeReminder(
+          uid: 'u1',
+          onboardingVisto: true,
+          rosaCompletata: rosaCompletata,
+          mancantiRosa: rosaCompletata ? 0 : 5,
+          mercatoAperto: true,
+          lineupStream: sorgente(),
+          giornateStream: Stream.value(_calendarioAperto()),
+          statoBetaStream: Stream.value(StatoBeta.assente),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(albero(rosaCompletata: false));
+    await posa(tester);
+    expect(_rosa, findsOneWidget);
+    expect(ascolti, 0);
+
+    // La rosa si completa mentre la Home e' aperta.
+    await tester.pumpWidget(albero(rosaCompletata: true));
+    await posa(tester);
+
+    expect(ascolti, 1, reason: 'ora la formazione serve davvero');
+    expect(_rosa, findsNothing);
+    expect(_formazione, findsOneWidget);
+  });
+
   testWidgets('mercato chiuso: l\'avviso cambia tono, non messaggio', (
     tester,
   ) async {

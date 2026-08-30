@@ -30,20 +30,29 @@ class UpdateGate extends StatelessWidget {
     return AnimatedBuilder(
       animation: notifier,
       builder: (context, _) {
-        if (!notifier.deveAggiornare) return child;
+        final bloccato = notifier.deveAggiornare;
+        // La radice è SEMPRE lo Stack, e solo la copertura è condizionale.
+        // Restituire ora `child` e ora uno `Stack` cambierebbe il tipo del
+        // widget in quello slot: `Widget.canUpdate` sarebbe falso e il
+        // framework rifarebbe da capo tutto il sottoalbero — che qui è il
+        // `Router` dell'app, cioè rotta corrente e stato di ogni pagina.
         return Stack(
           children: [
-            child,
             // Opaco e a schermo intero: sotto resta tutto montato, ma nulla è
-            // raggiungibile né leggibile.
-            Positioned.fill(
-              child: UpdateRequiredPage(
-                titolo: notifier.requisito?.titolo,
-                messaggio: notifier.requisito?.messaggio,
-                indirizzoStore: notifier.indirizzo,
-                versioneInstallata: notifier.versioneInstallata,
+            // raggiungibile. `ExcludeSemantics` toglie anche l'albero di
+            // accessibilità: senza, un lettore di schermo continuerebbe a
+            // trovare — e ad attivare — i comandi sotto una schermata che per
+            // tutti gli altri è un muro.
+            ExcludeSemantics(excluding: bloccato, child: child),
+            if (bloccato)
+              Positioned.fill(
+                child: UpdateRequiredPage(
+                  titolo: notifier.requisito?.titolo,
+                  messaggio: notifier.requisito?.messaggio,
+                  indirizzoStore: notifier.indirizzo,
+                  versioneInstallata: notifier.versioneInstallata,
+                ),
               ),
-            ),
           ],
         );
       },

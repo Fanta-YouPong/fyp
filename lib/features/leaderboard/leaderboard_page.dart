@@ -286,7 +286,13 @@ class _ClassificaChiusa extends StatelessWidget {
         // c'erano 400 ms fissi, che su rete lenta mentivano (l'indicatore se
         // ne andava mentre il caricamento era ancora in corso) e su rete
         // veloce facevano aspettare per niente.
-        await bloc.stream.firstWhere((s) => s is! LeaderboardLoading);
+        // `orElse` non e' un dettaglio: senza, `firstWhere` LANCIA uno
+        // StateError se il bloc si chiude mentre il refresh e' in corso —
+        // cioe' se l'utente lascia la schermata tirando giu'.
+        await bloc.stream.firstWhere(
+          (s) => s is! LeaderboardLoading,
+          orElse: () => bloc.state,
+        );
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

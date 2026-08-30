@@ -180,6 +180,11 @@ void main() {
     for (final rosa in [true, false]) {
       for (final formazione in [_formazioneCompleta, _formazioneParziale]) {
         for (final aperta in [true, false]) {
+          // Si smonta tutto fra un caso e l'altro: `FinestraBuilder` si
+          // iscrive in `initState`, quindi riusando lo stesso State il
+          // calendario del caso precedente resterebbe in vigore e la finestra
+          // non si chiuderebbe mai.
+          await tester.pumpWidget(const SizedBox());
           await monta(
             tester,
             rosaCompletata: rosa,
@@ -189,14 +194,24 @@ void main() {
           );
           await posa(tester);
 
-          final quanti =
-              _rosa.evaluate().length + _formazione.evaluate().length;
-          expect(
-            quanti,
-            lessThanOrEqualTo(1),
-            reason:
-                'rosa=$rosa aperta=$aperta: due inviti insieme si annullano',
-          );
+          // Non la cardinalita' — che `_disegna` garantisce per costruzione,
+          // quindi non potrebbe mai fallire — ma QUALE dei due compare.
+          final parziale = identical(formazione, _formazioneParziale);
+          final attesa = !rosa
+              ? _rosa
+              : (aperta && parziale)
+              ? _formazione
+              : null;
+          final motivo = 'rosa=$rosa aperta=$aperta parziale=$parziale';
+
+          if (attesa == null) {
+            expect(_rosa, findsNothing, reason: motivo);
+            expect(_formazione, findsNothing, reason: motivo);
+          } else {
+            expect(attesa, findsOneWidget, reason: motivo);
+            final altra = identical(attesa, _rosa) ? _formazione : _rosa;
+            expect(altra, findsNothing, reason: motivo);
+          }
         }
       }
     }

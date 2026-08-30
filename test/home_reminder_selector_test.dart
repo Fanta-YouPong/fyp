@@ -45,19 +45,33 @@ void main() {
       expect(scegli(), isNull);
     });
 
-    test('non restituisce mai più di una cosa da fare', () {
-      // La firma lo garantisce per costruzione, ma il caso serve a impedire
-      // che qualcuno la cambi in una lista senza accorgersene.
+    test('la tabella completa: ogni combinazione ha UN esito atteso', () {
+      // `anyOf(isNull, isA<Promemoria>())` sarebbe soddisfatto dal tipo di
+      // ritorno e non potrebbe fallire per nessuna implementazione. Qui si
+      // scrive l'esito atteso di ogni combinazione, che e' l'unica forma che
+      // regge a una modifica sbagliata della priorita'.
       for (final rosa in [true, false]) {
         for (final formazione in [true, false, null]) {
           for (final finestra in [true, false]) {
+            final atteso = !rosa
+                // La rosa vince su tutto, finestra e formazione comprese.
+                ? TipoPromemoria.rosaIncompleta
+                : (finestra && formazione == false)
+                ? TipoPromemoria.formazioneIncompleta
+                : null;
+
             final p = scegli(
               rosaCompletata: rosa,
               mancantiRosa: rosa ? 0 : 3,
               finestraAperta: finestra,
               formazioneCompleta: formazione,
             );
-            expect(p, anyOf(isNull, isA<Promemoria>()));
+
+            expect(
+              p?.tipo,
+              atteso,
+              reason: 'rosa=$rosa finestra=$finestra formazione=$formazione',
+            );
           }
         }
       }

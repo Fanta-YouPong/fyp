@@ -127,6 +127,18 @@ produce alcun salto.
 ridotto mostrava già esattamente questa immagine, e ora è il percorso unico —
 sparisce anche il suo minimo di 300 ms.
 
+**Eccezione `AppColors` registrata.** `FypStartupScreen` riferisce
+`AppColors.loaderBgCenter` e `loaderBgEdge`. Sono i due colori dello splash, e
+non stanno nel `ColorScheme` per un motivo che non è pigrizia: sono
+**replicati nelle risorse native** — `fyp_splash_bg` su Android, la
+`LaunchScreen` su iOS, il `body` di `web/index.html` — e il loro compito è
+combaciare con quelle, non partecipare al tema dell'app. Prenderli da
+`Theme.of(context)` significherebbe che una modifica al tema può scollare il
+primo frame di Flutter dallo splash nativo senza che nessuno se ne accorga.
+L'eccezione **non aumenta il debito**: i due riferimenti erano già in
+`FypLoaderAnimation`, che l'avvio non usa più, e il conteggio fuori dal tema è
+sceso da 589 a 587.
+
 ---
 
 ### A-bis.5 · Gli scheletri di caricamento, e dove NON si mettono

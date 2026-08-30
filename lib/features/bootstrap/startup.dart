@@ -48,7 +48,12 @@ enum BootstrapFailure { network, timeout, initialization }
 ///
 /// Restituisce l'ambiente risolto (`kEnvBeta` / `kEnvProd`), che serve al
 /// chiamante per decidere cosa attivare (es. Crashlytics solo in beta).
-Future<String> initializeFirebase() async {
+Future<String> initializeFirebase({
+  /// Iniettabile perche' il tempo massimo sia verificabile senza piattaforma:
+  /// e' una rete di sicurezza contro un'attesa senza fine, e una rete che
+  /// nessuno prova non si sa se regge.
+  Future<void> Function() attivaAppCheck = activateAppCheck,
+}) async {
   // Solo verticale. Il blocco vero è nativo (android:screenOrientation e
   // UISupportedInterfaceOrientations), perché questo agisce solo dopo l'avvio
   // del motore Flutter e da solo lascerebbe ruotare splash e primo frame.
@@ -125,16 +130,28 @@ Future<String> initializeFirebase() async {
     // porta diversa. Scaduto il tempo si prosegue senza attestazione: un
     // livello di difesa aggiuntivo in meno vale infinitamente meno di un'app
     // che non parte.
-    try {
-      await activateAppCheck().timeout(appCheckTimeout);
-    } on TimeoutException {
-      logBootstrap('App Check oltre il tempo massimo: proseguo senza');
-    } catch (e) {
-      logBootstrap('App Check non attivato: $e');
-    }
+    await attivaAppCheckSenzaBloccare(attivaAppCheck);
   }
 
   return env;
+}
+
+/// Attiva App Check e **non lascia che possa trattenere l'avvio**.
+///
+/// Estratta perche' sia verificabile da sola: `initializeFirebase` inizializza
+/// Firebase per davvero e non gira in un unit test, quindi la rete di sicurezza
+/// piu' importante dell'avvio sarebbe rimasta l'unica parte non provata.
+///
+/// Non rilancia mai: ne' l'eccezione ne' la scadenza. Il chiamante prosegue in
+/// ogni caso.
+Future<void> attivaAppCheckSenzaBloccare(Future<void> Function() attiva) async {
+  try {
+    await attiva().timeout(appCheckTimeout);
+  } on TimeoutException {
+    logBootstrap('App Check oltre il tempo massimo: proseguo senza');
+  } catch (e) {
+    logBootstrap('App Check non attivato: $e');
+  }
 }
 
 /// Classifica un errore di avvio in una delle cause mostrabili all'utente.

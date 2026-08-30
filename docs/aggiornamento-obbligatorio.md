@@ -58,7 +58,12 @@ altrimenti si blocca chi non ha nulla da scaricare.
 - nessuna soglia pubblicata;
 - soglia illeggibile (`minVersion: "prossimamente"`, `minBuild: "presto"`);
 - versione installata non interpretabile;
-- disco locale non disponibile o lettura oltre il budget.
+- disco locale non disponibile o lettura oltre il budget;
+- **il web**, sempre. Il muro esiste per portare allo store, e sul web uno
+  store non c'è: la pagina si aggiorna da sé al caricamento successivo.
+  Bloccare lì sarebbe una schermata senza alcuna azione possibile;
+- **una copia su disco più vecchia di 7 giorni**, che scade. È la valvola di
+  sicurezza descritta sotto.
 
 Bloccare quando non si sa trasformerebbe un errore di battitura nella console
 admin nel blocco dell'intera base utenti: un danno molto più grande di quello
@@ -84,6 +89,19 @@ Un blocco *anche al primissimo avvio da sloggati* richiederebbe un documento
 leggibile senza autenticazione, cioè una modifica alle regole in gestfyp. Non è
 stata fatta: un client troppo vecchio e non autenticato può raggiungere solo le
 schermate di autenticazione, e viene fermato prima di fare qualsiasi altra cosa.
+
+### La copia scade dopo 7 giorni, e non è un dettaglio
+
+Il muro copre anche `/login`. Chi è bloccato e nel frattempo perde la sessione
+non può più rientrare, quindi **non può nemmeno ricevere la notizia che la
+soglia è stata ritirata**: senza scadenza, una soglia pubblicata per sbaglio
+resterebbe addosso per sempre, e nessuna azione dell'amministratore potrebbe
+toglierla. Con la scadenza il blocco decade da solo e l'app torna usabile.
+
+Sette giorni: abbastanza perché un aggiornamento vero non si aggiri
+semplicemente aspettando, abbastanza poco perché un errore non diventi
+definitivo. Vale anche per una copia con una data nel futuro — l'orologio del
+telefono non è attendibile, e nel dubbio l'app resta aperta.
 
 ---
 

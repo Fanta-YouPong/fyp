@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/animations/fyp_loader/fyp_loader_spec.dart';
@@ -20,20 +21,37 @@ class FakeReadiness extends ChangeNotifier implements AppReadiness {
     notifyListeners();
   }
 
+  /// Trattiene `retryResolution` finche' il test non la lascia andare: serve a
+  /// riprodurre l'interleaving in cui il gate scopre l'app mentre il tentativo
+  /// e' ancora in volo.
+  Completer<void>? ritardo;
+
   @override
   Future<void> retryResolution() async {
     retries++;
     if (retrySucceeds) _initialized = true;
     notifyListeners();
+    final attesa = ritardo;
+    if (attesa != null) await attesa.future;
   }
 }
 
-Future<void> pumpGate(WidgetTester tester, FakeReadiness readiness) {
+Future<void> pumpGate(
+  WidgetTester tester,
+  FakeReadiness readiness, {
+  VoidCallback? alTocco,
+}) {
   return tester.pumpWidget(
     MaterialApp(
       home: FypBootstrapGate(
         readiness: readiness,
-        child: const Scaffold(body: Center(child: Text('APP'))),
+        child: Scaffold(
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: alTocco,
+            child: const Center(child: Text('APP')),
+          ),
+        ),
       ),
     ),
   );
@@ -255,6 +273,64 @@ void main() {
 
     expect(loaderIsMounted(), isFalse);
     expect(tester.takeException(), isNull);
+
+    readiness.dispose();
+  });
+
+  testWidgets("Riprova che si conclude ad app gia scoperta non la ricopre", (
+    tester,
+  ) async {
+    // Il guasto: `_retry` riscriveva la fase senza guardare cosa fosse
+    // diventata. Se durante l'attesa il gate arrivava a `done`, tornava a
+    // `fading` con l'opacita' gia' a zero — nessun controller si muoveva,
+    // `onEnd` non scattava piu', e l'AbsorbPointer trasparente sopra il router
+    // si mangiava OGNI tocco dell'app, per sempre.
+    final readiness = FakeReadiness();
+    var tocchi = 0;
+    await pumpGate(tester, readiness, alTocco: () => tocchi++);
+    await tester.pump(FypLoaderSpec.hardTimeout + const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('RIPROVA'), findsOneWidget);
+
+    // Il tentativo resta in volo mentre la prontezza arriva per altra via.
+    readiness.ritardo = Completer<void>();
+    await tester.tap(find.text('RIPROVA'));
+    await tester.pump();
+
+    // La copertura se ne va mentre `retryResolution` non e' ancora tornata.
+    await pumpUntil(tester, () => !loaderIsMounted());
+    expect(find.text('APP'), findsOneWidget);
+
+    // Ora il tentativo si conclude.
+    readiness.ritardo!.complete();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(loaderIsMounted(), isFalse, reason: "non deve ricoprire l'app");
+    // La prova vera non e' l'assenza di un widget: e' che il tocco arrivi.
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    expect(tocchi, 1, reason: 'nessun velo che si mangia i tocchi');
+
+    readiness.dispose();
+  });
+
+  testWidgets("la consegna non dipende solo dalla fine dell'animazione", (
+    tester,
+  ) async {
+    // Rete di sicurezza: anche se `onEnd` non arrivasse, un timer di pari
+    // durata porta comunque la fase a `done`.
+    final readiness = FakeReadiness();
+    var tocchi = 0;
+    await pumpGate(tester, readiness, alTocco: () => tocchi++);
+    readiness.becomeReady();
+    await tester.pump();
+    await tester.pump(FypLoaderSpec.handoffFade + const Duration(seconds: 1));
+
+    expect(loaderIsMounted(), isFalse);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pump();
+    expect(tocchi, 1);
 
     readiness.dispose();
   });

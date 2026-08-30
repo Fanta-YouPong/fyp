@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,6 +36,24 @@ class ArchivioRequisitoPrefs implements ArchivioRequisito {
 
   static const chiave = 'fyp.aggiornamento.requisito';
 
+  /// Chiave del momento in cui la copia e' stata scritta.
+  static const chiaveData = 'fyp.aggiornamento.salvatoIl';
+
+  /// Oltre questo tempo la copia scade e vale come «nessun requisito».
+  ///
+  /// E' la valvola di sicurezza del *fail open*, e serve a un caso preciso.
+  /// Il muro copre anche `/login`, e `config/appMode` si legge solo da
+  /// autenticati: chi resta bloccato e nel frattempo perde la sessione non
+  /// puo' piu' rientrare, quindi non puo' nemmeno ricevere la notizia che
+  /// l'admin ha RITIRATO la soglia. Senza scadenza una soglia pubblicata per
+  /// sbaglio resterebbe addosso per sempre. Con la scadenza, il blocco decade
+  /// da solo e l'app torna usabile.
+  ///
+  /// Sette giorni: abbastanza perche' un aggiornamento vero non venga
+  /// aggirato semplicemente aspettando, abbastanza poco perche' un errore non
+  /// diventi definitivo.
+  static const scadenza = Duration(days: 7);
+
   final SharedPreferences? _override;
 
   Future<SharedPreferences> get _prefs async =>
@@ -44,8 +61,19 @@ class ArchivioRequisitoPrefs implements ArchivioRequisito {
 
   @override
   Future<UpdateRequirement?> leggi() async {
-    final grezzo = (await _prefs).getString(chiave);
+    final prefs = await _prefs;
+    final grezzo = prefs.getString(chiave);
     if (grezzo == null || grezzo.isEmpty) return null;
+
+    final salvatoIl = prefs.getInt(chiaveData);
+    if (salvatoIl == null) return null; // copia senza data: non ci si fida
+    final eta = DateTime.now().difference(
+      DateTime.fromMillisecondsSinceEpoch(salvatoIl),
+    );
+    // Anche una data nel FUTURO scarta la copia: l'orologio del telefono non
+    // e' attendibile, e nel dubbio si lascia l'app aperta.
+    if (eta.isNegative || eta > scadenza) return null;
+
     try {
       final decodificato = jsonDecode(grezzo);
       if (decodificato is! Map) return null;
@@ -64,9 +92,11 @@ class ArchivioRequisitoPrefs implements ArchivioRequisito {
     final prefs = await _prefs;
     if (requisito == null) {
       await prefs.remove(chiave);
+      await prefs.remove(chiaveData);
       return;
     }
     await prefs.setString(chiave, jsonEncode(requisito.toJson()));
+    await prefs.setInt(chiaveData, DateTime.now().millisecondsSinceEpoch);
   }
 }
 
@@ -121,8 +151,17 @@ class UpdateGateNotifier extends ChangeNotifier implements AppReadiness {
   UpdateRequirement? get requisito => _requisito;
 
   /// **La** domanda: l'app installata è sotto il minimo?
+  ///
+  /// Su **web non blocca mai**, ed è una scelta, non una dimenticanza. Il muro
+  /// esiste per portare l'utente allo store; sul web uno store non c'è, e la
+  /// pagina si aggiorna da sé al caricamento successivo. Bloccare lì
+  /// significherebbe mostrare una schermata senza alcuna azione possibile —
+  /// esattamente il «pulsante che non porta da nessuna parte» che questo
+  /// lavoro evita ovunque. Fuori dal muro non cambia nulla: la validazione
+  /// vera delle scritture resta comunque server-side.
   bool get deveAggiornare =>
       _pronto &&
+      _pacchetto?.piattaforma != PiattaformaStore.altra &&
       aggiornamentoObbligatorio(
         versioneInstallata: _pacchetto?.versione,
         buildInstallata: _pacchetto?.build,
@@ -244,16 +283,4 @@ PiattaformaStore _piattaforma() {
     TargetPlatform.iOS => PiattaformaStore.ios,
     _ => PiattaformaStore.altra,
   };
-}
-
-/// Espone l'[UpdateGateNotifier] alle pagine, nello stile di [AppModeScope].
-class UpdateGateScope extends InheritedNotifier<UpdateGateNotifier> {
-  const UpdateGateScope({
-    super.key,
-    required UpdateGateNotifier notifier,
-    required super.child,
-  }) : super(notifier: notifier);
-
-  static UpdateGateNotifier? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<UpdateGateScope>()?.notifier;
 }

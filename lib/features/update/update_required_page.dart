@@ -10,13 +10,23 @@ import '../../core/widgets/app_snackbar.dart';
 /// senza plugin di piattaforma.
 typedef ApriIndirizzo = Future<bool> Function(String indirizzo);
 
-Future<bool> _apriConLauncher(String indirizzo) {
+Future<bool> _apriConLauncher(String indirizzo) async {
   final uri = Uri.tryParse(indirizzo);
-  if (uri == null) return Future.value(false);
-  // `externalApplication`: su Android questo fa scegliere l'app Play Store
-  // invece della scheda del browser dentro l'app, che per un aggiornamento è
-  // il posto sbagliato dove finire.
-  return launchUrl(uri, mode: LaunchMode.externalApplication);
+  if (uri == null) return false;
+  try {
+    // `externalApplication`: su Android questo fa scegliere l'app Play Store
+    // invece della scheda del browser dentro l'app, che per un aggiornamento è
+    // il posto sbagliato dove finire.
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    // **`launchUrl` non riporta il fallimento con `false`: LANCIA.** Su un
+    // dispositivo senza browser, o con lo store disabilitato, arriva una
+    // `PlatformException`. Senza questa cattura l'eccezione risalirebbe dal
+    // gestore del tocco, il ripiego sugli appunti — che è l'unica altra via
+    // d'uscita dal muro — non verrebbe mai eseguito, e all'utente resterebbe
+    // un pulsante che non fa niente.
+    return false;
+  }
 }
 
 /// Muro dell'aggiornamento obbligatorio: **l'unica schermata dell'app da cui

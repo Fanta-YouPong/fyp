@@ -57,6 +57,9 @@ enum _GatePhase { loading, fading, done, failed }
 class _FypBootstrapGateState extends State<FypBootstrapGate> {
   _GatePhase _phase = _GatePhase.loading;
   Timer? _timeout;
+
+  /// Rete di sicurezza della consegna: vedi [_avviaDissolvenza].
+  Timer? _consegna;
   bool _retrying = false;
 
   @override
@@ -77,8 +80,30 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
   @override
   void dispose() {
     _timeout?.cancel();
+    _consegna?.cancel();
     widget.readiness.removeListener(_onAuthChanged);
     super.dispose();
+  }
+
+  /// Entra nella dissolvenza, e garantisce che se ne esca.
+  ///
+  /// `AnimatedOpacity.onEnd` scatta solo se l'opacita' CAMBIA davvero. Entrare
+  /// in `fading` da uno stato in cui e' gia' zero — cosa che una scrittura
+  /// distratta puo' produrre — non muove alcun controller, quindi `onEnd` non
+  /// arriverebbe mai e la fase resterebbe `fading` per sempre: l'app si
+  /// vedrebbe e si animerebbe normalmente, ma l'`AbsorbPointer` trasparente
+  /// sopra il router si mangerebbe ogni tocco, fino alla chiusura del
+  /// processo. Un timer di pari durata rende quell'uscita indipendente
+  /// dall'animazione.
+  void _avviaDissolvenza() {
+    _timeout?.cancel();
+    _phase = _GatePhase.fading;
+    _consegna?.cancel();
+    _consegna = Timer(FypLoaderSpec.handoffFade, () {
+      if (mounted && _phase == _GatePhase.fading) {
+        _applica(() => _phase = _GatePhase.done);
+      }
+    });
   }
 
   void _armTimeout() {
@@ -95,16 +120,10 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
     if (!mounted) return;
     _applica(() {
       if (!widget.readiness.initialized) return;
-      if (_phase == _GatePhase.failed) {
-        // È arrivato comunque, dopo il tempo massimo: si riprende da dove si
-        // era, cioè scoprendo l'app.
-        _phase = _GatePhase.fading;
-        _timeout?.cancel();
-        return;
-      }
-      if (_phase == _GatePhase.loading) {
-        _timeout?.cancel();
-        _phase = _GatePhase.fading;
+      // È arrivato: si scopre l'app. Da `failed` significa che il tempo
+      // massimo era scaduto ma il dato è poi arrivato lo stesso.
+      if (_phase == _GatePhase.failed || _phase == _GatePhase.loading) {
+        _avviaDissolvenza();
       }
     });
   }
@@ -136,10 +155,18 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
     if (!mounted) return;
     setState(() {
       _retrying = false;
+      // La fase può essere cambiata DURANTE l'attesa: `retryResolution`
+      // notifica, `_onAuthChanged` avvia la dissolvenza, e quella può essere
+      // già finita quando si torna qui. Riscriverla senza guardare sarebbe un
+      // guasto grave e invisibile: da `done` si tornerebbe a `fading` con
+      // l'opacità già a zero, quindi `onEnd` non scatterebbe più, la fase
+      // resterebbe `fading` per sempre e l'`AbsorbPointer` sopra il router —
+      // trasparente — si mangerebbe ogni tocco dell'app.
+      if (_phase == _GatePhase.done || _phase == _GatePhase.fading) return;
       if (!widget.readiness.initialized) {
         _phase = _GatePhase.failed;
       } else {
-        _phase = _GatePhase.fading;
+        _avviaDissolvenza();
       }
     });
   }

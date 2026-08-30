@@ -257,25 +257,65 @@ void main() {
       },
     );
 
-    test(
-      'prima che la lettura finisca non blocca (niente lampo di muro)',
-      () async {
-        final m = montaAppMode();
-        final gate = UpdateGateNotifier(
-          appMode: m.appMode,
-          leggiPacchetto: () async => pacchetto(),
-          archivio: ArchivioFinto(const UpdateRequirement(minVersion: '9.9.9')),
-        );
+    test("durante la lettura non blocca, nemmeno con la soglia gia nota", () async {
+      // Il guardiano sotto esame e' il `_pronto &&` di `deveAggiornare`: senza,
+      // il muro comparirebbe per un istante sopra l'app gia' scoperta. Per
+      // metterlo alla prova la lettura va tenuta APERTA — un test che si limita
+      // a costruire il notifier legge i valori iniziali dei campi, non lo stato
+      // in volo, e passerebbe anche togliendo la guardia.
+      final m = montaAppMode();
+      final apri = Completer<DatiPacchetto>();
+      final gate = UpdateGateNotifier(
+        appMode: m.appMode,
+        leggiPacchetto: () => apri.future,
+        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '9.9.9')),
+        budget: const Duration(seconds: 30),
+      );
 
-        expect(gate.initialized, isFalse);
-        expect(gate.deveAggiornare, isFalse);
+      final avvio = gate.avvia();
+      // Anche il documento remoto arriva, e chiede una versione irraggiungibile.
+      m.autenticato.add(true);
+      await Future<void>.delayed(Duration.zero);
+      m.config.add({'mode': 'normal', 'minVersion': '9.9.9'});
+      await Future<void>.delayed(Duration.zero);
 
-        gate.dispose();
-        m.appMode.dispose();
-        await m.autenticato.close();
-        await m.config.close();
-      },
-    );
+      expect(gate.initialized, isFalse, reason: "la lettura e ancora aperta");
+      expect(
+        gate.deveAggiornare,
+        isFalse,
+        reason: "niente muro finche non si sa che versione si ha",
+      );
+
+      // Ora la lettura si chiude: il muro puo' comparire.
+      apri.complete(pacchetto(versione: '1.0.0'));
+      await avvio;
+      expect(gate.deveAggiornare, isTrue);
+
+      gate.dispose();
+      m.appMode.dispose();
+      await m.autenticato.close();
+      await m.config.close();
+    });
+
+    test("su web non blocca mai: non c'e alcuno store dove mandare", () async {
+      final m = montaAppMode();
+      final gate = UpdateGateNotifier(
+        appMode: m.appMode,
+        leggiPacchetto: () async =>
+            pacchetto(versione: '0.1.0', piattaforma: PiattaformaStore.altra),
+        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '9.9.9')),
+      );
+
+      await gate.avvia();
+
+      expect(gate.deveAggiornare, isFalse);
+      expect(gate.indirizzo, isNull);
+
+      gate.dispose();
+      m.appMode.dispose();
+      await m.autenticato.close();
+      await m.config.close();
+    });
   });
 
   group('UpdateGate', () {
@@ -410,23 +450,84 @@ void main() {
       expect(find.textContaining('1.0.0+3'), findsOneWidget);
     });
 
-    testWidgets('non offre alcuna via per proseguire senza aggiornare', (
-      tester,
-    ) async {
-      await monta(
-        tester,
-        indirizzo: 'https://play.google.com/x',
-        apri: (_) async => true,
+    testWidgets("nessun tocco arriva all'app coperta", (tester) async {
+      // Il test precedente cercava etichette ("Chiudi", "Piu' tardi") e un
+      // BackButton che questa pagina non puo' comunque disegnare — non ha
+      // AppBar — quindi non poteva fallire. La proprieta' vera e' un'altra:
+      // sotto il muro NON si tocca nulla.
+      final m = montaAppMode();
+      final gate = UpdateGateNotifier(
+        appMode: m.appMode,
+        leggiPacchetto: () async => pacchetto(versione: '0.9.0'),
+        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '1.0.0')),
+      );
+      await gate.avvia();
+
+      var tocchi = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateGate(
+            notifier: gate,
+            child: Scaffold(
+              body: GestureDetector(
+                key: const Key('sotto'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () => tocchi++,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
       );
 
-      for (final parola in ['Chiudi', 'Più tardi', 'Continua', 'Annulla']) {
-        expect(
-          find.text(parola),
-          findsNothing,
-          reason: '«$parola» è una via di fuga',
-        );
-      }
-      expect(find.byType(BackButton), findsNothing);
+      expect(gate.deveAggiornare, isTrue);
+      // Un angolo lontano dalla colonna centrata del muro: se qualcosa passa,
+      // passa proprio di qui.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+
+      expect(tocchi, 0, reason: "il muro non e' un velo");
+
+      gate.dispose();
+      m.appMode.dispose();
+      await m.autenticato.close();
+      await m.config.close();
+    });
+
+    testWidgets("l'app coperta sparisce anche per i lettori di schermo", (
+      tester,
+    ) async {
+      final m = montaAppMode();
+      final gate = UpdateGateNotifier(
+        appMode: m.appMode,
+        leggiPacchetto: () async => pacchetto(versione: '0.9.0'),
+        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '1.0.0')),
+      );
+      await gate.avvia();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateGate(
+            notifier: gate,
+            child: const Scaffold(body: Text('contenuto sotto')),
+          ),
+        ),
+      );
+
+      // Il testo resta montato — sotto non si smonta nulla — ma non deve
+      // esistere per l'accessibilita': altrimenti TalkBack continuerebbe a
+      // leggere e ad attivare cio' che per tutti gli altri e' coperto.
+      expect(find.text('contenuto sotto'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('contenuto sotto'),
+        findsNothing,
+        reason: 'ExcludeSemantics deve togliere il sottoalbero',
+      );
+
+      gate.dispose();
+      m.appMode.dispose();
+      await m.autenticato.close();
+      await m.config.close();
     });
   });
 }

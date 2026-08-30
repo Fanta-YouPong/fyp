@@ -115,12 +115,16 @@ class _ClassificaSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Dal tema, non dai token legacy: e' codice nuovo, e la regola di
+    // CLAUDE.md sul debito congelato vale proprio qui. `surface` e `outline`
+    // del ColorScheme sono gli stessi valori che usa `_ChipsRow` qui sotto.
+    final colori = Theme.of(context).colorScheme;
     return Column(
       children: [
         DecoratedBox(
-          decoration: const BoxDecoration(
-            color: AppColors.surface,
-            border: Border(bottom: BorderSide(color: AppColors.border)),
+          decoration: BoxDecoration(
+            color: colori.surface,
+            border: Border(bottom: BorderSide(color: colori.outline)),
           ),
           child: const SizedBox(
             height: 60,

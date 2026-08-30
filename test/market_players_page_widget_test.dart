@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/services/auth_service.dart';
 import 'package:fyp/core/services/market_service.dart';
+import 'package:fyp/core/widgets/skeletons.dart';
 import 'package:fyp/features/market/bloc/market_bloc.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_players_page.dart';
@@ -54,12 +55,13 @@ Future<MarketBloc> _showPlayers(
   WidgetTester tester, {
   required List<PlayerModel> catalog,
   List<PlayerModel> roster = const [],
+  MarketStatus status = MarketStatus.initial,
 }) async {
   final bloc = _SeededMarketBloc(
     MarketState(
       allPlayers: catalog,
       draft: MarketDraft(players: roster),
-      status: MarketStatus.initial,
+      status: status,
     ),
   );
   addTearDown(bloc.close);
@@ -88,6 +90,55 @@ Future<void> _pumpUntil(
 }
 
 void main() {
+  group('caricamento del listino', () {
+    testWidgets('mentre carica mostra lo scheletro, non «nessun giocatore»', (
+      tester,
+    ) async {
+      // «Nessun giocatore disponibile» e' un FATTO, e mentre si sta ancora
+      // leggendo non e' ancora vero: su rete lenta chi apriva il foglietto
+      // leggeva che la categoria era vuota, e solo dopo vedeva comparire i
+      // giocatori.
+      await _showPlayers(
+        tester,
+        catalog: const [],
+        status: MarketStatus.loading,
+      );
+
+      expect(find.byType(SkeletonList), findsOneWidget);
+      expect(
+        find.text('Nessun giocatore disponibile in questa categoria.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('la chrome resta a schermo mentre il listino carica', (
+      tester,
+    ) async {
+      // Ricerca, filtri e contatori non dipendono da quella lettura: toglierli
+      // per rimetterli un istante dopo farebbe saltare la pagina.
+      await _showPlayers(
+        tester,
+        catalog: const [],
+        status: MarketStatus.loading,
+      );
+
+      expect(find.text('Scegli un atleta'), findsOneWidget);
+      expect(find.text('Cerca per nome...'), findsOneWidget);
+    });
+
+    testWidgets('a lettura conclusa, una categoria vuota lo dice davvero', (
+      tester,
+    ) async {
+      await _showPlayers(tester, catalog: const []);
+
+      expect(
+        find.text('Nessun giocatore disponibile in questa categoria.'),
+        findsOneWidget,
+      );
+      expect(find.byType(SkeletonList), findsNothing);
+    });
+  });
+
   // Mentre si compone la rosa la media NON va mostrata: la scelta deve
   // reggersi su categoria, genere e prezzo. La media resta visibile nel
   // riepilogo della Rosa e nel listino in consultazione, che sono altre viste.

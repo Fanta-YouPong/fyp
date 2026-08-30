@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
+import '../../core/widgets/skeletons.dart';
 import '../../core/constants/fyp_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -237,7 +238,25 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                       currentTargetCategory,
                     );
 
+                    // Il listino sta ancora arrivando: uno scheletro, non la
+                    // frase «nessun giocatore disponibile». Quella frase è un
+                    // FATTO, e mentre si sta ancora leggendo non è ancora
+                    // vero: chi apriva il foglietto sulla rete lenta leggeva
+                    // che la categoria era vuota, e solo dopo vedeva comparire
+                    // i giocatori.
+                    //
+                    // Ricerca, filtri e contatori sopra restano al loro posto:
+                    // non dipendono da questa lettura, e toglierli per poi
+                    // rimetterli farebbe saltare la pagina.
                     if (allPlayersInCategory.isEmpty) {
+                      if (state.status == MarketStatus.loading) {
+                        return const SkeletonList(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: AppSpacing.lg,
+                            vertical: AppSpacing.md,
+                          ),
+                        );
+                      }
                       return const Center(
                         child: Text(
                           'Nessun giocatore disponibile in questa categoria.',

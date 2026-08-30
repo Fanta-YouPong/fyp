@@ -124,7 +124,21 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     // d'avvio si toglie, invece di comparire sopra una Home già visibile.
     _aggiornamento = UpdateGateNotifier(appMode: _appMode);
     unawaited(_aggiornamento.avvia());
-    _readiness = CombinedReadiness([_authNotifier, _prefetch, _aggiornamento]);
+    // Cosa DEVE trattenere la schermata d'avvio, e cosa no.
+    //
+    // Trattengono: l'autenticazione, perché senza sapere chi sei la prima
+    // rotta sarebbe sbagliata e si vedrebbe /login lampeggiare; e il requisito
+    // di versione, perché sono due letture LOCALI e senza di esse il muro
+    // dell'aggiornamento comparirebbe sopra una Home già scoperta.
+    //
+    // NON trattiene il precaricamento. È un'ottimizzazione — profilo, rosa,
+    // calendario, formazione — e sono dati DELLE SCHERMATE, non dell'avvio:
+    // dentro l'attesa significava che su rete lenta l'app restava coperta fino
+    // al suo budget di 1,5 s per riempire una Home che ora sa mostrarsi da
+    // sola. Continua a girare e continua a servire: quando vince la corsa le
+    // schermate nascono popolate, quando la perde nasce lo scheletro — che è
+    // esattamente il suo mestiere.
+    _readiness = CombinedReadiness([_authNotifier, _aggiornamento]);
     _accountStatus = AccountStatusNotifier();
     _authService = AuthService();
     _router = createRouter(

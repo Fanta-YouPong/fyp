@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/score_format.dart';
 import '../../core/widgets/profile_avatar_button.dart';
+import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
@@ -69,7 +70,9 @@ class _LeaderboardView extends StatelessWidget {
       body: BlocBuilder<LeaderboardBloc, LeaderboardState>(
         builder: (context, state) {
           if (state is LeaderboardLoading) {
-            return const Center(child: CircularProgressIndicator());
+            // La classifica e' un elenco di righe: se ne mostra la forma,
+            // cosi' la pagina non collassa su un cerchio per poi riespandersi.
+            return const SkeletonList();
           }
           if (state is LeaderboardError) {
             final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -172,7 +175,8 @@ class _TabBody extends StatelessWidget {
     final tabId = state.selectedTab;
 
     if (state.loadingTabs.contains(tabId) && !state.cache.containsKey(tabId)) {
-      return const Center(child: CircularProgressIndicator());
+      // Cambio di scheda senza dati in cache: stessa forma, nessun salto.
+      return const SkeletonList();
     }
     final errore = state.errori[tabId];
     if (errore != null && !state.cache.containsKey(tabId)) {

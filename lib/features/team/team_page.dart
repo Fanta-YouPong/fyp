@@ -19,6 +19,7 @@ import '../../core/widgets/profile_avatar_button.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
+import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/finestra_builder.dart';
 import '../../core/widgets/section_header.dart';
 import 'pagelle_squadra_view.dart';
@@ -170,9 +171,10 @@ class _TeamPageShellState extends State<TeamPageShell> {
     required bool formation,
   }) {
     if (state is LineupLoading) {
-      return const Center(
-        child: CircularProgressIndicator(color: AppColors.brandBlue),
-      );
+      // Scheletro e non spinner: la rosa e' un elenco di righe giocatore, e
+      // mostrarne la forma tiene ferma la pagina invece di sostituirla tutta
+      // con un cerchio e poi rimetterla al suo posto.
+      return const SkeletonList();
     }
     if (state is LineupError) {
       return Center(
@@ -211,9 +213,7 @@ class _TeamPageShellState extends State<TeamPageShell> {
       future: _giornateFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: CircularProgressIndicator(color: AppColors.brandBlue),
-          );
+          return const SkeletonList();
         }
         if (snapshot.hasError) {
           return Center(
@@ -487,11 +487,10 @@ class _TeamPageViewState extends State<_TeamPageView>
     FinestraSchieramento finestra,
     _TeamViewMode mode,
   ) {
-    // Spinner full-body SOLO per il caricamento iniziale: durante il
-    // salvataggio la squadra resta visibile (spinner inline nel bottone).
+    // Scheletro SOLO per il caricamento iniziale: durante il salvataggio la
+    // squadra resta visibile (spinner inline nel bottone).
     if (state is LineupLoading) {
-      // Il colore arriva dal ProgressIndicatorTheme.
-      return const Center(child: CircularProgressIndicator());
+      return const SkeletonList();
     }
     if (state is LineupError) {
       return ErrorState(
@@ -1090,7 +1089,9 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
           });
         }
         if (rosaPronta) {
-          return const Center(child: CircularProgressIndicator());
+          // La rosa e' appena stata completata e il bloc sta ricaricando: fra
+          // un istante ci sara' un elenco, e lo scheletro lo dice.
+          return const SkeletonList();
         }
         final acquistati = user?.roster.length ?? 0;
         final mancanti = FypRules.totalRosterSize - acquistati;

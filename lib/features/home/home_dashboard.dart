@@ -21,6 +21,7 @@ import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_prompt_banner.dart';
 import 'widgets/home_command_area.dart';
 import 'widgets/home_reminder.dart';
+import 'widgets/home_skeleton.dart';
 import 'widgets/pagelle_home_section.dart';
 import 'widgets/rank_info_card.dart';
 
@@ -127,11 +128,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           // prefetch si conclude dopo la prima build di questo StreamBuilder.
           final waiting = snapshot.connectionState == ConnectionState.waiting;
           if (waiting && _prefetchedProfile == null) {
-            return const SafeArea(
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brandBlue),
-              ),
-            );
+            return const HomeSkeleton();
           }
           if (snapshot.hasError) {
             return SafeArea(

@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -8,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/account_status/account_status_notifier.dart';
 import 'core/app_mode/app_mode_notifier.dart';
+import 'core/app_mode/update_gate_notifier.dart';
 import 'core/constants/environment.dart';
 import 'core/moderation/blocked_users_store.dart';
 import 'core/router/app_router.dart';
@@ -26,6 +28,7 @@ import 'features/bootstrap/startup_error_app.dart';
 import 'features/notifications/services/notification_navigation_service.dart';
 import 'features/notifications/services/notifications_coordinator.dart';
 import 'features/notifications/services/push_background_handler.dart';
+import 'features/update/update_gate.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -86,6 +89,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     with WidgetsBindingObserver {
   late final AuthNotifier _authNotifier;
   late final AppModeNotifier _appMode;
+  late final UpdateGateNotifier _aggiornamento;
   late final AccountStatusNotifier _accountStatus;
   late final AppPrefetch _prefetch;
   late final CombinedReadiness _readiness;
@@ -112,8 +116,15 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     // non la somma.
     _authNotifier = AuthNotifier();
     _prefetch = AppPrefetch()..addListener(_onPrefetchChanged);
-    _readiness = CombinedReadiness([_authNotifier, _prefetch]);
     _appMode = AppModeNotifier();
+    // Versione minima: legge il pacchetto installato e la copia su disco
+    // dell'ultimo requisito noto. Entrambe letture LOCALI, quindi entrano
+    // nell'attesa d'avvio senza allungarla — girano in parallelo alle altre —
+    // e in cambio il muro dell'aggiornamento è già deciso quando la schermata
+    // d'avvio si toglie, invece di comparire sopra una Home già visibile.
+    _aggiornamento = UpdateGateNotifier(appMode: _appMode);
+    unawaited(_aggiornamento.avvia());
+    _readiness = CombinedReadiness([_authNotifier, _prefetch, _aggiornamento]);
     _accountStatus = AccountStatusNotifier();
     _authService = AuthService();
     _router = createRouter(
@@ -171,6 +182,7 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     _prefetch.removeListener(_onPrefetchChanged);
     _prefetch.dispose();
     _authNotifier.dispose();
+    _aggiornamento.dispose();
     _appMode.dispose();
     _accountStatus.dispose();
     super.dispose();
@@ -233,12 +245,21 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
                       // sulla rotta giusta e con le schermate popolate. Sopra anche
                       // al gate offline, altrimenti in avvio senza rete si vedrebbe
                       // il banner di disconnessione al posto del loader.
+                      // Il muro dell'aggiornamento sta SOTTO il gate offline:
+                      // senza rete l'aggiornamento non si scarica, quindi la
+                      // schermata utile è quella della connessione. Sta invece
+                      // SOPRA il router perché deve coprire anche login e
+                      // registrazione, che il gate di manutenzione lascia
+                      // passare.
                       builder: (context, child) => FypBootstrapGate(
                         readiness: _readiness,
                         child: DismissKeyboard(
                           child: ConnectionGate(
                             notifier: _connectivity,
-                            child: child ?? const SizedBox.shrink(),
+                            child: UpdateGate(
+                              notifier: _aggiornamento,
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),

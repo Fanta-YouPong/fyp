@@ -11,11 +11,15 @@ import '../services/documenti_service.dart';
 /// modo di farlo. Un contatto raggiungibile è anche ciò che gli store
 /// richiedono a un'app con contenuti scelti dagli utenti.
 ///
-/// **Perché mostra l'indirizzo invece di aprire la posta.** Aprire un `mailto:`
-/// richiederebbe `url_launcher`, una dipendenza in più e la dichiarazione
-/// degli intent su Android, e il risultato dipenderebbe comunque da come è
-/// configurato il dispositivo. Un indirizzo che si legge e si copia funziona
-/// ovunque allo stesso modo.
+/// **Perché mostra l'indirizzo invece di aprire la posta.** `url_launcher` è
+/// nel frattempo entrato fra le dipendenze — lo richiede il muro
+/// dell'aggiornamento obbligatorio, dove il pulsante è l'unica via d'uscita —
+/// quindi l'argomento della dipendenza in più non vale più. Vale invece
+/// l'altro, ed è quello che decide: un `mailto:` si apre solo se il
+/// dispositivo ha un client di posta configurato, e su un telefono che non ce
+/// l'ha il pulsante non farebbe nulla. Un indirizzo che si legge e si copia
+/// funziona ovunque allo stesso modo — ed è per questo che il muro
+/// dell'aggiornamento, dove l'apertura può fallire, ricade proprio qui.
 Future<void> showSupportDialog(
   BuildContext context, {
   DocumentiService? documenti,

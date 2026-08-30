@@ -221,10 +221,14 @@ class _ClassificaChiusa extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: () async {
-        ricarica();
-        // Il bloc emette Loading e la vista cambia da sé: qui si attende solo
-        // che l'indicatore non sparisca prima di aver mostrato qualcosa.
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        final bloc = context.read<LeaderboardBloc>();
+        bloc.add(LoadLeaderboard(uid));
+        // Si attende il PRIMO stato terminale, non un tempo deciso a priori:
+        // l'indicatore sparisce quando i dati sono davvero arrivati. Prima
+        // c'erano 400 ms fissi, che su rete lenta mentivano (l'indicatore se
+        // ne andava mentre il caricamento era ancora in corso) e su rete
+        // veloce facevano aspettare per niente.
+        await bloc.stream.firstWhere((s) => s is! LeaderboardLoading);
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

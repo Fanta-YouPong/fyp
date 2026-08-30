@@ -79,16 +79,19 @@ class _HomeReminderState extends State<HomeReminder> {
   /// domanda è «è arrivato qualcosa?», e la si tiene da sé.
   bool _formazioneNota = false;
 
-  bool _innestato = false;
-
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!_innestato) {
-      _innestato = true;
-      // Formazione letta durante la schermata d'avvio: copre l'attesa della
-      // prima emissione, così il promemoria è già deciso alla prima apertura
-      // invece di comparire un istante dopo.
+    // Formazione letta durante la schermata d'avvio: copre l'attesa della
+    // prima emissione, così il promemoria è già deciso alla prima apertura
+    // invece di comparire un istante dopo.
+    //
+    // La guardia è «non lo so ancora», non «l'ho già fatto una volta»: da
+    // quando il precaricamento non trattiene più l'avvio, il dato può arrivare
+    // dopo il montaggio, e un innesto una volta sola leggerebbe uno scope
+    // ancora vuoto e lo darebbe per fatto. Appena lo stream emette, vince lui:
+    // `_formazioneNota` diventa vero e da lì in poi non si innesta più nulla.
+    if (!_formazioneNota) {
       final precaricata = PrefetchScope.maybeOf(context)?.savedLineup;
       if (precaricata != null) {
         _formazione = precaricata;

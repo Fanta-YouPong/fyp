@@ -27,6 +27,13 @@ const String firebaseEmulatorHost = String.fromEnvironment(
   defaultValue: 'localhost',
 );
 
+/// Tempo massimo concesso all'attivazione di App Check.
+///
+/// Generoso di proposito: in condizioni normali si conclude in poche centinaia
+/// di millisecondi, e questo non è un budget di prestazioni ma una rete di
+/// sicurezza contro un'attesa senza fine.
+const Duration appCheckTimeout = Duration(seconds: 5);
+
 /// Causa dell'avvio fallito, tradotta in un messaggio comprensibile.
 ///
 /// Sono i soli tre casi che l'utente può distinguere e su cui può agire; non
@@ -107,8 +114,21 @@ Future<String> initializeFirebase() async {
     // errore d'avvio — cioè un livello di difesa opzionale impedirebbe di
     // usare l'app. L'ordine di importanza è l'opposto: prima l'app funziona,
     // poi il monitoring. Il guasto resta visibile nel log.
+    //
+    // E CON UN TEMPO MASSIMO, perché il `catch` protegge da un'eccezione, non
+    // da un'attesa. Play Integrity e App Attest parlano con la rete: se la
+    // chiamata non torna, `runApp` non viene mai raggiunto e il dispositivo
+    // resta sullo splash NATIVO — senza messaggio, senza «Riprova» e senza
+    // che il tempo massimo del gate d'avvio possa intervenire, perché quel
+    // gate non è ancora stato costruito. È esattamente il guasto che il
+    // docstring di questa funzione dichiara di aver risolto, rientrato da una
+    // porta diversa. Scaduto il tempo si prosegue senza attestazione: un
+    // livello di difesa aggiuntivo in meno vale infinitamente meno di un'app
+    // che non parte.
     try {
-      await activateAppCheck();
+      await activateAppCheck().timeout(appCheckTimeout);
+    } on TimeoutException {
+      logBootstrap('App Check oltre il tempo massimo: proseguo senza');
     } catch (e) {
       logBootstrap('App Check non attivato: $e');
     }

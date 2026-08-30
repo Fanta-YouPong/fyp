@@ -70,9 +70,11 @@ class _LeaderboardView extends StatelessWidget {
       body: BlocBuilder<LeaderboardBloc, LeaderboardState>(
         builder: (context, state) {
           if (state is LeaderboardLoading) {
-            // La classifica e' un elenco di righe: se ne mostra la forma,
-            // cosi' la pagina non collassa su un cerchio per poi riespandersi.
-            return const SkeletonList();
+            // La classifica è un elenco di righe sotto una fascia di chip: si
+            // mostra la forma di ENTRAMBE. Con il solo elenco la fascia sarebbe
+            // comparsa dopo, spingendo ogni riga 60 px più in basso — cioè lo
+            // stesso salto che lo scheletro esiste per evitare.
+            return const _ClassificaSkeleton();
           }
           if (state is LeaderboardError) {
             final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -98,6 +100,58 @@ class _LeaderboardView extends StatelessWidget {
           return const SizedBox.shrink();
         },
       ),
+    );
+  }
+}
+
+/// La classifica mentre carica: la stessa geometria di quella piena.
+///
+/// La fascia delle chip ha la misura e il bordo di [_ChipsRow]; l'elenco ha lo
+/// stesso `padding` di quello vero (`md` in alto, `xl` in fondo), non quello
+/// predefinito di [SkeletonList] — quattro pixel di differenza sono comunque
+/// uno scatto quando arriva il contenuto.
+class _ClassificaSkeleton extends StatelessWidget {
+  const _ClassificaSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        DecoratedBox(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            border: Border(bottom: BorderSide(color: AppColors.border)),
+          ),
+          child: const SizedBox(
+            height: 60,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayout.pagePadding,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  SkeletonBox(width: 96, height: 36, radius: AppRadius.xl),
+                  SizedBox(width: AppSpacing.sm),
+                  SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+                  SizedBox(width: AppSpacing.sm),
+                  SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Expanded(
+          child: SkeletonList(
+            padding: EdgeInsets.fromLTRB(
+              AppLayout.pagePadding,
+              AppSpacing.md,
+              AppLayout.pagePadding,
+              AppSpacing.xl,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

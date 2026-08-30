@@ -100,6 +100,62 @@ persona, e quindi la sola che si può abusare.
 
 ---
 
+### A-bis.4 · La schermata d'avvio è una posa ferma, non l'animazione
+
+**Cambiamento.** L'avvio è coperto da `FypStartupScreen`: il gradiente del
+loader più la resa statica già approvata (`fyp_loader_fallback.png`).
+`FypLoaderAnimation` resta nel repository, con i suoi test, ma non è più
+cablata all'avvio.
+
+**Perché.** Non è una scelta estetica, è una conseguenza. Il pacchetto di
+design dichiara che la coreografia **non ha pose stabili intermedie**
+(`docs/loader/README_IMPLEMENTATION.md`, «Final hold … stable frame» è la sola
+posa ferma), e da lì discendeva l'obbligo di lasciarla finire prima di uscire:
+`exitSceneMs = mainMs`. Il costo misurato sui valori del repo è
+`T = 875 + 0,375·R` per un bootstrap concluso entro 560 ms — circa 875 ms di
+scena contro i 288–458 ms di lavoro reale misurati su device. «Uscire appena
+l'app è pronta» e «mostrare la scena intera» non possono valere insieme: la
+prima è stata scelta.
+
+**Cosa si guadagna, oltre al tempo.** Il logo compariva a 900 ms e diventava
+pieno a 1300: su un avvio veloce non si vedeva **mai**. Nella posa ferma è a
+schermo dal primo istante, a ogni avvio. La tinta è la stessa dello splash
+nativo (`#012452`), quindi il passaggio dal processo nativo a Flutter non
+produce alcun salto.
+
+**Regolamento e accessibilità.** Nessun impatto: il percorso a movimento
+ridotto mostrava già esattamente questa immagine, e ora è il percorso unico —
+sparisce anche il suo minimo di 300 ms.
+
+---
+
+### A-bis.5 · Gli scheletri di caricamento, e dove NON si mettono
+
+**Contesto.** Fra i «punti ancora aperti» questo documento registra: «Skeleton:
+il Design System non ha un componente di caricamento». Il componente però
+esiste già nel repo (`lib/core/widgets/skeletons.dart`, fermo e senza
+luccichio) ed era già usato dalle Leghe e dal centro notifiche. Restava aperto
+**dove** applicarlo, non come.
+
+**Decisione.** Lo scheletro sostituisce lo spinner a tutta pagina dove la forma
+del contenuto è nota in anticipo — Home, Squadra, Classifica, elenco del
+foglietto di scelta atleta — e **solo** per le parti che dipendono davvero
+dalla lettura. Testata, ricerca, filtri, contatori e struttura restano a
+schermo: non dipendono da alcun fetch, e toglierli per rimetterli un istante
+dopo sposta il contenuto sotto il dito di chi sta già scorrendo.
+
+**Dove NON si mette.** I pulsanti che salvano e la sentinella di paginazione
+dei Top Players restano spinner: sono attese brevi in un punto piccolo, che è
+esattamente ciò che uno spinner descrive bene.
+
+**Fermo, non animato.** Coerente con la scelta già argomentata in
+`skeletons.dart`: la struttura stabile comunica già «sta arrivando contenuto
+qui», e un luccichio costerebbe un'animazione continua su una schermata che per
+definizione è di passaggio. Se il DS live dirà altro, va ri-congelato secondo
+la procedura di `CLAUDE.md`, non consumato in silenzio.
+
+---
+
 ## B. Regolamento e accessibilità che prevalgono sul design
 
 Casi in cui una regola di gioco o un requisito di accessibilità **vince** sulla
@@ -151,7 +207,9 @@ che vanno prese quando si arriverà a implementarle.
   `VoteBadge` e ha una mappatura colore **diversa** dalla scala del voto
   individuale — nel design `78,5` è verde dove `scoreColor` darebbe verde scuro.
   Le metriche esistono (`--fyp-day-total-*`), la regola di colore no.
-- **Skeleton**: il Design System non ha un componente di caricamento.
+- **Skeleton**: il Design System non ha un componente di caricamento. Il
+  componente e la sua applicazione sono decisi in §A-bis.5; resta aperto solo
+  se il DS vorrà definirne uno proprio.
 - **Striscia globale** (sessione scaduta, sola lettura, regole disallineate):
   tre widget esistono nel repo, il DS non copre il pattern e il suo `Banner`
   esplicitamente non è quel componente.

@@ -1,0 +1,10 @@
+# Synthetic league invite token used by the historical fake service test.
+8089fecc8a2dcd433bbdc029f9f261fc8dbf5f21:test/leagues/fake_leagues_service.dart:generic-api-key:210
+
+# Firebase CocoaPods dependency checksums misclassified as generic API keys.
+904675f1f7f0c381c66acefc143b350bab5f546d:ios/Podfile.lock:generic-api-key:1596
+904675f1f7f0c381c66acefc143b350bab5f546d:ios/Podfile.lock:generic-api-key:1603
+904675f1f7f0c381c66acefc143b350bab5f546d:ios/Podfile.lock:generic-api-key:1604
+65a9a64923b9cb214fd142b554e146212ac8879a:ios/Podfile.lock:generic-api-key:1596
+65a9a64923b9cb214fd142b554e146212ac8879a:ios/Podfile.lock:generic-api-key:1603
+65a9a64923b9cb214fd142b554e146212ac8879a:ios/Podfile.lock:generic-api-key:1604

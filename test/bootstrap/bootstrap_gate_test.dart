@@ -335,6 +335,56 @@ void main() {
     readiness.dispose();
   });
 
+  testWidgets(
+    "l'app e' toccabile NELL'ISTANTE in cui il bootstrap e' concluso",
+    (tester) async {
+      // Il requisito e' «il tempo di prima interazione lo decide il lavoro
+      // vero». La dissolvenza di consegna e' una transizione VISIVA: se
+      // assorbisse i tocchi — come faceva — sarebbero 200 ms di app visibile
+      // e sorda, cioe' la stessa attesa fabbricata del loader, spostata di un
+      // gradino. Qui si prova che il primo tocco utile arriva PRIMA che la
+      // dissolvenza sia finita.
+      final readiness = FakeReadiness();
+      var tocchi = 0;
+      await pumpGate(tester, readiness, alTocco: () => tocchi++);
+      await tester.pump();
+
+      // Durante il caricamento il tocco NON deve passare: sotto l'app sta
+      // ancora navigando e non e' visibile.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      expect(tocchi, 0, reason: 'a copertura opaca i tocchi si assorbono');
+
+      readiness.becomeReady();
+      await tester.pump();
+
+      // Un solo frame dopo la prontezza: la dissolvenza e' appena iniziata e
+      // la copertura e' ancora montata.
+      expect(loaderIsMounted(), isTrue, reason: 'la dissolvenza e in corso');
+
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      expect(tocchi, 1, reason: 'nessun ritardo interattivo dopo la prontezza');
+
+      readiness.dispose();
+    },
+  );
+
+  testWidgets("la schermata d'errore resta toccabile", (tester) async {
+    // Ne' assorbe ne' ignora: senza questo «Riprova» non riceverebbe il tocco.
+    final readiness = FakeReadiness();
+    await pumpGate(tester, readiness);
+    await tester.pump(FypLoaderSpec.hardTimeout + const Duration(seconds: 1));
+    await tester.pump();
+
+    await tester.tap(find.text('RIPROVA'));
+    await tester.pump();
+
+    expect(readiness.retries, 1);
+
+    readiness.dispose();
+  });
+
   testWidgets('smontare il gate durante l\'attesa non lascia errori', (
     tester,
   ) async {

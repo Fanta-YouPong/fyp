@@ -61,7 +61,13 @@ class UpdateRequirement {
     if (data == null) return null;
 
     final requisito = UpdateRequirement(
-      minVersion: _stringaNonVuota(data['minVersion']),
+      // Una soglia che non si riesce a leggere NON è una soglia: si scarta
+      // qui, così `vuoto` dice il vero e chi legge `requisito != null` sa che
+      // esiste davvero una politica applicabile. Prima sopravviveva come
+      // stringa, il confronto poi si rifiutava di decidere — stesso esito, ma
+      // per due passaggi invece che per uno, e con un oggetto in giro che
+      // sembrava una regola senza esserlo.
+      minVersion: _versioneLeggibile(data['minVersion']),
       minBuild: _intero(data['minBuild']),
       titolo: _stringaNonVuota(data['updateTitolo']),
       messaggio: _stringaNonVuota(data['updateMessaggio']),
@@ -80,6 +86,12 @@ class UpdateRequirement {
     if (androidUrl != null) 'androidStoreUrl': androidUrl,
     if (iosUrl != null) 'iosStoreUrl': iosUrl,
   };
+
+  /// Una versione dichiarata, ma solo se è confrontabile.
+  static String? _versioneLeggibile(Object? raw) {
+    final testo = _stringaNonVuota(raw);
+    return parseVersione(testo) == null ? null : testo;
+  }
 
   static String? _stringaNonVuota(Object? raw) {
     if (raw is! String) return null;

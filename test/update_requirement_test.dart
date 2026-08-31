@@ -98,6 +98,24 @@ void main() {
       expect(UpdateRequirement.fromConfig({'minVersion': '   '}), isNull);
     });
 
+    test("una soglia illeggibile non e una soglia", () {
+      // Scartata alla lettura, non piu' avanti: chi trova un requisito sa che
+      // esiste davvero una politica applicabile.
+      expect(
+        UpdateRequirement.fromConfig({'minVersion': 'prossimamente'}),
+        isNull,
+      );
+      expect(UpdateRequirement.fromConfig({'minVersion': '1.x.0'}), isNull);
+      expect(
+        UpdateRequirement.fromConfig({
+          'minVersion': 'prossimamente',
+          'minBuild': 7,
+        })?.minVersion,
+        isNull,
+        reason: 'il minBuild valido resta, la versione illeggibile no',
+      );
+    });
+
     test('sopravvive al giro su disco', () {
       const originale = UpdateRequirement(
         minVersion: '1.4.0',

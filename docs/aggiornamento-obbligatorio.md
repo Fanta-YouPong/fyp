@@ -53,55 +53,43 @@ altrimenti si blocca chi non ha nulla da scaricare.
 
 ---
 
-## Che cosa NON blocca (fail open, deliberato)
+## Che cosa NON blocca (fail open, in senso stretto)
 
-- nessuna soglia pubblicata;
-- soglia illeggibile (`minVersion: "prossimamente"`, `minBuild: "presto"`);
-- versione installata non interpretabile;
-- disco locale non disponibile o lettura oltre il budget;
-- **il web**, sempre. Il muro esiste per portare allo store, e sul web uno
-  store non c'è: la pagina si aggiorna da sé al caricamento successivo.
-  Bloccare lì sarebbe una schermata senza alcuna azione possibile;
-- **una copia su disco più vecchia di 7 giorni**, che scade. È la valvola di
-  sicurezza descritta sotto.
+**La regola è una sola: si blocca solo su una soglia LETTA IN QUESTA SESSIONE.**
 
-Bloccare quando non si sa trasformerebbe un errore di battitura nella console
-admin nel blocco dell'intera base utenti: un danno molto più grande di quello
-che il controllo serve a evitare.
+Non esiste alcuna copia su disco. Una copia che blocca è una copia che decide
+*senza* aver potuto verificare la politica corrente — cioè esattamente il caso
+che il requisito vieta.
 
----
+Quindi non bloccano:
 
-## Prima e dopo il login
+| Situazione | Esito |
+|---|---|
+| Nessuna soglia pubblicata | passa |
+| Documento non leggibile (offline, sloggato, regole) | passa |
+| Documento letto ma senza campi di versione | passa |
+| `minVersion: "prossimamente"` / `minBuild: "presto"` | passa — una soglia illeggibile non è una soglia, e si scarta alla lettura |
+| Versione installata non interpretabile | passa |
+| Lettura del pacchetto oltre il budget | passa |
+| **Web**, sempre | passa — non c'è uno store dove mandare, e la pagina si aggiorna da sé |
+| Soglia vista prima, ora non più validabile (es. dopo il logout) | **passa** |
 
-Le regole su `config/{docId}` richiedono `isSignedIn()`. Ne discende un
-comportamento che va detto, non nascosto:
+L'ultima riga è la più importante, ed è la ragione per cui la copia locale è
+stata tolta. Il muro copre anche `/login`, e `config/appMode` si legge solo da
+autenticati: chi fosse bloccato da una copia e nel frattempo perdesse la
+sessione non potrebbe più rientrare, quindi non potrebbe **mai** ricevere la
+notizia che la soglia è stata ritirata — anche il ritiro passa da quella stessa
+lettura. Una soglia pubblicata per sbaglio sarebbe diventata definitiva.
 
-- **primo avvio in assoluto di un'installazione, da sloggati**: la soglia non è
-  leggibile, quindi non si blocca. L'utente raggiunge login/registrazione e
-  viene bloccato appena si autentica;
-- **da lì in poi**: il client tiene una copia su disco dell'ultimo requisito
-  noto, quindi il muro compare **subito**, anche da sloggati e anche senza
-  rete;
-- **quando l'admin ritira la soglia**: a documento letto e vuoto la copia viene
-  cancellata, e il blocco si toglie.
+È anche la semantica che il repository ha già scelto per lo **stesso
+documento**: `AppModeNotifier` è dichiaratamente fail-safe — «un errore di
+lettura o una modalità sconosciuta valgono `normal`, così un problema di rete
+sul documento non blocca i giocatori» — e non tiene alcuna copia.
 
-Un blocco *anche al primissimo avvio da sloggati* richiederebbe un documento
-leggibile senza autenticazione, cioè una modifica alle regole in gestfyp. Non è
-stata fatta: un client troppo vecchio e non autenticato può raggiungere solo le
-schermate di autenticazione, e viene fermato prima di fare qualsiasi altra cosa.
-
-### La copia scade dopo 7 giorni, e non è un dettaglio
-
-Il muro copre anche `/login`. Chi è bloccato e nel frattempo perde la sessione
-non può più rientrare, quindi **non può nemmeno ricevere la notizia che la
-soglia è stata ritirata**: senza scadenza, una soglia pubblicata per sbaglio
-resterebbe addosso per sempre, e nessuna azione dell'amministratore potrebbe
-toglierla. Con la scadenza il blocco decade da solo e l'app torna usabile.
-
-Sette giorni: abbastanza perché un aggiornamento vero non si aggiri
-semplicemente aspettando, abbastanza poco perché un errore non diventi
-definitivo. Vale anche per una copia con una data nel futuro — l'orologio del
-telefono non è attendibile, e nel dubbio l'app resta aperta.
+**Conseguenza dichiarata.** Un client troppo vecchio e non ancora autenticato
+non viene fermato: raggiunge login e registrazione — le uniche schermate che
+può raggiungere — e viene fermato appena si autentica. Le scritture restano
+comunque validate dal server.
 
 ---
 
@@ -126,11 +114,28 @@ indirizzo, se l'apertura fallisce, l'indirizzo finisce negli appunti.
 
 ---
 
+## Debito iOS (pre-esistente, aggravato qui)
+
+`ios/Podfile.lock` non elenca `url_launcher_ios`. **Non è un difetto nato con
+questo lavoro**: `share_plus` è dipendenza diretta dal commit base
+`c259982`, porta un `share_plus.podspec` per iOS, ed è già assente dallo stesso
+`Podfile.lock`. Il lock era quindi già disallineato dal set di plugin.
+
+Questo lavoro ne aggiunge uno. La rigenerazione richiede macOS e non si fa a
+mano: `pod install` va eseguito prima di qualunque build o pilota iOS — la
+`plan` di `.github/workflows/core-002-ios-physical.yml` lo fa già ed è il
+posto dove il gate va reso obbligatorio.
+
+---
+
 ## Come si prova
 
-`test/update_requirement_test.dart` e `test/update_gate_test.dart` coprono
-soglie, formati storti, fail open, memoria su disco, ritiro della soglia,
-logout e indirizzi per piattaforma.
+`test/update_gate_test.dart` contiene la **tabella delle decisioni** completa,
+un caso per riga: lettura riuscita sotto/uguale/sopra la soglia, documento mai
+letto, documento senza soglie, soglia ritirata, configurazione malformata,
+soglia già vista ma non più validabile, assenza di indirizzo, web, e le due
+soglie (versione e build). `test/update_requirement_test.dart` copre il
+confronto puro — numerico, non lessicografico — e il suffisso `-beta`.
 
 Sul dispositivo, senza toccare la produzione: si scrive `minBuild` a un valore
 superiore a quello installato nel `config/appMode` dell'ambiente **beta** e si

@@ -28,12 +28,17 @@ class HomeCommandArea extends StatefulWidget {
     super.key,
     required this.uid,
     required this.onOpenMatchday,
+    required this.rosaCompleta,
     this.nextMatchday,
     this.loadScore,
     this.now,
   });
 
   final String uid;
+
+  /// Senza rosa non si schiera: la superficie di comando tiene il conto alla
+  /// rovescia ma non offre l'azione. Vedi [NextMatchdayCard.rosaCompleta].
+  final bool rosaCompleta;
 
   /// Apre la pagella della giornata mostrata dal verdetto.
   final ValueChanged<String> onOpenMatchday;
@@ -79,7 +84,8 @@ class _HomeCommandAreaState extends State<HomeCommandArea> {
       widget.loadScore?.call() ?? _repo.latestScore(widget.uid);
 
   Widget _next(NextMatchdayPresentation p) =>
-      widget.nextMatchday?.call(p) ?? NextMatchdayCard(presentation: p);
+      widget.nextMatchday?.call(p) ??
+      NextMatchdayCard(presentation: p, rosaCompleta: widget.rosaCompleta);
 
   @override
   Widget build(BuildContext context) {

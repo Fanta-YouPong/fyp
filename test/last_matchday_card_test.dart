@@ -24,6 +24,7 @@ Future<void> _pump(
       home: Scaffold(
         body: HomeCommandArea(
           uid: 'u1',
+          rosaCompleta: true,
           loadScore: loadScore,
           onOpenMatchday: aperte.add,
           now: () => DateTime(2026, 7, 17, 12),

@@ -242,6 +242,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               HomeCommandArea(
                 key: ValueKey('command-$_refreshTick'),
                 uid: user.id,
+                rosaCompleta: user.rosterCompletato,
                 onOpenMatchday: (gid) => context.go(
                   '/team?giornata=${Uri.encodeQueryComponent(gid)}',
                 ),

@@ -179,25 +179,42 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
       fit: StackFit.expand,
       children: [
         widget.child,
-        // Il loader è opaco e copre tutto: l'app sotto può navigare senza che
-        // nulla sia visibile. AbsorbPointer impedisce tocchi accidentali.
+        // Chi può toccare, e quando.
+        //
+        // `loading`: la copertura è opaca e l'app sotto sta ancora navigando
+        // verso la rotta definitiva. Si ASSORBE: un tocco su un'interfaccia
+        // invisibile finirebbe su un bersaglio che l'utente non ha scelto.
+        //
+        // `fading`: il bootstrap è **concluso**, la rotta è quella giusta e
+        // l'app è usabile. Qui si IGNORA, così i tocchi passano sotto: la
+        // dissolvenza è solo una transizione visiva e non deve allungare il
+        // tempo di prima interazione. Assorbire anche qui — come si faceva —
+        // significava 200 ms di app visibile ma sorda, cioè esattamente
+        // l'attesa fabbricata che questo lavoro elimina, spostata dal loader
+        // alla consegna.
+        //
+        // `failed`: la schermata d'errore deve ricevere il tocco su «Riprova»,
+        // quindi né assorbe né ignora.
         AbsorbPointer(
-          absorbing: _phase != _GatePhase.failed,
-          child: AnimatedOpacity(
-            opacity: _phase == _GatePhase.fading ? 0 : 1,
-            duration: FypLoaderSpec.handoffFade,
-            onEnd: () {
-              if (mounted && _phase == _GatePhase.fading) {
-                _applica(() => _phase = _GatePhase.done);
-              }
-            },
-            child: _phase == _GatePhase.failed
-                ? BootstrapErrorView(
-                    failure: BootstrapFailure.timeout,
-                    onRetry: _retry,
-                    retrying: _retrying,
-                  )
-                : const FypStartupScreen(),
+          absorbing: _phase == _GatePhase.loading,
+          child: IgnorePointer(
+            ignoring: _phase == _GatePhase.fading,
+            child: AnimatedOpacity(
+              opacity: _phase == _GatePhase.fading ? 0 : 1,
+              duration: FypLoaderSpec.handoffFade,
+              onEnd: () {
+                if (mounted && _phase == _GatePhase.fading) {
+                  _applica(() => _phase = _GatePhase.done);
+                }
+              },
+              child: _phase == _GatePhase.failed
+                  ? BootstrapErrorView(
+                      failure: BootstrapFailure.timeout,
+                      onRetry: _retry,
+                      retrying: _retrying,
+                    )
+                  : const FypStartupScreen(),
+            ),
           ),
         ),
       ],

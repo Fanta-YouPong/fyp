@@ -11,28 +11,6 @@ import 'package:fyp/core/constants/store_links.dart';
 import 'package:fyp/features/update/update_gate.dart';
 import 'package:fyp/features/update/update_required_page.dart';
 
-/// Archivio in memoria: stessa semantica di quello su disco, senza il canale
-/// di piattaforma.
-class ArchivioFinto implements ArchivioRequisito {
-  ArchivioFinto([this.contenuto]);
-
-  UpdateRequirement? contenuto;
-  int scritture = 0;
-  bool esplode = false;
-
-  @override
-  Future<UpdateRequirement?> leggi() async {
-    if (esplode) throw StateError('disco non disponibile');
-    return contenuto;
-  }
-
-  @override
-  Future<void> scrivi(UpdateRequirement? requisito) async {
-    scritture++;
-    contenuto = requisito;
-  }
-}
-
 DatiPacchetto pacchetto({
   String versione = '1.0.0',
   String build = '3',
@@ -45,282 +23,334 @@ DatiPacchetto pacchetto({
   piattaforma: piattaforma,
 );
 
-({
-  AppModeNotifier appMode,
-  StreamController<bool> autenticato,
-  StreamController<Map<String, dynamic>?> config,
-})
-montaAppMode() {
-  final autenticato = StreamController<bool>.broadcast();
-  final config = StreamController<Map<String, dynamic>?>.broadcast();
-  final appMode = AppModeNotifier(
-    autenticato: autenticato.stream,
-    sorgenteConfig: () => config.stream,
+/// Banco di prova: un [AppModeNotifier] pilotato a mano, con gli stessi stream
+/// che in produzione arrivano da Firebase.
+class Banco {
+  Banco()
+    : autenticato = StreamController<bool>.broadcast(),
+      config = StreamController<Map<String, dynamic>?>.broadcast() {
+    appMode = AppModeNotifier(
+      autenticato: autenticato.stream,
+      sorgenteConfig: () => config.stream,
+    );
+  }
+
+  final StreamController<bool> autenticato;
+  final StreamController<Map<String, dynamic>?> config;
+  late final AppModeNotifier appMode;
+
+  /// Lettura RIUSCITA del documento remoto.
+  ///
+  /// Si attendono MICROTASK, non `Future.delayed`: quest'ultimo passa da un
+  /// Timer, e sotto l'orologio finto di `testWidgets` un timer scatta solo se
+  /// qualcuno pompa un frame — cosa che qui non succede, e il test resterebbe
+  /// appeso. La consegna degli eventi di uno stream e' invece un microtask.
+  Future<void> documento(Map<String, dynamic>? dati) async {
+    autenticato.add(true);
+    await _giro();
+    config.add(dati);
+    await _giro();
+  }
+
+  /// Il documento non arriva mai: politica non validabile.
+  Future<void> nessunaLettura() => _giro();
+
+  Future<void> _giro() async {
+    for (var i = 0; i < 4; i++) {
+      await Future<void>.microtask(() {});
+    }
+  }
+
+  Future<void> chiudi() async {
+    appMode.dispose();
+    await autenticato.close();
+    await config.close();
+  }
+}
+
+Future<UpdateGateNotifier> gateCon(
+  Banco banco, {
+  DatiPacchetto? installato,
+  Duration budget = const Duration(seconds: 2),
+  Future<DatiPacchetto> Function()? lettura,
+}) async {
+  final gate = UpdateGateNotifier(
+    appMode: banco.appMode,
+    leggiPacchetto: lettura ?? () async => installato ?? pacchetto(),
+    budget: budget,
   );
-  return (appMode: appMode, autenticato: autenticato, config: config);
+  await gate.avvia();
+  return gate;
 }
 
 void main() {
-  group('UpdateGateNotifier', () {
-    test('senza requisito non blocca nulla', () async {
-      final m = montaAppMode();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(),
-        archivio: ArchivioFinto(),
-      );
+  // ------------------------------------------------------------------
+  // La tabella delle decisioni, caso per caso.
+  //
+  // Requisito: l'impossibilità di validare la politica di versione minima NON
+  // deve creare un blocco. Da qui la regola unica — si blocca solo su una
+  // soglia letta IN QUESTA SESSIONE.
+  // ------------------------------------------------------------------
+  group('tabella delle decisioni', () {
+    test('1 · lettura riuscita, versione sotto il minimo ⇒ BLOCCA', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '1.0.0'));
+      await b.documento({'mode': 'normal', 'minVersion': '2.0.0'});
 
-      await gate.avvia();
+      expect(gate.deveAggiornare, isTrue);
 
-      expect(gate.initialized, isTrue);
+      gate.dispose();
+      await b.chiudi();
+    });
+
+    test('2 · lettura riuscita, versione uguale al minimo ⇒ passa', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '2.0.0'));
+      await b.documento({'mode': 'normal', 'minVersion': '2.0.0'});
+
       expect(gate.deveAggiornare, isFalse);
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
     });
 
-    test(
-      'la copia su disco blocca già prima di qualunque lettura remota',
-      () async {
-        // È il caso che giustifica la copia: da sloggati `config/{docId}` non è
-        // leggibile, quindi senza memoria locale il muro non comparirebbe.
-        final m = montaAppMode();
-        final gate = UpdateGateNotifier(
-          appMode: m.appMode,
-          leggiPacchetto: () async => pacchetto(versione: '1.0.0', build: '3'),
-          archivio: ArchivioFinto(const UpdateRequirement(minVersion: '2.0.0')),
-        );
+    test('3 · lettura riuscita, versione superiore ⇒ passa', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '3.1.0'));
+      await b.documento({'mode': 'normal', 'minVersion': '2.0.0'});
 
-        await gate.avvia();
-
-        expect(gate.deveAggiornare, isTrue);
-        expect(gate.indirizzo, isNotNull, reason: 'prod ha una scheda su Play');
-        expect(gate.versioneInstallata, '1.0.0+3');
-
-        gate.dispose();
-        m.appMode.dispose();
-        await m.autenticato.close();
-        await m.config.close();
-      },
-    );
-
-    test('il documento arriva e blocca, e viene ricordato su disco', () async {
-      final m = montaAppMode();
-      final archivio = ArchivioFinto();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(build: '3'),
-        archivio: archivio,
-      );
-      await gate.avvia();
       expect(gate.deveAggiornare, isFalse);
 
-      m.autenticato.add(true);
-      await Future<void>.delayed(Duration.zero);
-      m.config.add({'mode': 'normal', 'minBuild': 9});
-      await Future<void>.delayed(Duration.zero);
+      gate.dispose();
+      await b.chiudi();
+    });
 
-      expect(gate.deveAggiornare, isTrue);
-      expect(archivio.contenuto?.minBuild, 9);
+    test('4 · documento mai letto ⇒ passa (fail open)', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '0.0.1'));
+      await b.nessunaLettura();
+
+      expect(gate.requisito, isNull, reason: 'nessuna soglia conosciuta');
+      expect(gate.deveAggiornare, isFalse);
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
+    });
+
+    test('5 · lettura riuscita che NON chiede nulla ⇒ passa', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '0.0.1'));
+      await b.documento({'mode': 'normal'});
+
+      expect(gate.deveAggiornare, isFalse);
+
+      gate.dispose();
+      await b.chiudi();
     });
 
     test(
-      'l\'admin ritira la soglia: il blocco si TOGLIE e il disco si pulisce',
+      '6 · una soglia già vista, ma non più validabile, NON blocca',
       () async {
-        final m = montaAppMode();
-        final archivio = ArchivioFinto(const UpdateRequirement(minBuild: 9));
-        final gate = UpdateGateNotifier(
-          appMode: m.appMode,
-          leggiPacchetto: () async => pacchetto(build: '3'),
-          archivio: archivio,
+        // È il cuore del fail open stretto, ed è il caso che prima falliva.
+        // Una soglia vista una volta non autorizza a bloccare per sempre: al
+        // logout il documento torna illeggibile — `config/{docId}` richiede
+        // `isSignedIn()` — e da quel momento la politica corrente non è più
+        // validabile.
+        //
+        // Bloccare lo stesso significherebbe che chi perde la sessione resta
+        // fuori senza poter mai ricevere il ritiro della soglia, perché anche
+        // il ritiro passa da quella stessa lettura.
+        final b = Banco();
+        final gate = await gateCon(b, installato: pacchetto(versione: '1.0.0'));
+
+        await b.documento({'mode': 'normal', 'minVersion': '2.0.0'});
+        expect(gate.deveAggiornare, isTrue, reason: 'soglia validata adesso');
+
+        b.autenticato.add(false);
+        await b.nessunaLettura();
+
+        expect(
+          gate.requisito,
+          isNull,
+          reason: 'senza lettura non si conosce alcuna politica',
         );
-        await gate.avvia();
-        expect(gate.deveAggiornare, isTrue);
-
-        m.autenticato.add(true);
-        await Future<void>.delayed(Duration.zero);
-        m.config.add({'mode': 'normal'});
-        await Future<void>.delayed(Duration.zero);
-
-        expect(gate.deveAggiornare, isFalse, reason: 'documento letto e vuoto');
-        expect(archivio.contenuto, isNull, reason: 'anche la copia va tolta');
+        expect(
+          gate.deveAggiornare,
+          isFalse,
+          reason: 'non si blocca su una politica non validabile',
+        );
 
         gate.dispose();
-        m.appMode.dispose();
-        await m.autenticato.close();
-        await m.config.close();
+        await b.chiudi();
       },
     );
 
-    test('il logout NON cancella il requisito ricordato', () async {
-      // Al logout `AppModeNotifier` torna al fail-safe e dichiara di non aver
-      // letto nulla: adottare quel vuoto cancellerebbe proprio la memoria che
-      // serve da sloggati.
-      final m = montaAppMode();
-      final archivio = ArchivioFinto();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(build: '3'),
-        archivio: archivio,
-      );
-      await gate.avvia();
+    test('7 · l\'admin ritira la soglia ⇒ il blocco si toglie', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '1.0.0'));
 
-      m.autenticato.add(true);
-      await Future<void>.delayed(Duration.zero);
-      m.config.add({'mode': 'normal', 'minBuild': 9});
-      await Future<void>.delayed(Duration.zero);
+      await b.documento({'mode': 'normal', 'minVersion': '2.0.0'});
       expect(gate.deveAggiornare, isTrue);
 
-      m.autenticato.add(false);
-      await Future<void>.delayed(Duration.zero);
-
-      expect(gate.deveAggiornare, isTrue, reason: 'il muro resta');
-      expect(archivio.contenuto?.minBuild, 9);
+      await b.documento({'mode': 'normal'});
+      expect(gate.deveAggiornare, isFalse);
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
     });
 
-    test('disco irraggiungibile: si parte comunque, e non si blocca', () async {
-      final m = montaAppMode();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(),
-        archivio: ArchivioFinto()..esplode = true,
-      );
+    test('8 · configurazione malformata ⇒ passa', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '0.0.1'));
+      await b.documento({
+        'mode': 'normal',
+        'minVersion': 'prossimamente',
+        'minBuild': 'presto',
+      });
 
-      await gate.avvia();
-
-      expect(gate.initialized, isTrue, reason: 'l\'avvio non resta appeso');
-      expect(gate.deveAggiornare, isFalse, reason: 'fail open');
+      expect(gate.requisito, isNull);
+      expect(gate.deveAggiornare, isFalse);
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
+    });
+
+    test('9 · documento senza campi di versione ⇒ passa', () async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '0.0.1'));
+      await b.documento({'mode': 'normal', 'titolo': 'Manutenzione'});
+
+      expect(gate.deveAggiornare, isFalse);
+
+      gate.dispose();
+      await b.chiudi();
+    });
+
+    test('10 · nessun indirizzo di store: blocca, ma senza pulsante', () async {
+      // Su beta l'indirizzo di prod porterebbe a un'app diversa, quindi non se
+      // ne offre nessuno. Il blocco resta: manca la via, non il motivo.
+      final b = Banco();
+      final gate = await gateCon(
+        b,
+        installato: pacchetto(
+          versione: '1.0.0',
+          packageName: '$kAndroidPackageProd$kBetaPackageSuffix',
+        ),
+      );
+      await b.documento({'mode': 'normal', 'minBuild': 99});
+
+      expect(gate.deveAggiornare, isTrue);
+      expect(gate.indirizzo, isNull);
+
+      gate.dispose();
+      await b.chiudi();
     });
 
     test(
-      'lettura che non risponde: il budget sblocca comunque l\'avvio',
+      '11 · su web non blocca mai: non c\'è uno store dove mandare',
       () async {
-        final m = montaAppMode();
-        final gate = UpdateGateNotifier(
-          appMode: m.appMode,
-          leggiPacchetto: () => Completer<DatiPacchetto>().future,
-          archivio: ArchivioFinto(),
-          budget: const Duration(milliseconds: 40),
+        final b = Banco();
+        final gate = await gateCon(
+          b,
+          installato: pacchetto(
+            versione: '0.1.0',
+            piattaforma: PiattaformaStore.altra,
+          ),
         );
+        await b.documento({'mode': 'normal', 'minVersion': '9.9.9'});
 
-        await gate.avvia();
-
-        expect(gate.initialized, isTrue);
         expect(gate.deveAggiornare, isFalse);
 
         gate.dispose();
-        m.appMode.dispose();
-        await m.autenticato.close();
-        await m.config.close();
+        await b.chiudi();
       },
     );
+  });
 
-    test(
-      'su beta non si offre il link di prod, che porterebbe altrove',
-      () async {
-        final m = montaAppMode();
-        final gate = UpdateGateNotifier(
-          appMode: m.appMode,
-          leggiPacchetto: () async => pacchetto(
-            packageName: '$kAndroidPackageProd$kBetaPackageSuffix',
-            build: '3',
-          ),
-          archivio: ArchivioFinto(const UpdateRequirement(minBuild: 9)),
-        );
-
-        await gate.avvia();
-
-        expect(gate.deveAggiornare, isTrue);
-        expect(gate.indirizzo, isNull);
-
-        gate.dispose();
-        m.appMode.dispose();
-        await m.autenticato.close();
-        await m.config.close();
-      },
-    );
-
-    test("durante la lettura non blocca, nemmeno con la soglia gia nota", () async {
-      // Il guardiano sotto esame e' il `_pronto &&` di `deveAggiornare`: senza,
-      // il muro comparirebbe per un istante sopra l'app gia' scoperta. Per
-      // metterlo alla prova la lettura va tenuta APERTA — un test che si limita
-      // a costruire il notifier legge i valori iniziali dei campi, non lo stato
-      // in volo, e passerebbe anche togliendo la guardia.
-      final m = montaAppMode();
+  group('lettura del pacchetto', () {
+    test('finché non si sa che versione si ha, non si blocca', () async {
+      // Il guardiano è il `_pronto &&`: senza, il muro comparirebbe per un
+      // istante sopra l'app già scoperta.
+      final b = Banco();
       final apri = Completer<DatiPacchetto>();
       final gate = UpdateGateNotifier(
-        appMode: m.appMode,
+        appMode: b.appMode,
         leggiPacchetto: () => apri.future,
-        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '9.9.9')),
         budget: const Duration(seconds: 30),
       );
 
       final avvio = gate.avvia();
-      // Anche il documento remoto arriva, e chiede una versione irraggiungibile.
-      m.autenticato.add(true);
-      await Future<void>.delayed(Duration.zero);
-      m.config.add({'mode': 'normal', 'minVersion': '9.9.9'});
-      await Future<void>.delayed(Duration.zero);
+      await b.documento({'mode': 'normal', 'minVersion': '9.9.9'});
 
-      expect(gate.initialized, isFalse, reason: "la lettura e ancora aperta");
-      expect(
-        gate.deveAggiornare,
-        isFalse,
-        reason: "niente muro finche non si sa che versione si ha",
-      );
+      expect(gate.initialized, isFalse);
+      expect(gate.deveAggiornare, isFalse);
 
-      // Ora la lettura si chiude: il muro puo' comparire.
       apri.complete(pacchetto(versione: '1.0.0'));
       await avvio;
       expect(gate.deveAggiornare, isTrue);
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
     });
 
-    test("su web non blocca mai: non c'e alcuno store dove mandare", () async {
-      final m = montaAppMode();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async =>
-            pacchetto(versione: '0.1.0', piattaforma: PiattaformaStore.altra),
-        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '9.9.9')),
+    test('una lettura che non risponde sblocca comunque l\'avvio', () async {
+      final b = Banco();
+      final gate = await gateCon(
+        b,
+        lettura: () => Completer<DatiPacchetto>().future,
+        budget: const Duration(milliseconds: 40),
       );
+      await b.documento({'mode': 'normal', 'minVersion': '9.9.9'});
 
-      await gate.avvia();
-
-      expect(gate.deveAggiornare, isFalse);
-      expect(gate.indirizzo, isNull);
+      expect(gate.initialized, isTrue, reason: 'l\'avvio non resta appeso');
+      expect(gate.deveAggiornare, isFalse, reason: 'versione ignota, passa');
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
+    });
+
+    test('la beta non è bloccata dal proprio suffisso', () async {
+      final b = Banco();
+      final gate = await gateCon(
+        b,
+        installato: pacchetto(versione: '2.0.0-beta', build: '10'),
+      );
+      await b.documento({'mode': 'normal', 'minVersion': '2.0.0'});
+
+      expect(gate.deveAggiornare, isFalse);
+
+      gate.dispose();
+      await b.chiudi();
+    });
+
+    test('la soglia di build decide anche a versione buona', () async {
+      // `minBuild` è versionCode su Android e CFBundleVersion su iOS: entrambi
+      // derivano dallo stesso `+N` di pubspec.yaml.
+      final b = Banco();
+      final gate = await gateCon(
+        b,
+        installato: pacchetto(versione: '2.0.0', build: '9'),
+      );
+      await b.documento({
+        'mode': 'normal',
+        'minVersion': '2.0.0',
+        'minBuild': 10,
+      });
+
+      expect(gate.deveAggiornare, isTrue);
+
+      gate.dispose();
+      await b.chiudi();
     });
   });
 
   group('UpdateGate', () {
-    Future<void> monta(WidgetTester tester, UpdateGateNotifier gate) {
-      return tester.pumpWidget(
+    testWidgets('versione buona: l\'app resta intatta', (tester) async {
+      final b = Banco();
+      final gate = await gateCon(b);
+      await b.documento({'mode': 'normal'});
+
+      await tester.pumpWidget(
         MaterialApp(
           home: UpdateGate(
             notifier: gate,
@@ -328,46 +358,92 @@ void main() {
           ),
         ),
       );
-    }
-
-    testWidgets('versione buona: l\'app resta intatta', (tester) async {
-      final m = montaAppMode();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(),
-        archivio: ArchivioFinto(),
-      );
-      await gate.avvia();
-      await monta(tester, gate);
 
       expect(find.text('APP'), findsOneWidget);
       expect(find.byType(UpdateRequiredPage), findsNothing);
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
     });
 
     testWidgets('versione vecchia: il muro copre tutto', (tester) async {
-      final m = montaAppMode();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(versione: '0.9.0'),
-        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '1.0.0')),
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '0.9.0'));
+      await b.documento({'mode': 'normal', 'minVersion': '1.0.0'});
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateGate(
+            notifier: gate,
+            child: const Scaffold(body: Center(child: Text('APP'))),
+          ),
+        ),
       );
-      await gate.avvia();
-      await monta(tester, gate);
 
       expect(find.byType(UpdateRequiredPage), findsOneWidget);
       expect(find.text('Aggiorna l\'app'), findsOneWidget);
-      // L'app resta montata sotto, ma coperta: nessuno stato viene perso.
+      // L'app resta montata sotto: nessuno stato viene perso.
       expect(find.text('APP'), findsOneWidget);
 
       gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
+      await b.chiudi();
+    });
+
+    testWidgets('nessun tocco arriva all\'app coperta', (tester) async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '0.9.0'));
+      await b.documento({'mode': 'normal', 'minVersion': '1.0.0'});
+
+      var tocchi = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateGate(
+            notifier: gate,
+            child: Scaffold(
+              body: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => tocchi++,
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(gate.deveAggiornare, isTrue);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+
+      expect(tocchi, 0, reason: 'il muro non è un velo');
+
+      gate.dispose();
+      await b.chiudi();
+    });
+
+    testWidgets('l\'app coperta sparisce anche per i lettori di schermo', (
+      tester,
+    ) async {
+      final b = Banco();
+      final gate = await gateCon(b, installato: pacchetto(versione: '0.9.0'));
+      await b.documento({'mode': 'normal', 'minVersion': '1.0.0'});
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateGate(
+            notifier: gate,
+            child: const Scaffold(body: Text('contenuto sotto')),
+          ),
+        ),
+      );
+
+      // Resta montato — sotto non si smonta nulla — ma non deve esistere per
+      // l'accessibilità, altrimenti un lettore di schermo continuerebbe a
+      // leggere e ad attivare ciò che per tutti gli altri è coperto.
+      expect(find.text('contenuto sotto'), findsOneWidget);
+      expect(find.bySemanticsLabel('contenuto sotto'), findsNothing);
+
+      gate.dispose();
+      await b.chiudi();
     });
   });
 
@@ -448,86 +524,6 @@ void main() {
       expect(find.textContaining('Apri lo store'), findsOneWidget);
       // La versione installata resta scritta: serve al supporto.
       expect(find.textContaining('1.0.0+3'), findsOneWidget);
-    });
-
-    testWidgets("nessun tocco arriva all'app coperta", (tester) async {
-      // Il test precedente cercava etichette ("Chiudi", "Piu' tardi") e un
-      // BackButton che questa pagina non puo' comunque disegnare — non ha
-      // AppBar — quindi non poteva fallire. La proprieta' vera e' un'altra:
-      // sotto il muro NON si tocca nulla.
-      final m = montaAppMode();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(versione: '0.9.0'),
-        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '1.0.0')),
-      );
-      await gate.avvia();
-
-      var tocchi = 0;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: UpdateGate(
-            notifier: gate,
-            child: Scaffold(
-              body: GestureDetector(
-                key: const Key('sotto'),
-                behavior: HitTestBehavior.opaque,
-                onTap: () => tocchi++,
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      expect(gate.deveAggiornare, isTrue);
-      // Un angolo lontano dalla colonna centrata del muro: se qualcosa passa,
-      // passa proprio di qui.
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pump();
-
-      expect(tocchi, 0, reason: "il muro non e' un velo");
-
-      gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
-    });
-
-    testWidgets("l'app coperta sparisce anche per i lettori di schermo", (
-      tester,
-    ) async {
-      final m = montaAppMode();
-      final gate = UpdateGateNotifier(
-        appMode: m.appMode,
-        leggiPacchetto: () async => pacchetto(versione: '0.9.0'),
-        archivio: ArchivioFinto(const UpdateRequirement(minVersion: '1.0.0')),
-      );
-      await gate.avvia();
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: UpdateGate(
-            notifier: gate,
-            child: const Scaffold(body: Text('contenuto sotto')),
-          ),
-        ),
-      );
-
-      // Il testo resta montato — sotto non si smonta nulla — ma non deve
-      // esistere per l'accessibilita': altrimenti TalkBack continuerebbe a
-      // leggere e ad attivare cio' che per tutti gli altri e' coperto.
-      expect(find.text('contenuto sotto'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('contenuto sotto'),
-        findsNothing,
-        reason: 'ExcludeSemantics deve togliere il sottoalbero',
-      );
-
-      gate.dispose();
-      m.appMode.dispose();
-      await m.autenticato.close();
-      await m.config.close();
     });
   });
 }

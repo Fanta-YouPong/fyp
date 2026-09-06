@@ -166,6 +166,8 @@ void main() {
       initialized: true,
       isLoggedIn: isLoggedIn,
       needsOnboarding: needsOnboarding,
+      profileAbsent: false,
+      profileCreationInProgress: false,
       accountBlocked: false,
       appMode: 'normal',
       location: location,

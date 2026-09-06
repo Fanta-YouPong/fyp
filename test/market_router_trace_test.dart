@@ -34,7 +34,7 @@ class _ReadyAuthNotifier extends AuthNotifier {
   _ReadyAuthNotifier()
     : super(
         uidStream: const Stream.empty(),
-        readOnboardingFlag: (_) async => true,
+        readProfileState: (_) async => StatoProfilo.pronto,
         readAdminClaim: ({required forza}) async => false,
       );
 

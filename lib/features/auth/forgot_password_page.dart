@@ -8,8 +8,27 @@ import '../../core/widgets/custom_text_field.dart';
 import '../../core/widgets/status_banner.dart';
 import 'widgets/auth_scaffold.dart';
 
+/// L'esito mostrato dopo la richiesta, SEMPRE lo stesso.
+///
+/// Condizionale di proposito — «se esiste un account» — perché questa
+/// schermata non deve poter rispondere alla domanda «questo indirizzo è
+/// iscritto?». Un esito che cambia a seconda dell'esistenza dell'account la
+/// trasforma in un elenco interrogabile di chi è registrato e, siccome il sito
+/// vende prima che l'app esista, di chi ha pagato.
+///
+/// La metà server della stessa difesa è in `AuthService.sendPasswordResetEmail`,
+/// che assorbe `user-not-found`: senza quella, questo testo sarebbe una
+/// promessa smentita dal ramo d'errore appena sotto.
+const String kEsitoLinkPasswordGenerico =
+    'Se esiste un account con questo indirizzo, riceverai le istruzioni per '
+    'impostare la password. Controlla anche lo spam.';
+
 class ForgotPasswordPage extends StatefulWidget {
-  const ForgotPasswordPage({super.key});
+  const ForgotPasswordPage({super.key, PasswordResetSender? service})
+    : _service = service;
+
+  /// Iniettabile per i test: in produzione arriva da [AuthServiceScope].
+  final PasswordResetSender? _service;
 
   @override
   State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
@@ -17,7 +36,7 @@ class ForgotPasswordPage extends StatefulWidget {
 
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final _emailController = TextEditingController();
-  late final AuthService _authService;
+  late final PasswordResetSender _authService;
   bool _didInitDeps = false;
 
   bool _isLoading = false;
@@ -28,7 +47,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_didInitDeps) {
-      _authService = AuthServiceScope.of(context);
+      _authService = widget._service ?? AuthServiceScope.of(context);
       _didInitDeps = true;
     }
   }
@@ -50,7 +69,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
     try {
       await _authService.sendPasswordResetEmail(_emailController.text.trim());
-      setState(() => _successMessage = 'Controlla la posta (e lo spam).');
+      setState(() => _successMessage = kEsitoLinkPasswordGenerico);
     } catch (e) {
       setState(() => _errorMessage = friendlyError(e));
     } finally {
@@ -67,17 +86,26 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      title: 'Recupera la password',
+      // Il titolo copre le DUE persone che arrivano qui: chi la password l'ha
+      // dimenticata, e chi non ne ha mai avuta una perché ha comprato sul
+      // sito, dove si entra con un link via email. «Recupera la password» era
+      // falso per la seconda, e proprio quella è la persona che rischia di
+      // concludere di non avere un account.
+      title: 'Imposta la password',
       subtitle:
-          'Inserisci l\'email associata al tuo account per ricevere un link '
-          'di ripristino.',
+          'Scrivi l\'email del tuo account: ti mandiamo il link per '
+          'sceglierla. Vale sia se l\'hai dimenticata, sia se hai acquistato '
+          'sul sito e non l\'hai mai impostata.',
       showBack: true,
       formChildren: [
         if (_errorMessage != null) AuthErrorBanner(message: _errorMessage!),
         if (_successMessage != null) ...[
           StatusBanner(
+            // «Controlla la posta», non «Email inviata»: il secondo
+            // affermerebbe un invio che qui non possiamo confermare senza
+            // dire, con ciò stesso, che l'indirizzo è registrato.
             kind: StatusKind.success,
-            title: 'Email inviata',
+            title: 'Controlla la posta',
             message: _successMessage,
           ),
           const SizedBox(height: AppSpacing.lg),
@@ -106,7 +134,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
                     strokeWidth: 2,
                   ),
                 )
-              : const Text('Invia link di ripristino'),
+              : const Text('Invia il link'),
         ),
       ],
     );

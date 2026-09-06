@@ -114,6 +114,26 @@ class _LoginPageState extends State<LoginPage> {
                 )
               : const Text('Accedi'),
         ),
+        const SizedBox(height: AppSpacing.lg),
+        // L'INGRESSO DI CHI HA COMPRATO SUL SITO.
+        //
+        // Sul sito si entra con un link via email e non si sceglie nessuna
+        // password: chi ha pagato ha un account Firebase valido, con l'email
+        // già verificata, e nessuna credenziale utilizzabile qui. Senza questa
+        // riga trova due porte chiuse — «Credenziali non valide» e «Email già
+        // registrata» — e nessuna delle due gli dice cosa fare. È già successo
+        // su un pagamento vero.
+        //
+        // Porta alla STESSA pagina di «Password dimenticata?», e non è
+        // pigrizia: il meccanismo Firebase è identico, e due schermate che
+        // fanno la stessa cosa divergerebbero sul testo dell'esito — che è
+        // proprio la parte che non deve mai rivelare se l'indirizzo esiste.
+        Center(
+          child: TextButton(
+            onPressed: () => context.push('/forgot-password'),
+            child: const Text('Hai acquistato sul sito? Imposta la password'),
+          ),
+        ),
       ],
       footer: TextButton(
         onPressed: () => context.push('/register'),

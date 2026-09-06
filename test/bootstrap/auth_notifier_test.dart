@@ -20,9 +20,11 @@ class _RedirectRecorder {
         initialized: notifier.initialized,
         isLoggedIn: notifier.isLoggedIn,
         needsOnboarding: notifier.needsOnboarding,
+        profileAbsent: notifier.profiloAssente,
         // Questi test riguardano SOLO la sequenza di avvio: modalita' normale
         // e account non bloccato, cosi' il redirect dipende dal solo stato
         // di autenticazione.
+        profileCreationInProgress: false,
         accountBlocked: false,
         appMode: 'normal',
         location: '/splash',
@@ -40,7 +42,7 @@ void main() {
       () async {
         final notifier = AuthNotifier(
           uidStream: Stream.value(null),
-          readOnboardingFlag: (_) async => fail('non deve leggere il profilo'),
+          readProfileState: (_) async => fail('non deve leggere il profilo'),
         );
         final recorder = _RedirectRecorder(notifier);
 
@@ -60,7 +62,7 @@ void main() {
       () async {
         final notifier = AuthNotifier(
           uidStream: Stream.value('utente-1'),
-          readOnboardingFlag: (_) async => true,
+          readProfileState: (_) async => StatoProfilo.pronto,
         );
         final recorder = _RedirectRecorder(notifier);
 
@@ -81,9 +83,9 @@ void main() {
       // successiva strappava l'utente verso /onboarding.
       final notifier = AuthNotifier(
         uidStream: Stream.value('utente-nuovo'),
-        readOnboardingFlag: (_) async {
+        readProfileState: (_) async {
           await Future<void>.delayed(const Duration(milliseconds: 30));
-          return false;
+          return StatoProfilo.daOnboarding;
         },
       );
       final recorder = _RedirectRecorder(notifier);
@@ -108,7 +110,7 @@ void main() {
       () async {
         final notifier = AuthNotifier(
           uidStream: Stream.value('utente-1'),
-          readOnboardingFlag: (_) async => throw StateError('rete assente'),
+          readProfileState: (_) async => throw StateError('rete assente'),
         );
         final recorder = _RedirectRecorder(notifier);
 
@@ -126,7 +128,7 @@ void main() {
     test('lettura del profilo troppo lenta: scatta il timeout', () async {
       final notifier = AuthNotifier(
         uidStream: Stream.value('utente-1'),
-        readOnboardingFlag: (_) => Completer<bool>().future,
+        readProfileState: (_) => Completer<StatoProfilo>().future,
         profileTimeout: const Duration(milliseconds: 40),
       );
 
@@ -146,10 +148,10 @@ void main() {
   group('login a app già avviata', () {
     test('non attende Firestore per lasciare le pagine di auth', () async {
       final uids = StreamController<String?>();
-      final profileGate = Completer<bool>();
+      final profileGate = Completer<StatoProfilo>();
       final notifier = AuthNotifier(
         uidStream: uids.stream,
-        readOnboardingFlag: (_) => profileGate.future,
+        readProfileState: (_) => profileGate.future,
       );
 
       uids.add(null);
@@ -166,7 +168,7 @@ void main() {
         reason: 'deve notificare subito, senza attendere il profilo',
       );
 
-      profileGate.complete(true);
+      profileGate.complete(StatoProfilo.pronto);
       await pumpEventQueue();
       expect(notifier.needsOnboarding, isFalse);
 
@@ -178,7 +180,7 @@ void main() {
       final uids = StreamController<String?>();
       final notifier = AuthNotifier(
         uidStream: uids.stream,
-        readOnboardingFlag: (_) async => true,
+        readProfileState: (_) async => StatoProfilo.pronto,
       );
 
       uids.add('utente-1');
@@ -194,6 +196,8 @@ void main() {
           initialized: notifier.initialized,
           isLoggedIn: notifier.isLoggedIn,
           needsOnboarding: notifier.needsOnboarding,
+          profileAbsent: notifier.profiloAssente,
+          profileCreationInProgress: false,
           accountBlocked: false,
           appMode: 'normal',
           location: '/home',
@@ -211,10 +215,10 @@ void main() {
       var attempts = 0;
       final notifier = AuthNotifier(
         uidStream: Stream.value('utente-1'),
-        readOnboardingFlag: (_) async {
+        readProfileState: (_) async {
           attempts++;
           if (attempts == 1) throw StateError('rete assente');
-          return false;
+          return StatoProfilo.daOnboarding;
         },
       );
 
@@ -233,7 +237,7 @@ void main() {
     test('markOnboardingSeen sblocca subito la destinazione', () async {
       final notifier = AuthNotifier(
         uidStream: Stream.value('utente-nuovo'),
-        readOnboardingFlag: (_) async => false,
+        readProfileState: (_) async => StatoProfilo.daOnboarding,
       );
 
       await pumpEventQueue();
@@ -247,6 +251,8 @@ void main() {
           initialized: true,
           isLoggedIn: true,
           needsOnboarding: notifier.needsOnboarding,
+          profileAbsent: notifier.profiloAssente,
+          profileCreationInProgress: false,
           accountBlocked: false,
           appMode: 'normal',
           location: '/onboarding',

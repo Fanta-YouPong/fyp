@@ -6,7 +6,33 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../models/user_model.dart';
 
-class AuthService {
+/// I requisiti di password applicati dai progetti Firebase, in UNA frase sola.
+///
+/// Sono una configurazione di console (`REQUIRE`, 8-64 caratteri, almeno una
+/// maiuscola e almeno una cifra), quindi questo repository non può verificarli:
+/// può però dirli in un posto solo, invece di ripeterli sotto il campo della
+/// registrazione e dentro il messaggio d'errore, dove sono già andati a
+/// divergere una volta — il campo prometteva «almeno 6 caratteri» mentre il
+/// server ne pretendeva 8 con una maiuscola.
+///
+/// Il client NON li rivalida: la politica è del server e riscriverla qui come
+/// espressione regolare significherebbe avere due regole che possono
+/// smentirsi. Qui si dichiara l'attesa e si traduce il rifiuto.
+const String kRequisitiPasswordTesto =
+    'Almeno 8 caratteri, con una maiuscola e un numero.';
+
+/// Il contratto minimo di cui la pagina «imposta la password» ha bisogno.
+///
+/// Esiste per poterla provare senza Firebase inizializzato — [AuthService] ne
+/// costruisce tre istanze nei campi — nello stesso stile di `AppReadiness`,
+/// `PrefetchReader` e `PaidActivationApi`. La schermata che non deve MAI
+/// rivelare se un indirizzo è registrato è anche quella che va verificata con
+/// una prova, non a vista.
+abstract interface class PasswordResetSender {
+  Future<void> sendPasswordResetEmail(String email);
+}
+
+class AuthService implements PasswordResetSender {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -69,9 +95,14 @@ class AuthService {
     required String teamName,
     Uint8List? profileImage,
   }) async {
+    // Serve a sapere, nel `catch`, se l'account Firebase è stato creato DA
+    // QUESTA chiamata: solo in quel caso c'è una sessione nostra da annullare.
+    UserCredential? userCredential;
     try {
-      UserCredential userCredential = await _auth
-          .createUserWithEmailAndPassword(email: email, password: password);
+      userCredential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
 
       final uid = userCredential.user!.uid;
       String? imageUrl;
@@ -99,6 +130,35 @@ class AuthService {
 
       return userCredential;
     } catch (e) {
+      // REGISTRAZIONE A META': si annulla la sessione, non l'account.
+      //
+      // Fra la creazione dell'account e la scrittura di `users/{uid}` possono
+      // fallire il caricamento della foto o la scrittura stessa. Lasciando la
+      // sessione aperta resterebbe un utente AUTENTICATO SENZA PROFILO — che
+      // per la guardia e' esattamente lo stato di chi ha pagato sul sito: si
+      // vedrebbe proporre l'attivazione di un acquisto mai fatto, e sentirsi
+      // rispondere che non ne risulta nessuno.
+      //
+      // Uscendo, la persona resta sulla schermata di registrazione (e' una
+      // rotta di auth, quindi la guardia non la sposta) e legge l'errore vero.
+      //
+      // `_auth.signOut()` e NON `signOut()`: quello esegue la pulizia
+      // pre-logout delle notifiche, che qui non ha niente da ripulire e
+      // costerebbe fino a tre secondi in un percorso gia' fallito.
+      //
+      // L'account Firebase NON viene cancellato: sarebbe un'operazione a se',
+      // che fallirebbe proprio nelle condizioni in cui siamo (rete assente) e
+      // che questa correzione non ha il mandato di introdurre. Resta come
+      // limite noto: chi ci incappa ritrovera' `email-already-in-use` al
+      // secondo tentativo con lo stesso indirizzo.
+      if (userCredential != null) {
+        try {
+          await _auth.signOut();
+        } catch (_) {
+          // Se anche l'uscita fallisce non c'e' altro da fare qui: l'errore
+          // che conta e' quello della registrazione, ed e' quello che esce.
+        }
+      }
       throw _handleAuthException(e);
     }
   }
@@ -175,9 +235,43 @@ class AuthService {
     }, SetOptions(merge: true));
   }
 
+  /// Invia il link per IMPOSTARE o reimpostare la password.
+  ///
+  /// ── SERVE A DUE PERSONE DIVERSE, E LO STESSO MECCANISMO LE COPRE ENTRAMBE ──
+  ///
+  /// Chi ha dimenticato la password, e chi non ne ha mai avuta una: chi ha
+  /// pagato sul sito ha un account Firebase creato dal link via email, con
+  /// l'indirizzo già verificato e NESSUNA credenziale spendibile qui. Per
+  /// Firebase i due casi sono lo stesso: il ripristino agisce su un utente che
+  /// esiste già e vi AGGIUNGE una password, senza creare un secondo account e
+  /// senza cambiare l'UID — che è il punto, perché è su quell'UID che è
+  /// intestato il pagamento.
+  ///
+  /// ── NON DICE MAI SE L'INDIRIZZO ESISTE ─────────────────────────────────────
+  ///
+  /// `user-not-found` viene assorbito e trattato come un successo. Non è
+  /// indulgenza verso un errore: distinguere «ti ho scritto» da «questo
+  /// indirizzo non esiste» trasforma questa schermata in un elenco
+  /// interrogabile di chi è iscritto — e, siccome il sito vende prima che
+  /// l'app esista, di chi ha pagato.
+  ///
+  /// La protezione contro l'enumerazione è attiva sui progetti Firebase, e
+  /// quindi Firebase quell'errore non lo solleva nemmeno più: questa riga vale
+  /// per il giorno in cui qualcuno la disattivasse, o per un progetto nuovo
+  /// configurato in fretta. Una difesa che dipende da un interruttore altrove
+  /// non è una difesa.
+  ///
+  /// Gli altri errori NON vengono assorbiti — formato non valido, rete assente,
+  /// troppi tentativi — perché nessuno di essi dice se un account esiste, e
+  /// nasconderli lascerebbe la persona davanti a una schermata che finge di
+  /// aver funzionato.
+  @override
   Future<void> sendPasswordResetEmail(String email) async {
     try {
       await _auth.sendPasswordResetEmail(email: email);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'user-not-found') return;
+      throw _handleAuthException(e);
     } catch (e) {
       throw _handleAuthException(e);
     }
@@ -312,8 +406,23 @@ class AuthService {
           return 'Formato email non valido.';
         case 'network-request-failed':
           return 'Assenza di connessione internet.';
+        // I DUE codici della password rifiutata, e il motivo per cui sono due.
+        //
+        // `weak-password` è quello storico, che Firebase emette quando vale
+        // solo il minimo di 6 caratteri. `password-does-not-meet-requirements`
+        // è quello che arriva quando sul progetto è attiva una POLITICA di
+        // password, ed è il caso di FantaYouPong: entrambi i progetti
+        // pretendono 8-64 caratteri con almeno una maiuscola e una cifra.
+        //
+        // Senza il secondo codice la registrazione mostrava «Errore Firebase
+        // (password-does-not-meet-requirements): ...» — cioè il ramo
+        // `default`, con dentro il nome dell'errore — a chi aveva solo scelto
+        // una password troppo semplice. Il testo dice ORA la regola vera, la
+        // stessa scritta sotto il campo: se cambia la politica, cambiano
+        // insieme (`kRequisitiPasswordTesto`).
         case 'weak-password':
-          return 'La password deve essere di almeno 6 caratteri.';
+        case 'password-does-not-meet-requirements':
+          return kRequisitiPasswordTesto;
         case 'requires-recent-login':
           return 'Per motivi di sicurezza, questa operazione richiede un login recente. Esci, rientra e riprova.';
         default:

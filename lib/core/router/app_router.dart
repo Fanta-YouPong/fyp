@@ -17,6 +17,7 @@ import '../services/pending_invite_coordinator.dart';
 import '../theme/app_colors.dart';
 import '../widgets/dismiss_keyboard.dart';
 
+import '../../features/activation/activation_page.dart';
 import '../../features/auth/login_page.dart';
 import '../../features/auth/register_page.dart';
 import '../../features/auth/forgot_password_page.dart';
@@ -38,7 +39,23 @@ import '../../features/leagues/invite_confirmation_page.dart';
 import '../../features/leagues/league_detail_page.dart';
 import '../../features/leagues/my_leagues_page.dart';
 
-const _authRoutes = {'/login', '/register', '/forgot-password'};
+/// La schermata che POSSIEDE la creazione del profilo.
+///
+/// È anche la destinazione di contenimento mentre quella creazione è in corso:
+/// la registrazione ha già l'operazione, il proprio indicatore di caricamento e
+/// il posto dove mostrare l'errore se fallisce. Non serve una schermata nuova
+/// per rappresentare un'attesa che una schermata esistente sta già mostrando.
+const String kRegistrationPath = '/register';
+
+const _authRoutes = {'/login', kRegistrationPath, '/forgot-password'};
+
+/// Rotta dell'attivazione di chi ha pagato sul sito.
+///
+/// Di PRIMO LIVELLO, fuori dalla shell a cinque rami: chi ci arriva non ha
+/// ancora un profilo, quindi non ha né rosa né formazione né classifica da
+/// navigare, e una barra di navigazione porterebbe solo verso schermate che
+/// senza `users/{uid}` non hanno nulla da mostrare.
+const String kActivationPath = '/attivazione';
 
 MarketTraceState _marketTraceAppMode(String appMode) => switch (appMode) {
   'normal' => MarketTraceState.normal,
@@ -60,10 +77,26 @@ String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 /// registrarsi per accettare un invito finirebbe in home, con l'invito perso e
 /// nessun modo di ritrovarlo. Non concede nulla — porta solo alla pagina che
 /// chiederà al server se quell'invito vale ancora.
+///
+/// [profileAbsent] è `true` SOLO quando si sa con certezza che `users/{uid}`
+/// non esiste (vedi `StatoProfilo` in [AuthNotifier]). Uno stato di profilo
+/// ancora ignoto — lettura non tornata, timeout, rete assente — vale `false`:
+/// è la stessa degradazione gradevole di [needsOnboarding], e qui pesa di più,
+/// perché trattare "non lo so" come "non c'è" strapperebbe verso
+/// `/attivazione` un utente con profilo, rosa e formazione.
+///
+/// [profileCreationInProgress] è lo stato della registrazione che ha già
+/// creato l'account Firebase e non ha ancora scritto `users/{uid}`. Non è
+/// "profilo assente" e non è "serve l'onboarding": è un terzo stato, e la
+/// guardia lo tratta come CONTENIMENTO — sulla registrazione si resta, da ogni
+/// altra rotta ci si torna, perché in quella finestra il profilo di sicuro non
+/// c'è e nessuna schermata che lo presuppone deve essere raggiungibile.
 String? resolveRedirect({
   required bool initialized,
   required bool isLoggedIn,
   required bool needsOnboarding,
+  required bool profileAbsent,
+  required bool profileCreationInProgress,
   required bool accountBlocked,
   required String appMode,
   required String location,
@@ -96,15 +129,64 @@ String? resolveRedirect({
     return location == '/blocked' ? null : '/blocked';
   }
 
-  // Autenticato ma onboarding non ancora visto: forziamo /onboarding.
+  // La registrazione sta creando il profilo: CONTENIMENTO sulla registrazione.
+  //
+  // Sta prima sia dell'attivazione sia dell'onboarding, perche' in questa
+  // finestra entrambe sarebbero sbagliate:
+  //
+  //   /attivazione   proporrebbe di riscattare un acquisto a chi si sta
+  //                  registrando e non ha comprato niente;
+  //   /onboarding    offrirebbe un pulsante che chiama `markOnboardingSeen()`,
+  //                  cioe' un `set(merge: true)` su un documento che non
+  //                  esiste ancora: una CREATE che le rules rifiutano. Lo
+  //                  stesso `permission-denied` da cui questo lavoro nasce.
+  //
+  // ── PERCHE' NON BASTA «RESTA DOVE SEI» ────────────────────────────────────
+  //
+  // Perche' «dove sei» non e' sempre un posto sicuro. Finche' `users/{uid}`
+  // non esiste, /home, /market, /team, /leghe e il profilo leggono tutti quel
+  // documento e non hanno niente da mostrare: un `null` restituito da qui li
+  // lascerebbe raggiungibili solo perche' la creazione e' in corso, e sarebbe
+  // la stessa regola che questo lavoro esiste per imporre — chi non ha un
+  // profilo non entra nelle schermate che lo presuppongono — disapplicata
+  // proprio nella finestra in cui il profilo di sicuro non c'e'.
+  //
+  // Quindi: sulla registrazione si resta, da ogni altra parte ci si torna. E'
+  // la schermata che possiede l'operazione, mostra gia' il caricamento ed e'
+  // dove comparira' l'errore se la creazione fallisce.
+  //
+  // Manutenzione, gate di login e blocco restano PRIMA: sono decisioni che
+  // valgono anche a meta' di una registrazione.
+  if (profileCreationInProgress) {
+    return location == kRegistrationPath ? null : kRegistrationPath;
+  }
+
+  // Autenticato SENZA profilo di gioco: attivazione.
+  //
+  // Sta PRIMA dell'onboarding e DOPO il blocco, e l'ordine è tutto:
+  //
+  //   dopo il blocco   una sospensione non si scavalca pagando. Il server è
+  //                    d'accordo: `claimPaidActivation` rifiuta con
+  //                    USER_BLOCKED e NON consuma il diritto, così il
+  //                    pagamento resta riscuotibile a sospensione finita;
+  //   prima            `/onboarding` presuppone un profilo su cui scrivere il
+  //   dell'onboarding  flag. Senza documento quel `set` è una CREATE che le
+  //                    rules rifiutano, e l'utente resta incastrato lì senza
+  //                    via d'uscita. È il vicolo cieco che questa riga chiude.
+  if (profileAbsent) {
+    return location == kActivationPath ? null : kActivationPath;
+  }
+
+  // Autenticato, profilo presente, onboarding non ancora visto.
   if (needsOnboarding) {
     return location == '/onboarding' ? null : '/onboarding';
   }
 
   // Fuori dagli stati speciali: se si era su una schermata di blocco/
-  // manutenzione (o su auth/onboarding/splash) si torna in home.
+  // manutenzione (o su auth/onboarding/attivazione/splash) si torna in home.
   if (onAuthRoute ||
       location == '/onboarding' ||
+      location == kActivationPath ||
       location == '/splash' ||
       location == '/maintenance' ||
       location == '/blocked') {
@@ -184,6 +266,8 @@ GoRouter _createRouter(
         initialized: auth.initialized,
         isLoggedIn: auth.isLoggedIn,
         needsOnboarding: auth.needsOnboarding,
+        profileAbsent: auth.profiloAssente,
+        profileCreationInProgress: auth.creazioneProfiloInCorso,
         accountBlocked: accountStatus.bloccato,
         // Un admin con bypass abilitato "vede" normal anche in manutenzione, così
         // può usare l'app per collaudarla. La sicurezza resta server-side.
@@ -227,7 +311,7 @@ GoRouter _createRouter(
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
-        path: '/register',
+        path: kRegistrationPath,
         builder: (context, state) => const RegisterPage(),
       ),
       GoRoute(
@@ -237,6 +321,14 @@ GoRouter _createRouter(
       GoRoute(
         path: '/onboarding',
         builder: (context, state) => const OnboardingPage(),
+      ),
+
+      // Attivazione di chi ha pagato sul sito: schermo intero, FUORI dalla
+      // shell. Non è linkabile da nessuna parte e non deve esserlo: ci si
+      // arriva solo dalla guardia, quando il profilo risulta assente.
+      GoRoute(
+        path: kActivationPath,
+        builder: (context, state) => const ActivationPage(),
       ),
 
       // Migliori giocatori: schermo intero (root-level, fuori dalla shell),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../core/router/auth_notifier.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -68,6 +69,17 @@ class _RegisterPageState extends State<RegisterPage> {
       _errorMessage = null;
     });
 
+    // Catturato PRIMA del gap async, e dichiarato PRIMA di creare l'account:
+    // `createUserWithEmailAndPassword` fa emettere subito il nuovo uid, e da
+    // quell'istante fino alla scrittura di `users/{uid}` l'utente è
+    // «autenticato senza profilo». Senza questa dichiarazione la guardia lo
+    // manderebbe su /attivazione — a farsi dire che non ha comprato niente —
+    // oppure su /onboarding, dove l'unico pulsante scriverebbe su un documento
+    // che non esiste ancora. Si resta qui, con questo indicatore, finché il
+    // profilo non c'è davvero.
+    final auth = AuthScope.of(context);
+    auth.iniziaCreazioneProfilo();
+
     try {
       await _authService.registerWithEmailAndPassword(
         email: _emailController.text.trim(),
@@ -76,10 +88,12 @@ class _RegisterPageState extends State<RegisterPage> {
         teamName: _teamNameController.text.trim(),
         profileImage: _profileImageBytes,
       );
-      // Nessuna navigazione manuale: alla creazione dell'utente, il redirect
-      // del router (basato su authStateChanges) lascia automaticamente questa
-      // pagina verso /onboarding o /home.
+      // Il profilo ora esiste: si rilegge lo stato AUTOREVOLE e solo dopo si
+      // esce dallo stato di creazione. Nessuna navigazione manuale — è il
+      // redirect del router a lasciare questa pagina verso /onboarding.
+      await auth.concludiCreazioneProfilo();
     } catch (e) {
+      auth.annullaCreazioneProfilo();
       if (mounted) setState(() => _errorMessage = friendlyError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -221,7 +235,11 @@ class _RegisterPageState extends State<RegisterPage> {
           label: 'Password',
           icon: Icons.lock_outline,
           isPassword: true,
-          helperText: 'Almeno 6 caratteri',
+          // La regola vera, dalla stessa costante che traduce il rifiuto del
+          // server: prometteva 6 caratteri mentre il progetto ne pretende 8
+          // con una maiuscola e una cifra, e la registrazione falliva DOPO
+          // aver fatto compilare tutto il modulo.
+          helperText: kRequisitiPasswordTesto,
         ),
         const SizedBox(height: AppSpacing.lg),
         CustomTextField(

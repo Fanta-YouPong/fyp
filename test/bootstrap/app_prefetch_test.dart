@@ -235,7 +235,7 @@ void main() {
     test('è pronta solo quando lo sono tutte le parti', () async {
       final auth = AuthNotifier(
         uidStream: Stream.value('utente-1'),
-        readOnboardingFlag: (_) async => true,
+        readProfileState: (_) async => StatoProfilo.pronto,
       );
       final slow = Completer<UserModel?>();
       final prefetch = AppPrefetch(
@@ -262,7 +262,7 @@ void main() {
     test('notifica quando cambia una qualsiasi parte', () async {
       final auth = AuthNotifier(
         uidStream: Stream.value(null),
-        readOnboardingFlag: (_) async => true,
+        readProfileState: (_) async => StatoProfilo.pronto,
       );
       final prefetch = AppPrefetch(
         uidStream: Stream.value(null),

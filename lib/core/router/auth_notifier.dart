@@ -100,15 +100,22 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
     ProfileStateReader? readProfileState,
     AdminClaimReader? readAdminClaim,
     Duration profileTimeout = const Duration(seconds: 4),
+    List<Duration>? atteseRitentativoProfilo,
   }) : _readProfileState = readProfileState ?? _firestoreProfileState,
        _readAdminClaim = readAdminClaim ?? _firebaseAdminClaim,
-       _profileTimeout = profileTimeout {
+       _profileTimeout = profileTimeout,
+       _attese = atteseRitentativoProfilo ?? kAtteseRitentativoProfilo {
     _sub = (uidStream ?? firebaseUidStream()).listen(_onUidChanged);
   }
 
   final ProfileStateReader _readProfileState;
   final AdminClaimReader _readAdminClaim;
   final Duration _profileTimeout;
+
+  /// Scala delle attese fra un tentativo e il successivo. Iniettabile
+  /// perche' le prove possano esercitare la POLITICA in millisecondi
+  /// invece che in secondi: il comportamento e' lo stesso, l'attesa no.
+  final List<Duration> _attese;
   late final StreamSubscription<String?> _sub;
 
   String? _uid;
@@ -249,6 +256,13 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
   Future<void> _onUidChanged(String? uid) async {
     _uid = uid;
 
+    // Un ritentativo in attesa riguarda l'utente PRECEDENTE: si annulla
+    // qui, non quando scade. Il budget riparte pieno per la nuova
+    // identita', altrimenti chi rientra dopo una rete andata male si
+    // troverebbe i tentativi gia' consumati da qualcun altro.
+    _annullaRitentativoProfilo();
+    _tentativiProfilo = 0;
+
     if (uid == null) {
       // LA FINE DELLA SESSIONE CHIUDE IL CONTENIMENTO, e solo lei.
       //
@@ -305,16 +319,101 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
   /// Carica lo stato del profilo. Se fallisce o scade il tempo restiamo in
   /// "sconosciuto" — cioe' ne' onboarding ne' attivazione forzati — per non
   /// bloccare l'accesso a chi ha un profilo perfettamente valido.
+  ///
+  /// Un guasto NON diventa MAI [StatoProfilo.assente]: si ritenta.
   Future<void> _caricaProfilo(String uid) async {
     try {
       final stato = await _readProfileState(uid).timeout(_profileTimeout);
       // L'utente potrebbe essere cambiato durante l'await: ignoriamo dati stale.
       if (_uid != uid) return;
+      _annullaRitentativoProfilo();
+      _tentativiProfilo = 0;
       _profilo = stato;
-      if (_resolvedFirstEvent) notifyListeners();
+      if (_resolvedFirstEvent) _notifica();
     } catch (_) {
-      // Stato sconosciuto: nessuna azione (non forziamo nessuna destinazione).
+      // Stato SCONOSCIUTO. Non si forza nessuna destinazione — un guasto di
+      // rete non e' la prova che un profilo non esista — ma non ci si ferma
+      // qui: si riprova.
+      if (_uid != uid) return;
+      _programmaRitentativoProfilo(uid);
     }
+  }
+
+  /* --- ri-risoluzione automatica del profilo ----------------------------- */
+
+  /// Attese fra un tentativo e il successivo.
+  ///
+  /// ── PERCHE' ESISTONO ────────────────────────────────────────────────────
+  ///
+  /// Perche' senza, uno SCONOSCIUTO era DEFINITIVO. La lettura del profilo ha
+  /// un tetto di pochi secondi — serve a non trattenere l'avvio — e alla prima
+  /// connessione Firestore, su rete lenta, quel tetto scade davvero: osservato
+  /// due volte contro la beta REALE, ad app fredda. L'eccezione veniva
+  /// assorbita, `_profilo` restava `null`, e niente lo rileggeva piu'.
+  ///
+  /// Per chi ha un profilo il danno era sopportabile: entrava in home e gli
+  /// stream la riempivano. Per chi ha PAGATO no: «autenticato senza profilo»
+  /// e' lo stato che porta a `/attivazione`, e restando sconosciuto quella
+  /// schermata non arrivava mai. Restava fermo su una home che diceva «Nessun
+  /// profilo utente trovato», senza uscita se non riavviare — e al riavvio,
+  /// con la connessione di nuovo fredda, di nuovo lo stesso.
+  ///
+  /// ── PERCHE' UNA SCALA CRESCENTE, E PERCHE' FINITA ───────────────────────
+  ///
+  /// Crescente perche' il caso tipico e' una connessione fredda che si scalda:
+  /// il primo ritentativo quasi sempre basta, e martellare una rete assente
+  /// consuma batteria senza cambiare niente. Finita perche' un ciclo senza
+  /// fine sarebbe l'altro modo di sbagliare: chi resta offline deve poter
+  /// stare in uno stato stabile, non in un'attesa perpetua.
+  ///
+  /// Circa 30 secondi in tutto: abbastanza perche' una rete lenta si riprenda,
+  /// poco abbastanza da non lasciare timer vivi a lungo.
+  static const List<Duration> kAtteseRitentativoProfilo = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 15),
+  ];
+
+  int _tentativiProfilo = 0;
+  Timer? _ritentativoProfilo;
+  bool _smaltito = false;
+
+  /// `true` finche' un ritentativo e' in attesa. Distingue «sconosciuto, e ci
+  /// stiamo lavorando» da «sconosciuto, e basta».
+  bool get ritentativoProfiloInCorso => _ritentativoProfilo != null;
+
+  void _programmaRitentativoProfilo(String uid) {
+    _annullaRitentativoProfilo();
+    // Budget esaurito: si resta SCONOSCIUTO, che e' fail-open e stabile.
+    if (_tentativiProfilo >= _attese.length) return;
+
+    final attesa = _attese[_tentativiProfilo];
+    _tentativiProfilo++;
+    _ritentativoProfilo = Timer(attesa, () {
+      _ritentativoProfilo = null;
+      // Tre condizioni, e servono tutte e tre: il notifier puo' essere stato
+      // smaltito, l'utente puo' essere cambiato (logout, o un altro account) e
+      // il profilo puo' essere gia' stato risolto per altra via.
+      if (_smaltito || _uid != uid || _profilo != null) return;
+      unawaited(_caricaProfilo(uid));
+    });
+  }
+
+  void _annullaRitentativoProfilo() {
+    _ritentativoProfilo?.cancel();
+    _ritentativoProfilo = null;
+  }
+
+  /// `notifyListeners()` che tace dopo lo smaltimento.
+  ///
+  /// Un ritentativo puo' concludersi quando il notifier e' gia' stato
+  /// smaltito — succede se l'app si chiude con una lettura in volo — e
+  /// `ChangeNotifier` in quel caso solleva un errore.
+  void _notifica() {
+    if (_smaltito) return;
+    notifyListeners();
   }
 
   Future<void> _leggiClaimAdmin(String uid, {required bool forza}) async {
@@ -344,6 +443,11 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
   @override
   Future<void> retryResolution() async {
     final uid = _uid;
+    // Un tentativo CHIESTO da una persona merita un budget nuovo: le
+    // attese automatiche possono essersi gia' esaurite, ed e' proprio
+    // allora che qualcuno preme «Riprova».
+    _annullaRitentativoProfilo();
+    _tentativiProfilo = 0;
     if (uid != null) await _caricaProfilo(uid);
     _resolvedFirstEvent = true;
     _initialized = true;
@@ -399,6 +503,11 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
 
   @override
   void dispose() {
+    // PRIMA il contrassegno, poi il resto: una lettura gia' in volo puo'
+    // concludersi durante questo metodo, e senza il contrassegno
+    // proverebbe a notificare un notifier smaltito.
+    _smaltito = true;
+    _annullaRitentativoProfilo();
     _sub.cancel();
     super.dispose();
   }

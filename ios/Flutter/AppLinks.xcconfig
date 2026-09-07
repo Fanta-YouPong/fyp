@@ -1,20 +1,20 @@
 // Host dei Universal Links degli inviti (Runner.entitlements lo legge da qui).
 //
-// PREDEFINITO NON DELEGABILE. `applinks.invalid` usa il TLD riservato da
-// RFC 2606: nessun registro lo delega, quindi non esiste e non potra' mai
-// esistere. E' la differenza fra "non ancora configurato" e "configurato con
-// il dominio sbagliato di qualcun altro" — e la seconda e' una build che
-// rivendica un host che non controlliamo.
+// DECISIONE DEL 2026-09-07 (issue #46): il dominio e' `fantayoupong.it`, lo
+// stesso di android/gradle.properties (fypAppLinkHost). Un solo host, senza
+// schema e senza percorso: `applinks:fantayoupong.it`, non `https://.../`.
 //
-// Finche' resta questo valore, l'associazione non si stabilisce e i link
-// https si aprono nel browser. Lo schema `fyp://invite/<token>` non dipende
-// dall'associazione e continua a funzionare.
+// L'associazione si stabilisce SOLO quando quel dominio serve
+// `/.well-known/apple-app-site-association` con il Team ID (TH3W7L75QT) e il
+// bundle id (com.mav.fyp): oggi risponde 404 (repo fyp-site, #19). Finche' il
+// file manca, i link https si aprono nel browser e iOS mette in cache il
+// fallimento: alla pubblicazione del file serve una reinstallazione dell'app
+// per rivalutarlo. Non e' un guasto al lancio — gli inviti viaggiano come
+// codice inserito in app e lo schema `fyp://invite/<token>` non dipende da
+// alcuna associazione di dominio (docs/app-links-contract.md, §4 e §6).
 //
-// PER LA PRODUZIONE: sostituire con il dominio reale, SOLO dopo che quel
-// dominio serve `/.well-known/apple-app-site-association` con il Team ID e il
-// bundle id giusti. L'ordine conta: se l'app rivendica il dominio prima che il
-// file esista, iOS mette in cache il fallimento e serve una reinstallazione.
-//
-// Un solo host, senza schema e senza percorso: `applinks:esempio.it`, non
-// `https://esempio.it/`.
-FYP_APPLINK_HOST = applinks.invalid
+// Perche' non piu' `applinks.invalid` (TLD riservato, RFC 2606): quel
+// segnaposto diceva "non ancora deciso". Ora e' deciso, e rivendicare il
+// nostro dominio prima che il file esista costa solo una reinstallazione,
+// mentre spedire un IPA col segnaposto costerebbe una nuova release.
+FYP_APPLINK_HOST = fantayoupong.it

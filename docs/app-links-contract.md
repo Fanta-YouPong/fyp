@@ -36,7 +36,7 @@ Vanno recuperati fuori e inseriti a mano. **Non sono stati inventati.**
 |---|---|---|
 | **SHA-256 del certificato di rilascio Android** | `android/key.properties` è gitignorato e il keystore sta fuori dal repository — qui non esiste | `keytool -list -v -keystore <keystore> -alias <alias>` |
 | **SHA-256 di Play App Signing** | Se l'app è distribuita dal Play Store, Google **rifirma** l'artefatto: l'impronta che conta è la sua, non quella del keystore di caricamento | Play Console → *Test and release* → *App integrity* → *App signing key certificate* |
-| **Dominio di produzione** | Non è deciso in nessuno dei repository ispezionati | decisione di prodotto |
+| ~~Dominio di produzione~~ | **Deciso il 2026-09-07 (issue #46): `fantayoupong.it`**, per prod e beta. Il valore sta in `android/gradle.properties` (`fypAppLinkHost`) e in `ios/Flutter/AppLinks.xcconfig` (`FYP_APPLINK_HOST`) | — |
 
 > **L'Apple Team ID non è in questo elenco, ed è una correzione.** Ci stava,
 > con la motivazione «`DEVELOPMENT_TEAM` non è impostato in `project.pbxproj`».
@@ -145,19 +145,34 @@ Requisiti di servizio:
 </intent-filter>
 ```
 
-L'host arriva dalla build:
+L'host è la property Gradle `fypAppLinkHost`, con predefinito di progetto
+`fantayoupong.it` in `android/gradle.properties`. Gli script
+`scripts/build-prod.ps1` e `scripts/build-beta.ps1` lo ripetono
+esplicitamente sul comando (`-PfypAppLinkHost=…`, parametro `-AppLinkHost`),
+così il dominio rivendicato resta scritto nel comando che ha prodotto
+l'artefatto. Per una singola build a mano:
 
 ```bash
-flutter build apk --release --flavor prod -PfypAppLinkHost=<dominio>
+flutter build apk --release --flavor prod --dart-define=FYP_ENV=prod -PfypAppLinkHost=fantayoupong.it
 ```
 
-Il predefinito è `applinks.invalid` — TLD riservato da RFC 2606, che nessun
-registro delega. Una build **release** senza `-PfypAppLinkHost` viene
-**rifiutata**, con lo stesso fail-closed del keystore.
+Se la property è vuota o assente si ripiega su `applinks.invalid` — TLD
+riservato da RFC 2606, che nessun registro delega — e una build **release**
+viene **rifiutata**, nello stesso rapporto fail-closed del keystore (tutti i
+motivi di rifiuto insieme, non uno per compilazione). La CI verifica entrambi
+i gate (`ci.yml`, job `build-beta`).
 
 **iOS** — `ios/Runner/Runner.entitlements` dichiara
 `applinks:$(FYP_APPLINK_HOST)`; il valore sta in
-`ios/Flutter/AppLinks.xcconfig` e ha lo stesso predefinito riservato.
+`ios/Flutter/AppLinks.xcconfig` ed è lo stesso `fantayoupong.it`.
+
+**Stato al 2026-09-07.** `https://fantayoupong.it/.well-known/assetlinks.json`
+e `/.well-known/apple-app-site-association` **non esistono ancora** (repo
+fyp-site, #19): l'app rivendica il dominio, la verifica fallisce e i link
+https si aprono nel browser. Non è un guasto al lancio: gli inviti viaggiano
+come **codice inserito in app**, e gli App Links non sono necessari alla
+prima pubblicazione. Su iOS il fallimento resta in cache: quando il file
+sarà pubblicato servirà una reinstallazione per rivalutarlo (§6).
 
 **Lo schema `fyp://invite/<token>` resta e non dipende da tutto questo.** È il
 ripiego che funziona senza alcuna associazione di dominio.
@@ -203,12 +218,16 @@ modo innocuo e il browser mostra la pagina.
 
 ## 6. Ordine di attivazione (conta)
 
-1. Il sito pubblica **prima** i due file, sul dominio definitivo.
+1. Il sito pubblica i due file su `fantayoupong.it`.
 2. Si verifica che rispondano `200`, `application/json`, senza redirect.
-3. **Solo dopo** si costruiscono gli artefatti con l'host reale.
+3. Gli artefatti già pubblicati rivendicano quel dominio dal 2026-09-07:
+   Android rivaluta da solo (o con il comando sotto); iOS ha in cache l'esito
+   negativo e richiede una reinstallazione dell'app.
 
-Invertire l'ordine ha un costo asimmetrico: iOS mette in cache l'esito
-negativo dell'associazione, e recuperare richiede una reinstallazione. Su
+Questo ordine è stato **invertito di proposito** rispetto all'ideale
+(prima i file, poi l'app): gli App Links non servono al lancio, e spedire un
+artefatto col segnaposto avrebbe richiesto una nuova release per attivarli,
+mentre il costo di rivendicare prima è una reinstallazione su iOS. Su
 Android la verifica si può forzare con:
 
 ```bash

@@ -7,4 +7,9 @@
          Lo splash nativo usa lo stesso colore perché il passaggio a Flutter
          avvenga senza schermata bianca e senza salti di tinta. -->
     <color name="fyp_splash_bg">#012452</color>
+    <!-- Sfondo dell'icona adattiva (mipmap-anydpi-v26/ic_launcher.xml).
+         Generato da flutter_launcher_icons (adaptive_icon_background): stesso
+         blu dello splash, cosi' icona e avvio non stridono. Da cambiare la',
+         non qui. -->
+    <color name="ic_launcher_background">#012452</color>
 </resources>

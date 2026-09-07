@@ -21,8 +21,9 @@ abstract interface class AppReadiness implements Listenable {
 ///   documento assente        l'utente e' autenticato ma non ha un profilo di
 ///                            gioco — e' chi ha pagato sul sito e non si e'
 ///                            ancora attivato;
-///   documento presente,      l'utente ha un profilo e deve solo vedere le
-///   flag non ancora visto    tre schermate di benvenuto.
+///   documento presente,      l'utente ha un profilo e deve solo vedere la
+///   flag non ancora visto    schermata di benvenuto (`OnboardingPage`, una
+///                            pagina sola).
 ///
 /// Il router li mandava entrambi su `/onboarding`. Per il secondo e' giusto;
 /// per il primo era un vicolo cieco SENZA USCITA: `markOnboardingSeen()` fa un

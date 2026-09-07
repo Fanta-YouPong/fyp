@@ -10,7 +10,10 @@
 
 ## Scopo
 
-App Flutter (mobile + web) per i giocatori del fantasy del tennistavolo FantaYouPong.
+App Flutter Android/iOS per i giocatori del fantasy del tennistavolo FantaYouPong.
+Il target web esiste solo per lo sviluppo (`-d chrome` contro gli emulatori):
+**non è un canale di rilascio** — nessun hosting in `firebase.json`, la CI
+vieta risorse distribuibili, App Check web non attivabile.
 La repo gemella **gestfyp** contiene backoffice, Cloud Functions e gestione punteggi:
 non modificarla da qui, non creare dipendenze tra le due repo.
 
@@ -52,8 +55,9 @@ non modificarla da qui, non creare dipendenze tra le due repo.
 - Niente accessi Firestore diretti dalle pagine: passare da servizi/BLoC.
 - Niente dati mock nelle schermate.
 - Niente nuove dipendenze senza motivazione documentata.
-- Priorità smartphone (mobile-first), ma il web deve restare una vera web app
-  (layout adattivi, non mobile allargato).
+- Priorità smartphone (mobile-first). Il web è solo un bersaglio di sviluppo:
+  i layout restano adattivi perché il codice gira anche lì, ma non si
+  costruisce né si distribuisce alcun artefatto web.
 - Colori/tipografia dal tema e dai token (`lib/core/theme/`), niente valori hard-coded
   nei widget.
 
@@ -63,11 +67,12 @@ non modificarla da qui, non creare dipendenze tra le due repo.
 flutter pub get
 dart format .
 flutter analyze        # deve restare a zero problemi
-flutter test           # devono restare verdi (810 al 2026-08-17)
+flutter test           # devono restare verdi (1184 al 2026-09-07)
 dart format --output=none --set-exit-if-changed .   # gate di formattazione
-flutter run -d chrome  # sviluppo web
-flutter build web --release
+flutter run -d chrome  # solo sviluppo, con gli emulatori (vedi sotto)
 ```
+
+Non esiste `flutter build web`: il web non è un canale di rilascio.
 
 Emulatori Firebase (backend nella repo gestfyp):
 `flutter run -d web-server --web-port=4444 --dart-define=USE_FIREBASE_EMULATORS=true`
@@ -89,8 +94,16 @@ corrispondere al flavor, altrimenti l'app punta all'ambiente sbagliato:
 ```
 flutter run   --profile --flavor prod --dart-define=FYP_ENV=prod -d <device-id>
 flutter build apk --debug   --flavor prod --dart-define=FYP_ENV=prod
-flutter build apk --release --flavor beta --dart-define=FYP_ENV=beta
+flutter build apk --profile --flavor prod --dart-define=FYP_ENV=prod
+.\scripts\build-prod.ps1 -Bundle    # release prod (AAB + APK)
+.\scripts\build-beta.ps1            # release beta (APK)
 ```
+
+La **release non si lancia a mano**: `flutter build apk --release ...` senza
+`android/key.properties` fallisce di proposito, e lo stesso rapporto elenca
+l'host degli App Links se manca (`fypAppLinkHost`, predefinito
+`fantayoupong.it` in `android/gradle.properties`). Gli script fissano flavor,
+define, host e targa di commit da un solo punto; il perché è in `TESTING.md`.
 
 ### ⚠️ Senza --flavor Flutter dice che la build è fallita QUANDO NON LO È
 

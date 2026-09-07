@@ -27,7 +27,7 @@ La CI usa la **stessa** versione Flutter fissata: col solo canale `stable` la to
 ```powershell
 flutter pub get
 flutter analyze          # atteso: No issues found!
-flutter test             # atteso: All tests passed! (251)
+flutter test             # atteso: All tests passed! (1184 al 2026-09-07)
 ```
 
 ### Test delle fixture beta
@@ -73,9 +73,12 @@ flutter build apk --debug --flavor beta --dart-define=FYP_ENV=beta
 ### Release (richiede `android/key.properties`)
 
 ```powershell
-.\scripts\build-beta.ps1           # APK
-.\scripts\build-beta.ps1 -Bundle   # APK + App Bundle
+.\scripts\build-beta.ps1           # beta: APK      (com.mav.fyp.beta)
+.\scripts\build-beta.ps1 -Bundle   # beta: APK + App Bundle
+.\scripts\build-prod.ps1 -Bundle   # prod: APK + App Bundle per Play Console (com.mav.fyp)
 ```
+
+Entrambi sono involucri di `scripts/build-release.ps1`, che contiene tutta la logica: esistono perché il comando da digitare non contenga il flavor. Passano anche `-PfypAppLinkHost=fantayoupong.it` (parametro `-AppLinkHost`), l'host degli App Links deciso il 2026-09-07 (issue #46, `docs/app-links-contract.md`).
 
 **Non costruire la release a mano**, e in particolare non lanciare `flutter build apk` senza `flutter clean`.
 
@@ -108,7 +111,14 @@ La ricerca funziona perché `libapp.so` è memorizzato non compresso dentro l'AP
 
 **Non omettere mai né il flavor né il define.** Non è più solo una raccomandazione: una combinazione incoerente fa fallire l'app all'avvio, prima di inizializzare Firebase. Era il difetto BLK-02 — `--flavor beta` da solo produceva un'app marchiata "FYP Beta" che scriveva in **produzione**.
 
-Senza `android/key.properties` la build release **fallisce di proposito**: non esiste più il fallback silenzioso alla firma debug, che produceva un artefatto non distribuibile.
+Senza `android/key.properties` la build release **fallisce di proposito**: non esiste più il fallback silenzioso alla firma debug, che produceva un artefatto non distribuibile. Verificato il 2026-09-07 con `flutter build apk --release --flavor prod --dart-define=FYP_ENV=prod` senza keystore:
+
+```
+Build release rifiutata: android/key.properties non trovato.
+La firma debug NON e' un fallback valido per una release: ...
+```
+
+Lo stesso gate rifiuta una release con l'host degli App Links vuoto o assente (`-PfypAppLinkHost=`), e riporta **tutti i motivi insieme** — keystore e host — in un unico rapporto, così la CI (che non ha il keystore) verifica anche il gate dell'host. Con il predefinito di `android/gradle.properties` quel ramo scatta solo se qualcuno svuota la property.
 
 ### Verifica della firma
 

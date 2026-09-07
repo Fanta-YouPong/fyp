@@ -126,7 +126,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                   const SizedBox(height: AppSpacing.md),
                                   _buildRule(
                                     Icons.groups_rounded,
-                                    'Acquista ${FypRules.totalRosterSize} giocatori',
+                                    'Scegli ${FypRules.totalRosterSize} giocatori',
                                     'Rispetta i limiti per categoria.',
                                   ),
                                   const SizedBox(height: AppSpacing.md),

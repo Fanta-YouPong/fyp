@@ -180,7 +180,7 @@ void main() {
         ),
       );
 
-      expect(find.textContaining('abbonamento'), findsOneWidget);
+      expect(find.textContaining('iscrizione'), findsOneWidget);
       // È la promessa che tiene in piedi il giro dal sito: si torna e
       // l'invito è ancora qui.
       expect(find.textContaining('l\'invito ti aspetta'), findsOneWidget);

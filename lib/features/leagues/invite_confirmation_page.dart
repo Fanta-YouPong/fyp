@@ -450,15 +450,16 @@ class _Azione extends StatelessWidget {
         ],
       ),
 
-      // L'abbonamento non si compra da qui: il flusso di pagamento vive sul
-      // sito. L'invito però resta messo da parte, quindi al ritorno questa
-      // stessa pagina si riapre da sola con il pulsante attivo.
+      // L'iscrizione non si completa da qui: vive sul sito. L'invito però
+      // resta messo da parte, quindi al ritorno questa stessa pagina si
+      // riapre da sola con il pulsante attivo.
       InviteViewerState.entitlementMissing => Column(
         children: [
           const _Avviso(
             messaggio:
-                'Per partecipare alle leghe private serve un abbonamento '
-                'attivo. Attivalo e torna qui: l\'invito ti aspetta.',
+                'Per partecipare alle leghe private serve un\'iscrizione '
+                'attiva. Completala sul sito e torna qui: l\'invito ti '
+                'aspetta.',
             colore: AppColors.brandBlue,
             sfondo: AppColors.brandBlueSoft,
             icona: Icons.lock_outline_rounded,

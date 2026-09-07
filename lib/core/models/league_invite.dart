@@ -20,7 +20,7 @@ enum InviteViewerState {
   /// L'utente è già in 5 leghe.
   userAtLeagueLimit,
 
-  /// L'utente non ha un abbonamento valido.
+  /// L'utente non ha un'iscrizione valida.
   entitlementMissing,
 
   /// Lega archiviata/disattivata/inesistente.

@@ -232,8 +232,9 @@ void main() {
             'Non risulta nessun acquisto da riscattare per questo account.',
             details,
           ),
-          // Il testo mostrato è il NOSTRO, non quello del server.
-          'Con questo account non risulta nessun acquisto da attivare.',
+          // Il testo mostrato è il NOSTRO, non quello del server: e non
+          // nomina acquisti né pagamenti (#56).
+          'Con questo account non risulta nessuna iscrizione da attivare.',
         );
       },
     );

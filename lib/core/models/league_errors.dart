@@ -17,7 +17,7 @@ import 'league_model.dart';
 /// Codici che il backend può mettere in `details.codice` rifiutando
 /// un'operazione di lega. Devono combaciare con gestfyp `functions/leagues.js`.
 abstract final class LeagueErrorCodes {
-  /// L'utente non ha un abbonamento valido: non può creare né entrare.
+  /// L'utente non ha un'iscrizione valida: non può creare né entrare.
   static const String entitlementMissing = 'ENTITLEMENT_MISSING';
 
   /// L'utente è già in 5 leghe.
@@ -131,7 +131,7 @@ String? leagueErrorCode(Object? details) {
 /// dalle stringhe del server (che restano un fallback leggibile).
 const Map<String, String> _messaggi = {
   LeagueErrorCodes.entitlementMissing:
-      'Serve un abbonamento attivo per partecipare alle leghe private.',
+      'Serve un\'iscrizione attiva per partecipare alle leghe private.',
   LeagueErrorCodes.leagueLimitReached: 'Non puoi entrare in altre leghe.',
   LeagueErrorCodes.leagueFull:
       'Questa lega è al completo: ha raggiunto i 50 membri.',

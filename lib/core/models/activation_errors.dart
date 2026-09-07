@@ -1,4 +1,4 @@
-/// Contratto d'errore dell'attivazione a pagamento, lato client.
+/// Contratto d'errore dell'attivazione dell'iscrizione, lato client.
 ///
 /// Come per `APP_MODE_BLOCK`, `USER_BLOCKED` e le leghe private, la UI ragiona
 /// sul CODICE MACCHINA in `details.codice`, mai sul testo: la stringa è per gli
@@ -21,14 +21,14 @@ abstract final class ActivationErrorCodes {
   /// Nessun diritto riscuotibile per questa identità.
   ///
   /// **DELIBERATAMENTE AMBIGUO, e non è una svista da correggere.** Il server
-  /// usa lo stesso codice per due fatti diversi — «non hai mai pagato» e
+  /// usa lo stesso codice per due fatti diversi — «non ti sei mai iscritto» e
   /// «esiste un diritto su quell'email ma è intestato a un altro account» —
   /// perché separarli regalerebbe a chi prova indirizzi un modo per sapere
-  /// quali hanno pagato. La distinzione resta nei log del server.
+  /// quali sono iscritti. La distinzione resta nei log del server.
   ///
   /// Il client non deve ricostruirla, né suggerirla, né lasciarla intuire dal
   /// testo: il messaggio non nomina l'email, non dice «questo indirizzo non
-  /// risulta» e non propone di cercare il pagamento altrove.
+  /// risulta» e non propone di cercare l'iscrizione altrove.
   static const String noPaidClaim = 'NO_PAID_CLAIM';
 
   /// Il diritto è dell'uid autenticato ma non riguarda la stagione in corso.
@@ -82,14 +82,14 @@ const Map<String, String> _messaggi = {
   // indirizzi altrui se ha indovinato. Dice che con QUESTO account non c'è
   // nulla da attivare, e lascia due uscite oneste (cambia account, supporto).
   ActivationErrorCodes.noPaidClaim:
-      'Con questo account non risulta nessun acquisto da attivare.',
+      'Con questo account non risulta nessuna iscrizione da attivare.',
   ActivationErrorCodes.unsupportedSeason:
-      'Il tuo acquisto non riguarda la stagione in corso.',
+      'La tua iscrizione non riguarda la stagione in corso.',
   ActivationErrorCodes.claimInvalid:
-      'Il tuo acquisto risulta incompleto. Scrivi al supporto: possiamo '
-      'sistemarlo noi.',
+      'La tua iscrizione risulta incompleta. Scrivi al supporto: possiamo '
+      'sistemarla noi.',
   ActivationErrorCodes.claimAlreadyRedeemed:
-      'Questo acquisto è già stato usato per attivare un altro account.',
+      'Questa iscrizione è già stata usata per attivare un altro account.',
   // Come per le leghe: il testo non nomina `config/season` né parla di
   // configurazione mancante. Sarebbe il messaggio di chi gestisce il sistema,
   // letto da chi voleva solo entrare.

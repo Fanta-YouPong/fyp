@@ -55,6 +55,30 @@ typedef ProfileStateReader = Future<StatoProfilo> Function(String uid);
 /// dal server invece che dalla cache.
 typedef AdminClaimReader = Future<bool> Function({required bool forza});
 
+/// Legge se l'utente corrente ha una PASSWORD fra i suoi metodi di accesso.
+///
+/// Iniettabile come [ProfileStateReader] e per lo stesso motivo. Serve a un
+/// caso solo: chi si è iscritto con il codice via email, ha ottenuto la
+/// sessione e ha chiuso l'app PRIMA di scegliere la password. Al riavvio è
+/// autenticato senza una credenziale spendibile al prossimo accesso, e va
+/// riportato alla schermata della password.
+typedef PasswordProviderReader = Future<bool> Function();
+
+/// Le due dichiarazioni con cui il flusso d'iscrizione racconta al router
+/// dove si trova. Interfaccia a sé perché il cubit dell'iscrizione non deve
+/// conoscere [AuthNotifier]: gli basta poter dire «sto per aprire una
+/// sessione senza password» e «ora la password c'è».
+abstract interface class PasswordSetupTracker {
+  /// Sta per essere aperta una sessione (custom token) che non ha ancora una
+  /// password: da chiamare PRIMA di `signInWithCustomToken`, perché l'evento
+  /// di autenticazione arriva subito e la guardia deve già sapere.
+  void iniziaImpostazionePassword();
+
+  /// La password esiste, oppure la sessione non si è mai aperta: il
+  /// contenimento sull'iscrizione finisce qui.
+  void concludiImpostazionePassword();
+}
+
 /// Stream degli uid dell'utente autenticato.
 ///
 /// Condiviso fra i pezzi del bootstrap che devono partire appena l'utente è
@@ -76,6 +100,13 @@ Future<StatoProfilo> _firestoreProfileState(String uid) async {
       : StatoProfilo.daOnboarding;
 }
 
+Future<bool> _firebaseHasPasswordProvider() async {
+  final user = FirebaseAuth.instance.currentUser;
+  // Fail-open: senza utente non c'è nessuna password da chiedere.
+  if (user == null) return true;
+  return user.providerData.any((p) => p.providerId == 'password');
+}
+
 Future<bool> _firebaseAdminClaim({required bool forza}) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return false;
@@ -94,15 +125,18 @@ Future<bool> _firebaseAdminClaim({required bool forza}) async {
 /// Le sorgenti esterne sono tutte iniettabili: in produzione arrivano da
 /// Firebase, nei test da funzioni normali. Il notifier non conosce i tipi di
 /// Firebase, solo un uid e due booleani.
-class AuthNotifier extends ChangeNotifier implements AppReadiness {
+class AuthNotifier extends ChangeNotifier
+    implements AppReadiness, PasswordSetupTracker {
   AuthNotifier({
     Stream<String?>? uidStream,
     ProfileStateReader? readProfileState,
     AdminClaimReader? readAdminClaim,
+    PasswordProviderReader? readHasPassword,
     Duration profileTimeout = const Duration(seconds: 4),
     List<Duration>? atteseRitentativoProfilo,
   }) : _readProfileState = readProfileState ?? _firestoreProfileState,
        _readAdminClaim = readAdminClaim ?? _firebaseAdminClaim,
+       _readHasPassword = readHasPassword ?? _firebaseHasPasswordProvider,
        _profileTimeout = profileTimeout,
        _attese = atteseRitentativoProfilo ?? kAtteseRitentativoProfilo {
     _sub = (uidStream ?? firebaseUidStream()).listen(_onUidChanged);
@@ -110,6 +144,7 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
 
   final ProfileStateReader _readProfileState;
   final AdminClaimReader _readAdminClaim;
+  final PasswordProviderReader _readHasPassword;
   final Duration _profileTimeout;
 
   /// Scala delle attese fra un tentativo e il successivo. Iniettabile
@@ -163,94 +198,71 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
   /// utente con profilo e rosa solo perché Firestore ha risposto tardi.
   bool get profiloAssente => _profilo == StatoProfilo.assente;
 
-  /// LA CREAZIONE DEL PROFILO È IN CORSO, ed è uno stato a sé.
+  /// LA PASSWORD È ANCORA DA SCEGLIERE, ed è uno stato a sé.
   ///
-  /// ── LA CORSA ────────────────────────────────────────────────────────────
+  /// ── DA DOVE VIENE ───────────────────────────────────────────────────────
   ///
-  /// `registerWithEmailAndPassword` fa tre cose in fila:
+  /// L'iscrizione entra con un token: `verifySignupCode` riconosce l'email
+  /// dal codice e `signInWithCustomToken` apre la sessione. In quell'istante
+  /// `authStateChanges` emette l'uid — e la persona non ha ancora una
+  /// password, cioè non ha niente con cui rientrare la prossima volta.
   ///
-  ///   1. `createUserWithEmailAndPassword` — e QUI `authStateChanges` emette
-  ///      subito il nuovo uid;
-  ///   2. il caricamento della foto profilo, con un tetto di 30 secondi;
-  ///   3. la scrittura di `users/{uid}`.
+  /// ── PERCHÉ NON BASTAVA «PROFILO ASSENTE» ────────────────────────────────
   ///
-  /// Fra 1 e 3 l'utente è autenticato e il profilo non esiste ancora.
+  /// Perché la guardia, davanti a un utente autenticato senza `users/{uid}`,
+  /// manda a `/attivazione`: giusto per chi ha già una password, sbagliato
+  /// per chi deve ancora sceglierla. La password va scelta PRIMA di uscire
+  /// dal flusso d'iscrizione, altrimenti chi chiude l'app a metà resta con
+  /// un account in cui non può più entrare se non dal ripristino password.
   ///
-  /// ── PERCHÉ NON BASTAVA DIRE «SERVE L'ONBOARDING» ────────────────────────
+  /// Quindi è un terzo stato, ortogonale al profilo, e la guardia lo tratta
+  /// come CONTENIMENTO sull'iscrizione: lì si resta, da ogni altra rotta ci
+  /// si torna, finché la password non c'è.
   ///
-  /// Perché `/onboarding` PRESUPPONE il documento: il suo unico pulsante
-  /// chiama `markOnboardingSeen()`, che fa `set(merge: true)` — e su un
-  /// documento inesistente quella è una CREATE che le rules rifiutano
-  /// (`role == 'user'` e `userProfiloValido` mancanti). Mandarci chi sta
-  /// ancora caricando la foto significa offrirgli un pulsante che dà
-  /// `permission-denied`: è lo STESSO vicolo cieco che questo lavoro chiude,
-  /// raggiunto da un'altra porta.
+  /// Due sorgenti, e servono entrambe:
   ///
-  /// Quindi lo stato non è «assente» e non è «serve l'onboarding»: è un terzo
-  /// stato, ortogonale al profilo, e la guardia lo tratta come tale — si resta
-  /// nel flusso di registrazione finché il documento non esiste davvero.
-  ///
-  /// Non si poteva risolvere con un'attesa a tempo: nessun ritardo distingue
-  /// «il documento non c'è ancora» da «non ci sarà mai». Chi lo sta creando
-  /// però lo sa, e lo dichiara.
-  bool get creazioneProfiloInCorso => _creazioneProfiloInCorso;
-  bool _creazioneProfiloInCorso = false;
+  ///   dichiarato   dal flusso d'iscrizione, PRIMA del custom token — nessun
+  ///                ritardo distingue «la sta scegliendo» da «non l'ha mai
+  ///                scelta», ma chi apre la sessione lo sa e lo dice;
+  ///   letto        dai `providerData` dell'utente a ogni evento di
+  ///                autenticazione — è il caso di chi ha chiuso l'app fra il
+  ///                token e la password e la riapre.
+  bool get passwordDaImpostare => _passwordDaImpostare;
+  bool _passwordDaImpostare = false;
 
-  /// La registrazione ha cominciato a creare il profilo.
-  void iniziaCreazioneProfilo() {
-    if (_creazioneProfiloInCorso) return;
-    _creazioneProfiloInCorso = true;
+  @override
+  void iniziaImpostazionePassword() {
+    if (_passwordDaImpostare) return;
+    _passwordDaImpostare = true;
     notifyListeners();
   }
 
-  /// Il profilo è stato scritto: si rilegge lo stato autorevole e SOLO DOPO si
-  /// esce dallo stato di creazione.
-  ///
-  /// L'ordine è la sostanza: uscire prima di rileggere lascerebbe un istante
-  /// con il vecchio «assente» ancora buono, cioè la stessa corsa spostata di
-  /// due righe.
-  ///
-  /// Se la rilettura non vede il documento, lo si dichiara comunque presente.
-  /// **Non è ottimismo**: qui il client è CHI HA SCRITTO, e ha atteso la
-  /// conferma della scrittura prima di chiamare questo metodo. Un "assente"
-  /// letto dopo è una lettura indietro, non un profilo mancante — e lasciarlo
-  /// vincere manderebbe su `/attivazione` chi si è appena registrato. È il
-  /// contrario del caso attivazione, dove a scrivere è il server e il client
-  /// non può che rileggere.
-  Future<void> concludiCreazioneProfilo() async {
-    final presente = await attendiProfiloPresente();
-    if (!presente) _profilo = StatoProfilo.daOnboarding;
-    _creazioneProfiloInCorso = false;
+  @override
+  void concludiImpostazionePassword() {
+    if (!_passwordDaImpostare) return;
+    _passwordDaImpostare = false;
     notifyListeners();
   }
 
-  /// La registrazione è fallita dopo la creazione dell'account.
+  /// Rilegge dai metodi di accesso se manca la password.
   ///
-  /// Lo stato del profilo letto durante il tentativo non descrive più niente:
-  /// si azzera a SCONOSCIUTO. Senza, un «assente» stantio sopravviverebbe al
-  /// fallimento e produrrebbe un lampo di `/attivazione`.
-  ///
-  /// ── PERCHÉ IL CONTENIMENTO NON SI TOGLIE SEMPRE QUI ─────────────────────
-  ///
-  /// Perché quando la creazione fallisce a metà `AuthService` esce da Firebase
-  /// Auth, e quell'evento arriva un istante DOPO questa chiamata. Rilasciando
-  /// il contenimento adesso, in quell'istante la guardia vedrebbe un utente
-  /// ancora autenticato, senza creazione in corso e con profilo ignoto: dalla
-  /// registrazione convergerebbe in `/home` — una schermata che legge
-  /// `users/{uid}`, cioè esattamente ciò che non deve essere raggiungibile.
-  ///
-  /// Quindi il contenimento lo toglie l'evento di autenticazione, in
-  /// [_onUidChanged]. Non è un'attesa a tempo: è l'ordine dei fatti.
-  ///
-  /// Se invece nessuna sessione è stata creata — `email-already-in-use`, dove
-  /// `AuthService` non esce da niente — non c'è nessun evento da attendere e
-  /// si rilascia subito. In quel caso il gate di login viene comunque prima
-  /// del contenimento, quindi la registrazione resta navigabile.
-  void annullaCreazioneProfilo() {
-    if (!_creazioneProfiloInCorso) return;
-    _profilo = null;
-    if (_uid == null) _creazioneProfiloInCorso = false;
-    notifyListeners();
+  /// Un guasto NON forza niente: fail-open come il profilo. Uno stato
+  /// dichiarato dal flusso non viene contraddetto da una lettura — la lettura
+  /// può precedere il token, e direbbe «ha la password» di un utente che non
+  /// c'è ancora.
+  Future<void> _leggiPasswordMancante(String uid) async {
+    if (_passwordDaImpostare) return;
+    bool haPassword;
+    try {
+      haPassword = await _readHasPassword();
+    } catch (_) {
+      return;
+    }
+    // L'utente potrebbe essere cambiato durante l'await: ignoriamo dati stale.
+    if (_uid != uid || _passwordDaImpostare) return;
+    if (haPassword) return;
+    _passwordDaImpostare = true;
+    if (_resolvedFirstEvent) _notifica();
   }
 
   Future<void> _onUidChanged(String? uid) async {
@@ -267,16 +279,14 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
       // LA FINE DELLA SESSIONE CHIUDE IL CONTENIMENTO, e solo lei.
       //
       // Non ogni evento di autenticazione: l'evento che APRE la sessione e'
-      // proprio `createUserWithEmailAndPassword`, cioe' il momento in cui il
+      // proprio `signInWithCustomToken`, cioe' il momento in cui il
       // contenimento deve COMINCIARE — azzerarlo li' lo annullerebbe un
-      // istante dopo che la registrazione lo ha dichiarato.
+      // istante dopo che l'iscrizione lo ha dichiarato.
       //
-      // Qui invece siamo al logout: o quello volontario, o quello di ripiego
-      // che `AuthService` esegue quando la creazione fallisce a meta'.
-      // Rilasciare adesso, e non prima, e' cio' che impedisce alla guardia di
-      // vedere per un istante un utente autenticato, senza creazione in corso
-      // e con profilo ignoto — e di mandarlo in /home.
-      _creazioneProfiloInCorso = false;
+      // Qui invece siamo al logout: chi esce dall'iscrizione a meta' torna al
+      // login senza password, e la prossima sessione — un altro account,
+      // magari sano — non deve ereditare il contenimento.
+      _passwordDaImpostare = false;
       _profilo = null;
       _isAdmin = false;
       _initialized = true;
@@ -307,7 +317,11 @@ class AuthNotifier extends ChangeNotifier implements AppReadiness {
     // bisogno per scegliere la rotta, e bloccarci qui allungherebbe l'avvio.
     unawaited(_leggiClaimAdmin(uid, forza: false));
 
-    await _caricaProfilo(uid);
+    // La password mancante invece SI attende insieme al profilo: e' una
+    // lettura locale, immediata, e la guardia ne ha bisogno per scegliere la
+    // rotta — senza, un'iscrizione interrotta partirebbe verso /attivazione
+    // e verrebbe strappata all'iscrizione un istante dopo.
+    await Future.wait([_leggiPasswordMancante(uid), _caricaProfilo(uid)]);
 
     if (isFirstEvent) {
       _resolvedFirstEvent = true;

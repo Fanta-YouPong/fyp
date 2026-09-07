@@ -1,12 +1,32 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/activation_errors.dart';
 import 'package:fyp/core/router/auth_notifier.dart';
+import 'package:fyp/core/services/auth_service.dart';
 import 'package:fyp/core/theme/app_theme.dart';
 import 'package:fyp/features/activation/activation_page.dart';
+import 'package:fyp/features/activation/foto_profilo.dart';
 import 'package:fyp/features/activation/paid_activation_service.dart';
+
+/// Caricatore finto della foto: registra i byte ricevuti e l'ordine
+/// rispetto all'attivazione.
+class _FakeUploader implements ProfileImageUploader {
+  _FakeUploader(this.diario);
+
+  final List<String> diario;
+  final List<Uint8List> caricate = [];
+  Object? errore;
+
+  @override
+  Future<void> updateProfileImage(Uint8List imageBytes) async {
+    diario.add('foto');
+    caricate.add(imageBytes);
+    if (errore != null) throw errore!;
+  }
+}
 
 /// Servizio finto: registra COSA è stato chiesto, così le prove possono
 /// verificare non solo la schermata ma anche il payload che ne esce.
@@ -29,6 +49,9 @@ class _FakeAttivazione implements PaidActivationApi {
   int attivazioni = 0;
   final List<Map<String, dynamic>> payloadInviati = [];
 
+  /// Diario condiviso con il caricatore della foto, per l'ordine.
+  final List<String> diario = [];
+
   @override
   Future<EsitoAttivazione> sonda() async {
     sonde++;
@@ -44,6 +67,7 @@ class _FakeAttivazione implements PaidActivationApi {
     required String teamName,
   }) async {
     attivazioni++;
+    diario.add('attiva');
     payloadInviati.add(
       ArgomentiAttivazione.conNomi(
         username: username,
@@ -69,6 +93,8 @@ Future<AuthNotifier> _monta(
   WidgetTester tester,
   _FakeAttivazione fake, {
   ProfileStateReader? profilo,
+  ProfileImageUploader? uploader,
+  FotoPicker? fotoPicker,
 }) async {
   final notifier = AuthNotifier(
     uidStream: Stream.value('utente-1'),
@@ -80,7 +106,11 @@ Future<AuthNotifier> _monta(
       notifier: notifier,
       child: MaterialApp(
         theme: buildAppTheme(),
-        home: ActivationPage(service: fake),
+        home: ActivationPage(
+          service: fake,
+          uploader: uploader,
+          fotoPicker: fotoPicker,
+        ),
       ),
     ),
   );
@@ -99,6 +129,14 @@ Future<void> _avanza(WidgetTester tester, {int passi = 16}) async {
   for (var i = 0; i < passi; i++) {
     await tester.pump(const Duration(milliseconds: 120));
   }
+}
+
+/// Tocca un testo dopo averlo portato in vista: con la foto in cima, il
+/// pulsante del modulo sta sotto il bordo della superficie di prova, e un
+/// tocco fuori schermo non arriva a nessuno.
+Future<void> _tocca(WidgetTester tester, String testo) async {
+  await tester.ensureVisible(find.text(testo));
+  await tester.tap(find.text(testo));
 }
 
 void main() {
@@ -145,7 +183,8 @@ void main() {
       final n = await _monta(tester, fake);
       await _avanza(tester);
 
-      expect(find.text('Il tuo acquisto è confermato'), findsOneWidget);
+      expect(find.text('Iscrizione confermata'), findsOneWidget);
+      expect(find.text('Foto profilo (facoltativa)'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Nome allenatore'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Nome squadra'), findsOneWidget);
       n.dispose();
@@ -156,7 +195,7 @@ void main() {
       final n = await _monta(tester, fake);
       await _avanza(tester);
 
-      await tester.tap(find.text('Attiva il mio account'));
+      await _tocca(tester, 'Attiva il mio account');
       await _avanza(tester);
 
       expect(fake.attivazioni, 0);
@@ -177,7 +216,7 @@ void main() {
         find.widgetWithText(TextField, 'Nome squadra'),
         'Racchette Volanti',
       );
-      await tester.tap(find.text('Attiva il mio account'));
+      await _tocca(tester, 'Attiva il mio account');
       await _avanza(tester);
 
       expect(fake.attivazioni, 1);
@@ -227,7 +266,7 @@ void main() {
         find.widgetWithText(TextField, 'Nome squadra'),
         'Racchette',
       );
-      await tester.tap(find.text('Attiva il mio account'));
+      await _tocca(tester, 'Attiva il mio account');
       await _avanza(tester);
 
       // Lo stato autorevole è cambiato: la guardia (fuori da questa prova)
@@ -278,6 +317,214 @@ void main() {
     );
   });
 
+  group('la foto profilo — facoltativa, e DOPO il profilo', () {
+    // Un PNG 1x1 vero: l'anteprima usa `MemoryImage`, e tre byte a caso
+    // farebbero fallire la decodifica con un'eccezione asincrona che il
+    // tester attribuisce alla prova in corso.
+    final foto = Uint8List.fromList([
+      0x89,
+      0x50,
+      0x4e,
+      0x47,
+      0x0d,
+      0x0a,
+      0x1a,
+      0x0a,
+      0x00,
+      0x00,
+      0x00,
+      0x0d,
+      0x49,
+      0x48,
+      0x44,
+      0x52,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x00,
+      0x00,
+      0x00,
+      0x01,
+      0x08,
+      0x06,
+      0x00,
+      0x00,
+      0x00,
+      0x1f,
+      0x15,
+      0xc4,
+      0x89,
+      0x00,
+      0x00,
+      0x00,
+      0x0d,
+      0x49,
+      0x44,
+      0x41,
+      0x54,
+      0x78,
+      0x9c,
+      0x63,
+      0x60,
+      0x60,
+      0x60,
+      0xf8,
+      0x0f,
+      0x00,
+      0x01,
+      0x04,
+      0x01,
+      0x00,
+      0x5f,
+      0xe5,
+      0xc3,
+      0x4b,
+      0x00,
+      0x00,
+      0x00,
+      0x00,
+      0x49,
+      0x45,
+      0x4e,
+      0x44,
+      0xae,
+      0x42,
+      0x60,
+      0x82,
+    ]);
+
+    testWidgets('senza foto l\'attivazione non tocca il caricatore', (
+      tester,
+    ) async {
+      final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'));
+      final uploader = _FakeUploader(fake.diario);
+      final n = await _monta(tester, fake, uploader: uploader);
+      await _avanza(tester);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nome allenatore'),
+        'Gabriele',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nome squadra'),
+        'Racchette',
+      );
+      await _tocca(tester, 'Attiva il mio account');
+      await _avanza(tester);
+
+      expect(fake.attivazioni, 1);
+      expect(uploader.caricate, isEmpty);
+      n.dispose();
+    });
+
+    testWidgets('con la foto: attivazione PRIMA, poi il caricamento', (
+      tester,
+    ) async {
+      final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'));
+      final uploader = _FakeUploader(fake.diario);
+      final n = await _monta(
+        tester,
+        fake,
+        uploader: uploader,
+        fotoPicker: (_) async => foto,
+      );
+      await _avanza(tester);
+
+      await tester.tap(
+        find.bySemanticsLabel('Aggiungi foto profilo (facoltativa)'),
+      );
+      await _avanza(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nome allenatore'),
+        'Gabriele',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nome squadra'),
+        'Racchette',
+      );
+      await _tocca(tester, 'Attiva il mio account');
+      await _avanza(tester);
+
+      expect(uploader.caricate, [foto]);
+      // `users/{uid}` deve esistere quando si scrive `profileImageUrl`: la
+      // foto non viaggia nella callable e non la precede.
+      expect(fake.diario, ['attiva', 'foto']);
+      expect(
+        fake.payloadInviati.last.keys.toSet(),
+        {'username', 'teamName'},
+        reason: 'la foto NON entra nel payload della callable',
+      );
+      n.dispose();
+    });
+
+    testWidgets('una foto che non si carica non blocca l\'attivazione', (
+      tester,
+    ) async {
+      var letture = 0;
+      final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'));
+      final uploader = _FakeUploader(fake.diario)
+        ..errore = StateError('storage giu\u2019');
+      final n = await _monta(
+        tester,
+        fake,
+        uploader: uploader,
+        fotoPicker: (_) async => foto,
+        profilo: (_) async {
+          letture++;
+          return letture <= 1
+              ? StatoProfilo.assente
+              : StatoProfilo.daOnboarding;
+        },
+      );
+      await _avanza(tester);
+
+      await tester.tap(
+        find.bySemanticsLabel('Aggiungi foto profilo (facoltativa)'),
+      );
+      await _avanza(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nome allenatore'),
+        'Gabriele',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nome squadra'),
+        'Racchette',
+      );
+      await _tocca(tester, 'Attiva il mio account');
+      await _avanza(tester);
+
+      expect(uploader.caricate, [foto]);
+      expect(
+        n.profiloAssente,
+        isFalse,
+        reason: 'l\'attivazione e\u2019 riuscita',
+      );
+      expect(find.textContaining('Foto non caricata'), findsOneWidget);
+      n.dispose();
+    });
+
+    testWidgets('annullare la scelta lascia tutto com\u2019era', (
+      tester,
+    ) async {
+      final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'));
+      final uploader = _FakeUploader(fake.diario);
+      final n = await _monta(
+        tester,
+        fake,
+        uploader: uploader,
+        fotoPicker: (_) async => null,
+      );
+      await _avanza(tester);
+      await tester.tap(
+        find.bySemanticsLabel('Aggiungi foto profilo (facoltativa)'),
+      );
+      await _avanza(tester);
+      expect(find.byIcon(Icons.add_a_photo_rounded), findsOneWidget);
+      n.dispose();
+    });
+  });
+
   group('NAME_INVALID — si corregge, non si ricomincia', () {
     testWidgets('torna al modulo con i valori ancora scritti', (tester) async {
       final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'))
@@ -296,7 +543,7 @@ void main() {
         find.widgetWithText(TextField, 'Nome squadra'),
         'Racchette',
       );
-      await tester.tap(find.text('Attiva il mio account'));
+      await _tocca(tester, 'Attiva il mio account');
       await _avanza(tester);
 
       expect(find.text('Attiva il mio account'), findsOneWidget);
@@ -353,7 +600,7 @@ void main() {
     ) async {
       // È l'oracolo che l'ambiguità di NO_PAID_CLAIM esiste per impedire: un
       // invito a «provare un altro indirizzo» trasformerebbe la schermata in
-      // un modo per scoprire quali email hanno pagato.
+      // un modo per scoprire quali email sono iscritte.
       await montaRifiuto(tester);
       final testi = tester
           .widgetList<Text>(find.byType(Text))
@@ -367,6 +614,41 @@ void main() {
         'non risulta registrat',
       ]) {
         expect(testi.contains(vietato), isFalse, reason: 'contiene "$vietato"');
+      }
+    });
+  });
+
+  group('lessico (#56)', () {
+    testWidgets('modulo e rifiuto non nominano acquisti o pagamenti', (
+      tester,
+    ) async {
+      final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'));
+      final n = await _monta(tester, fake);
+      await _avanza(tester);
+      final testi = <String>[];
+      testi.addAll(
+        tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? ''),
+      );
+      n.dispose();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      final rifiuto = _FakeAttivazione()
+        ..erroreSonda = ActivationException(
+          activationErrorMessage('not-found', null, const {
+            'codice': ActivationErrorCodes.noPaidClaim,
+          }),
+          codice: ActivationErrorCodes.noPaidClaim,
+        );
+      final n2 = await _monta(tester, rifiuto);
+      await _avanza(tester);
+      testi.addAll(
+        tester.widgetList<Text>(find.byType(Text)).map((t) => t.data ?? ''),
+      );
+      n2.dispose();
+
+      final tutto = testi.join(' | ').toLowerCase();
+      for (final vietato in ['acquist', 'pagat', 'pagament', 'abbonament']) {
+        expect(tutto.contains(vietato), isFalse, reason: vietato);
       }
     });
   });
@@ -411,7 +693,7 @@ void main() {
   });
 
   group('USER_BLOCKED', () {
-    testWidgets('mostra il blocco senza dire che il pagamento è stato usato', (
+    testWidgets('mostra il blocco senza dire che l\'iscrizione è stata usata', (
       tester,
     ) async {
       final fake = _FakeAttivazione()

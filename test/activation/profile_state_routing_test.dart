@@ -12,7 +12,6 @@
 //   3. le precedenze (manutenzione, login, blocco) non cambiano.
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/router/app_router.dart';
@@ -24,7 +23,7 @@ String? _redirect({
   bool isLoggedIn = true,
   bool needsOnboarding = false,
   bool profileAbsent = false,
-  bool profileCreationInProgress = false,
+  bool passwordSetupPending = false,
   bool accountBlocked = false,
   String appMode = 'normal',
   required String location,
@@ -33,7 +32,7 @@ String? _redirect({
   isLoggedIn: isLoggedIn,
   needsOnboarding: needsOnboarding,
   profileAbsent: profileAbsent,
-  profileCreationInProgress: profileCreationInProgress,
+  passwordSetupPending: passwordSetupPending,
   accountBlocked: accountBlocked,
   appMode: appMode,
   location: location,
@@ -151,28 +150,29 @@ void main() {
     });
   });
 
-  group('CONTENIMENTO durante la creazione del profilo', () {
-    // Finche’ `users/{uid}` non esiste, nessuna schermata che lo presuppone
-    // deve essere raggiungibile. Restare “dove si e’” non basta: /home,
-    // /market, /team, /leghe e il profilo leggono tutti quel documento.
+  group('CONTENIMENTO finche\u2019 la password non c\u2019e\u2019', () {
+    // L'iscrizione apre la sessione con un custom token PRIMA che esista una
+    // password. Finche' non c'e', nessuna schermata che presuppone il profilo
+    // deve essere raggiungibile, e nemmeno l'attivazione: chi chiude l'app
+    // li' resterebbe con un account in cui non puo' rientrare.
     //
-    // La destinazione di contenimento e’ la registrazione, perche’ possiede
-    // l’operazione, mostra gia’ il caricamento ed e’ dove comparira’ l’errore.
+    // La destinazione di contenimento e' l'iscrizione, perche' possiede
+    // l'operazione e ripropone la scelta della password al riavvio.
 
     String? durante(String location, {String? invito}) => resolveRedirect(
       initialized: true,
       isLoggedIn: true,
       needsOnboarding: false,
-      profileAbsent: false,
-      profileCreationInProgress: true,
+      profileAbsent: true,
+      passwordSetupPending: true,
       accountBlocked: false,
       appMode: 'normal',
       location: location,
       pendingInviteId: invito,
     );
 
-    test('sulla registrazione si resta', () {
-      expect(durante(kRegistrationPath), isNull);
+    test('sull\'iscrizione si resta', () {
+      expect(durante(kSignupPath), isNull);
     });
 
     test('le rotte che presuppongono il profilo NON sono raggiungibili', () {
@@ -189,41 +189,38 @@ void main() {
       ]) {
         expect(
           durante(loc),
-          kRegistrationPath,
+          kSignupPath,
           reason: '$loc legge users/{uid}, che in questa finestra non esiste',
         );
       }
     });
 
-    test('/onboarding non e’ raggiungibile', () {
-      // Il suo unico pulsante farebbe un `set(merge: true)` su un documento
-      // inesistente: una CREATE che le rules rifiutano.
-      expect(durante('/onboarding'), kRegistrationPath);
+    test('/onboarding non e\u2019 raggiungibile', () {
+      expect(durante('/onboarding'), kSignupPath);
     });
 
-    test('/attivazione non e’ raggiungibile', () {
-      // Proporrebbe di riscattare un acquisto a chi si sta registrando.
-      expect(durante(kActivationPath), kRegistrationPath);
+    test('/attivazione non e\u2019 raggiungibile: PRIMA la password', () {
+      // L'attivazione chiederebbe i nomi di gioco a chi non ha ancora una
+      // credenziale per rientrare.
+      expect(durante(kActivationPath), kSignupPath);
     });
 
     test('un invito in sospeso non fa evadere dal contenimento', () {
-      // L’invito vince su /home, ma solo alla CONVERGENZA — e il contenimento
-      // e’ prima. Un token d’invito non e’ un permesso di entrare senza
-      // profilo: lo risolve comunque il server, dopo.
       const token = 'abcdefghijklmnopqrstuvwxyz012345';
-      for (final loc in ['/home', '/splash', kRegistrationPath]) {
+      for (final loc in ['/home', '/splash', kSignupPath]) {
         final esito = durante(loc, invito: token);
         expect(
           esito,
           isNot(startsWith(kInvitePathPrefix)),
-          reason: '$loc con invito non deve raggiungere la pagina d’invito',
+          reason:
+              '$loc con invito non deve raggiungere la pagina d\u2019invito',
         );
       }
-      expect(durante('/home', invito: token), kRegistrationPath);
-      expect(durante(kRegistrationPath, invito: token), isNull);
+      expect(durante('/home', invito: token), kSignupPath);
+      expect(durante(kSignupPath, invito: token), isNull);
     });
 
-    test('le precedenze piu’ alte restano davanti al contenimento', () {
+    test('le precedenze piu\u2019 alte restano davanti al contenimento', () {
       String? conStato({
         bool initialized = true,
         bool isLoggedIn = true,
@@ -235,7 +232,7 @@ void main() {
         isLoggedIn: isLoggedIn,
         needsOnboarding: false,
         profileAbsent: false,
-        profileCreationInProgress: true,
+        passwordSetupPending: true,
         accountBlocked: accountBlocked,
         appMode: appMode,
         location: location,
@@ -253,83 +250,65 @@ void main() {
       expect(
         conStato(isLoggedIn: false, location: '/home'),
         '/login',
-        reason: 'senza sessione non c’e’ nessuna creazione da contenere',
+        reason:
+            'senza sessione non c\u2019e\u2019 nessuna password da contenere',
       );
       expect(
         conStato(accountBlocked: true, location: '/home'),
         '/blocked',
-        reason: 'una sospensione vale anche a meta’ di una registrazione',
+        reason: 'una sospensione vale anche a meta\u2019 di un\u2019iscrizione',
       );
     });
 
     test(
-      'percorso di fallimento: nessun lampo di /attivazione ne’ di rotte con profilo',
+      'il flusso vero: dichiarato PRIMA del token, rilasciato DOPO la password',
       () async {
-        // La sequenza reale del fallimento: AuthService esce da Firebase Auth,
-        // poi la pagina chiama `annullaCreazioneProfilo`. Si guardano TUTTI e
-        // tre gli istanti, perche’ e’ fra l’uno e l’altro che un lampo
-        // potrebbe comparire.
         final uids = StreamController<String?>();
         final n = AuthNotifier(
           uidStream: uids.stream,
           readProfileState: (_) async => StatoProfilo.assente,
           readAdminClaim: ({required forza}) async => false,
+          readHasPassword: () async => false,
         );
-        uids.add('appena-creato');
-        n.iniziaCreazioneProfilo();
-        await pumpEventQueue();
 
         String? rottaOra(String location) => resolveRedirect(
           initialized: n.initialized,
           isLoggedIn: n.isLoggedIn,
           needsOnboarding: n.needsOnboarding,
           profileAbsent: n.profiloAssente,
-          profileCreationInProgress: n.creazioneProfiloInCorso,
+          passwordSetupPending: n.passwordDaImpostare,
           accountBlocked: false,
           appMode: 'normal',
           location: location,
         );
 
-        // 1. durante: contenimento.
-        expect(rottaOra(kRegistrationPath), isNull);
-        expect(rottaOra('/home'), kRegistrationPath);
-
-        // 2. il fallimento arriva: la pagina annulla PRIMA che l’evento di
-        //    logout raggiunga il notifier. E’ la finestra piu’ pericolosa.
-        n.annullaCreazioneProfilo();
-        expect(
-          rottaOra(kRegistrationPath),
-          isNull,
-          reason: 'si resta sulla registrazione, dove compare l’errore',
-        );
-        expect(
-          rottaOra(kRegistrationPath),
-          isNot(kActivationPath),
-          reason: 'MAI l’attivazione: non ha comprato niente',
-        );
-        expect(
-          rottaOra('/home'),
-          kRegistrationPath,
-          reason:
-              'il contenimento REGGE finche’ il logout non arriva: rilasciarlo '
-              'qui esporrebbe /home, che legge users/{uid}',
-        );
-        expect(
-          n.statoProfilo,
-          isNull,
-          reason: 'lo stato letto durante il tentativo fallito e’ azzerato',
-        );
-
-        // 3. il logout raggiunge il notifier.
+        // 0. non autenticato, sull'iscrizione: si resta.
         uids.add(null);
         await pumpEventQueue();
-        expect(n.isLoggedIn, isFalse);
+        expect(rottaOra(kSignupPath), isNull);
+
+        // 1. il cubit dichiara, POI apre la sessione con il token.
+        n.iniziaImpostazionePassword();
+        uids.add('appena-iscritto');
+        await pumpEventQueue();
+
+        expect(n.isLoggedIn, isTrue);
+        expect(n.statoProfilo, StatoProfilo.assente);
+        expect(n.passwordDaImpostare, isTrue);
+        expect(rottaOra(kSignupPath), isNull);
         expect(
-          rottaOra(kRegistrationPath),
-          isNull,
-          reason: '/register e’ una rotta di auth: ci si resta',
+          rottaOra(kSignupPath),
+          isNot(kActivationPath),
+          reason: 'MAI l\u2019attivazione prima della password',
         );
-        expect(rottaOra('/home'), '/login');
+        expect(rottaOra('/home'), kSignupPath);
+
+        // 2. la password esiste: il contenimento finisce, e con il profilo
+        //    assente la guardia porta all'attivazione.
+        n.concludiImpostazionePassword();
+        expect(n.passwordDaImpostare, isFalse);
+        expect(rottaOra(kSignupPath), kActivationPath);
+        expect(rottaOra('/home'), kActivationPath);
 
         await uids.close();
         n.dispose();
@@ -337,39 +316,48 @@ void main() {
     );
 
     test(
-      'dopo un fallimento e un nuovo accesso il contenimento NON sopravvive',
+      'token fallito: la dichiarazione ritirata non lascia tracce',
       () async {
-        // Se il logout non chiudesse il contenimento, il flag resterebbe alzato
-        // e la sessione SUCCESSIVA — un utente sano, con profilo e rosa —
-        // verrebbe contenuta sulla registrazione per sempre.
+        final n = AuthNotifier(
+          uidStream: Stream.value(null),
+          readProfileState: (_) async => StatoProfilo.pronto,
+          readAdminClaim: ({required forza}) async => false,
+        );
+        await pumpEventQueue();
+        n.iniziaImpostazionePassword();
+        n.concludiImpostazionePassword();
+        expect(n.passwordDaImpostare, isFalse);
+        n.dispose();
+      },
+    );
+
+    test(
+      'dopo un\u2019uscita a meta\u2019 e un nuovo accesso il contenimento NON sopravvive',
+      () async {
+        // Se il logout non chiudesse il contenimento, il flag resterebbe
+        // alzato e la sessione SUCCESSIVA — un utente sano, con password e
+        // profilo — verrebbe contenuta sull'iscrizione per sempre.
         final uids = StreamController<String?>();
         final n = AuthNotifier(
           uidStream: uids.stream,
           readProfileState: (_) async => StatoProfilo.pronto,
           readAdminClaim: ({required forza}) async => false,
+          readHasPassword: () async => true,
         );
 
-        // Registrazione fallita a meta’.
-        uids.add('mezzo-registrato');
-        n.iniziaCreazioneProfilo();
+        n.iniziaImpostazionePassword();
+        uids.add('mezzo-iscritto');
         await pumpEventQueue();
-        n.annullaCreazioneProfilo();
-        expect(n.creazioneProfiloInCorso, isTrue);
+        expect(n.passwordDaImpostare, isTrue);
 
-        // Il logout di ripiego arriva: il contenimento si chiude QUI.
+        // «Esci e ricomincia»: la fine della sessione chiude il contenimento.
         uids.add(null);
         await pumpEventQueue();
-        expect(
-          n.creazioneProfiloInCorso,
-          isFalse,
-          reason: 'la fine della sessione chiude il contenimento',
-        );
+        expect(n.passwordDaImpostare, isFalse);
 
-        // Nuovo accesso, utente sano con profilo completo.
         uids.add('utente-sano');
         await pumpEventQueue();
-
-        expect(n.creazioneProfiloInCorso, isFalse);
+        expect(n.passwordDaImpostare, isFalse);
         for (final loc in ['/home', '/market', '/team']) {
           expect(
             resolveRedirect(
@@ -377,7 +365,7 @@ void main() {
               isLoggedIn: n.isLoggedIn,
               needsOnboarding: n.needsOnboarding,
               profileAbsent: n.profiloAssente,
-              profileCreationInProgress: n.creazioneProfiloInCorso,
+              passwordSetupPending: n.passwordDaImpostare,
               accountBlocked: false,
               appMode: 'normal',
               location: loc,
@@ -399,20 +387,163 @@ void main() {
             isLoggedIn: true,
             needsOnboarding: needsOnboarding,
             profileAbsent: false,
-            profileCreationInProgress: false,
+            passwordSetupPending: false,
             accountBlocked: false,
             appMode: 'normal',
             location: location,
           );
 
-      expect(dopo(kRegistrationPath), '/onboarding');
+      expect(dopo(kSignupPath), '/onboarding');
       expect(dopo('/home'), '/onboarding');
       expect(
-        dopo(kRegistrationPath, needsOnboarding: false),
+        dopo(kSignupPath, needsOnboarding: false),
         '/home',
-        reason: 'con onboarding gia’ visto si converge in home',
+        reason: 'con onboarding gia\u2019 visto si converge in home',
       );
     });
+  });
+
+  group('RIPRESA al riavvio — token ottenuto, password mai scelta', () {
+    // Chi chiude l'app fra il codice e la password riapre autenticato e senza
+    // una credenziale con cui rientrare. Nessuno lo dichiara: lo si LEGGE dai
+    // metodi di accesso, e la guardia riporta all'iscrizione.
+
+    test(
+      'senza il provider password si riparte dall\u2019iscrizione',
+      () async {
+        final n = AuthNotifier(
+          uidStream: Stream.value('riaperto'),
+          readProfileState: (_) async => StatoProfilo.assente,
+          readAdminClaim: ({required forza}) async => false,
+          readHasPassword: () async => false,
+        );
+        await pumpEventQueue();
+
+        expect(n.initialized, isTrue);
+        expect(n.passwordDaImpostare, isTrue);
+        expect(
+          _redirect(
+            profileAbsent: n.profiloAssente,
+            passwordSetupPending: n.passwordDaImpostare,
+            location: '/splash',
+          ),
+          kSignupPath,
+          reason: 'non /attivazione: prima la password',
+        );
+        n.dispose();
+      },
+    );
+
+    test('la lettura si attende PRIMA della prima notifica', () async {
+      // Senza, la prima rotta partirebbe verso /attivazione e verrebbe
+      // strappata all'iscrizione un istante dopo.
+      final notifiche = <bool>[];
+      final n = AuthNotifier(
+        uidStream: Stream.value('riaperto'),
+        readProfileState: (_) async => StatoProfilo.assente,
+        readAdminClaim: ({required forza}) async => false,
+        readHasPassword: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          return false;
+        },
+      );
+      n.addListener(() => notifiche.add(n.passwordDaImpostare));
+      await pumpEventQueue();
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await pumpEventQueue();
+
+      expect(notifiche, isNotEmpty);
+      expect(
+        notifiche.first,
+        isTrue,
+        reason: 'la prima notifica sa gia\u2019 che manca la password',
+      );
+      n.dispose();
+    });
+
+    test('con il provider password non si contiene nessuno', () async {
+      final n = AuthNotifier(
+        uidStream: Stream.value('utente-1'),
+        readProfileState: (_) async => StatoProfilo.assente,
+        readAdminClaim: ({required forza}) async => false,
+        readHasPassword: () async => true,
+      );
+      await pumpEventQueue();
+      expect(n.passwordDaImpostare, isFalse);
+      expect(
+        _redirect(
+          profileAbsent: n.profiloAssente,
+          passwordSetupPending: n.passwordDaImpostare,
+          location: '/splash',
+        ),
+        kActivationPath,
+        reason: 'ha una password: manca solo il profilo',
+      );
+      n.dispose();
+    });
+
+    test(
+      'una lettura fallita e\u2019 fail-open: nessun contenimento',
+      () async {
+        final n = AuthNotifier(
+          uidStream: Stream.value('utente-1'),
+          readProfileState: (_) async => StatoProfilo.pronto,
+          readAdminClaim: ({required forza}) async => false,
+          readHasPassword: () async => throw StateError('plugin assente'),
+        );
+        await pumpEventQueue();
+        expect(n.passwordDaImpostare, isFalse);
+        expect(n.needsOnboarding, isFalse);
+        n.dispose();
+      },
+    );
+
+    test('la lettura non contraddice una dichiarazione del flusso', () async {
+      // La lettura puo' precedere il token e dire «ha la password» di un
+      // utente che non c'e' ancora: una dichiarazione vince sempre.
+      final n = AuthNotifier(
+        uidStream: Stream.value('appena-iscritto'),
+        readProfileState: (_) async => StatoProfilo.assente,
+        readAdminClaim: ({required forza}) async => false,
+        readHasPassword: () async => true,
+      );
+      n.iniziaImpostazionePassword();
+      await pumpEventQueue();
+      expect(n.passwordDaImpostare, isTrue);
+      n.dispose();
+    });
+
+    test(
+      'dati stale: un cambio utente durante la lettura viene ignorato',
+      () async {
+        final uids = StreamController<String?>();
+        final cancello = Completer<bool>();
+        var letture = 0;
+        final n = AuthNotifier(
+          uidStream: uids.stream,
+          readProfileState: (_) async => StatoProfilo.pronto,
+          readAdminClaim: ({required forza}) async => false,
+          readHasPassword: () async {
+            letture++;
+            return letture == 1 ? cancello.future : true;
+          },
+        );
+        uids.add('primo');
+        await pumpEventQueue();
+        uids.add('secondo');
+        await pumpEventQueue();
+        // La lettura del PRIMO utente torna adesso e dice «niente password».
+        cancello.complete(false);
+        await pumpEventQueue();
+        expect(
+          n.passwordDaImpostare,
+          isFalse,
+          reason: 'riguardava un altro utente',
+        );
+        await uids.close();
+        n.dispose();
+      },
+    );
   });
 
   group('StatoProfilo — assente, da onboarding, pronto, ignoto', () {
@@ -599,318 +730,7 @@ void main() {
     });
   });
 
-  group('nessuna regressione sulla registrazione normale', () {
-    test(
-      'chi si registra non passa MAI da /attivazione: il profilo esiste già',
-      () async {
-        // `registerWithEmailAndPassword` crea `users/{uid}` PRIMA che
-        // authStateChanges porti l'uid alla guardia — ma anche se la prima
-        // lettura arrivasse un istante troppo presto, il caso da non produrre
-        // è che l'utente veda l'attivazione. Si simula proprio quella corsa:
-        // prima lettura ancora senza documento, poi il documento c'è.
-        var letture = 0;
-        final n = AuthNotifier(
-          uidStream: Stream.value('appena-registrato'),
-          readProfileState: (_) async {
-            letture++;
-            return letture == 1
-                ? StatoProfilo.assente
-                : StatoProfilo.daOnboarding;
-          },
-          readAdminClaim: ({required forza}) async => false,
-        );
-        await pumpEventQueue();
-
-        // Se la corsa si verifica, l'utente vedrebbe /attivazione: è lo stato
-        // che `attendiProfiloPresente` ripara alla prima rilettura utile.
-        expect(n.profiloAssente, isTrue, reason: 'la corsa è riprodotta');
-
-        await n.attendiProfiloPresente(
-          intervallo: const Duration(milliseconds: 1),
-        );
-
-        expect(n.profiloAssente, isFalse);
-        expect(
-          _redirect(
-            profileAbsent: n.profiloAssente,
-            needsOnboarding: n.needsOnboarding,
-            location: kActivationPath,
-          ),
-          '/onboarding',
-          reason: 'la registrazione normale finisce nell\'onboarding',
-        );
-        n.dispose();
-      },
-    );
-
-    test('LA CORSA VERA: account creato, foto in caricamento, users/{uid} non '
-        'ancora scritto — ne /attivazione NE /onboarding', () async {
-      // `registerWithEmailAndPassword` crea l'account, POI carica la foto
-      // (tetto: 30 secondi), POI scrive `users/{uid}`. Fra il primo e il
-      // terzo passo l'utente e' autenticato e il profilo non esiste.
-      //
-      // Le destinazioni sbagliate sono DUE, e la seconda e' quella che il
-      // primo tentativo di correzione aveva mancato:
-      //
-      //   /attivazione  proporrebbe di riscattare un acquisto mai fatto;
-      //   /onboarding   offrirebbe un pulsante che chiama
-      //                 `markOnboardingSeen()`, cioe' un `set(merge: true)`
-      //                 su un documento inesistente: una CREATE che le
-      //                 rules rifiutano con `permission-denied`.
-      //
-      // La risposta giusta e' restare dove si e': la schermata di
-      // registrazione, con il suo indicatore di caricamento.
-      var documentoScritto = false;
-      final n = AuthNotifier(
-        uidStream: Stream.value('appena-registrato'),
-        readProfileState: (_) async =>
-            documentoScritto ? StatoProfilo.daOnboarding : StatoProfilo.assente,
-        readAdminClaim: ({required forza}) async => false,
-      );
-
-      n.iniziaCreazioneProfilo();
-      await pumpEventQueue();
-
-      // Il documento non c'e' ancora, e il notifier lo dice onestamente:
-      // lo stato del profilo resta "assente", la creazione e' un fatto A
-      // PARTE. Nessuno dei due viene falsificato per far tornare la rotta.
-      expect(n.statoProfilo, StatoProfilo.assente);
-      expect(n.creazioneProfiloInCorso, isTrue);
-
-      final durante = _redirect(
-        profileAbsent: n.profiloAssente,
-        needsOnboarding: n.needsOnboarding,
-        profileCreationInProgress: n.creazioneProfiloInCorso,
-        location: '/register',
-      );
-      expect(
-        durante,
-        isNot(kActivationPath),
-        reason: "MAI l'attivazione: si sta registrando, non riscattando",
-      );
-      expect(
-        durante,
-        isNot('/onboarding'),
-        reason:
-            "MAI l'onboarding: il suo pulsante scriverebbe su un documento "
-            "che non esiste ancora, e le rules lo rifiutano",
-      );
-      expect(durante, isNull, reason: 'si resta nel flusso di registrazione');
-
-      // CONTENIMENTO: sulla registrazione si resta, da ogni altra parte ci si
-      // torna. Restare "dove si e'" non basta: /home, /market, /team e il
-      // profilo leggono tutti `users/{uid}`, che in questa finestra non c'e'.
-      for (final loc in [
-        '/home',
-        '/market',
-        '/team',
-        '/leaderboard',
-        '/leghe',
-        '/profile',
-        '/splash',
-        '/login',
-      ]) {
-        expect(
-          _redirect(
-            profileAbsent: n.profiloAssente,
-            needsOnboarding: n.needsOnboarding,
-            profileCreationInProgress: true,
-            location: loc,
-          ),
-          kRegistrationPath,
-          reason: '$loc non deve restare raggiungibile senza profilo',
-        );
-      }
-
-      // Il caricamento finisce e il documento viene scritto.
-      documentoScritto = true;
-      await n.concludiCreazioneProfilo();
-
-      expect(n.creazioneProfiloInCorso, isFalse);
-      expect(n.profiloAssente, isFalse);
-      expect(n.needsOnboarding, isTrue);
-      expect(
-        _redirect(
-          profileAbsent: n.profiloAssente,
-          needsOnboarding: n.needsOnboarding,
-          profileCreationInProgress: n.creazioneProfiloInCorso,
-          location: '/register',
-        ),
-        '/onboarding',
-        reason: "ORA l'onboarding e corretto: il documento esiste",
-      );
-      n.dispose();
-    });
-
-    test(
-      "l'onboarding non puo' battere sul tempo la creazione del profilo",
-      () async {
-        // Il punto 9 della consegna: il pulsante dell’onboarding non deve
-        // poter essere premuto prima che `users/{uid}` esista. Non serve
-        // difendersi dentro la pagina — basta che la pagina non sia
-        // RAGGIUNGIBILE finche’ la creazione e’ in corso.
-        var documentoScritto = false;
-        final n = AuthNotifier(
-          uidStream: Stream.value('appena-registrato'),
-          readProfileState: (_) async => documentoScritto
-              ? StatoProfilo.daOnboarding
-              : StatoProfilo.assente,
-          readAdminClaim: ({required forza}) async => false,
-        );
-        n.iniziaCreazioneProfilo();
-        await pumpEventQueue();
-
-        // Tentativo esplicito di atterrare sull’onboarding mentre il profilo
-        // si sta creando: la guardia non ce lo lascia arrivare.
-        expect(
-          _redirect(
-            profileAbsent: n.profiloAssente,
-            needsOnboarding: n.needsOnboarding,
-            profileCreationInProgress: n.creazioneProfiloInCorso,
-            location: '/onboarding',
-          ),
-          kRegistrationPath,
-          reason:
-              "non entra nell'onboarding: viene riportato alla registrazione, "
-              "che possiede l'operazione e ne mostra il caricamento",
-        );
-        expect(
-          n.needsOnboarding,
-          isFalse,
-          reason:
-              "finche il documento non esiste, \"serve l'onboarding\" e falso: "
-              "e cio che impedisce alla rotta di diventare raggiungibile",
-        );
-
-        documentoScritto = true;
-        await n.concludiCreazioneProfilo();
-        expect(n.needsOnboarding, isTrue);
-        n.dispose();
-      },
-    );
-
-    test(
-      "scrittura confermata ma rilettura indietro: NON si finisce in /attivazione",
-      () async {
-        // `concludiCreazioneProfilo` viene chiamato solo DOPO che la scrittura
-        // e’ stata confermata: il client e’ chi ha scritto. Se la rilettura
-        // non vede ancora il documento, e’ la lettura a essere indietro — e
-        // lasciar vincere quell’assente manderebbe su /attivazione chi si e’
-        // appena registrato.
-        final n = AuthNotifier(
-          uidStream: Stream.value('appena-registrato'),
-          readProfileState: (_) async => StatoProfilo.assente,
-          readAdminClaim: ({required forza}) async => false,
-        );
-        n.iniziaCreazioneProfilo();
-        await pumpEventQueue();
-
-        await n.concludiCreazioneProfilo();
-
-        expect(n.profiloAssente, isFalse);
-        expect(n.needsOnboarding, isTrue);
-        expect(
-          _redirect(
-            profileAbsent: n.profiloAssente,
-            needsOnboarding: n.needsOnboarding,
-            profileCreationInProgress: n.creazioneProfiloInCorso,
-            location: '/register',
-          ),
-          '/onboarding',
-        );
-        n.dispose();
-      },
-    );
-
-    test("registrazione fallita dopo la creazione dell'account: nessun falso "
-        "stato di attivazione a pagamento", () async {
-      // Punto 10 della consegna. Se il caricamento della foto o la scrittura
-      // di `users/{uid}` falliscono, resta un utente autenticato senza
-      // profilo: per la guardia, esattamente lo stato di chi ha pagato sul
-      // sito. Senza questa uscita si vedrebbe proporre l’attivazione di un
-      // acquisto mai fatto.
-      //
-      // Due difese, e servono entrambe:
-      //   AuthService  esce da Firebase Auth (rollback della sessione, non
-      //                dell’account);
-      //   qui          lo stato del profilo torna SCONOSCIUTO, così un
-      //                "assente" stantio non produce un lampo di
-      //                /attivazione prima che il logout raggiunga la guardia.
-      final n = AuthNotifier(
-        uidStream: Stream.value('utente-1'),
-        readProfileState: (_) async => StatoProfilo.assente,
-        readAdminClaim: ({required forza}) async => false,
-      );
-      n.iniziaCreazioneProfilo();
-      await pumpEventQueue();
-      expect(n.statoProfilo, StatoProfilo.assente);
-
-      n.annullaCreazioneProfilo();
-
-      expect(
-        n.creazioneProfiloInCorso,
-        isTrue,
-        reason:
-            'la sessione e’ ancora aperta: il contenimento lo toglie il '
-            'logout di ripiego di AuthService, non questa chiamata',
-      );
-      expect(
-        n.statoProfilo,
-        isNull,
-        reason: 'lo stato letto durante un tentativo fallito non vale piu’',
-      );
-      expect(
-        n.profiloAssente,
-        isFalse,
-        reason: 'sconosciuto, non assente: nessuna conclusione affrettata',
-      );
-      expect(
-        _redirect(
-          profileAbsent: n.profiloAssente,
-          needsOnboarding: n.needsOnboarding,
-          profileCreationInProgress: n.creazioneProfiloInCorso,
-          location: '/register',
-        ),
-        isNot(kActivationPath),
-        reason:
-            "chi ha appena fallito la registrazione non deve sentirsi "
-            "proporre il riscatto di un acquisto",
-      );
-      n.dispose();
-    });
-
-    test(
-      "AuthService annulla la sessione se la registrazione fallisce a meta’",
-      () {
-        // La meta’ della difesa che vive nel servizio: senza il signOut, la
-        // guardia troverebbe un utente autenticato e senza profilo al
-        // PROSSIMO avvio, non solo in questa sessione.
-        final sorgente = File(
-          'lib/core/services/auth_service.dart',
-        ).readAsStringSync();
-        final inizio = sorgente.indexOf(
-          'Future<UserCredential> registerWithEmailAndPassword',
-        );
-        final corpo = sorgente.substring(
-          inizio,
-          sorgente.indexOf('Future<UserCredential> signInWithEmailAndPassword'),
-        );
-        expect(
-          corpo.contains('if (userCredential != null)'),
-          isTrue,
-          reason: 'si esce SOLO se e’ stata questa chiamata a creare l’account',
-        );
-        expect(corpo.contains('await _auth.signOut();'), isTrue);
-        expect(
-          corpo.contains('await user.delete()'),
-          isFalse,
-          reason:
-              "l’account NON si cancella: sarebbe un’operazione a se’, e "
-              "fallirebbe proprio quando la rete non va",
-        );
-      },
-    );
-
+  group('nessuna regressione sugli utenti con profilo', () {
     test(
       'utente legacy con profilo completo non vede l\'attivazione',
       () async {

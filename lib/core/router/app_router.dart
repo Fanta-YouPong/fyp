@@ -19,7 +19,6 @@ import '../widgets/dismiss_keyboard.dart';
 
 import '../../features/activation/activation_page.dart';
 import '../../features/auth/login_page.dart';
-import '../../features/auth/register_page.dart';
 import '../../features/auth/forgot_password_page.dart';
 import '../../features/onboarding/onboarding_page.dart';
 import '../../features/home/home_dashboard.dart';
@@ -38,18 +37,24 @@ import '../../features/leagues/create_league_page.dart';
 import '../../features/leagues/invite_confirmation_page.dart';
 import '../../features/leagues/league_detail_page.dart';
 import '../../features/leagues/my_leagues_page.dart';
+import '../../features/signup/signup_page.dart';
 
-/// La schermata che POSSIEDE la creazione del profilo.
+/// Rotta dell'ISCRIZIONE con codice via email.
 ///
-/// È anche la destinazione di contenimento mentre quella creazione è in corso:
-/// la registrazione ha già l'operazione, il proprio indicatore di caricamento e
-/// il posto dove mostrare l'errore se fallisce. Non serve una schermata nuova
-/// per rappresentare un'attesa che una schermata esistente sta già mostrando.
-const String kRegistrationPath = '/register';
+/// È l'unico ingresso per chi non ha ancora una password: email → codice a
+/// sei cifre → sessione → password. È anche la destinazione di CONTENIMENTO
+/// finché la password non c'è: la sessione aperta dal codice non ha ancora
+/// una credenziale spendibile, e lasciare quel flusso a metà significherebbe
+/// un account in cui non si può più rientrare se non dal ripristino password.
+///
+/// Non esiste più nessuna registrazione pubblica: `createUserWithEmailAndPassword`
+/// non compare nel client, e un'identità la stabilisce solo il server
+/// (`verifySignupCode`) per un'email che risulta iscritta sul sito.
+const String kSignupPath = '/iscriviti';
 
-const _authRoutes = {'/login', kRegistrationPath, '/forgot-password'};
+const _authRoutes = {'/login', kSignupPath, '/forgot-password'};
 
-/// Rotta dell'attivazione di chi ha pagato sul sito.
+/// Rotta dell'attivazione di chi si è iscritto sul sito.
 ///
 /// Di PRIMO LIVELLO, fuori dalla shell a cinque rami: chi ci arriva non ha
 /// ancora un profilo, quindi non ha né rosa né formazione né classifica da
@@ -74,7 +79,7 @@ String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 /// [pendingInviteId] è il token d'invito che l'utente ha aperto prima di poter
 /// usarlo (non autenticato, onboarding non finito, ritorno dal sito). Quando
 /// c'è, prende il posto di `/home` come destinazione di rientro: senza,
-/// registrarsi per accettare un invito finirebbe in home, con l'invito perso e
+/// iscriversi per accettare un invito finirebbe in home, con l'invito perso e
 /// nessun modo di ritrovarlo. Non concede nulla — porta solo alla pagina che
 /// chiederà al server se quell'invito vale ancora.
 ///
@@ -85,18 +90,18 @@ String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 /// perché trattare "non lo so" come "non c'è" strapperebbe verso
 /// `/attivazione` un utente con profilo, rosa e formazione.
 ///
-/// [profileCreationInProgress] è lo stato della registrazione che ha già
-/// creato l'account Firebase e non ha ancora scritto `users/{uid}`. Non è
-/// "profilo assente" e non è "serve l'onboarding": è un terzo stato, e la
-/// guardia lo tratta come CONTENIMENTO — sulla registrazione si resta, da ogni
-/// altra rotta ci si torna, perché in quella finestra il profilo di sicuro non
-/// c'è e nessuna schermata che lo presuppone deve essere raggiungibile.
+/// [passwordSetupPending] è lo stato dell'iscrizione che ha già aperto la
+/// sessione (custom token da `verifySignupCode`) e non ha ancora una password.
+/// Non è "profilo assente" e non è "serve l'onboarding": è un terzo stato,
+/// ortogonale al profilo, e la guardia lo tratta come CONTENIMENTO —
+/// sull'iscrizione si resta, da ogni altra rotta ci si torna, perché senza
+/// password quell'account non ha una credenziale con cui rientrare.
 String? resolveRedirect({
   required bool initialized,
   required bool isLoggedIn,
   required bool needsOnboarding,
   required bool profileAbsent,
-  required bool profileCreationInProgress,
+  required bool passwordSetupPending,
   required bool accountBlocked,
   required String appMode,
   required String location,
@@ -129,46 +134,43 @@ String? resolveRedirect({
     return location == '/blocked' ? null : '/blocked';
   }
 
-  // La registrazione sta creando il profilo: CONTENIMENTO sulla registrazione.
+  // L'iscrizione ha aperto la sessione ma la password non c'e' ancora:
+  // CONTENIMENTO sull'iscrizione.
   //
   // Sta prima sia dell'attivazione sia dell'onboarding, perche' in questa
   // finestra entrambe sarebbero sbagliate:
   //
-  //   /attivazione   proporrebbe di riscattare un acquisto a chi si sta
-  //                  registrando e non ha comprato niente;
-  //   /onboarding    offrirebbe un pulsante che chiama `markOnboardingSeen()`,
-  //                  cioe' un `set(merge: true)` su un documento che non
-  //                  esiste ancora: una CREATE che le rules rifiutano. Lo
-  //                  stesso `permission-denied` da cui questo lavoro nasce.
+  //   /attivazione   chiederebbe i nomi di gioco a chi non ha ancora una
+  //                  credenziale per rientrare — e chi chiude l'app li' resta
+  //                  con un account raggiungibile solo dal ripristino
+  //                  password;
+  //   /onboarding    presuppone un profilo, che qui di sicuro non c'e'.
   //
   // ── PERCHE' NON BASTA «RESTA DOVE SEI» ────────────────────────────────────
   //
   // Perche' «dove sei» non e' sempre un posto sicuro. Finche' `users/{uid}`
   // non esiste, /home, /market, /team, /leghe e il profilo leggono tutti quel
   // documento e non hanno niente da mostrare: un `null` restituito da qui li
-  // lascerebbe raggiungibili solo perche' la creazione e' in corso, e sarebbe
-  // la stessa regola che questo lavoro esiste per imporre — chi non ha un
-  // profilo non entra nelle schermate che lo presuppongono — disapplicata
-  // proprio nella finestra in cui il profilo di sicuro non c'e'.
+  // lascerebbe raggiungibili solo perche' l'iscrizione e' in corso.
   //
-  // Quindi: sulla registrazione si resta, da ogni altra parte ci si torna. E'
-  // la schermata che possiede l'operazione, mostra gia' il caricamento ed e'
-  // dove comparira' l'errore se la creazione fallisce.
+  // Quindi: sull'iscrizione si resta, da ogni altra parte ci si torna. E' la
+  // schermata che possiede l'operazione e che, al riavvio, ripropone la
+  // scelta della password a chi ha chiuso l'app fra il codice e la password.
   //
   // Manutenzione, gate di login e blocco restano PRIMA: sono decisioni che
-  // valgono anche a meta' di una registrazione.
-  if (profileCreationInProgress) {
-    return location == kRegistrationPath ? null : kRegistrationPath;
+  // valgono anche a meta' di un'iscrizione.
+  if (passwordSetupPending) {
+    return location == kSignupPath ? null : kSignupPath;
   }
 
   // Autenticato SENZA profilo di gioco: attivazione.
   //
   // Sta PRIMA dell'onboarding e DOPO il blocco, e l'ordine è tutto:
   //
-  //   dopo il blocco   una sospensione non si scavalca pagando. Il server è
-  //                    d'accordo: `claimPaidActivation` rifiuta con
-  //                    USER_BLOCKED e NON consuma il diritto, così il
-  //                    pagamento resta riscuotibile a sospensione finita;
+  //   dopo il blocco   una sospensione non si scavalca con l'attivazione. Il
+  //                    server è d'accordo: `claimPaidActivation` rifiuta con
+  //                    USER_BLOCKED e NON consuma il diritto, così
+  //                    l'iscrizione resta attivabile a sospensione finita;
   //   prima            `/onboarding` presuppone un profilo su cui scrivere il
   //   dell'onboarding  flag. Senza documento quel `set` è una CREATE che le
   //                    rules rifiutano, e l'utente resta incastrato lì senza
@@ -267,7 +269,7 @@ GoRouter _createRouter(
         isLoggedIn: auth.isLoggedIn,
         needsOnboarding: auth.needsOnboarding,
         profileAbsent: auth.profiloAssente,
-        profileCreationInProgress: auth.creazioneProfiloInCorso,
+        passwordSetupPending: auth.passwordDaImpostare,
         accountBlocked: accountStatus.bloccato,
         // Un admin con bypass abilitato "vede" normal anche in manutenzione, così
         // può usare l'app per collaudarla. La sicurezza resta server-side.
@@ -282,7 +284,7 @@ GoRouter _createRouter(
       // Il rientro sull'invito è avvenuto: l'intento si esaurisce qui,
       // altrimenti ogni successiva uscita da splash/login riporterebbe
       // l'utente sulla stessa pagina. Il token resta comunque su disco: il
-      // giro dal sito per l'abbonamento non è ancora finito.
+      // giro dal sito per l'iscrizione non è ancora finito.
       if (destinazione != null &&
           destinazione.startsWith('$kInvitePathPrefix/')) {
         invitiPendenti.redirectEseguito();
@@ -311,8 +313,8 @@ GoRouter _createRouter(
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
-        path: kRegistrationPath,
-        builder: (context, state) => const RegisterPage(),
+        path: kSignupPath,
+        builder: (context, state) => const SignupPage(),
       ),
       GoRoute(
         path: '/forgot-password',
@@ -323,9 +325,9 @@ GoRouter _createRouter(
         builder: (context, state) => const OnboardingPage(),
       ),
 
-      // Attivazione di chi ha pagato sul sito: schermo intero, FUORI dalla
-      // shell. Non è linkabile da nessuna parte e non deve esserlo: ci si
-      // arriva solo dalla guardia, quando il profilo risulta assente.
+      // Attivazione di chi si è iscritto sul sito: schermo intero, FUORI
+      // dalla shell. Non è linkabile da nessuna parte e non deve esserlo: ci
+      // si arriva solo dalla guardia, quando il profilo risulta assente.
       GoRoute(
         path: kActivationPath,
         builder: (context, state) => const ActivationPage(),

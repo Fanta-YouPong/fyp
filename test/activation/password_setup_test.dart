@@ -1,15 +1,12 @@
-// L'INGRESSO DI CHI HA PAGATO SUL SITO, e la regola che lo governa.
+// LA PASSWORD DIMENTICATA, e la regola che la governa.
 //
-// Sul sito si entra con un link via email: chi ha pagato ha un account
-// Firebase valido, con l'indirizzo già verificato, e NESSUNA password. L'app
-// ha una sola porta e chiede una password. Il ponte è il ripristino password
-// di Firebase, che agisce su un utente esistente e vi AGGIUNGE una
-// credenziale senza creare un secondo account e senza cambiare l'UID — che è
-// il punto, perché è su quell'UID che è intestato il pagamento.
+// Chi non ha mai avuto una password passa dall'ISCRIZIONE con il codice via
+// email (`test/signup/`), non da qui: questa pagina serve a chi la password
+// l'ha dimenticata, e il login non la propone più come porta d'ingresso.
 //
 // La regola che queste prove difendono: la schermata non deve MAI dire se un
 // indirizzo esiste. Un esito che cambia a seconda dell'account trasforma
-// questa pagina in un elenco interrogabile di chi ha pagato.
+// questa pagina in un elenco interrogabile di chi è iscritto.
 
 import 'dart:io';
 
@@ -46,24 +43,22 @@ List<String> _testiVisibili(WidgetTester tester) => tester
     .toList();
 
 void main() {
-  group('accesso — l\'ingresso per chi ha comprato sul sito', () {
-    test('il login espone la voce, e porta alla stessa pagina', () {
+  group('accesso — due sole uscite: password dimenticata e iscrizione', () {
+    test('il login non propone più il ripristino come ingresso', () {
       final login = _sorgente('lib/features/auth/login_page.dart');
       expect(
-        login.contains('Hai acquistato sul sito? Imposta la password'),
-        isTrue,
+        login.contains('Hai acquistato sul sito'),
+        isFalse,
         reason:
-            'senza questa voce chi ha pagato trova due porte chiuse — '
-            '«Credenziali non valide» e «Email già registrata» — e nessuna '
-            'delle due gli dice cosa fare',
+            'chi non ha una password passa dall\'iscrizione con il codice, '
+            'che verifica il possesso della casella; il link no',
       );
       expect(
         RegExp(r"context\.push\('/forgot-password'\)").allMatches(login).length,
-        2,
-        reason:
-            'sia «Password dimenticata?» sia la nuova voce portano alla stessa '
-            'pagina: due schermate gemelle divergerebbero sul testo dell\'esito',
+        1,
+        reason: 'resta la sola «Password dimenticata?»',
       );
+      expect(login.contains('kSignupPath'), isTrue);
     });
   });
 
@@ -78,7 +73,7 @@ void main() {
         isTrue,
         reason:
             'senza questa riga la pagina distingue un indirizzo registrato da '
-            'uno che non lo è, ed è un oracolo su chi ha pagato',
+            'uno che non lo è, ed è un oracolo su chi è iscritto',
       );
     });
 
@@ -107,15 +102,17 @@ void main() {
     });
 
     test('non usa fetchSignInMethodsForEmail da nessuna parte', () {
-      // Sarebbe il modo più diretto di scoprire se un indirizzo è registrato
+      // Sarebbe il modo più diretto di scoprire se un indirizzo è iscritto
       // e con quale metodo: un oracolo di enumerazione servito su richiesta.
       for (final file in [
         'lib/core/services/auth_service.dart',
         'lib/features/auth/login_page.dart',
         'lib/features/auth/forgot_password_page.dart',
-        'lib/features/auth/register_page.dart',
         'lib/features/activation/activation_page.dart',
         'lib/features/activation/paid_activation_service.dart',
+        'lib/features/signup/signup_service.dart',
+        'lib/features/signup/signup_cubit.dart',
+        'lib/features/signup/signup_page.dart',
       ]) {
         expect(
           _sorgente(file).contains('fetchSignInMethodsForEmail'),
@@ -125,7 +122,9 @@ void main() {
       }
     });
 
-    test('non introduce custom token né impersonation', () {
+    test('non introduce custom token né link di accesso', () {
+      // Il custom token esiste, ma in UN posto solo: `SignupService`, dove
+      // lo consegna il server dopo aver verificato il codice. Qui no.
       for (final vietato in [
         'signInWithCustomToken',
         'createCustomToken',
@@ -153,13 +152,13 @@ void main() {
       await monta(tester, fake: fake);
       await tester.enterText(
         find.byType(TextField),
-        'chi.ha.pagato@esempio.it',
+        'chi.l.ha.dimenticata@esempio.it',
       );
       await tester.ensureVisible(find.text('Invia il link'));
       await tester.tap(find.text('Invia il link'));
       await tester.pumpAndSettle();
 
-      expect(fake.richieste, ['chi.ha.pagato@esempio.it']);
+      expect(fake.richieste, ['chi.l.ha.dimenticata@esempio.it']);
       expect(find.text('Controlla la posta'), findsOneWidget);
       expect(find.textContaining('Se esiste un account'), findsOneWidget);
     });
@@ -194,7 +193,7 @@ void main() {
           equals(testiEsistente),
           reason:
               'due schermate diverse per due indirizzi diversi sono un modo '
-              'per scoprire chi è registrato — e quindi chi ha pagato',
+              'per scoprire chi è iscritto',
         );
       },
     );
@@ -213,20 +212,26 @@ void main() {
       expect(find.textContaining('Se esiste un account'), findsNothing);
     });
 
-    testWidgets('il titolo copre anche chi non ha mai avuto una password', (
-      tester,
-    ) async {
-      await monta(tester);
-      expect(find.text('Imposta la password'), findsOneWidget);
-      expect(
-        find.textContaining('acquistato sul sito'),
-        findsOneWidget,
-        reason:
-            '«Recupera la password» era falso per chi una password non l\'ha '
-            'mai avuta, ed è proprio la persona che rischia di concludere di '
-            'non avere un account',
-      );
-    });
+    testWidgets(
+      'il titolo parla solo a chi l\'ha dimenticata, con lessico neutro',
+      (tester) async {
+        await monta(tester);
+        expect(find.text('Password dimenticata'), findsOneWidget);
+        final testi = tester
+            .widgetList<Text>(find.byType(Text))
+            .map((t) => (t.data ?? '').toLowerCase())
+            .join(' | ');
+        for (final vietato in ['acquist', 'pagat', 'abbonament', 'sito']) {
+          expect(
+            testi.contains(vietato),
+            isFalse,
+            reason:
+                'contiene "$vietato": questa pagina non è più una porta '
+                'd\'ingresso per chi non ha mai avuto una password',
+          );
+        }
+      },
+    );
 
     testWidgets('un\'email malformata è respinta prima della rete', (
       tester,
@@ -276,30 +281,39 @@ void main() {
     });
   });
 
-  group('politica di password — il campo e l\'errore dicono la stessa cosa', () {
-    test('il codice della politica di progetto è tradotto', () {
-      final sorgente = _sorgente('lib/core/services/auth_service.dart');
-      expect(
-        sorgente.contains("case 'password-does-not-meet-requirements':"),
-        isTrue,
-        reason:
-            'senza, chi sceglie una password debole vede «Errore Firebase '
-            '(password-does-not-meet-requirements)» — cioè il ramo default',
-      );
-      expect(sorgente.contains("case 'weak-password':"), isTrue);
-    });
+  group(
+    'politica di password — il campo e l\'errore dicono la stessa cosa',
+    () {
+      test('il codice della politica di progetto è tradotto', () {
+        final sorgente = _sorgente('lib/core/services/auth_service.dart');
+        expect(
+          sorgente.contains("case 'password-does-not-meet-requirements':"),
+          isTrue,
+          reason:
+              'senza, chi sceglie una password debole vede «Errore Firebase '
+              '(password-does-not-meet-requirements)» — cioè il ramo default',
+        );
+        expect(sorgente.contains("case 'weak-password':"), isTrue);
+      });
 
-    test('la registrazione promette la regola vera, dalla stessa costante', () {
-      final registro = _sorgente('lib/features/auth/register_page.dart');
-      expect(registro.contains('kRequisitiPasswordTesto'), isTrue);
-      expect(
-        registro.contains("'Almeno 6 caratteri'"),
-        isFalse,
-        reason:
-            'prometteva 6 caratteri mentre il progetto ne pretende 8 con una '
-            'maiuscola e una cifra: la registrazione falliva DOPO aver fatto '
-            'compilare tutto il modulo',
-      );
-    });
-  });
+      test('l\'iscrizione promette la regola vera, dalla stessa costante', () {
+        final pagina = _sorgente('lib/features/signup/signup_page.dart');
+        final servizio = _sorgente('lib/features/signup/signup_service.dart');
+        expect(pagina.contains('kRequisitiPasswordTesto'), isTrue);
+        expect(
+          servizio.contains('kRequisitiPasswordTesto'),
+          isTrue,
+          reason: 'il rifiuto del server si traduce con la stessa costante',
+        );
+        expect(
+          pagina.contains("'Almeno 6 caratteri'"),
+          isFalse,
+          reason:
+              'prometteva 6 caratteri mentre il progetto ne pretende 8 con una '
+              'maiuscola e una cifra: il salvataggio falliva DOPO aver fatto '
+              'compilare tutto il modulo',
+        );
+      });
+    },
+  );
 }

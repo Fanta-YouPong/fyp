@@ -13,8 +13,7 @@ import 'widgets/auth_scaffold.dart';
 /// Condizionale di proposito — «se esiste un account» — perché questa
 /// schermata non deve poter rispondere alla domanda «questo indirizzo è
 /// iscritto?». Un esito che cambia a seconda dell'esistenza dell'account la
-/// trasforma in un elenco interrogabile di chi è registrato e, siccome il sito
-/// vende prima che l'app esista, di chi ha pagato.
+/// trasforma in un elenco interrogabile di chi è iscritto.
 ///
 /// La metà server della stessa difesa è in `AuthService.sendPasswordResetEmail`,
 /// che assorbe `user-not-found`: senza quella, questo testo sarebbe una
@@ -86,16 +85,14 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   @override
   Widget build(BuildContext context) {
     return AuthScaffold(
-      // Il titolo copre le DUE persone che arrivano qui: chi la password l'ha
-      // dimenticata, e chi non ne ha mai avuta una perché ha comprato sul
-      // sito, dove si entra con un link via email. «Recupera la password» era
-      // falso per la seconda, e proprio quella è la persona che rischia di
-      // concludere di non avere un account.
-      title: 'Imposta la password',
+      // Solo per chi la password l'ha DIMENTICATA. Chi non ne ha mai avuta
+      // una passa dall'iscrizione con il codice, che verifica il possesso
+      // della casella prima di aprire la sessione: questa pagina non lo fa,
+      // e non deve presentarsi come una porta d'ingresso.
+      title: 'Password dimenticata',
       subtitle:
           'Scrivi l\'email del tuo account: ti mandiamo il link per '
-          'sceglierla. Vale sia se l\'hai dimenticata, sia se hai acquistato '
-          'sul sito e non l\'hai mai impostata.',
+          'sceglierne una nuova.',
       showBack: true,
       formChildren: [
         if (_errorMessage != null) AuthErrorBanner(message: _errorMessage!),
@@ -103,7 +100,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           StatusBanner(
             // «Controlla la posta», non «Email inviata»: il secondo
             // affermerebbe un invio che qui non possiamo confermare senza
-            // dire, con ciò stesso, che l'indirizzo è registrato.
+            // dire, con ciò stesso, che l'indirizzo è iscritto.
             kind: StatusKind.success,
             title: 'Controlla la posta',
             message: _successMessage,

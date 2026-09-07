@@ -450,16 +450,16 @@ class _Azione extends StatelessWidget {
         ],
       ),
 
-      // L'iscrizione non si completa da qui: vive sul sito. L'invito però
+      // L'iscrizione non si completa da qui, e la pagina non rimanda
+      // altrove: nessun invito a completare qualcosa fuori dall'app. L'invito
       // resta messo da parte, quindi al ritorno questa stessa pagina si
       // riapre da sola con il pulsante attivo.
       InviteViewerState.entitlementMissing => Column(
         children: [
           const _Avviso(
             messaggio:
-                'Per partecipare alle leghe private serve un\'iscrizione '
-                'attiva. Completala sul sito e torna qui: l\'invito ti '
-                'aspetta.',
+                'Per partecipare alle leghe private serve l\'iscrizione alla '
+                'stagione. L\'invito resta salvato: ti aspetta qui.',
             colore: AppColors.brandBlue,
             sfondo: AppColors.brandBlueSoft,
             icona: Icons.lock_outline_rounded,

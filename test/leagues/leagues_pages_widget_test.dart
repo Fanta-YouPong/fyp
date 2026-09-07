@@ -170,7 +170,7 @@ void main() {
       expect(find.text('Entra nella lega'), findsNothing);
     });
 
-    testWidgets('senza abbonamento: si vede la lega, l\'invito resta valido', (
+    testWidgets('senza iscrizione: si vede la lega, l\'invito resta valido', (
       t,
     ) async {
       await monta(
@@ -181,9 +181,10 @@ void main() {
       );
 
       expect(find.textContaining('iscrizione'), findsOneWidget);
-      // È la promessa che tiene in piedi il giro dal sito: si torna e
-      // l'invito è ancora qui.
-      expect(find.textContaining('l\'invito ti aspetta'), findsOneWidget);
+      // La promessa: l'invito resta salvato e la pagina non rimanda a nulla
+      // fuori dall'app (nessun «completala sul sito»).
+      expect(find.textContaining('ti aspetta qui'), findsOneWidget);
+      expect(find.textContaining('sul sito'), findsNothing);
       // La lega resta visibile: si sta dicendo di no A QUALCOSA.
       expect(find.text('Amici del ping pong'), findsOneWidget);
     });

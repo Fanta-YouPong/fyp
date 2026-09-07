@@ -1,8 +1,12 @@
 # FantaYouPong (FYP)
 
 App Flutter per gli **utenti finali** del FantaYouPong, il fantasy del
-tennistavolo italiano: registrazione, costruzione della rosa, formazione,
-classifiche.
+tennistavolo italiano: iscrizione con il codice ricevuto via email,
+costruzione della rosa, formazione, classifiche.
+
+Non esiste una registrazione pubblica: l'account nasce sul sito, e l'app lo
+apre solo a chi dimostra di ricevere posta a quell'indirizzo (schermata
+**Iscriviti**, callable `requestSignupCode` / `verifySignupCode` in GestFYP).
 
 - **Backend e amministrazione** vivono nel repo **GestFYP** (Cloud Functions,
   security rules, indici, schema dati, strumenti admin): questo repo consuma

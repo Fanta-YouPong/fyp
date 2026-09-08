@@ -118,15 +118,17 @@ silenziosi sono una scelta di prodotto, non una dimenticanza. Va aggiunto
 **solo** se un giorno si vorranno push silenziosi; finché no, la posizione
 giusta è questa riga, non la chiave.
 
-### 3bis.2 · I link universali puntano a un dominio finto
+### 3bis.2 · I link universali rivendicano un dominio che non li serve ancora
 
-`ios/Flutter/AppLinks.xcconfig` vale `applinks.invalid` (dominio riservato da
-RFC 2606). Finché resta, `https://…/invito/<token>` **non apre l'app**: apre
-il browser. Non è un guasto — l'invito viaggia come **codice** da incollare,
-non come link, e lo schema custom `fyp://` funziona. Sbloccarlo dipende dalla
-decisione sul dominio, ancora aperta in `docs/app-links-contract.md`, e va
-fatto **dopo** che quel dominio serve `/.well-known/apple-app-site-association`:
-l'ordine conta, perché Apple mette in cache il file.
+`ios/Flutter/AppLinks.xcconfig` vale `fantayoupong.it` dal 2026-09-07
+(decisione registrata in `docs/app-links-contract.md`, issue #46); prima
+valeva `applinks.invalid`, dominio riservato da RFC 2606. Quel dominio **non
+serve ancora** `/.well-known/apple-app-site-association` (repo fyp-site,
+#19): finché manca, `https://fantayoupong.it/invito/<token>` **non apre
+l'app**, apre il browser. Non è un guasto — l'invito viaggia come **codice**
+da incollare, non come link, e lo schema custom `fyp://` funziona. Quando il
+file sarà pubblicato, iOS avrà in cache l'esito negativo: servirà una
+reinstallazione dell'app per rivalutarlo.
 
 ### 3bis.3 · La lingua dichiarata è l'inglese, l'app è in italiano
 

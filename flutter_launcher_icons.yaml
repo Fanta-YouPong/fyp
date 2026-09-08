@@ -2,11 +2,29 @@ flutter_launcher_icons:
   android: true
   ios: true
   image_path: "assets/logo.png"
+  # Icona adattiva Android (API 26+): il launcher applica una maschera di
+  # sistema (cerchio, squircle, goccia...) e senza layer separati ritagliava
+  # il PNG legacy quadrato, bordi compresi (issue #51). Il foreground e' lo
+  # stesso `assets/logo.png` (il disco occupa ~90% del quadrato) e il
+  # pacchetto lo avvolge in un <inset> del 16% per lato: 0.90 x 0.68 x 108 dp
+  # = ~66 dp, cioe' esattamente la zona sicura delle icone adattive (66 dp su
+  # 108). Nessuna maschera tocca il disco. Cambiare l'inset senza rifare il
+  # conto sposta il logo fuori dalla zona sicura.
+  #
+  # Lo sfondo e' lo stesso blu dello splash nativo (`fyp_splash_bg` in
+  # values/colors.xml) e del LaunchScreen iOS, per non stridere all'avvio.
+  # I PNG legacy `mipmap-*/ic_launcher` restano per Android 7 e precedenti.
+  adaptive_icon_background: "#012452"
+  adaptive_icon_foreground: "assets/logo.png"
+  adaptive_icon_foreground_inset: 16
   # ITMS-90717: App Store Connect RIFIUTA l'icona marketing 1024x1024 se ha un
   # canale alfa, anche quando nessun pixel e' davvero trasparente. Il sorgente
-  # `assets/logo.png` e' RGBA e il default del pacchetto e' `false`: tutte e 21
-  # le icone iOS generate finora hanno il canale. Il rifiuto arriva al momento
-  # del caricamento, cioe' nel punto piu' costoso.
+  # `assets/logo.png` e' RGBA e il default del pacchetto e' `false`: tutti i
+  # PNG iOS generati avevano il canale. In AppIcon.appiconset ci sono 21 PNG
+  # distinti (1024x1024 compresa), referenziati da 25 voci di Contents.json
+  # (alcuni file servono sia iPhone sia iPad); con Contents.json i file sono
+  # 22. Il rifiuto arriva al momento del caricamento, cioe' nel punto piu'
+  # costoso.
   remove_alpha_ios: true
   # Colore di fondo con cui si appiattisce la trasparenza: lo stesso blu del
   # LaunchScreen, cosi' icona e schermata d'avvio non stridono.

@@ -43,7 +43,7 @@ usando la build sbagliata.
 ```bash
 flutter analyze                                    # deve restare a zero
 dart format --output=none --set-exit-if-changed .  # gate di CI
-flutter test                                       # 1257 test (2026-09-08)
+flutter test                                       # 1325 test (2026-09-08)
 ```
 
 Il test sul CSV FITeT reale si auto-salta quando il file non c'è (in CI).

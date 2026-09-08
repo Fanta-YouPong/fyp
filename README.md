@@ -61,5 +61,20 @@ flutter run --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=FIREBASE_EMU
 `android/key.properties` (gitignorato) punta al keystore in
 `C:\Users\gabri\FYPUSer\keystore\fyp-release.jks`.
 ⚠️ **Fai il backup di keystore e password**: se si perdono non sarà più
-possibile aggiornare l'app sul Play Store. Senza `key.properties` i build
-release usano la firma debug (solo sviluppo).
+possibile aggiornare l'app sul Play Store.
+
+Senza `key.properties` la build release **fallisce** (`Build release
+rifiutata: android/key.properties non trovato`): non esiste alcun fallback
+alla firma debug, perché produrrebbe un artefatto non distribuibile e non
+installabile sopra una release firmata. Lo stesso rapporto elenca anche
+l'host degli App Links se manca (predefinito `fantayoupong.it` in
+`android/gradle.properties`). Debug e profile si costruiscono senza keystore.
+
+La release si costruisce con gli script, non a mano:
+
+```powershell
+.\scripts\build-prod.ps1 -Bundle   # Play Console: com.mav.fyp
+.\scripts\build-beta.ps1           # tester:       com.mav.fyp.beta
+```
+
+Dettagli e verifiche dell'artefatto in [TESTING.md](TESTING.md).

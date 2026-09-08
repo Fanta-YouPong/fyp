@@ -43,7 +43,7 @@ usando la build sbagliata.
 ```bash
 flutter analyze                                    # deve restare a zero
 dart format --output=none --set-exit-if-changed .  # gate di CI
-flutter test                                       # 534 test
+flutter test                                       # 1325 test (2026-09-08)
 ```
 
 Il test sul CSV FITeT reale si auto-salta quando il file non c'è (in CI).
@@ -77,9 +77,16 @@ lib/
     theme/         token, colori semantici, score_colors.dart
     widgets/       componenti condivisi
   features/
-    auth  onboarding  home  team  market  leaderboard  profile
-    calendar  scores  top_players  notifications  bootstrap
+    auth  signup  activation  onboarding  home  team  market  leaderboard
+    profile  calendar  scores  top_players  leagues  notifications  bootstrap
 ```
+
+`auth` è solo accesso e password dimenticata. L'ingresso di chi non ha ancora
+una password è `signup` (`/iscriviti`: email → codice a 6 cifre → sessione →
+password), e la creazione del profilo di gioco è `activation` (`/attivazione`,
+dove si arriva solo dalla guardia). Non esiste una registrazione pubblica:
+`createUserWithEmailAndPassword` non compare nel client, e un test lo pretende
+(`test/signup/signup_contract_test.dart`).
 
 **Regole che tengono insieme il repo** (dettagli in CLAUDE.md):
 niente `BuildContext` attraverso gap async; stream Firestore creati una sola
@@ -169,4 +176,5 @@ notifiche, che a loro volta erano già iniettabili — ma manca l'ultimo tratto:
 un doppio di `FirebaseMessaging` e uno `Scope` di prova.
 
 Chi ci mette mano parta da lì. Le stesse pagine restano scoperte: `LoginPage`,
-`RegisterPage`, `CalendarPage`, `HomeDashboard`.
+`CalendarPage`, `HomeDashboard`. (`RegisterPage` non esiste più: l'iscrizione
+con il codice, `SignupPage`, ha i suoi widget test in `test/signup/`.)

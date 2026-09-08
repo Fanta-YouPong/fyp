@@ -24,7 +24,7 @@ class _RedirectRecorder {
         // Questi test riguardano SOLO la sequenza di avvio: modalita' normale
         // e account non bloccato, cosi' il redirect dipende dal solo stato
         // di autenticazione.
-        profileCreationInProgress: false,
+        passwordSetupPending: false,
         accountBlocked: false,
         appMode: 'normal',
         location: '/splash',
@@ -197,7 +197,7 @@ void main() {
           isLoggedIn: notifier.isLoggedIn,
           needsOnboarding: notifier.needsOnboarding,
           profileAbsent: notifier.profiloAssente,
-          profileCreationInProgress: false,
+          passwordSetupPending: false,
           accountBlocked: false,
           appMode: 'normal',
           location: '/home',
@@ -252,7 +252,7 @@ void main() {
           isLoggedIn: true,
           needsOnboarding: notifier.needsOnboarding,
           profileAbsent: notifier.profiloAssente,
-          profileCreationInProgress: false,
+          passwordSetupPending: false,
           accountBlocked: false,
           appMode: 'normal',
           location: '/onboarding',

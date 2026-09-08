@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/router/app_router.dart';
 import '../../core/services/auth_service.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/utils/validators.dart';
@@ -68,6 +68,9 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final testo = tema.textTheme;
+    final colori = tema.colorScheme;
     return AuthScaffold(
       title: 'Bentornato',
       subtitle: 'Accedi a FantaYouPong e gestisci la tua squadra.',
@@ -114,42 +117,24 @@ class _LoginPageState extends State<LoginPage> {
                 )
               : const Text('Accedi'),
         ),
-        const SizedBox(height: AppSpacing.lg),
-        // L'INGRESSO DI CHI HA COMPRATO SUL SITO.
-        //
-        // Sul sito si entra con un link via email e non si sceglie nessuna
-        // password: chi ha pagato ha un account Firebase valido, con l'email
-        // già verificata, e nessuna credenziale utilizzabile qui. Senza questa
-        // riga trova due porte chiuse — «Credenziali non valide» e «Email già
-        // registrata» — e nessuna delle due gli dice cosa fare. È già successo
-        // su un pagamento vero.
-        //
-        // Porta alla STESSA pagina di «Password dimenticata?», e non è
-        // pigrizia: il meccanismo Firebase è identico, e due schermate che
-        // fanno la stessa cosa divergerebbero sul testo dell'esito — che è
-        // proprio la parte che non deve mai rivelare se l'indirizzo esiste.
-        Center(
-          child: TextButton(
-            onPressed: () => context.push('/forgot-password'),
-            child: const Text('Hai acquistato sul sito? Imposta la password'),
-          ),
-        ),
       ],
+      // L'UNICO altro ingresso: l'iscrizione con il codice via email.
+      //
+      // Non esiste una registrazione pubblica: chi non ha ancora una password
+      // si è iscritto sul sito, e qui verifica di possedere quella casella
+      // prima di sceglierla. Le due frasi sotto sono le sole che questa
+      // schermata dice a chi non riesce a entrare.
       footer: TextButton(
-        onPressed: () => context.push('/register'),
+        onPressed: () => context.push(kSignupPath),
         child: Text.rich(
           TextSpan(
-            text: 'Non hai una squadra? ',
-            style: const TextStyle(
-              color: AppColors.textSecondary,
-              fontSize: 15,
-              fontWeight: FontWeight.w400,
-            ),
-            children: const [
+            text: 'Prima volta nell\'app? ',
+            style: testo.bodyLarge?.copyWith(color: colori.onSurfaceVariant),
+            children: [
               TextSpan(
-                text: 'Registrati',
-                style: TextStyle(
-                  color: AppColors.brandBlue,
+                text: 'Iscriviti',
+                style: testo.bodyLarge?.copyWith(
+                  color: colori.primary,
                   fontWeight: FontWeight.w700,
                 ),
               ),

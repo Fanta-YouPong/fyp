@@ -16,6 +16,7 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/section_header.dart';
 import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
+import '../scores/widgets/pronostici_score_view.dart';
 import 'services/lineup_service.dart';
 
 abstract interface class PagelleSquadraDataSource {
@@ -109,6 +110,11 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   Future<_Riepilogo> _carica(String gid) async {
     final score = await _dataSource.scoreFor(widget.uid, gid);
     if (score == null) return const _Riepilogo.vuoto();
+    // GIORNATA A PRONOSTICI (TP-001): non c'e' nessuna formazione da leggere
+    // e nessun voto-atleta da mostrare. Cercare lo snapshot qui produrrebbe
+    // «Formazione storica non disponibile» — vero, e completamente fuorviante
+    // per una giornata che non ne ha mai avuta una.
+    if (score.aPronostici) return _Riepilogo.torneo(score);
     if (score.ufficio) return _Riepilogo.ufficio(score);
 
     final snapshot = await _dataSource.snapshotLineup(widget.uid, gid);
@@ -189,6 +195,9 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                   Icons.history_toggle_off_rounded,
                   'Formazione storica non disponibile.',
                 );
+              }
+              if (r.torneo) {
+                return PronosticiScoreView(score: r.score!);
               }
               if (r.score!.ufficio) {
                 return UfficioView(punteggio: r.score!.punteggioFinale);
@@ -397,7 +406,8 @@ class _Riepilogo {
     required this.panchina,
     required this.votiInformativi,
   }) : snapshotMancante = false,
-       vuoto = false;
+       vuoto = false,
+       torneo = false;
 
   const _Riepilogo.vuoto()
     : score = null,
@@ -406,7 +416,8 @@ class _Riepilogo {
       panchina = const [],
       votiInformativi = const {},
       snapshotMancante = false,
-      vuoto = true;
+      vuoto = true,
+      torneo = false;
 
   _Riepilogo.snapshotMancante(GiornataScoreModel s)
     : score = s,
@@ -415,7 +426,8 @@ class _Riepilogo {
       panchina = const [],
       votiInformativi = const {},
       snapshotMancante = true,
-      vuoto = false;
+      vuoto = false,
+      torneo = false;
 
   _Riepilogo.ufficio(GiornataScoreModel s)
     : score = s,
@@ -424,7 +436,18 @@ class _Riepilogo {
       panchina = const [],
       votiInformativi = const {},
       snapshotMancante = false,
-      vuoto = false;
+      vuoto = false,
+      torneo = false;
+
+  _Riepilogo.torneo(GiornataScoreModel s)
+    : score = s,
+      players = const {},
+      titolari = const [],
+      panchina = const [],
+      votiInformativi = const {},
+      snapshotMancante = false,
+      vuoto = false,
+      torneo = true;
 
   final GiornataScoreModel? score;
   final Map<String, PlayerModel> players;
@@ -433,4 +456,8 @@ class _Riepilogo {
   final Map<String, double?> votiInformativi;
   final bool snapshotMancante;
   final bool vuoto;
+
+  /// La giornata si e' giocata a pronostici: il dettaglio e' la scomposizione
+  /// della scheda, non l'elenco degli undici slot.
+  final bool torneo;
 }

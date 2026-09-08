@@ -11,9 +11,9 @@ import '../models/user_model.dart';
 /// Sono una configurazione di console (`REQUIRE`, 8-64 caratteri, almeno una
 /// maiuscola e almeno una cifra), quindi questo repository non può verificarli:
 /// può però dirli in un posto solo, invece di ripeterli sotto il campo della
-/// registrazione e dentro il messaggio d'errore, dove sono già andati a
-/// divergere una volta — il campo prometteva «almeno 6 caratteri» mentre il
-/// server ne pretendeva 8 con una maiuscola.
+/// password dell'iscrizione e dentro il messaggio d'errore, dove sono già
+/// andati a divergere una volta — il campo prometteva «almeno 6 caratteri»
+/// mentre il server ne pretendeva 8 con una maiuscola.
 ///
 /// Il client NON li rivalida: la politica è del server e riscriverla qui come
 /// espressione regolare significherebbe avere due regole che possono
@@ -32,7 +32,13 @@ abstract interface class PasswordResetSender {
   Future<void> sendPasswordResetEmail(String email);
 }
 
-class AuthService implements PasswordResetSender {
+/// Il contratto minimo per caricare la foto profilo da una schermata
+/// provabile senza Firebase: l'attivazione la chiede come passo facoltativo.
+abstract interface class ProfileImageUploader {
+  Future<void> updateProfileImage(Uint8List imageBytes);
+}
+
+class AuthService implements PasswordResetSender, ProfileImageUploader {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
@@ -85,81 +91,6 @@ class AuthService implements PasswordResetSender {
       return await ref.getDownloadURL().timeout(const Duration(seconds: 15));
     } catch (e) {
       throw Exception('Errore caricamento immagine: $e');
-    }
-  }
-
-  Future<UserCredential> registerWithEmailAndPassword({
-    required String email,
-    required String password,
-    required String username,
-    required String teamName,
-    Uint8List? profileImage,
-  }) async {
-    // Serve a sapere, nel `catch`, se l'account Firebase è stato creato DA
-    // QUESTA chiamata: solo in quel caso c'è una sessione nostra da annullare.
-    UserCredential? userCredential;
-    try {
-      userCredential = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-
-      final uid = userCredential.user!.uid;
-      String? imageUrl;
-
-      if (profileImage != null) {
-        imageUrl = await _uploadProfileImage(uid, profileImage);
-      }
-
-      // Salvataggio su Firestore (funzionerà perfettamente senza imageUrl)
-      await _firestore.collection('users').doc(uid).set({
-        'username': username,
-        'email': email,
-        'teamName': teamName,
-        'hasSeenOnboarding': false, // garantisce che il campo esista sempre
-        'createdAt': FieldValue.serverTimestamp(),
-        'role': 'user',
-        if (imageUrl != null) 'profileImageUrl': imageUrl,
-      });
-
-      // Invio email di verifica (non bloccante: un errore qui non deve far
-      // fallire la registrazione già completata).
-      try {
-        await userCredential.user?.sendEmailVerification();
-      } catch (_) {}
-
-      return userCredential;
-    } catch (e) {
-      // REGISTRAZIONE A META': si annulla la sessione, non l'account.
-      //
-      // Fra la creazione dell'account e la scrittura di `users/{uid}` possono
-      // fallire il caricamento della foto o la scrittura stessa. Lasciando la
-      // sessione aperta resterebbe un utente AUTENTICATO SENZA PROFILO — che
-      // per la guardia e' esattamente lo stato di chi ha pagato sul sito: si
-      // vedrebbe proporre l'attivazione di un acquisto mai fatto, e sentirsi
-      // rispondere che non ne risulta nessuno.
-      //
-      // Uscendo, la persona resta sulla schermata di registrazione (e' una
-      // rotta di auth, quindi la guardia non la sposta) e legge l'errore vero.
-      //
-      // `_auth.signOut()` e NON `signOut()`: quello esegue la pulizia
-      // pre-logout delle notifiche, che qui non ha niente da ripulire e
-      // costerebbe fino a tre secondi in un percorso gia' fallito.
-      //
-      // L'account Firebase NON viene cancellato: sarebbe un'operazione a se',
-      // che fallirebbe proprio nelle condizioni in cui siamo (rete assente) e
-      // che questa correzione non ha il mandato di introdurre. Resta come
-      // limite noto: chi ci incappa ritrovera' `email-already-in-use` al
-      // secondo tentativo con lo stesso indirizzo.
-      if (userCredential != null) {
-        try {
-          await _auth.signOut();
-        } catch (_) {
-          // Se anche l'uscita fallisce non c'e' altro da fare qui: l'errore
-          // che conta e' quello della registrazione, ed e' quello che esce.
-        }
-      }
-      throw _handleAuthException(e);
     }
   }
 
@@ -220,8 +151,8 @@ class AuthService implements PasswordResetSender {
   /// Marca l'onboarding come visto sul profilo utente.
   ///
   /// `set(merge: true)` e non `update()`: il documento utente può non esistere
-  /// ancora (registrazione interrotta a metà), e `update()` fallirebbe con
-  /// `not-found` lasciando l'utente bloccato sull'onboarding.
+  /// ancora (attivazione appena conclusa, lettura indietro), e `update()`
+  /// fallirebbe con `not-found` lasciando l'utente bloccato sull'onboarding.
   ///
   /// Aggiorna solo la persistenza: il notifier del router va aggiornato a
   /// parte e in modo sincrono, altrimenti il redirect rivaluta la rotta
@@ -235,25 +166,21 @@ class AuthService implements PasswordResetSender {
     }, SetOptions(merge: true));
   }
 
-  /// Invia il link per IMPOSTARE o reimpostare la password.
+  /// Invia il link per reimpostare la password.
   ///
-  /// ── SERVE A DUE PERSONE DIVERSE, E LO STESSO MECCANISMO LE COPRE ENTRAMBE ──
+  /// ── A CHI SERVE ────────────────────────────────────────────────────────────
   ///
-  /// Chi ha dimenticato la password, e chi non ne ha mai avuta una: chi ha
-  /// pagato sul sito ha un account Firebase creato dal link via email, con
-  /// l'indirizzo già verificato e NESSUNA credenziale spendibile qui. Per
-  /// Firebase i due casi sono lo stesso: il ripristino agisce su un utente che
-  /// esiste già e vi AGGIUNGE una password, senza creare un secondo account e
-  /// senza cambiare l'UID — che è il punto, perché è su quell'UID che è
-  /// intestato il pagamento.
+  /// A chi la password l'ha dimenticata. Chi non ne ha mai avuta una passa
+  /// dall'iscrizione con il codice via email (`lib/features/signup/`), non da
+  /// qui: quel flusso verifica il possesso della casella PRIMA di aprire la
+  /// sessione, e questo link non lo fa.
   ///
   /// ── NON DICE MAI SE L'INDIRIZZO ESISTE ─────────────────────────────────────
   ///
   /// `user-not-found` viene assorbito e trattato come un successo. Non è
   /// indulgenza verso un errore: distinguere «ti ho scritto» da «questo
   /// indirizzo non esiste» trasforma questa schermata in un elenco
-  /// interrogabile di chi è iscritto — e, siccome il sito vende prima che
-  /// l'app esista, di chi ha pagato.
+  /// interrogabile di chi è iscritto.
   ///
   /// La protezione contro l'enumerazione è attiva sui progetti Firebase, e
   /// quindi Firebase quell'errore non lo solleva nemmeno più: questa riga vale
@@ -332,6 +259,7 @@ class AuthService implements PasswordResetSender {
     }
   }
 
+  @override
   Future<void> updateProfileImage(Uint8List imageBytes) async {
     try {
       final user = _auth.currentUser;
@@ -400,8 +328,6 @@ class AuthService implements PasswordResetSender {
         case 'user-not-found':
         case 'wrong-password':
           return 'Credenziali non valide o utente inesistente.';
-        case 'email-already-in-use':
-          return 'Email già registrata.';
         case 'invalid-email':
           return 'Formato email non valido.';
         case 'network-request-failed':
@@ -414,7 +340,7 @@ class AuthService implements PasswordResetSender {
         // password, ed è il caso di FantaYouPong: entrambi i progetti
         // pretendono 8-64 caratteri con almeno una maiuscola e una cifra.
         //
-        // Senza il secondo codice la registrazione mostrava «Errore Firebase
+        // Senza il secondo codice si mostrava «Errore Firebase
         // (password-does-not-meet-requirements): ...» — cioè il ramo
         // `default`, con dentro il nome dell'errore — a chi aveva solo scelto
         // una password troppo semplice. Il testo dice ORA la regola vera, la

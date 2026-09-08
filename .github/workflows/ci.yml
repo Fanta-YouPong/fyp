@@ -125,6 +125,11 @@ jobs:
       # potevano essere intercettati dalla CI. Qui il keystore NON c'e', e
       # proprio per questo il build release DEVE fallire: e' la verifica del
       # comportamento fail-closed.
+      #
+      # Il rapporto di rifiuto deve nominare SOLO il keystore: l'host degli
+      # App Links ha il predefinito in android/gradle.properties
+      # (fypAppLinkHost=fantayoupong.it) e se comparisse qui vorrebbe dire che
+      # il predefinito non arriva a Gradle — cioe' il difetto di #46.
       - name: La release senza keystore deve fallire (fail-closed)
         run: |
           if flutter build apk --release --flavor beta \
@@ -138,7 +143,38 @@ jobs:
             tail -50 build.log
             exit 1
           fi
-          echo "OK: build release rifiutata senza keystore, come previsto."
+          if grep -q "host degli App Links non configurato" build.log; then
+            echo "::error::Il predefinito fypAppLinkHost di android/gradle.properties non arriva a Gradle (#46)."
+            tail -50 build.log
+            exit 1
+          fi
+          echo "OK: build release rifiutata per il solo keystore, come previsto."
+
+      # #46: il gate dell'host e' rimasto invisibile per un mese perche' il
+      # gate del keystore scattava prima e lo nascondeva. Ora i motivi di
+      # rifiuto si raccolgono tutti in un rapporto unico, e qui si svuota
+      # apposta la property per verificare che il gate dell'host esista e
+      # compaia INSIEME a quello del keystore — senza keystore in CI e'
+      # l'unico modo di provarlo.
+      - name: La release con host App Links vuoto deve elencare entrambi i motivi
+        run: |
+          if flutter build apk --release --flavor beta \
+              --dart-define=FYP_ENV=beta -PfypAppLinkHost= > build-host.log 2>&1; then
+            echo "::error::La build release e' riuscita con host degli App Links vuoto."
+            exit 1
+          fi
+          mancanti=0
+          for atteso in "key.properties non trovato" "host degli App Links non configurato"; do
+            if ! grep -q "$atteso" build-host.log; then
+              echo "::error::Nel rapporto di rifiuto manca: $atteso"
+              mancanti=1
+            fi
+          done
+          if [ "$mancanti" -ne 0 ]; then
+            tail -50 build-host.log
+            exit 1
+          fi
+          echo "OK: rapporto unico con keystore e host, come previsto."
 
       # La compilazione vera si verifica in debug, che non richiede segreti.
       - name: Build debug beta
@@ -149,7 +185,9 @@ jobs:
         if: always()
         with:
           name: build-log
-          path: build.log
+          path: |
+            build.log
+            build-host.log
           retention-days: 14
 
 # Nessun deploy automatico: la pubblicazione su Firebase e la distribuzione

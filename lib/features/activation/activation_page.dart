@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../core/models/activation_errors.dart';
@@ -5,13 +7,15 @@ import '../../core/router/auth_notifier.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/custom_text_field.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../core/widgets/support_dialog.dart';
 import '../auth/widgets/auth_scaffold.dart';
+import 'foto_profilo.dart';
 import 'paid_activation_service.dart';
 
-/// Attivazione di chi ha pagato sul sito.
+/// Attivazione di chi si è iscritto sul sito.
 ///
 /// ── DOVE SI ARRIVA, E DA DOVE ───────────────────────────────────────────────
 ///
@@ -22,12 +26,17 @@ import 'paid_activation_service.dart';
 ///
 /// ── LA SEQUENZA, E PERCHÉ È IN QUEST'ORDINE ────────────────────────────────
 ///
-///   1. SONDA — `claimPaidActivation({})`. Chiede «ho un acquisto da
+///   1. SONDA — `claimPaidActivation({})`. Chiede «ho un'iscrizione da
 ///      attivare? cosa ti serve?» senza mandare niente e senza consumare
 ///      niente. Serve a non chiedere nome allenatore e nome squadra a chi poi
 ///      si sentirà rispondere che non c'è nulla da attivare;
-///   2. MODULO — solo se la sonda risponde `needs_profile`;
-///   3. ATTIVAZIONE — `claimPaidActivation({username, teamName})`;
+///   2. MODULO — solo se la sonda risponde `needs_profile`: foto facoltativa,
+///      nome allenatore, nome squadra;
+///   3. ATTIVAZIONE — `claimPaidActivation({username, teamName})`. La foto
+///      NON viaggia nella callable: si carica DOPO, con `updateProfileImage`,
+///      su un `users/{uid}` che a quel punto esiste. È best-effort — una foto
+///      che non si carica non blocca un'attivazione riuscita, si rimette dal
+///      profilo;
 ///   4. RILETTURA — si rilegge `users/{uid}` dall'archivio e si lascia
 ///      decidere alla guardia. La pagina non naviga MAI da sé.
 ///
@@ -39,11 +48,22 @@ import 'paid_activation_service.dart';
 /// guardia vincerebbe comunque un istante dopo. Qui si aggiorna lo stato
 /// autorevole e si lascia che il redirect faccia il suo mestiere.
 class ActivationPage extends StatefulWidget {
-  const ActivationPage({super.key, PaidActivationApi? service})
-    : _service = service;
+  const ActivationPage({
+    super.key,
+    PaidActivationApi? service,
+    ProfileImageUploader? uploader,
+    FotoPicker? fotoPicker,
+  }) : _service = service,
+       _uploader = uploader,
+       _fotoPicker = fotoPicker;
 
   /// Iniettabile per i test: in produzione se ne costruisce una a sé.
   final PaidActivationApi? _service;
+
+  /// Iniettabili per i test: in produzione l'`AuthService` dell'albero e la
+  /// galleria di sistema.
+  final ProfileImageUploader? _uploader;
+  final FotoPicker? _fotoPicker;
 
   @override
   State<ActivationPage> createState() => _ActivationPageState();
@@ -80,6 +100,7 @@ class _ActivationPageState extends State<ActivationPage> {
   _Fase _fase = _Fase.sonda;
   String? _messaggio;
   ActivationException? _errore;
+  Uint8List? _foto;
 
   @override
   void initState() {
@@ -149,6 +170,13 @@ class _ActivationPageState extends State<ActivationPage> {
       _messaggio = null;
     });
 
+    // Catturato PRIMA del gap async, e solo se servirà: senza foto non si
+    // tocca l'albero.
+    final foto = _foto;
+    final uploader = foto == null
+        ? null
+        : (widget._uploader ?? AuthServiceScope.of(context));
+
     try {
       final esito = await _service.attiva(
         username: username,
@@ -156,6 +184,10 @@ class _ActivationPageState extends State<ActivationPage> {
       );
       if (!mounted) return;
       if (esito.profiloCreato) {
+        if (foto != null && uploader != null) {
+          await _caricaFoto(uploader, foto);
+          if (!mounted) return;
+        }
         await _rileggiProfilo();
         return;
       }
@@ -182,6 +214,43 @@ class _ActivationPageState extends State<ActivationPage> {
         const ActivationException(
           'Server non raggiungibile. Controlla la connessione e riprova.',
         ),
+      );
+    }
+  }
+
+  /// La foto, DOPO il profilo e senza bloccare niente.
+  ///
+  /// `users/{uid}` esiste da un istante: l'aggiornamento di `profileImageUrl`
+  /// è la stessa scrittura che fa il Profilo. Se fallisce, l'attivazione è
+  /// comunque riuscita e la persona lo sa: la foto si rimette dal profilo.
+  Future<void> _caricaFoto(
+    ProfileImageUploader uploader,
+    Uint8List foto,
+  ) async {
+    try {
+      await uploader.updateProfileImage(foto);
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        'Foto non caricata: puoi aggiungerla più tardi dal profilo.',
+        kind: SnackKind.error,
+      );
+    }
+  }
+
+  Future<void> _scegliFoto() async {
+    final picker = widget._fotoPicker ?? scegliFotoProfilo;
+    try {
+      final bytes = await picker(context);
+      if (!mounted || bytes == null) return;
+      setState(() => _foto = bytes);
+    } catch (_) {
+      if (!mounted) return;
+      showAppSnack(
+        context,
+        'Errore durante la selezione o il ritaglio dell\'immagine.',
+        kind: SnackKind.error,
       );
     }
   }
@@ -228,7 +297,7 @@ class _ActivationPageState extends State<ActivationPage> {
   @override
   Widget build(BuildContext context) {
     return switch (_fase) {
-      _Fase.sonda => _attesa('Stiamo verificando il tuo acquisto.'),
+      _Fase.sonda => _attesa('Stiamo verificando la tua iscrizione.'),
       _Fase.invio => _attesa('Stiamo attivando il tuo account.'),
       _Fase.rilettura => _attesa('Ci siamo quasi.'),
       _Fase.modulo => _modulo(),
@@ -249,12 +318,26 @@ class _ActivationPageState extends State<ActivationPage> {
   Widget _modulo() {
     final inCorso = _fase == _Fase.invio;
     return AuthScaffold(
-      title: 'Il tuo acquisto è confermato',
+      title: 'Iscrizione confermata',
       subtitle:
-          'Manca solo il nome con cui giocherai. Puoi cambiarlo più avanti '
-          'dal profilo.',
+          'Scegli come ti chiamerai in gioco. Potrai cambiare nome e foto '
+          'più avanti dal profilo.',
       formChildren: [
         if (_messaggio != null) AuthErrorBanner(message: _messaggio!),
+        Center(
+          child: FotoProfiloAvatar(
+            bytes: _foto,
+            onTap: inCorso ? null : _scegliFoto,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        Center(
+          child: Text(
+            'Foto profilo (facoltativa)',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xl),
         CustomTextField(
           controller: _usernameController,
           label: 'Nome allenatore',
@@ -334,7 +417,7 @@ class _ActivationPageState extends State<ActivationPage> {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Hai pagato con un altro indirizzo? Esci e accedi con quello.',
+            'Ti sei iscritto con un altro indirizzo? Esci e accedi con quello.',
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
@@ -345,8 +428,8 @@ class _ActivationPageState extends State<ActivationPage> {
         StatusBanner(
           kind: StatusKind.info,
           message:
-              'Se hai appena pagato sul sito, usa lo stesso indirizzo email '
-              'con cui hai completato l\'acquisto.',
+              'Usa lo stesso indirizzo email con cui hai completato '
+              'l\'iscrizione sul sito.',
         ),
       ],
       footer: TextButton(

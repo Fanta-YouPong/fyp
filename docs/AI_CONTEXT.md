@@ -5,7 +5,7 @@ Contesto per chi (o cosa) arriva su questo repo senza averlo mai visto.
 **Non è una guida operativa** — quella è [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md).
 **Non è un manuale di stile** — quello è [CLAUDE.md](../CLAUDE.md).
 
-Aggiornato al **3 agosto 2026**.
+Aggiornato all'**8 settembre 2026**.
 
 ---
 
@@ -101,6 +101,8 @@ silenzio: è una lacuna nota, non un invariante garantito.
 | Leghe private, scontri diretti, notizie: **fuori dalla v1** | `codex/future-features-foundation` esiste e **non va mergiato** |
 | Il redesign in `docs/ui-ux-redesign/` **non è mergiabile** | nato su una base priva di `top_players`, `scores`, `calendar` e 4 servizi core. Si migra un file alla volta |
 | App Check integrato ma **enforcement spento** | scelta consapevole, vedi gestfyp/docs/app-check.md |
+| **Nessuna registrazione pubblica** (#6) | l'account nasce sul sito; l'app entra solo con il codice via email (§10). `createUserWithEmailAndPassword` non compare nel client e un test lo pretende |
+| **L'app non nomina mai pagamenti, acquisti, abbonamenti o donazioni** (#56) | vincolo del titolare e regola degli store (App Store 3.1.1, Play Payments). Il lessico è «iscrizione»/«attivazione»; `test/lessico_vietato_test.dart` fallisce se rientra |
 
 ---
 
@@ -123,7 +125,7 @@ guardare è Firestore, non il codice.
 ## 7. Cosa manca
 
 1. **Test assenti** su `ProfilePage` (quattro sezioni aggiunte di recente),
-   `LoginPage`, `RegisterPage`, `CalendarPage`, `HomeDashboard`.
+   `LoginPage`, `CalendarPage`, `HomeDashboard`.
 2. **Icona notifiche**: `ic_stat_notify.xml` esiste e funziona, ma non è il
    logo fedele e non ha un golden test.
 3. **Comportamento con token scaduto**: oggi la UI mostra i dati dalla cache.
@@ -197,3 +199,69 @@ accadano mai. Restano azzerabili (`reimposta()`).
 - **Un singleton dentro un widget rende non testabile tutto ciò che lo contiene.**
   `NotificationBell` leggeva `FirebaseAuth.instance`: essendo montata nell'AppBar
   del Profilo, bastava a far fallire l'intera pagina in un widget test.
+
+---
+
+## 10. Aggiunte dell'8 settembre 2026 — iscrizione con codice via email
+
+### Come si entra nell'app (#59, #6)
+
+L'account nasce **sul sito**, dove l'email viene verificata. L'app non crea
+account: `createUserWithEmailAndPassword` non compare nel client, `/register`
+e `RegisterPage` non esistono più, e `test/signup/signup_contract_test.dart`
+fallisce se ricompaiono.
+
+Chi non ha ancora una password passa da **Iscriviti** (`/iscriviti`,
+`lib/features/signup/`), che è una rotta di auth come `/login`:
+
+1. **Email** → `requestSignupCode({email})`. La risposta è `{ok: true}`
+   **sempre**, e il testo mostrato è sempre lo stesso («Se l'email è iscritta
+   riceverai un codice a 6 cifre»): la schermata non deve poter rispondere alla
+   domanda «questo indirizzo è iscritto?». Il server collabora con la stessa
+   latenza in tutti i rami. Errori visibili: solo `EMAIL_INVALID` e
+   `RATE_LIMITED`, che dipendono dal chiamante.
+2. **Codice** → `verifySignupCode({email, code})` → `{token}` →
+   `signInWithCustomToken`. `CODE_INVALID` copre di proposito sbagliato,
+   scaduto e mai richiesto; `TOO_MANY_ATTEMPTS` al quinto errore. Il codice è
+   monouso e dura 10 minuti; il reinvio in app aspetta 60 s fra un invio e
+   l'altro (il rate limit vero è del server).
+3. **Password** → `updatePassword` sull'utente autenticato. Poi la guardia
+   porta a `/attivazione`: foto profilo facoltativa, nome allenatore, nome
+   squadra → `claimPaidActivation({username, teamName})`. La foto **non**
+   viaggia nella callable: si carica dopo, con `updateProfileImage`, ed è
+   best-effort.
+
+Gli accessi successivi sono email + password; «Password dimenticata» resta il
+reset standard e **non** è più presentata come porta d'ingresso per chi non ha
+mai avuto una password (quella è l'iscrizione, che verifica il possesso della
+casella prima di aprire la sessione).
+
+### Il terzo stato della guardia: `passwordSetupPending`
+
+Fra il custom token e `updatePassword` esiste una sessione **senza
+credenziale spendibile**. Non è «profilo assente» (porterebbe a
+`/attivazione`) e non è «serve l'onboarding»: è CONTENIMENTO su `/iscriviti`,
+e ha due sorgenti che servono entrambe:
+
+- **dichiarato** dal cubit PRIMA di `signInWithCustomToken`
+  (`PasswordSetupTracker.iniziaImpostazionePassword`), perché l'evento di
+  autenticazione arriva subito e la guardia deve già sapere;
+- **letto** dai `providerData` a ogni evento di autenticazione
+  (`PasswordProviderReader`): è il caso di chi chiude l'app fra il codice e la
+  password e la riapre — al riavvio ritrova direttamente la schermata
+  **Password**, senza email in memoria perché la sessione c'è già.
+
+La fine della sessione chiude il contenimento, e solo lei: il logout di chi
+esce a metà non deve lasciare in eredità il contenimento alla sessione
+successiva. Un `requires-recent-login` su `updatePassword` ha un'unica uscita
+onesta: esci e richiedi un nuovo codice.
+
+### Lessico (#56)
+
+L'app non nomina pagamenti, acquisti, abbonamenti, donazioni, Stripe, cifre in
+euro né la ragione sociale: quei fatti vivono sul sito, e un testo che li
+richiama qui è un motivo di rejection sugli store. Il lessico è
+«iscrizione»/«attivazione». `test/lessico_vietato_test.dart` legge le
+**stringhe letterali** di `lib/` (non i commenti) e fallisce se il lessico
+rientra; le sole eccezioni sono gli «acquisti» del mercato fantasy
+(`top_players`, `home_dashboard`), che sono crediti e non denaro.

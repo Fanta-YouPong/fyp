@@ -53,7 +53,7 @@ String? _rotta(AuthNotifier n, String location) => resolveRedirect(
   isLoggedIn: n.isLoggedIn,
   needsOnboarding: n.needsOnboarding,
   profileAbsent: n.profiloAssente,
-  profileCreationInProgress: n.creazioneProfiloInCorso,
+  passwordSetupPending: n.passwordDaImpostare,
   accountBlocked: false,
   appMode: 'normal',
   location: location,
@@ -343,36 +343,40 @@ void main() {
     );
   });
 
-  group('la registrazione normale resta protetta', () {
+  group('il contenimento sull\'iscrizione resta protetto', () {
     test('il contenimento non viene disturbato dai ritentativi', () async {
-      var documentoScritto = false;
+      var profiloScritto = false;
       final n = _notifier((uid) async {
-        if (!documentoScritto) throw TimeoutException('lento');
+        if (!profiloScritto) throw TimeoutException('lento');
         return StatoProfilo.daOnboarding;
       });
-      n.iniziaCreazioneProfilo();
+      n.iniziaImpostazionePassword();
       await pumpEventQueue();
 
-      // Durante la creazione si resta contenuti sulla registrazione, anche se
-      // le letture falliscono e i ritentativi girano.
-      expect(n.creazioneProfiloInCorso, isTrue);
-      expect(_rotta(n, '/home'), kRegistrationPath);
-      expect(_rotta(n, kRegistrationPath), isNull);
+      // Finche' la password non c'e' si resta contenuti sull'iscrizione,
+      // anche se le letture falliscono e i ritentativi girano.
+      expect(n.passwordDaImpostare, isTrue);
+      expect(_rotta(n, '/home'), kSignupPath);
+      expect(_rotta(n, kSignupPath), isNull);
 
       await _lasciaRitentare(4);
       expect(
         _rotta(n, '/home'),
-        kRegistrationPath,
+        kSignupPath,
         reason: 'il ritentativo non rompe il contenimento',
       );
 
-      // Il profilo viene scritto e la registrazione si conclude.
-      documentoScritto = true;
-      await n.concludiCreazioneProfilo();
+      // La password viene salvata e, intanto, l'attivazione ha scritto il
+      // profilo: la convergenza riprende dal profilo.
+      profiloScritto = true;
+      n.concludiImpostazionePassword();
+      await n.attendiProfiloPresente(
+        intervallo: const Duration(milliseconds: 1),
+      );
 
-      expect(n.creazioneProfiloInCorso, isFalse);
+      expect(n.passwordDaImpostare, isFalse);
       expect(n.needsOnboarding, isTrue);
-      expect(_rotta(n, kRegistrationPath), '/onboarding');
+      expect(_rotta(n, kSignupPath), '/onboarding');
       n.dispose();
     });
   });

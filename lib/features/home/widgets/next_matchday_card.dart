@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/models/fantagiornata_model.dart';
 import '../../../core/models/schieramento_window.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -201,6 +202,7 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     FantagiornataModel giornata,
     _Urgenza urgenza,
     bool aperta,
+    bool pronostici,
     Duration resto,
     String sottotitolo,
   })
@@ -243,16 +245,26 @@ class _MatchdayCardState extends State<_MatchdayCard> {
         ? _Urgenza.attesaCalcolo
         : _Urgenza.bloccata;
 
+    // TP-001 §1: nelle Fantagiornate Torneo non si schiera, si compila la
+    // scheda di dieci pronostici. Cambia la parola, non la finestra: la
+    // deadline resta quella del calendario (CF-001 §2).
+    final pronostici = f.aPronostici;
     final sottotitolo = aperta
         ? (termine == null
               ? 'Scadenza da definire'
-              : 'Chiusura formazioni: ${formatScadenzaIt(termine)}')
-        : (f.messaggio.isEmpty ? kLineupWaitingCalcMessage : f.messaggio);
+              : '${pronostici ? 'Chiusura pronostici' : 'Chiusura formazioni'}'
+                    ': ${formatScadenzaIt(termine)}')
+        : (f.messaggio.isEmpty
+              ? (pronostici
+                    ? kPronosticiWaitingCalcMessage
+                    : kLineupWaitingCalcMessage)
+              : f.messaggio);
 
     return (
       giornata: giornata,
       urgenza: urgenza,
       aperta: aperta,
+      pronostici: pronostici,
       resto: nonAperta ? restoApertura : resto,
       sottotitolo: sottotitolo,
     );
@@ -282,12 +294,14 @@ class _MatchdayCardState extends State<_MatchdayCard> {
           : const ValueKey('next-matchday-banner-closed'),
       kind: kind,
       icon: tema.icona,
-      title: _titoloBanner(s.giornata, s.urgenza, s.resto),
+      title: _titoloBanner(s.giornata, s.urgenza, s.resto, s.pronostici),
       message: s.sottotitolo,
       // Il chevron non porta al calendario ma dove portava il bottone della
       // superficie di comando: l'azione non si perde cambiando posto in
       // gerarchia, cambia solo peso.
-      onTap: s.aperta
+      onTap: s.pronostici
+          ? () => context.push(kPronosticiPath)
+          : s.aperta
           ? () => context.go('/team')
           : () => _viewLineup(context, s.giornata),
     );
@@ -299,13 +313,16 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     FantagiornataModel giornata,
     _Urgenza urgenza,
     Duration resto,
+    bool pronostici,
   ) {
     final g = 'Giornata ${giornata.numero}';
     switch (urgenza) {
       case _Urgenza.attesaCalcolo:
         return '$g · punteggi in calcolo';
       case _Urgenza.bloccata:
-        return '$g · formazione bloccata';
+        return pronostici
+            ? '$g · pronostici bloccati'
+            : '$g · formazione bloccata';
       case _Urgenza.nonAperta:
         return '$g · si apre tra ${_quanto(resto)}';
       case _Urgenza.lontano:
@@ -384,7 +401,10 @@ class _MatchdayCardState extends State<_MatchdayCard> {
           if (s.urgenza == _Urgenza.attesaCalcolo)
             _statoBig(Icons.hourglass_top_rounded, 'Punteggi in calcolo')
           else if (s.urgenza == _Urgenza.bloccata)
-            _statoBig(Icons.lock_rounded, 'Formazione bloccata')
+            _statoBig(
+              Icons.lock_rounded,
+              s.pronostici ? 'Pronostici bloccati' : 'Formazione bloccata',
+            )
           else if (s.urgenza == _Urgenza.nonAperta)
             // Stesso countdown, occhiello diverso: senza, quelle cifre
             // sembrerebbero il tempo per schierare invece che l'attesa.
@@ -402,12 +422,19 @@ class _MatchdayCardState extends State<_MatchdayCard> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              // Due soli stati possibili: o si schiera, o si guarda cio'
-              // che e' stato schierato.
-              key: isOpen
+              // Due soli stati possibili: o si compila, o si guarda cio'
+              // che e' stato compilato. Nelle Fantagiornate Torneo la
+              // formazione non e' una delle due: non si schiera affatto
+              // (TP-001 §1), e il bottone porta alla scheda in entrambi i
+              // casi — aperta o gia' bloccata.
+              key: s.pronostici
+                  ? const ValueKey('next-matchday-open-pronostici')
+                  : isOpen
                   ? const ValueKey('next-matchday-open-team')
                   : const ValueKey('next-matchday-view-lineup'),
-              onPressed: isOpen
+              onPressed: s.pronostici
+                  ? () => context.push(kPronosticiPath)
+                  : isOpen
                   ? () => context.go('/team')
                   : () => _viewLineup(context, s.giornata),
               style: ElevatedButton.styleFrom(
@@ -420,7 +447,13 @@ class _MatchdayCardState extends State<_MatchdayCard> {
               icon: const Icon(Icons.arrow_forward_rounded, size: 21),
               // Sentence case: il verbo del bottone dice cosa succede.
               label: Text(
-                isOpen ? 'Schiera formazione' : 'Vedi la tua formazione',
+                s.pronostici
+                    ? (isOpen
+                          ? 'Compila i pronostici'
+                          : 'Vedi i tuoi pronostici')
+                    : isOpen
+                    ? 'Schiera formazione'
+                    : 'Vedi la tua formazione',
                 style: Theme.of(context).textTheme.labelLarge,
               ),
             ),

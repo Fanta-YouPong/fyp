@@ -30,6 +30,7 @@ import '../../features/market/bloc/market_bloc.dart';
 import '../../features/market/bloc/market_event.dart';
 import '../../features/top_players/top_players_page.dart';
 import '../../features/calendar/calendar_page.dart';
+import '../../features/pronostici/pronostici_page.dart';
 import '../../features/notifications/notification_center_page.dart';
 import '../../features/maintenance/maintenance_page.dart';
 import '../../features/account_blocked/blocked_account_page.dart';
@@ -61,6 +62,13 @@ const _authRoutes = {'/login', kSignupPath, '/forgot-password'};
 /// navigare, e una barra di navigazione porterebbe solo verso schermate che
 /// senza `users/{uid}` non hanno nulla da mostrare.
 const String kActivationPath = '/attivazione';
+
+/// Rotta della scheda dei 10 pronostici delle Fantagiornate Torneo (TP-001).
+///
+/// Di PRIMO LIVELLO come `/calendar`, non figlia di `/team`: nelle giornate a
+/// pronostici la formazione non si gioca affatto, e appenderla al ramo della
+/// squadra suggerirebbe che sia una sua variante invece del suo sostituto.
+const String kPronosticiPath = '/pronostici';
 
 MarketTraceState _marketTraceAppMode(String appMode) => switch (appMode) {
   'normal' => MarketTraceState.normal,
@@ -345,6 +353,15 @@ GoRouter _createRouter(
       GoRoute(
         path: '/calendar',
         builder: (context, state) => const CalendarPage(),
+      ),
+
+      // Scheda dei 10 pronostici delle Fantagiornate Torneo (TP-001).
+      // Schermo intero FUORI dalla shell, come il calendario: ci si arriva
+      // dalla Home quando la giornata bersaglio e' di tipo `torneo`, e in
+      // quelle giornate prende il posto della formazione.
+      GoRoute(
+        path: kPronosticiPath,
+        builder: (context, state) => const PronosticiPage(),
       ),
 
       // Centro notifiche: schermo intero, raggiungibile dalla campanella nelle

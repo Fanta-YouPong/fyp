@@ -30,6 +30,7 @@ import 'services/lineup_service.dart';
 import 'team_roster_section.dart';
 import 'widgets/add_cta.dart';
 import 'widgets/formation_content_selector.dart';
+import 'widgets/giornata_torneo_view.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
 import 'widgets/player_row.dart';
@@ -451,7 +452,11 @@ class _TeamPageViewState extends State<_TeamPageView>
     FinestraSchieramento finestra,
   ) {
     if (state is! LineupActive) return _mode ?? _TeamViewMode.riepilogo;
-    if (!finestra.aperta) return _TeamViewMode.riepilogo;
+    // `formazioneAperta` e non `aperta`: nelle Fantagiornate Torneo la
+    // finestra e' aperta, ma quello che si compila e' la scheda di pronostici
+    // (TP-001 §1). Con `aperta` la pagina avrebbe offerto un editor di
+    // formazione per una giornata in cui la formazione non conta niente.
+    if (!finestra.formazioneAperta) return _TeamViewMode.riepilogo;
     _mode ??= _TeamViewMode.riepilogo;
     return _mode!;
   }
@@ -499,6 +504,15 @@ class _TeamPageViewState extends State<_TeamPageView>
         onRetry: () => context.read<LineupBloc>().add(LoadLineup(widget.uid)),
       );
     }
+    // GIORNATA A PRONOSTICI: la formazione non e' chiusa, non c'entra.
+    //
+    // Mostrare qui la formazione «bloccata» sarebbe falso due volte: non e'
+    // stata bloccata da niente, e non produrra' nessun punto in questa
+    // giornata (TP-001 §1, nessun voto-atleta). Al suo posto c'e' l'unica
+    // cosa che si puo' davvero fare, con il varco per farla.
+    if (finestra.aPronostici) {
+      return GiornataTorneoView(finestra: finestra);
+    }
     if (state is LineupActive) {
       final draft = state.draft;
       if (mode == _TeamViewMode.riepilogo &&
@@ -535,12 +549,14 @@ class _TeamPageViewState extends State<_TeamPageView>
         draft: draft,
         finestra: finestra,
         onModifica:
-            finestra.aperta &&
+            finestra.formazioneAperta &&
                 (draft.titolari.isNotEmpty || draft.panchina.isNotEmpty)
             ? () => setState(() => _mode = _TeamViewMode.modifica)
             : null,
         onInserisci:
-            finestra.aperta && draft.titolari.isEmpty && draft.panchina.isEmpty
+            finestra.formazioneAperta &&
+                draft.titolari.isEmpty &&
+                draft.panchina.isEmpty
             ? () => setState(() => _mode = _TeamViewMode.composizione)
             : null,
         onPlayerTap: (player) => showPlayerDetailSheet(context, player),

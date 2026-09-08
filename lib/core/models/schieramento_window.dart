@@ -21,6 +21,20 @@ const String kLineupNoMatchdayMessage =
     'Non c\'è ancora una giornata in calendario. Appena ne verrà programmata '
     'una potrai schierare la tua formazione.';
 
+const String kPronosticiWaitingCalcMessage =
+    'La giornata è chiusa e i punteggi sono in calcolo. I pronostici di '
+    'questa giornata non si modificano più.';
+
+/// `true` quando la giornata si gioca con la SCHEDA DI PRONOSTICI invece che
+/// con la formazione (FYP-CONTRACT-TP-001 §1).
+///
+/// Specchio di `TIPI_TORNEO` in `gestfyp/functions/phases/calcolo.js`:
+/// `torneo` e `ci` (Campionati Italiani) sono le Fantagiornate dedicate a
+/// eventi individuali, dove gli atleti della rosa non producono voti. Le
+/// giornate di campionato — e le giovanili — restano alla formazione.
+bool giornataAPronostici(TipoGiornata tipo) =>
+    tipo == TipoGiornata.torneo || tipo == TipoGiornata.ci;
+
 /// Perché la finestra è chiusa. Serve alla UI per dire *cosa sta succedendo*
 /// invece di un generico "non disponibile".
 enum MotivoFinestraSchieramento {
@@ -74,20 +88,51 @@ class FinestraSchieramento extends Equatable {
     this.apertura,
   });
 
+  /// `true` quando la giornata bersaglio si gioca a PRONOSTICI (TP-001 §1).
+  ///
+  /// Non cambia [aperta], che resta l'unico giudizio sulla finestra
+  /// temporale: la deadline del calendario è la stessa per i due contratti
+  /// (CF-001 §3), e ricalcolarla per tipo sarebbe due fonti di verità dove
+  /// ce n'è una. Quello che cambia è COSA si compila dentro quella finestra.
+  bool get aPronostici {
+    final g = giornataTarget;
+    return g != null && giornataAPronostici(g.tipo);
+  }
+
+  /// La FORMAZIONE è modificabile: finestra aperta e giornata di campionato.
+  ///
+  /// Nelle Fantagiornate Torneo non si schiera (TP-001 §1): la formazione non
+  /// è «chiusa», semplicemente non c'entra con questa giornata.
+  bool get formazioneAperta => aperta && !aPronostici;
+
+  /// La SCHEDA DI PRONOSTICI è modificabile.
+  bool get pronosticiAperti => aperta && aPronostici;
+
   /// Messaggio da mostrare quando la finestra è chiusa.
   String get messaggio {
     switch (motivo) {
       case MotivoFinestraSchieramento.disponibile:
         return '';
       case MotivoFinestraSchieramento.attesaCalcolo:
-        return kLineupWaitingCalcMessage;
+        return aPronostici
+            ? kPronosticiWaitingCalcMessage
+            : kLineupWaitingCalcMessage;
       case MotivoFinestraSchieramento.nonAncoraAperta:
         final quando = apertura;
         // L'attesa ha una fine nota: dirla è l'unica cosa utile qui.
-        if (quando == null) return kLineupNotYetOpenGenericMessage;
-        return 'Le formazioni si aprono ${formatScadenzaIt(quando)}.';
+        if (quando == null) {
+          return aPronostici
+              ? 'I pronostici di questa giornata non sono ancora aperti.'
+              : kLineupNotYetOpenGenericMessage;
+        }
+        return aPronostici
+            ? 'I pronostici si aprono ${formatScadenzaIt(quando)}.'
+            : 'Le formazioni si aprono ${formatScadenzaIt(quando)}.';
       case MotivoFinestraSchieramento.chiusaDaAdmin:
-        return kLineupClosedByAdminMessage;
+        return aPronostici
+            ? 'I pronostici sono stati chiusi dall\'organizzazione. '
+                  'Riapriranno a breve.'
+            : kLineupClosedByAdminMessage;
       case MotivoFinestraSchieramento.apertaDaAdmin:
         return '';
       case MotivoFinestraSchieramento.indisponibile:

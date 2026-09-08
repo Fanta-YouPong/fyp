@@ -31,7 +31,12 @@ class _IncompleteLineupCardState extends State<IncompleteLineupCard> {
       builder: (context, finestra) {
         // Finestra chiusa: la formazione è bloccata di fatto, nessuna
         // azione possibile ⇒ nessun banner (scelta esplicita di design).
-        if (!finestra.aperta) return const SizedBox.shrink();
+        //
+        // `formazioneAperta` copre anche il caso in cui la finestra è aperta
+        // ma la giornata si gioca a pronostici (TP-001 §1): lì una formazione
+        // «incompleta» non manda perso niente, e l'avviso sarebbe un invito a
+        // fare la cosa sbagliata.
+        if (!finestra.formazioneAperta) return const SizedBox.shrink();
         return StreamBuilder<({List<String> titolari, List<String> panchina})?>(
           stream: _lineupStream,
           builder: (context, snap) {

@@ -102,12 +102,31 @@ deploy automatico.
 Servono quattro segreti del repository, e senza di essi il run si ferma in
 dieci secondi dicendo quali mancano:
 
-| Segreto | Cos'è |
+I quattro valori sono gli stessi che stanno in `android/key.properties`, e
+**quel file è la fonte**: non fidarsi di un nome di keystore scritto in un
+documento, nemmeno di questo. Il percorso della chiave si legge da lì:
+
+```powershell
+Select-String -Path android\key.properties -Pattern '^storeFile'
+```
+
+| Segreto | Da dove |
 | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | il `.jks` in base64 (`base64 -w0 fyp-release.jks`) |
-| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` |
+| `ANDROID_KEYSTORE_BASE64` | il file indicato da `storeFile`, in base64 (comando sotto) |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` di `key.properties` |
 | `ANDROID_KEY_ALIAS` | `keyAlias` |
 | `ANDROID_KEY_PASSWORD` | `keyPassword` |
+
+```powershell
+$ks = (Select-String -Path android\key.properties -Pattern '^storeFile=(.+)$').Matches.Groups[1].Value
+[convert]::ToBase64String([IO.File]::ReadAllBytes($ks)) | Set-Clipboard
+```
+
+Il comando ricava il percorso invece di ripeterlo, così non può puntare al
+keystore sbagliato. **La prima versione di questa tabella nominava
+`fyp-release.jks`, che non è la chiave configurata**: firmare con quella
+produce un AAB che Play rifiuta al caricamento, cioè un errore che si scopre
+in fondo al percorso.
 
 Il keystore viene ricostruito in `$RUNNER_TEMP`, `android/key.properties` è
 scritto al volo (resta gitignorato) e l'ultimo passo li cancella comunque,

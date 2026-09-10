@@ -58,10 +58,32 @@ flutter run --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=FIREBASE_EMU
 
 ## Firma release Android
 
-`android/key.properties` (gitignorato) punta al keystore in
-`C:\Users\gabri\FYPUSer\keystore\fyp-release.jks`.
+Il keystore lo dichiara **`android/key.properties`** (gitignorato), nel campo
+`storeFile`. Quel file è la fonte autorevole: per sapere quale chiave firma la
+release si legge lui, non questa pagina.
+
+```powershell
+Select-String -Path android\key.properties -Pattern '^storeFile'
+```
+
+**Qui non c'è più un percorso scritto a mano, e il motivo è che quello di
+prima era sbagliato.** Diceva `C:\Users\gabri\FYPUSer\keystore\fyp-release.jks`:
+cartella inesistente e nome di file diverso da quello configurato. Chi lo ha
+seguito il 2026-09-10 avrebbe costruito l'AAB con la chiave sbagliata, e Play
+lo avrebbe **rifiutato al caricamento** — un errore che si scopre in fondo al
+percorso, non all'inizio. Un percorso in prosa diverge appena qualcuno sposta
+un file; `key.properties` no, perché è quello che Gradle legge davvero.
+
 ⚠️ **Fai il backup di keystore e password**: se si perdono non sarà più
 possibile aggiornare l'app sul Play Store.
+
+**La stessa chiave serve anche alla CI.** Il workflow `Release Android`
+(`.github/workflows/release-android.yml`) ricostruisce keystore e
+`key.properties` dai segreti del repository — `ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Se
+un giorno la chiave cambia, i due consumatori vanno aggiornati **insieme**:
+`key.properties` in locale e i quattro segreti su GitHub. Il dettaglio è in
+`TESTING.md`.
 
 Senza `key.properties` la build release **fallisce** (`Build release
 rifiutata: android/key.properties non trovato`): non esiste alcun fallback

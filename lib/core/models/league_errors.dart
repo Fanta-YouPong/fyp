@@ -51,6 +51,16 @@ abstract final class LeagueErrorCodes {
   /// Modalità non riconosciuta.
   static const String modeInvalid = 'MODE_INVALID';
 
+  /// Troppe chiamate nella finestra di frequenza, per uid.
+  ///
+  /// Non e' un rifiuto di merito: la stessa operazione fra qualche minuto
+  /// riesce. Il backend lo applica a `createLeague`, `createLeagueInvite`,
+  /// `joinLeague` e `setLeagueLogo` (gestfyp `functions/rate_limit.js`).
+  ///
+  /// L'app NON deve ritentare da sola dopo questo codice: su un limite di
+  /// frequenza ogni tentativo in piu' lo rende solo piu' severo.
+  static const String rateLimited = 'RATE_LIMITED';
+
   // --- Codici AGGIUNTIVI del backend ---------------------------------------
   //
   // Non erano nel contratto iniziale: l'implementazione di gestfyp li ha
@@ -154,6 +164,13 @@ const Map<String, String> _messaggi = {
       'caratteri.',
   LeagueErrorCodes.modeInvalid: 'Modalità di lega non valida.',
 
+  // STESSO TESTO di `SignupErrorCodes.rateLimited`: e' lo stesso codice, dallo
+  // stesso meccanismo, e due frasi diverse per la stessa cosa insegnerebbero
+  // all'utente che sono due cose diverse. Dice di aspettare e NON invita a
+  // ritentare subito.
+  LeagueErrorCodes.rateLimited:
+      'Hai fatto troppe richieste. Aspetta qualche minuto e riprova.',
+
   // Codici aggiuntivi del backend.
   LeagueErrorCodes.notMember: 'Non fai parte di questa lega.',
   LeagueErrorCodes.ownerCannotLeave:
@@ -202,6 +219,7 @@ const Set<String> kLeagueErrorCodesNoti = {
   LeagueErrorCodes.notAuthorized,
   LeagueErrorCodes.nameInvalid,
   LeagueErrorCodes.modeInvalid,
+  LeagueErrorCodes.rateLimited,
   LeagueErrorCodes.notMember,
   LeagueErrorCodes.ownerCannotLeave,
   LeagueErrorCodes.ownerCannotBeRemoved,
@@ -215,6 +233,25 @@ const Set<String> kLeagueErrorCodesNoti = {
   LeagueErrorCodes.transferToSelf,
   LeagueErrorCodes.leagueDissolved,
 };
+
+/// `true` quando riprovare ADESSO non puo' funzionare.
+///
+/// Due codici, per due motivi opposti che portano allo stesso comportamento:
+///
+///   USER_BLOCKED    l'account e' sospeso o bannato. Riprovare non
+///                   funzionera' mai, e un pulsante «Riprova» promette una
+///                   via d'uscita che non esiste;
+///   RATE_LIMITED    la stessa operazione riuscira' fra qualche minuto, ma
+///                   ogni tentativo dentro la finestra allarga la finestra.
+///                   Qui il pulsante non e' inutile: e' dannoso.
+///
+/// USER_BLOCKED non e' in [LeagueErrorCodes] di proposito: la sua unica
+/// definizione vive in `account_status.dart` come `kUserBlockedCode`, perche'
+/// non e' un codice delle leghe — e' lo stato dell'account, e lo stesso codice
+/// rifiuta rosa, formazione e pronostici. Duplicarlo qui avrebbe creato due
+/// verita' da tenere allineate a mano.
+bool ritentareNonAiutaOra(String? codice) =>
+    codice == kUserBlockedCode || codice == LeagueErrorCodes.rateLimited;
 
 /// Traduce l'errore di una callable di lega in un messaggio per il giocatore.
 ///

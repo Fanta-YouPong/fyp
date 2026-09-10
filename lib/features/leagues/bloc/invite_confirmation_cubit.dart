@@ -97,8 +97,21 @@ class InviteReady extends InviteConfirmationState {
     _ => null,
   };
 
+  /// Il terzo termine e' #64. `statoEffettivo` cade su
+  /// `preview.viewerState` per ogni codice che non sa tradurre, e
+  /// `RATE_LIMITED` e `USER_BLOCKED` non sono nel vocabolario chiuso di
+  /// [InviteViewerState] — quindi senza questa riga la lega resta
+  /// «joinable», il pulsante «Entra» resta attivo e premerlo di nuovo
+  /// allunga la finestra del limite di frequenza invece di entrare.
+  ///
+  /// Non si aggiunge un valore all'enum: quel vocabolario e' chiuso dal
+  /// contratto del server e un valore in piu' sarebbe un ramo che nessuna
+  /// pagina ha scritto. Il messaggio resta visibile in [erroreJoin]; e' solo
+  /// l'invito a ritentare subito che sparisce.
   bool get puoEntrare =>
-      statoEffettivo == InviteViewerState.joinable && !joinInCorso;
+      statoEffettivo == InviteViewerState.joinable &&
+      !joinInCorso &&
+      !ritentareNonAiutaOra(codiceErroreJoin);
 
   InviteReady copyWith({
     bool? joinInCorso,

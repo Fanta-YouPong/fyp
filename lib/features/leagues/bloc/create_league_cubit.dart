@@ -30,7 +30,13 @@ class CreateLeagueState extends Equatable {
   /// Il pulsante è attivo solo con un nome plausibile e nessuna chiamata in
   /// volo: è la metà client della difesa contro la doppia creazione. L'altra
   /// metà — quella che conta — è l'idempotenza lato server.
-  bool get puoInviare => nomeValido && !inCorso;
+  /// Il terzo termine e' #64: dopo `RATE_LIMITED` o `USER_BLOCKED` il
+  /// pulsante si spegne. Senza, l'utente rilegge «aspetta qualche minuto» con
+  /// accanto un pulsante attivo, e il tentativo successivo allunga la finestra
+  /// del limite invece di creare la lega. Il messaggio resta in [errore]:
+  /// sparisce l'invito a ritentare, non la spiegazione.
+  bool get puoInviare =>
+      nomeValido && !inCorso && !ritentareNonAiutaOra(codiceErrore);
 
   CreateLeagueState copyWith({
     String? nome,

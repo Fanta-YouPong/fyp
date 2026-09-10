@@ -88,6 +88,19 @@ L'app ha **due flavor** sulla dimensione `env`, dichiarati in
 | `prod` | `com.mav.fyp` | FantaYouPong |
 | `beta` | `com.mav.fyp.beta` | FYP Beta |
 
+**Su iOS il bundle è un altro: `com.fantayoupong.ios`.** Non è una svista ed è
+la prima cosa da sapere prima di toccare qualcosa che nomini un
+identificativo. Sull'App Store esiste già una scheda «FantaYouPong» — la
+vecchia app Adalo, `com.fantayoupong.ios`, Apple ID `6751298249` — e i nomi
+sull'App Store sono unici: una seconda scheda con lo stesso nome non è
+creabile, e cancellare la prima farebbe **perdere il nome**, che Apple rimette
+a disposizione di chiunque (App Store Connect Help, *Remove an app*). Quindi
+questa app si pubblica come **aggiornamento di quella scheda**, e per farlo
+deve portarne il bundle. Da qui discendono due cose che sembrano errori e non
+lo sono: la versione parte da **2.0.0** (sull'App Store la 1.4.1 esiste già) e
+`apple-app-site-association` e `assetlinks.json` nominano identificativi
+diversi.
+
 Ogni comando Android va quindi qualificato. Il `--dart-define=FYP_ENV` deve
 corrispondere al flavor, altrimenti l'app punta all'ambiente sbagliato:
 

@@ -66,10 +66,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyDzdkRQws77TcB8mSGgAXtP-uMAxCV0gG4',
-    appId: '1:766080838846:ios:a6274ccf2d69ec403742ef',
+    appId: '1:766080838846:ios:bb3881ffaee0f50a3742ef',
     messagingSenderId: '766080838846',
     projectId: 'fanta-youpong',
     storageBucket: 'fanta-youpong.firebasestorage.app',
-    iosBundleId: 'com.mav.fyp',
+    iosBundleId: 'com.fantayoupong.ios',
   );
 }

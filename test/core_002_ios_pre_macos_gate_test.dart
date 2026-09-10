@@ -599,7 +599,7 @@ void main() {
   test('la firma e manuale e usa il profilo gia installato', () {
     // `Automatic` pretende che Xcode risolva o rigeneri il profilo dal portale
     // Apple: senza account collegato il runner non puo', e il build moriva con
-    // "No profiles for 'com.mav.fyp' were found" (pilot 31964185164). Il
+    // "No profiles for 'com.fantayoupong.ios' were found" (pilot 31964185164). Il
     // profilo pero' era installato e validato: serve la firma manuale.
     final workflow = _read('.github/workflows/core-002-ios-physical.yml');
     final build = _job(workflow, 'build');
@@ -731,7 +731,7 @@ void main() {
 
     expect(validationIndex, isNonNegative);
     expect(xcodebuildIndex, greaterThan(validationIndex));
-    expect(build, contains('TH3W7L75QT.com.mav.fyp'));
+    expect(build, contains('TH3W7L75QT.com.fantayoupong.ios'));
     expect(build, contains('Entitlements.application-identifier'));
     expect(build, contains('Entitlements.get-task-allow'));
     expect(build, contains('Platform'));
@@ -765,7 +765,7 @@ void main() {
     ]) {
       expect(build, contains(setting));
     }
-    expect(build, contains('com.mav.fyp.RunnerTests'));
+    expect(build, contains('com.fantayoupong.ios.RunnerTests'));
     expect(build, contains('target_name = header_match.group(1)'));
     expect(
       build,

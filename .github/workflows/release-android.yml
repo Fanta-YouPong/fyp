@@ -1,0 +1,188 @@
+# BUILD DI RILASCIO ANDROID — AAB firmato, su richiesta.
+#
+# Perche' esiste. L'unica procedura di release era `scripts/build-prod.ps1`
+# sul portatile di una persona: ogni artefatto destinato a Play dipendeva da
+# quella macchina, dal suo keystore e dal suo Flutter. Questo workflow fa le
+# stesse cose, dallo stesso commit, con le stesse property — ma su un runner
+# pulito, e chiunque puo' rileggere il log di come e' nato un binario.
+#
+# NON DISTRIBUISCE NIENTE. L'AAB finisce fra gli artefatti del run e da li'
+# lo si carica a mano su Play Console. E' la stessa regola di `ci.yml`
+# («Nessun deploy automatico»): la pubblicazione resta un gesto umano e
+# approvato.
+name: Release Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavor:
+        description: "Flavor da costruire (prod = com.mav.fyp, beta = com.mav.fyp.beta)"
+        required: true
+        default: prod
+        type: choice
+        options: [prod, beta]
+      app_link_host:
+        description: "Host degli App Links. Vuoto = il predefinito di android/gradle.properties (fantayoupong.it)"
+        required: false
+        default: ""
+        type: string
+
+# Un solo rilascio per volta: due run concorrenti sullo stesso flavor
+# produrrebbero due artefatti con la stessa targa e nessun modo di dire quale
+# sia stato caricato.
+concurrency:
+  group: release-android-${{ inputs.flavor }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  aab:
+    name: AAB firmato (${{ inputs.flavor }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # I segreti si controllano PRIMA di installare Java e Flutter: se manca
+      # il keystore il run deve fermarsi in dieci secondi con un messaggio
+      # che dice quale segreto creare, non dopo cinque minuti con un errore
+      # di Gradle.
+      - name: I segreti di firma devono esserci (fail-closed)
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mancanti=()
+          [ -n "$KEYSTORE" ]       || mancanti+=("ANDROID_KEYSTORE_BASE64")
+          [ -n "$STORE_PASSWORD" ] || mancanti+=("ANDROID_KEYSTORE_PASSWORD")
+          [ -n "$KEY_ALIAS" ]      || mancanti+=("ANDROID_KEY_ALIAS")
+          [ -n "$KEY_PASSWORD" ]   || mancanti+=("ANDROID_KEY_PASSWORD")
+          if [ ${#mancanti[@]} -ne 0 ]; then
+            echo "::error::Segreti di firma mancanti: ${mancanti[*]}"
+            echo "Crea i segreti nel repository (Settings → Secrets and variables → Actions)."
+            echo "ANDROID_KEYSTORE_BASE64 si ottiene con:"
+            echo "  base64 -w0 fyp-release.jks   (su Windows: [convert]::ToBase64String([IO.File]::ReadAllBytes('fyp-release.jks')))"
+            exit 1
+          fi
+          echo "OK: i quattro segreti di firma sono presenti."
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+
+      - run: flutter pub get
+
+      # Il keystore vive SOLO nella cartella di lavoro del runner e solo per
+      # la durata del job. `key.properties` e' gitignorato: qui lo si scrive,
+      # non lo si commette.
+      - name: Ricostruisci il keystore e key.properties
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/fyp-release.jks"
+          if [ ! -s "$RUNNER_TEMP/fyp-release.jks" ]; then
+            echo "::error::Il keystore decodificato e' vuoto: ANDROID_KEYSTORE_BASE64 non e' base64 valido."
+            exit 1
+          fi
+          # Le quattro chiavi che `android/app/build.gradle.kts` pretende: un
+          # key.properties incompleto deve fallire come uno assente, e il
+          # gate la' lo fa gia'.
+          {
+            echo "storeFile=$RUNNER_TEMP/fyp-release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+          echo "OK: key.properties scritto (i valori non compaiono nel log)."
+
+      # La targa di commit. Lo script PowerShell la incide dallo stesso albero
+      # che costruisce, e qui e' banale: il checkout e' quel commit e niente
+      # altro. Un albero sporco su un runner non esiste, quindi non serve il
+      # ramo `-dirty` che lo script deve gestire.
+      - name: Targa di commit
+        id: targa
+        run: echo "sha=$(git rev-parse --short=12 HEAD)" >> "$GITHUB_OUTPUT"
+
+      # ── R8, OFFUSCAMENTO E SIMBOLI: DECISIONE REGISTRATA ──────────────────
+      #
+      # Nessun `--obfuscate`, nessun `--split-debug-info`, nessun minify o
+      # shrink. E' la decisione del titolare del 2026-09-07 per la PRIMA
+      # release: riduce il rischio di crash da regole keep mancanti con
+      # Firebase e tiene semplice la simbolicazione con Crashlytics appena
+      # acceso. Da rivalutare dopo la prima stagione.
+      #
+      # Sta scritto qui e non solo nell'issue perche' e' il posto in cui
+      # qualcuno cerchera' «perche' non offuschiamo».
+      #
+      # Gli input passano da `env`, non dentro la riga di comando. `flavor` e'
+      # un `choice` e vale solo prod|beta, ma `app_link_host` e' testo libero:
+      # interpolato in uno `run` diventerebbe iniezione di shell, eseguita con
+      # i permessi del workflow. Dentro una variabile e' un valore e basta.
+      - name: Build AAB release
+        env:
+          FLAVOR: ${{ inputs.flavor }}
+          HOST: ${{ inputs.app_link_host }}
+          SHA: ${{ steps.targa.outputs.sha }}
+        run: |
+          args=(
+            appbundle --release
+            --flavor "$FLAVOR"
+            --dart-define=FYP_ENV="$FLAVOR"
+            --dart-define=GIT_SHA="$SHA"
+          )
+          if [ -n "$HOST" ]; then
+            args+=("-PfypAppLinkHost=$HOST")
+          fi
+          flutter build "${args[@]}"
+
+      # L'artefatto esiste davvero? `flutter build` sa dire «riuscito» e
+      # lasciare un percorso diverso da quello atteso — e' lo stesso genere di
+      # trappola documentata per gli APK senza `--flavor`.
+      - name: L'AAB esiste, ed e' firmato
+        env:
+          FLAVOR: ${{ inputs.flavor }}
+        run: |
+          aab="build/app/outputs/bundle/${FLAVOR}Release/app-${FLAVOR}-release.aab"
+          if [ ! -f "$aab" ]; then
+            echo "::error::AAB non trovato in $aab"
+            find build/app/outputs -name '*.aab' -print || true
+            exit 1
+          fi
+          echo "AAB: $aab ($(du -h "$aab" | cut -f1))"
+          # Un AAB e' uno zip: se la firma c'e', META-INF contiene il blocco.
+          # Non verifica la CATENA — quello lo fa Play — ma distingue un
+          # bundle firmato da uno che ha attraversato il gate per sbaglio.
+          if ! unzip -l "$aab" | grep -qE "META-INF/.*\.(RSA|EC|DSA)"; then
+            echo "::error::L'AAB non contiene una firma in META-INF."
+            unzip -l "$aab" | head -30
+            exit 1
+          fi
+          echo "OK: firma presente."
+
+      - name: Carica l'AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ inputs.flavor }}-release-${{ steps.targa.outputs.sha }}
+          path: build/app/outputs/bundle/${{ inputs.flavor }}Release/*.aab
+          # Trenta giorni: il tempo di caricarlo su Play e di accorgersi che
+          # serviva ancora. Non un anno: e' un binario firmato.
+          retention-days: 30
+          if-no-files-found: error
+
+      # Il keystore non deve sopravvivere al job nemmeno per errore.
+      - name: Cancella i segreti dal runner
+        if: always()
+        run: rm -f android/key.properties "$RUNNER_TEMP/fyp-release.jks"

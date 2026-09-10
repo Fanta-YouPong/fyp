@@ -23,44 +23,6 @@
           "other_platform_oauth_client": []
         }
       }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:766080838846:android:6f3c5dc48847344a3742ef",
-        "android_client_info": {
-          "package_name": "com.mav.gestfyp"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyD-qp2_-G_nqU4-gc04Z1aU7RyPdvi0zKM"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
-    },
-    {
-      "client_info": {
-        "mobilesdk_app_id": "1:766080838846:android:326e1bdc64ad26b33742ef",
-        "android_client_info": {
-          "package_name": "com.youpong.fantayoupong"
-        }
-      },
-      "oauth_client": [],
-      "api_key": [
-        {
-          "current_key": "AIzaSyD-qp2_-G_nqU4-gc04Z1aU7RyPdvi0zKM"
-        }
-      ],
-      "services": {
-        "appinvite_service": {
-          "other_platform_oauth_client": []
-        }
-      }
     }
   ],
   "configuration_version": "1"

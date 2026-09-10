@@ -29,6 +29,8 @@ potuto verificare, lo dichiaro.
 | 12 | **Versione `1.0.0+3`** | `pubspec.yaml` | Era `0.1.0+2`. Il `+3` è strettamente maggiore del `versionCode 2` già costruito per la beta (`docs/beta/beta-release-manifest.json`), quindi monotòno su entrambi gli store |
 | 14 | **Manifesto della privacy** creato e **registrato nel target** | `ios/Runner/PrivacyInfo.xcprivacy`, 4 inserimenti in `ios/Runner.xcodeproj/project.pbxproj` | Obbligatorio da maggio 2024: senza, il caricamento si ferma con ITMS-91061. Mancava del tutto, e non lo aggiungono né `flutter` né `pod install`. Il modo in cui questa cosa fallisce in silenzio è il file presente ma non registrato: allora resta nella cartella e non entra nell'app. `test/core_002_ios_pre_macos_gate_test.dart` verifica entrambe le metà, compresa la riga nella fase Resources |
 | 13 | **Segnalazione, blocco e supporto raggiungibile** | `lib/core/widgets/report_sheet.dart`, `lib/core/moderation/`, `lib/core/widgets/support_dialog.dart` | Linea guida 1.2: servono un modo per segnalare, uno per bloccare e un contatto pubblicato. Vedi §4 |
+| 15 | **Firma dell'archive nel progetto**: `CODE_SIGN_STYLE = Automatic` e `DEVELOPMENT_TEAM = TH3W7L75QT` sulle tre configurazioni del target Runner; tolta `CODE_SIGN_IDENTITY[sdk=iphoneos*] = "iPhone Developer"` dal livello di progetto | `ios/Runner.xcodeproj/project.pbxproj` | Il Team ID esisteva solo sulla riga di comando di `core-002-ios-physical.yml`, che firma in *development* per gli XCTest. `flutter build ipa --release` non sapeva con che identità archiviare, e l'identità forzata dal progetto valeva anche in Release: l'archive sarebbe nato firmato per lo sviluppo e App Store Connect lo rifiuta al caricamento. Fissato da `test/ios_release_signing_gate_test.dart` |
+| 16 | **Lingua dichiarata del progetto** portata a `it`, con `it` fra le `knownRegions` | `ios/Runner.xcodeproj/project.pbxproj` | `CFBundleDevelopmentRegion` vale `$(DEVELOPMENT_LANGUAGE)`, che viene da lì: con `en` la scheda su App Store nasceva con la lingua primaria sbagliata e le descrizioni d'uso che il revisore legge — in italiano — risultavano dichiarate come inglesi |
 
 ---
 
@@ -36,7 +38,7 @@ potuto verificare, lo dichiaro.
 
 | # | Che cosa | Chi/dove | Se non si fa |
 |---|---|---|---|
-| 1 | **Capability Push Notifications** *e* **Associated Domains** sull'App ID `TH3W7L75QT.com.mav.fyp`, e **rigenerazione dei provisioning profile** | portale Apple Developer | La firma **fallisce** con «doesn't include the aps-environment entitlement». È un errore chiaro e bloccante — molto meglio del silenzio di prima. **Le capability sono due, non una:** `Runner.entitlements` dichiara anche `com.apple.developer.associated-domains` (per i link d'invito), e quell'entitlement va abilitato sull'App ID esattamente come `aps-environment`, o codesign fallisce allo stesso modo. Non era scritto qui e non è controllato dal gate CI dei profili, che verifica team, application identifier e `get_task_allow` |
+| 1 | **Capability Push Notifications** *e* **Associated Domains** sull'App ID `TH3W7L75QT.com.fantayoupong.ios` (**non** `com.mav.fyp`, che e' l'applicationId Android: su iOS il bundle e' quello della scheda App Store esistente), e **rigenerazione dei provisioning profile** | portale Apple Developer | La firma **fallisce** con «doesn't include the aps-environment entitlement». È un errore chiaro e bloccante — molto meglio del silenzio di prima. **Le capability sono due, non una:** `Runner.entitlements` dichiara anche `com.apple.developer.associated-domains` (per i link d'invito), e quell'entitlement va abilitato sull'App ID esattamente come `aps-environment`, o codesign fallisce allo stesso modo. Non era scritto qui e non è controllato dal gate CI dei profili, che verifica team, application identifier e `get_task_allow` |
 | 2 | **Chiave APNs `.p8`** caricata in Firebase Console (progetto `fanta-youpong`) | Firebase Console | FCM non consegna a iOS nemmeno con tutto il resto a posto. L'app iOS è già registrata: `lib/firebase_options.dart` |
 | 3 | **Primo build iOS firmato e installabile** | macOS + Xcode | Precisato rispetto a prima, che diceva «nessuna evidenza di alcuna build iOS» ed era troppo forte. Evidenza che **esiste**: `core-002-ios-physical.yml` cita run reali su runner macOS che arrivano a `xcodebuild build-for-testing` (pilot 31962858935, 31964185164) e a una prova di codesign (31952824500). Evidenza che **non esiste**: una build firmata e installabile, o un archive. Non è mai stato eseguito `flutter build ipa`; quel workflow costruisce `-configuration Profile` per XCTest ed è ristretto a un branch di evidenza. Fino a una build firmata, tutto il resto è verificato solo staticamente |
 | 4 | **Collaudo del delegate delle notifiche** | device reale | `firebase_messaging` e `flutter_local_notifications` competono per il delegate di `UNUserNotificationCenter`. Compila e sembra a posto anche quando il tap non naviga |
@@ -130,12 +132,14 @@ da incollare, non come link, e lo schema custom `fyp://` funziona. Quando il
 file sarà pubblicato, iOS avrà in cache l'esito negativo: servirà una
 reinstallazione dell'app per rivalutarlo.
 
-### 3bis.3 · La lingua dichiarata è l'inglese, l'app è in italiano
+### 3bis.3 · La lingua dichiarata era l'inglese — risolto
 
-`project.pbxproj` ha `developmentRegion = en` e `knownRegions = (en, Base)`,
-mentre ogni stringa dell'interfaccia — comprese le descrizioni d'uso di
-fotocamera e libreria che il revisore legge — è in italiano. Non blocca, ma
-la scheda su App Store nascerebbe con la lingua primaria sbagliata.
+`project.pbxproj` aveva `developmentRegion = en` e `knownRegions = (en,
+Base)`, mentre ogni stringa dell'interfaccia — comprese le descrizioni d'uso
+di fotocamera e libreria che il revisore legge — è in italiano. Ora dichiara
+`it` (§1). Non bloccava, ma la scheda su App Store sarebbe nata con la lingua
+primaria sbagliata, e una scheda si corregge dopo la pubblicazione soltanto
+con una nuova versione.
 
 ### 3bis.4 · `ios/Podfile.lock` è vecchio
 

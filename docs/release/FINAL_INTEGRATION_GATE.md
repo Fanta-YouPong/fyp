@@ -380,7 +380,7 @@ Connect, APNs, firma remota o prima build iOS.
 
 Non tentato, e non tentabile da qui:
 
-1. **Capability sull'App ID `TH3W7L75QT.com.mav.fyp`** — Push Notifications **e**
+1. **Capability sull'App ID `TH3W7L75QT.com.fantayoupong.ios` (**non** `com.mav.fyp`, che e' l'applicationId Android: su iOS il bundle e' quello della scheda App Store esistente)** — Push Notifications **e**
    Associated Domains, con rigenerazione dei provisioning profile. Sono **due**,
    non una: senza la seconda `codesign` fallisce allo stesso modo.
 2. **Chiave APNs `.p8`** caricata nella Firebase Console.

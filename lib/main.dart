@@ -2,6 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:go_router/go_router.dart';
@@ -219,6 +220,31 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
                       // Tema centralizzato: unica fonte di verità per colori, tipografia
                       // e stile dei componenti (lib/core/theme/app_theme.dart).
                       theme: buildAppTheme(),
+                      // ── LINGUA (#55) ─────────────────────────────────────
+                      //
+                      // Senza queste tre righe i widget di SISTEMA restano in
+                      // inglese: il date picker, il tooltip «Back» della
+                      // freccia indietro, le etichette semantiche che lo
+                      // screen reader legge, i dialoghi Material. Tutte le
+                      // stringhe scritte da noi sono in italiano, quindi il
+                      // risultato non era «un'app in inglese»: era un'app in
+                      // italiano che a tratti parla inglese, che e' peggio —
+                      // e per chi usa TalkBack o VoiceOver e' il momento in
+                      // cui l'interfaccia diventa incomprensibile.
+                      //
+                      // `locale` FISSO e non ereditato dal dispositivo: l'app
+                      // esiste in una lingua sola e i suoi testi sono
+                      // costanti nel codice, non tradotti. Lasciare che il
+                      // dispositivo scelga avrebbe prodotto la stessa
+                      // incoerenza al contrario — bottoni di sistema in
+                      // spagnolo sopra testi italiani.
+                      locale: const Locale('it'),
+                      supportedLocales: const [Locale('it')],
+                      localizationsDelegates: const [
+                        GlobalMaterialLocalizations.delegate,
+                        GlobalWidgetsLocalizations.delegate,
+                        GlobalCupertinoLocalizations.delegate,
+                      ],
                       // Tap fuori da un campo ⇒ tastiera chiusa, ovunque. Montato qui
                       // sopra ogni rotta invece che schermata per schermata: la regola
                       // vale sempre, e ripeterla a mano è il modo in cui una schermata

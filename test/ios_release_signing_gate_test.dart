@@ -31,8 +31,11 @@ const String _teamId = 'TH3W7L75QT';
 
 /// I blocchi `XCBuildConfiguration` del target Runner.
 ///
-/// Si riconoscono dal bundle id: `com.mav.fyp` e' l'app, `com.mav.fyp.
-/// RunnerTests` e' il bundle dei test, che ha una firma sua e non c'entra.
+/// Si riconoscono dal bundle id: `com.fantayoupong.ios` e' l'app,
+/// `com.fantayoupong.ios.RunnerTests` e' il bundle dei test, che ha una firma
+/// sua e non c'entra. Il bundle iOS NON e' l'applicationId Android
+/// (`com.mav.fyp`): l'app si pubblica come aggiornamento della scheda App
+/// Store che esisteva gia', e ne porta il bundle (#69).
 /// Cercarli cosi' invece che per identificatore esadecimale significa che il
 /// test sopravvive a un rimescolamento degli id da parte di Xcode.
 List<String> _configurazioniRunner(String progetto) {
@@ -41,7 +44,9 @@ List<String> _configurazioniRunner(String progetto) {
     dotAll: true,
   ).allMatches(progetto).map((m) => m.group(0)!);
   return blocchi
-      .where((b) => b.contains('PRODUCT_BUNDLE_IDENTIFIER = com.mav.fyp;'))
+      .where(
+        (b) => b.contains('PRODUCT_BUNDLE_IDENTIFIER = com.fantayoupong.ios;'),
+      )
       .toList();
 }
 

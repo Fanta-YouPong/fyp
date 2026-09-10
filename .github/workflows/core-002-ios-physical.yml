@@ -588,7 +588,7 @@ jobs:
               printf '::error::App provisioning profile TeamIdentifier is not the approved team.\n'
               exit 1
             fi
-            if [[ "$application_identifier" != "TH3W7L75QT.com.mav.fyp" ]]; then
+            if [[ "$application_identifier" != "TH3W7L75QT.com.fantayoupong.ios" ]]; then
               printf '::error::App provisioning profile application identifier is not approved.\n'
               exit 1
             fi
@@ -790,7 +790,7 @@ jobs:
           # Firma MANUALE, con lo stesso profilo gia' installato e validato.
           # `Automatic` pretende che Xcode risolva o rigeneri il profilo dal
           # portale Apple: su un runner senza account collegato non puo', e
-          # infatti falliva con "No profiles for 'com.mav.fyp' were found"
+          # infatti falliva con "No profiles for 'com.fantayoupong.ios' were found"
           # (pilot 31964185164). Nessun account, nessun
           # -allowProvisioningUpdates, nessun secret nuovo.
           xcodebuild -showBuildSettings build-for-testing \
@@ -830,8 +830,8 @@ jobs:
               "CODE_SIGNING_REQUIRED",
           )
           expected_bundles = {
-              "Runner": "com.mav.fyp",
-              "RunnerTests": "com.mav.fyp.RunnerTests",
+              "Runner": "com.fantayoupong.ios",
+              "RunnerTests": "com.fantayoupong.ios.RunnerTests",
           }
           target_header = re.compile(
               r"^Build settings for action .* and target (.+):$"

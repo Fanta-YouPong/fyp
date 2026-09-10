@@ -6,7 +6,10 @@
 //
 // L'associazione si stabilisce SOLO quando quel dominio serve
 // `/.well-known/apple-app-site-association` con il Team ID (TH3W7L75QT) e il
-// bundle id (com.mav.fyp): oggi risponde 404 (repo fyp-site, #19). Finche' il
+// bundle id (com.fantayoupong.ios): oggi risponde 404 (repo fyp-site, #19).
+// Attenzione: il bundle iOS NON coincide con l'applicationId Android
+// (com.mav.fyp), quindi `apple-app-site-association` e `assetlinks.json`
+// nominano identificativi diversi. Finche' il
 // file manca, i link https si aprono nel browser e iOS mette in cache il
 // fallimento: alla pubblicazione del file serve una reinstallazione dell'app
 // per rivalutarlo. Non e' un guasto al lancio — gli inviti viaggiano come

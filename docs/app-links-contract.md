@@ -16,7 +16,7 @@ Qui c'è solo il lato app: cosa è già configurato, cosa manca, e quali valori
 |---|---|---|
 | Package Android (prod) | `com.mav.fyp` | `android/app/build.gradle.kts` → `applicationId` |
 | Package Android (beta) | `com.mav.fyp.beta` | stesso file, `productFlavors.beta.applicationIdSuffix = ".beta"` |
-| Bundle ID iOS | `com.mav.fyp` | `ios/Runner.xcodeproj/project.pbxproj` → `PRODUCT_BUNDLE_IDENTIFIER` |
+| Bundle ID iOS | `com.fantayoupong.ios` | `ios/Runner.xcodeproj/project.pbxproj` → `PRODUCT_BUNDLE_IDENTIFIER` |
 | Percorso dell'invito | `/invito/<token>` | `kInvitePathPrefix` in `lib/core/services/invite_link.dart` |
 | Schema proprietario | `fyp://invite/<token>` | `AndroidManifest.xml`, `Info.plist` |
 
@@ -107,7 +107,7 @@ curl -sI https://<dominio>/.well-known/assetlinks.json
     "apps": [],
     "details": [
       {
-        "appID": "<TEAM_ID>.com.mav.fyp",
+        "appID": "TH3W7L75QT.com.fantayoupong.ios",
         "paths": ["/invito/*"]
       }
     ]

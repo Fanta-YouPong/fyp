@@ -27,7 +27,7 @@ La CI usa la **stessa** versione Flutter fissata: col solo canale `stable` la to
 ```powershell
 flutter pub get
 flutter analyze          # atteso: No issues found!
-flutter test             # atteso: All tests passed! (1325 al 2026-09-08)
+flutter test             # atteso: All tests passed! (1328 al 2026-09-10)
 ```
 
 ### Test delle fixture beta

@@ -67,7 +67,7 @@ non modificarla da qui, non creare dipendenze tra le due repo.
 flutter pub get
 dart format .
 flutter analyze        # deve restare a zero problemi
-flutter test           # devono restare verdi (1325 al 2026-09-08)
+flutter test           # devono restare verdi (1328 al 2026-09-10)
 dart format --output=none --set-exit-if-changed .   # gate di formattazione
 flutter run -d chrome  # solo sviluppo, con gli emulatori (vedi sotto)
 ```

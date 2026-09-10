@@ -117,3 +117,16 @@ design/source/
 *.fig
 *.psd
 *.sketch
+
+# Scaricamenti grezzi dei font: le cartelle assets/fonts/<Famiglia>/ contengono
+# i VARIABLE font come arrivano da Google Fonts, piu' le loro varianti statiche.
+# NON entrano nel bundle e non servono a nessuno se non a rigenerare i .ttf
+# statici: pubspec.yaml dichiara solo quelli piatti in assets/fonts/, uno per
+# peso, ed e' deliberato (Flutter non interpola gli assi di un variable font
+# dichiarato cosi': un peso 500 verrebbe sintetizzato invece che disegnato).
+# Sono 16 MB che restavano non tracciati e facevano rifiutare ogni build di
+# release, perche' build-release.ps1 conta anche i file non tracciati come
+# albero sporco — giustamente: la targa di commit direbbe un commit che il
+# binario non contiene.
+assets/fonts/Archivo/
+assets/fonts/Manrope/

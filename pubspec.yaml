@@ -27,6 +27,18 @@ dependencies:
   flutter_bloc: ^9.1.1
   equatable: ^2.0.8
   go_router: ^17.3.0
+  # Apre gli indirizzi pubblici dei documenti legali nel browser (#54).
+  #
+  # Perche' una dipendenza nuova invece di mostrare l'URL come testo: il
+  # richiamo al consenso nell'attivazione e il rimando all'originale nei
+  # documenti sono impegni legali, e un link che non si tocca e' mezzo
+  # lavoro. E' il plugin di riferimento, mantenuto dal team Flutter.
+  #
+  # Tocca la build nativa, quindi la prova che non la rompe non e' un'opinione:
+  # il job `Build beta release (dry-run firma)` della CI esegue Gradle davvero.
+  # Per i soli http/https non serve nessun `<queries>` su Android ne'
+  # `LSApplicationQueriesSchemes` su iOS, quindi non si toccano manifest.
+  url_launcher: ^6.3.2
   package_info_plus: ^9.0.0
   firebase_crashlytics: ^5.2.6
   connectivity_plus: ^7.3.0

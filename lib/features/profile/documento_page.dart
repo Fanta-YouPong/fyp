@@ -4,6 +4,8 @@ import '../../core/services/documenti_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/error_messages.dart';
+import '../../core/constants/legal_urls.dart';
+import '../../core/widgets/legal_links.dart';
 
 /// Visualizzatore dei documenti informativi (regolamento, privacy, termini).
 ///
@@ -11,9 +13,18 @@ import '../../core/utils/error_messages.dart';
 /// di leggerli. Tre pagine quasi identiche avrebbero significato correggere
 /// tre volte lo stesso difetto di resa.
 class DocumentoPage extends StatefulWidget {
-  const DocumentoPage({super.key, required this.tipo, this.service});
+  const DocumentoPage({
+    super.key,
+    required this.tipo,
+    this.service,
+    this.apri = apriIndirizzo,
+  });
 
   final TipoDocumento tipo;
+
+  /// Come si apre l'indirizzo pubblico. Iniettabile: i widget test non
+  /// aprono browser.
+  final ApriIndirizzo apri;
 
   /// Iniettabile per i test.
   final DocumentiService? service;
@@ -81,6 +92,15 @@ class _DocumentoPageState extends State<DocumentoPage> {
                   ),
                 ),
               SelectableText(doc.testo, style: const TextStyle(fontSize: 15)),
+              const SizedBox(height: AppSpacing.lg),
+              // Il rimando all'ORIGINALE. Il testo qui sopra e' una copia di
+              // servizio letta da Firestore; la versione pubblicata e
+              // versionata vive sul sito, ed e' quella che i documenti legali
+              // citano e che il sito mostra a chi si iscrive.
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ApriSulSito(url: _urlPubblico, apri: widget.apri),
+              ),
               const SizedBox(height: AppSpacing.xl),
             ],
           );
@@ -88,6 +108,13 @@ class _DocumentoPageState extends State<DocumentoPage> {
       ),
     );
   }
+
+  /// L'indirizzo pubblico corrispondente al tipo di documento.
+  String get _urlPubblico => switch (widget.tipo) {
+    TipoDocumento.privacy => kUrlPrivacy,
+    TipoDocumento.termini => kUrlTermini,
+    TipoDocumento.regolamento => kUrlRegolamento,
+  };
 
   String _intestazione(DocumentoInformativo doc) {
     final parti = <String>[];

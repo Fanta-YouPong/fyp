@@ -14,6 +14,7 @@ import '../../core/widgets/support_dialog.dart';
 import '../auth/widgets/auth_scaffold.dart';
 import 'foto_profilo.dart';
 import 'paid_activation_service.dart';
+import '../../core/widgets/legal_links.dart';
 
 /// Attivazione di chi si è iscritto sul sito.
 ///
@@ -53,9 +54,14 @@ class ActivationPage extends StatefulWidget {
     PaidActivationApi? service,
     ProfileImageUploader? uploader,
     FotoPicker? fotoPicker,
+    this.apri = apriIndirizzo,
   }) : _service = service,
        _uploader = uploader,
        _fotoPicker = fotoPicker;
+
+  /// Come si apre l'indirizzo pubblico dei documenti legali. Iniettabile: i
+  /// widget test non aprono browser.
+  final ApriIndirizzo apri;
 
   /// Iniettabile per i test: in produzione se ne costruisce una a sé.
   final PaidActivationApi? _service;
@@ -353,7 +359,14 @@ class _ActivationPageState extends State<ActivationPage> {
           textInputAction: TextInputAction.done,
           onSubmitted: inCorso ? null : _attiva,
         ),
-        const SizedBox(height: AppSpacing.xl),
+        const SizedBox(height: AppSpacing.lg),
+        // IL RICHIAMO AL CONSENSO (#54). Sta PRIMA del pulsante, non dopo:
+        // dopo sarebbe una nota a pie' di pagina su una cosa gia' fatta.
+        // Chi arriva qui ha accettato Termini e Privacy sul sito, al momento
+        // dell'iscrizione — questa non e' una seconda accettazione, e' la
+        // frase che dice cosa ha accettato e dove lo puo' rileggere.
+        RichiamoConsenso(apri: widget.apri),
+        const SizedBox(height: AppSpacing.lg),
         FilledButton(
           onPressed: inCorso ? null : _attiva,
           style: FilledButton.styleFrom(

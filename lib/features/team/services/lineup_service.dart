@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import '../../../core/models/account_deletion_errors.dart';
 import '../../../core/account_status/account_status.dart';
 import '../../../core/app_mode/app_mode_errors.dart';
 import '../../../core/constants/backend.dart';
@@ -17,6 +18,21 @@ String lineupSaveErrorMessage(String code, String? message, [Object? details]) {
   // La modalità operativa (readOnly/manutenzione) ha la precedenza: è una
   // sospensione temporanea, non un errore di composizione o di finestra.
   if (isAppModeBlockDetails(details)) return kAppModeBlockMessage;
+
+  // Cancellazione in corso (#61): il gioco e' sospeso perche' l'utente ha
+  // chiesto di eliminare l'account. Sta QUI, accanto al blocco di
+  // moderazione, perche' e' la stessa specie di rifiuto — personale e non
+  // rimediabile ritentando — ma DOPO, perche' un account sospeso che ha anche
+  // chiesto la cancellazione deve leggere della sospensione: e' quella che
+  // gli impedisce di annullare.
+  //
+  // Il messaggio dice che si puo' annullare dal profilo. NON dice «contatta
+  // l'assistenza»: sarebbe mandare l'utente a chiedere a un umano un gesto
+  // che puo' fare da solo in due tocchi.
+  if (accountDeletionErrorCode(details) ==
+      AccountDeletionErrorCodes.deletionPending) {
+    return accountDeletionErrorMessage(code, message, details);
+  }
 
   if (code == 'deadline-exceeded' || code == 'unavailable') {
     return 'Server non raggiungibile. Controlla la connessione e riprova.';

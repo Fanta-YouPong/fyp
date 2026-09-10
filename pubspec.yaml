@@ -47,6 +47,11 @@ dependencies:
   share_plus: ^12.0.2
 
 dev_dependencies:
+  # Tempo simulato nei test (#67). Gia' nel grafo come transitiva di
+  # `flutter_test`: dichiararla non aggiunge codice, rende solo lecito
+  # importarla. Serve dove il test deve controllare l'ORDINE degli eventi
+  # invece di sperare che un timer vero non scatti troppo presto.
+  fake_async: ^1.3.3
   flutter_test:
     sdk: flutter
   integration_test:

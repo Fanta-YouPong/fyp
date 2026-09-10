@@ -82,6 +82,44 @@ Entrambi sono involucri di `scripts/build-release.ps1`, che contiene tutta la lo
 
 **Non costruire la release a mano**, e in particolare non lanciare `flutter build apk` senza `flutter clean`.
 
+#### L'AAB per Play si costruisce in CI, non sul portatile
+
+Gli script sopra restano la via locale, ma **l'artefatto da caricare su Play
+Console lo produce GitHub Actions**: workflow `Release Android`
+(`.github/workflows/release-android.yml`), avviato a mano con
+`workflow_dispatch` scegliendo il flavor.
+
+Il motivo è che gli script dipendono da una macchina sola — quel keystore,
+quel Flutter, quell'albero — e un binario firmato non deve dipendere da chi lo
+ha costruito. Il workflow fa le stesse cose, dallo stesso commit, incidendo la
+stessa targa `GIT_SHA`, ma su un runner pulito e con un log che chiunque può
+rileggere.
+
+**Non distribuisce niente**: l'AAB finisce fra gli artefatti del run (30
+giorni) e da lì si carica a mano. È la stessa regola di `ci.yml` — nessun
+deploy automatico.
+
+Servono quattro segreti del repository, e senza di essi il run si ferma in
+dieci secondi dicendo quali mancano:
+
+| Segreto | Cos'è |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | il `.jks` in base64 (`base64 -w0 fyp-release.jks`) |
+| `ANDROID_KEYSTORE_PASSWORD` | `storePassword` |
+| `ANDROID_KEY_ALIAS` | `keyAlias` |
+| `ANDROID_KEY_PASSWORD` | `keyPassword` |
+
+Il keystore viene ricostruito in `$RUNNER_TEMP`, `android/key.properties` è
+scritto al volo (resta gitignorato) e l'ultimo passo li cancella comunque,
+anche se il job fallisce.
+
+**Nessun offuscamento, nessun minify, nessun `--split-debug-info`**: decisione
+del titolare del 2026-09-07 per la prima release — riduce il rischio di crash
+da regole keep mancanti con Firebase e tiene semplice la simbolicazione con
+Crashlytics appena acceso. Da rivalutare dopo la prima stagione. La
+motivazione è ripetuta accanto al passo di build, che è dove qualcuno cercherà
+«perché non offuschiamo».
+
 Il 20/07/2026 si è scoperto che gli APK beta contenevano codice Dart del **19 luglio**, qualunque cosa venisse compilata. La compilazione Dart era corretta e produceva un `app.so` fresco, ma la up-to-date check di Gradle considerava aggiornati i task sulle librerie native e non lo ricopiava: nell'APK finiva un `libapp.so` fermo al 19 luglio. L'artefatto risultava nuovo sotto ogni aspetto controllato — zip del giorno, firma valida, `versionCode` giusto — perché quei metadati erano davvero aggiornati. Solo il payload non lo era.
 
 Il sintomo osservato era un `0.0 PT` in home, corretto a HEAD da `00d87ce`, e uno `GIT_SHA` che dichiarava `3a84e11`. Quello SHA non era "derivato": era vecchio quanto il resto del payload, ed è stato l'unico indizio visibile.

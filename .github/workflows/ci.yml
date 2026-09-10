@@ -70,6 +70,50 @@ jobs:
       - run: flutter analyze
       - run: flutter test --exclude-tags golden
 
+  # SONDA DEI GOLDEN — non blocca, e il perche' e' il punto.
+  #
+  # Le 7 immagini di `test/goldens/images/` sono state generate su Windows, e
+  # per questo la CI esclude quei test (`--exclude-tags golden` nel job
+  # `flutter`). «Sono generate su Windows» e' pero' una spiegazione, non una
+  # misura: nessuno ha mai verificato se su Linux differiscano davvero, e
+  # nemmeno di quanto.
+  #
+  # Questa sonda lo misura. Gira i golden su ubuntu, non fa fallire il run, e
+  # se ci sono differenze carica le immagini di confronto che Flutter scrive
+  # in `test/goldens/failures/`: attese, prodotte, differenza e isolato.
+  #
+  # A quel punto la decisione e' informata e ha due esiti:
+  #   combaciano   si toglie `--exclude-tags golden` dal job `flutter` e
+  #                questa sonda sparisce, perche' i golden tornano nel gate;
+  #   differiscono si rigenerano su Linux con `--update-goldens` in un run
+  #                dedicato e si committano quelli, poi come sopra.
+  #
+  # Finche' resta `continue-on-error`, questo job NON e' un gate: e' uno
+  # strumento di misura, e va sostituito appena la misura c'e'.
+  golden-probe:
+    name: Sonda golden su Linux (non blocca)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+      - run: flutter pub get
+      - name: Golden su Linux
+        run: flutter test --tags golden
+      - name: Carica le differenze, se ci sono
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures-linux
+          path: test/goldens/failures/
+          retention-days: 14
+          if-no-files-found: warn
+
+
   secret-scan:
     name: Secret scanning (working tree + full history)
     runs-on: ubuntu-latest

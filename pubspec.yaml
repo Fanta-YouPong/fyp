@@ -10,6 +10,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Traduzioni dei widget Material/Cupertino di sistema (#55): date picker,
+  # tooltip di navigazione, etichette semantiche lette dallo screen reader.
+  # Viene dall'SDK, non da pub.dev: nessuna dipendenza esterna in piu'.
+  flutter_localizations:
+    sdk: flutter
   cupertino_icons: ^1.0.8
   firebase_core: ^4.7.0
   firebase_auth: ^6.4.0

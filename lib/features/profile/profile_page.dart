@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/constants/backend.dart';
 import '../../core/constants/environment.dart';
+import '../../core/services/account_deletion_service.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/constants/fyp_rules.dart';
@@ -39,7 +40,12 @@ class ProfilePage extends StatefulWidget {
     DocumentiService? documenti,
     this.permissionService,
     this.preferencesService,
+    this.cancellazioneOverride,
   }) : documentiOverride = documenti;
+
+  /// Servizio della cancellazione account. Serve solo ai test: in produzione
+  /// la pagina costruisce il proprio.
+  final AccountDeletionService? cancellazioneOverride;
 
   /// Servizi delle notifiche, inoltrati a [NotificationsProfileSection].
   /// Servono solo ai test: in produzione la sezione costruisce i propri.
@@ -72,6 +78,18 @@ class _ProfilePageState extends State<ProfilePage> {
 
   late final DocumentiService _documenti =
       widget.documentiOverride ?? DocumentiService();
+
+  late final AccountDeletionService _cancellazione =
+      widget.cancellazioneOverride ?? AccountDeletionService();
+
+  /// Giorni di ripensamento mostrati nel dialogo PRIMA di chiamare il server.
+  ///
+  /// Il numero autorevole e' quello che risponde la callable, ma il dialogo
+  /// deve dirlo prima di sapere la risposta — e un dialogo che chiedesse al
+  /// server per scrivere una frase avrebbe uno spinner al posto della frase.
+  /// Il valore combacia con `ACCOUNT_DELETION_GRACE_DAYS` del sito e con
+  /// `GIORNI` di `functions/account_deletion.js`.
+  static const int _giorniRipensamento = kGiorniRipensamentoPredefiniti;
 
   /// Voce di elenco del Profilo, con l'icona nel cerchio colorato.
   ///
@@ -229,7 +247,7 @@ class _ProfilePageState extends State<ProfilePage> {
     bool isLoading = false;
     String? localError;
 
-    await showDialog(
+    final esito = await showDialog<EsitoRichiestaCancellazione>(
       context: context,
       barrierDismissible: false,
       builder: (context) {
@@ -262,11 +280,24 @@ class _ProfilePageState extends State<ProfilePage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Attenzione: questa operazione è irreversibile.\n\n'
-                      'Tutti i tuoi dati, la tua rosa e i tuoi punteggi verranno eliminati definitivamente. '
-                      'Scomparirai immediatamente dalle classifiche di Fanta YouPong.', // Applicato naming corretto
-                      style: TextStyle(fontSize: 14),
+                    Text(
+                      // Il testo NON dice piu' «irreversibile»: da oggi non lo
+                      // e' per $_giorniRipensamento giorni, e dirlo avrebbe
+                      // scoraggiato l'unica via d'uscita che ora esiste. Dice
+                      // invece le due cose che servono a decidere: cosa succede
+                      // adesso, e come si torna indietro.
+                      //
+                      // Non nomina pagamenti, contributi ne' verbali (#56): la
+                      // conservazione delle attestazioni contabili e'
+                      // dichiarata sul sito, non qui.
+                      'La tua rosa, i tuoi punteggi e le tue leghe vengono '
+                      'rimossi subito, e le classifiche si aggiornano senza di '
+                      'te.\n\n'
+                      'Il tuo account verrà eliminato definitivamente tra '
+                      '$_giorniRipensamento giorni. Se cambi idea, accedi di '
+                      'nuovo prima di quella data: la richiesta viene annullata '
+                      'e torna tutto come prima.',
+                      style: const TextStyle(fontSize: 14),
                     ),
                     const SizedBox(height: 16),
                     const Text(
@@ -336,30 +367,48 @@ class _ProfilePageState extends State<ProfilePage> {
                           passwordController.text,
                         );
 
-                        // 2. Esecuzione fatale.
+                        // 2. La RICHIESTA. Non piu' un'esecuzione fatale: il
+                        // server registra la domanda e apre i giorni di
+                        // ripensamento (#61).
                         //
-                        // IL DIFETTO CHE CHIUDE: il dialogo veniva chiuso QUI
-                        // SOPRA, prima della cancellazione, «preventivamente»
-                        // in vista del cambio di root. Ma se `deleteAccount()`
-                        // falliva — rete assente, sessione non piu' recente —
-                        // il `setState` del catch cadeva su un dialogo gia'
-                        // smontato: l'errore non lo vedeva NESSUNO. L'utente
-                        // restava con l'account intatto, senza una riga che
-                        // glielo dicesse, convinto di averlo cancellato.
+                        // IL DIFETTO CHE RESTA CHIUSO: il dialogo veniva
+                        // chiuso QUI SOPRA, prima dell'operazione,
+                        // «preventivamente» in vista del cambio di root. Ma se
+                        // l'operazione falliva — rete assente, sessione non
+                        // piu' recente — il `setState` del catch cadeva su un
+                        // dialogo gia' smontato: l'errore non lo vedeva
+                        // NESSUNO. L'utente restava con l'account intatto,
+                        // senza una riga che glielo dicesse, convinto di
+                        // averlo cancellato. L'ordine di qui sotto — prima
+                        // l'operazione, poi la chiusura — e' quello che lo
+                        // tiene chiuso, e vale identico per la richiesta.
                         //
-                        // La pulizia dei dati NON si fa da qui e non si
-                        // aspetta: `cleanupUserData` e' un trigger sulla
-                        // cancellazione dell'utente, gira dopo, lato server, e
-                        // ritenta da solo. Il client ha una cosa sola da
-                        // interpretare — se l'account e' stato cancellato — e
-                        // duplicare quella pulizia significherebbe tentare
-                        // scritture che le Security Rules negano comunque.
-                        await _authService.deleteAccount();
+                        // La rimozione dei dati NON si fa da qui e non si
+                        // aspetta: la fa il server dentro la callable, e
+                        // deposita in `deletionRestore` cio' che serve a
+                        // rimetterli se l'utente cambia idea. Duplicare quella
+                        // pulizia significherebbe tentare scritture che le
+                        // Security Rules negano comunque.
+                        final esito = await _cancellazione
+                            .chiediCancellazione();
 
-                        // 3. Riuscita: si chiude il dialogo. Al cambio di root
-                        // pensa la guardia del router, che osserva lo stato di
-                        // autenticazione.
-                        if (navigator.mounted) navigator.pop();
+                        // 3. Il server ha registrato la richiesta e ha REVOCATO
+                        // le sessioni aperte. Il logout esplicito serve
+                        // comunque: il token d'accesso in memoria resta valido
+                        // fino a un'ora, e senza uscire l'utente continuerebbe
+                        // a vedere un'app che gioca mentre il suo account e' in
+                        // cancellazione. Uscire lo porta alla schermata di
+                        // accesso, che e' anche il posto da cui si annulla.
+                        await _authService.signOut();
+
+                        // Al cambio di root pensa la guardia del router, che
+                        // osserva lo stato di autenticazione.
+                        // Il messaggio NON si mostra da qui: il
+                        // `context` di questo builder e' quello del dialogo,
+                        // che sta per essere smontato, e usarlo dopo un await
+                        // e' esattamente cio' che la regola del repository
+                        // vieta. L'esito risale, e lo annuncia la pagina.
+                        if (navigator.mounted) navigator.pop(esito);
                       } catch (e) {
                         // Il dialogo e' ancora aperto: l'errore si vede.
                         if (context.mounted) {
@@ -384,6 +433,25 @@ class _ProfilePageState extends State<ProfilePage> {
           },
         );
       },
+    );
+
+    // Fuori dal dialogo, con il `context` della PAGINA: qui l'annuncio è
+    // legittimo. `esito` è null se l'utente ha chiuso senza confermare.
+    //
+    // Si guarda `context.mounted`, NON `mounted` dello State: questo metodo
+    // riceve un `BuildContext` come parametro, che OSCURA `State.context`.
+    // Un `mounted` qui verificherebbe la vita dello State mentre la snackbar
+    // usa il contesto del parametro — due oggetti diversi, ed è esattamente
+    // la «guardia non correlata» che l'analizzatore segnala.
+    if (esito == null) return;
+    if (!context.mounted) return;
+    showAppSnack(
+      context,
+      esito.giaRichiesta
+          ? 'La richiesta era già registrata: la data di eliminazione non '
+                'cambia.'
+          : 'Richiesta registrata. Hai ${esito.giorni} giorni per cambiare '
+                'idea: accedi di nuovo per annullarla.',
     );
   }
 

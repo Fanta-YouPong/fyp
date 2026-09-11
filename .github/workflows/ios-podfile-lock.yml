@@ -1,0 +1,120 @@
+name: iOS Podfile.lock
+
+# `ios/Podfile.lock` si puo' rigenerare solo su macOS, e nel team non c'e' un
+# Mac: e' per questo che e' rimasto indietro fino a non elencare piu' le
+# dipendenze dichiarate in pubspec.yaml. Un lock incoerente non fallisce
+# subito — fallisce a `pod install --deployment`, cioe' dentro la build di
+# rilascio, quando serve un archive.
+#
+# Questo workflow fa le due cose che nessuno poteva fare da Windows:
+#   1. rigenera il lock su un runner macOS e lo pubblica come artifact, cosi'
+#      si puo' committare quello vero invece di scriverlo a mano;
+#   2. compila l'app per iOS senza firma, che e' la prima prova che il
+#      progetto Xcode sta in piedi.
+#
+# Gira sulle PR che toccano le dipendenze iOS, non su ogni push: i minuti dei
+# runner macOS valgono dieci volte quelli Linux.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - pubspec.yaml
+      - pubspec.lock
+      - ios/Podfile
+      - ios/Podfile.lock
+      - ios/Flutter/**
+      - .github/workflows/ios-podfile-lock.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-podfile-lock-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.44.1
+  XCODE_VERSION: "26.2"
+
+jobs:
+  lock:
+    name: Il lock corrisponde alle dipendenze dichiarate
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v4
+
+      - name: Scegli l'Xcode del runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          developer_dir="/Applications/Xcode_${XCODE_VERSION}.app/Contents/Developer"
+          if [[ ! -d "$developer_dir" ]]; then
+            echo "::error::Xcode ${XCODE_VERSION} non disponibile su questo runner."
+            exit 1
+          fi
+          sudo xcode-select --switch "$developer_dir"
+          xcodebuild -version
+
+      - name: Installa Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: false
+
+      - name: Conserva il lock committato
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s ios/Podfile.lock
+          cp ios/Podfile.lock "$RUNNER_TEMP/Podfile.lock.committato"
+
+      - name: Risolvi i pod
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Swift Package Manager e CocoaPods insieme cambiano il grafo delle
+          # dipendenze: il lock deve nascere dallo stesso percorso che usa la
+          # build di rilascio, e quella passa da CocoaPods.
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+          test -s ios/Flutter/Generated.xcconfig
+          (cd ios && pod install)
+          test -s ios/Podfile.lock
+          cp ios/Podfile.lock "$RUNNER_TEMP/Podfile.lock.rigenerato"
+
+      - name: Pubblica il lock rigenerato
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-podfile-lock-${{ github.run_id }}
+          path: ${{ runner.temp }}/Podfile.lock.rigenerato
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Compila per iOS senza firma
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Senza certificati non si puo' firmare, ma si puo' dimostrare che
+          # il progetto compila: e' la verifica che non e' mai stata fatta.
+          flutter build ios --release --no-codesign --dart-define=FYP_ENV=prod
+
+      - name: Il lock committato e' quello vero
+        shell: bash
+        run: |
+          set -euo pipefail
+          if diff -u "$RUNNER_TEMP/Podfile.lock.committato" \
+                     "$RUNNER_TEMP/Podfile.lock.rigenerato" > "$RUNNER_TEMP/lock.diff"; then
+            echo "ios/Podfile.lock e' aggiornato."
+            exit 0
+          fi
+          echo "::error::ios/Podfile.lock non corrisponde alle dipendenze dichiarate."
+          echo "Scarica l'artifact ios-podfile-lock-${{ github.run_id }} e committa quel file."
+          echo "--- differenze ---"
+          head -c 20000 "$RUNNER_TEMP/lock.diff"
+          exit 1

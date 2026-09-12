@@ -1,15 +1,12 @@
-import 'dart:ui' show PlatformDispatcher;
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/account_status/account_status_notifier.dart';
 import 'core/app_mode/app_mode_notifier.dart';
-import 'core/constants/environment.dart';
+import 'core/diagnostics/crash_reporting.dart';
 import 'core/moderation/blocked_users_store.dart';
 import 'core/router/app_router.dart';
 import 'core/router/auth_notifier.dart';
@@ -54,17 +51,10 @@ Future<void> startApp() async {
     return;
   }
 
-  // Crashlytics (audit A1/D1): raccolta spenta nel manifest; si attiva SOLO
-  // nel flavor beta e mai su web (plugin non supportato). In prod resta
-  // tutto spento: nessun dato inviato.
-  if (!kIsWeb && env == kEnvBeta) {
-    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
-  }
+  // Crashlytics in beta E in produzione (decisione del 2026-09-07, #49): le
+  // regole — e perche' debug e web restano fuori — stanno accanto al codice
+  // che le applica.
+  await configuraCrashReporting(env: env);
 
   // FCM: il background handler va registrato PRIMA di runApp e deve essere una
   // funzione top-level (gira in un isolate separato). Non richiede permessi:

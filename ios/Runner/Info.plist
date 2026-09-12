@@ -67,12 +67,13 @@
 	<false/>
 	<!-- Crashlytics SPENTO di default, in parita' con Android
 	     (AndroidManifest.xml: firebase_crashlytics_collection_enabled=false).
-	     Su Apple l'ASSENZA di questa chiave significa raccolta ATTIVA: senza,
-	     una build iOS di produzione avrebbe raccolto e inviato crash — il
-	     contrario di quanto dichiara il commento in main.dart — e per giunta
-	     senza simbolicazione, perche' non esiste una fase di upload dei dSYM.
-	     L'ordine giusto e' questo: prima si spegne, poi semmai si riaccende
-	     insieme ai dSYM. -->
+	     Su Apple l'ASSENZA di questa chiave significa raccolta ATTIVA, quindi
+	     la chiave resta: e' il codice ad accenderla, in beta e produzione, dal
+	     2026-09-07 (#49; lib/core/diagnostics/crash_reporting.dart).
+	     MANCA ANCORA la fase di upload dei dSYM: gli errori Dart arrivano
+	     leggibili (niente offuscamento), i crash NATIVI iOS arriverebbero
+	     senza simboli. Va aggiunta prima del primo archive distribuito (#47);
+	     i dSYM di una build gia' uscita si possono caricare anche dopo. -->
 	<key>FirebaseCrashlyticsCollectionEnabled</key>
 	<false/>
 	<key>CFBundleURLTypes</key>

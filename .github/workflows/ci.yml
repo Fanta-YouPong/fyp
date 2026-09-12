@@ -1,13 +1,29 @@
 name: CI
 
 # TST-02: prima girava solo su main, quindi nessun branch di lavoro era
-# coperto e i difetti arrivavano fino alla PR. Ora gira su ogni push e su
-# ogni PR verso main.
+# coperto e i difetti arrivavano fino alla PR. Ora gira su ogni push, su
+# qualunque branch.
+#
+# Solo `push`, non anche `pull_request`: con tutti e due ogni commit di un
+# branch con una PR aperta faceva girare la pipeline intera DUE volte, a tre
+# secondi di distanza, sullo stesso codice. A settembre 2026 era meta' dei
+# minuti Actions del piano gratuito. I check del run di push compaiono
+# comunque nella PR, perche' GitHub li lega al commit e non all'evento. Si
+# rinuncia al run sul merge di prova con main: dopo il merge lo copre il push
+# su main, e i branch lunghi si riallineano gia' con un merge di origin/main.
 on:
   push:
-  pull_request:
-    branches: [main]
 
+# Un nuovo push su un branch di lavoro rende inutile il run del commit
+# precedente, che si annulla. Su main no: ogni commit ha il suo run, e il
+# gruppo per SHA impedisce che un merge ravvicinato cancelli quello prima.
+concurrency:
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Ogni job ha un `timeout-minutes` a circa il doppio della durata misurata:
+# il predefinito di GitHub e' 360 minuti, e un solo job appeso (un emulatore,
+# un download fermo) consumerebbe da solo un sesto dei minuti del mese.
 jobs:
   no-firebase-rules:
     # Le Firestore Rules appartengono a GestFYP. Questo repo ne ha ospitato
@@ -17,6 +33,7 @@ jobs:
     # cosa": qui si controlla che non ne ricompaia un secondo.
     name: Nessuna Firestore Rules in questo repo
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - name: Nessun file di regole o indici distribuibile
@@ -53,6 +70,7 @@ jobs:
   flutter:
     name: Flutter format + analyze + test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -68,55 +86,19 @@ jobs:
       # attraversare worktree/tooling annidati presenti nei checkout locali.
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
+      # I golden NON girano in CI (docs/golden-test-plan.md, DECISIONE 2):
+      # sono generati su Windows e su ubuntu differiscono per antialiasing e
+      # hinting. Non e' piu' un'ipotesi: dal 10 al 12/09/2026 una sonda non
+      # bloccante li ha girati su Linux in 13 run, e in tutti e 13 sono
+      # falliti gli stessi 6 golden su 7, con le stesse percentuali (dallo
+      # 0,74% all'1,70% dei pixel). Era rumore permanente — una croce rossa in
+      # ogni run, e quattro minuti in piu' ciascuno — e la sonda e' stata tolta.
       - run: flutter test --exclude-tags golden
-
-  # SONDA DEI GOLDEN — non blocca, e il perche' e' il punto.
-  #
-  # Le 7 immagini di `test/goldens/images/` sono state generate su Windows, e
-  # per questo la CI esclude quei test (`--exclude-tags golden` nel job
-  # `flutter`). «Sono generate su Windows» e' pero' una spiegazione, non una
-  # misura: nessuno ha mai verificato se su Linux differiscano davvero, e
-  # nemmeno di quanto.
-  #
-  # Questa sonda lo misura. Gira i golden su ubuntu, non fa fallire il run, e
-  # se ci sono differenze carica le immagini di confronto che Flutter scrive
-  # in `test/goldens/failures/`: attese, prodotte, differenza e isolato.
-  #
-  # A quel punto la decisione e' informata e ha due esiti:
-  #   combaciano   si toglie `--exclude-tags golden` dal job `flutter` e
-  #                questa sonda sparisce, perche' i golden tornano nel gate;
-  #   differiscono si rigenerano su Linux con `--update-goldens` in un run
-  #                dedicato e si committano quelli, poi come sopra.
-  #
-  # Finche' resta `continue-on-error`, questo job NON e' un gate: e' uno
-  # strumento di misura, e va sostituito appena la misura c'e'.
-  golden-probe:
-    name: Sonda golden su Linux (non blocca)
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.44.1
-          cache: true
-      - run: flutter pub get
-      - name: Golden su Linux
-        run: flutter test --tags golden
-      - name: Carica le differenze, se ci sono
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: golden-failures-linux
-          path: test/goldens/failures/
-          retention-days: 14
-          if-no-files-found: warn
-
 
   secret-scan:
     name: Secret scanning (working tree + full history)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -138,6 +120,7 @@ jobs:
   fixtures:
     name: Test delle fixture beta
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -151,12 +134,18 @@ jobs:
   build-beta:
     name: Build beta release (dry-run firma)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
+          # Senza cache ogni run riscaricava distribuzione Gradle e dipendenze
+          # Android: la sola release che DEVE fallire impiegava 4 minuti prima
+          # di arrivare al controllo del keystore. La chiave dipende dai file
+          # Gradle, quindi un cambio di dipendenze riparte da zero.
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

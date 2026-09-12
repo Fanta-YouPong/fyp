@@ -141,11 +141,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-          # Senza cache ogni run riscaricava distribuzione Gradle e dipendenze
-          # Android: la sola release che DEVE fallire impiegava 4 minuti prima
-          # di arrivare al controllo del keystore. La chiave dipende dai file
-          # Gradle, quindi un cambio di dipendenze riparte da zero.
-          cache: gradle
+          # Niente `cache: gradle`, ed e' stato provato: il 12/09/2026 il
+          # salvataggio a fine job e' fallito per spazio esaurito sul runner
+          # ("No space left on device" durante il tar), dopo 103 secondi
+          # fatturati e senza lasciare alcuna cache. Dopo tre build Android
+          # il disco non basta per comprimere anche ~/.gradle; farla funzionare
+          # vorrebbe dire liberare disco a mano e contendere i 10 GB di cache
+          # del repo alla cache dell'SDK Flutter (1,6 GB per ref).
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

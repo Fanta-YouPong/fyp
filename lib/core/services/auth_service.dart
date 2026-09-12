@@ -6,20 +6,72 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../models/user_model.dart';
 
-/// I requisiti di password applicati dai progetti Firebase, in UNA frase sola.
+/// UN requisito della password: come si chiama e come si verifica.
 ///
-/// Sono una configurazione di console (`REQUIRE`, 8-64 caratteri, almeno una
-/// maiuscola e almeno una cifra), quindi questo repository non può verificarli:
-/// può però dirli in un posto solo, invece di ripeterli sotto il campo della
-/// password dell'iscrizione e dentro il messaggio d'errore, dove sono già
-/// andati a divergere una volta — il campo prometteva «almeno 6 caratteri»
-/// mentre il server ne pretendeva 8 con una maiuscola.
+/// Esiste perché la frase sotto il campo e le spunte che l'utente vede mentre
+/// digita devono essere la stessa cosa. Tenerle separate significa che prima o
+/// poi divergono — è già successo una volta fra il campo, che prometteva
+/// «almeno 6 caratteri», e il server, che ne pretendeva 8 con una maiuscola.
+class RequisitoPassword {
+  const RequisitoPassword(this.etichetta, this._verifica);
+
+  /// Come si legge nell'elenco: un sostantivo, non una frase.
+  final String etichetta;
+  final bool Function(String password) _verifica;
+
+  bool soddisfattoDa(String password) => _verifica(password);
+}
+
+/// Lunghezza minima. Il massimo (64) è del server e non si mostra: nessuno
+/// sbaglia per eccesso.
+const int kPasswordLunghezzaMinima = 8;
+
+final RegExp _kMaiuscola = RegExp(r'[A-Z]');
+final RegExp _kCifra = RegExp(r'[0-9]');
+
+/// «Speciale» = tutto ciò che non è lettera latina né cifra, spazio compreso.
+/// Elencare i simboli ammessi vorrebbe dire rifiutare quelli dimenticati.
+final RegExp _kSpeciale = RegExp(r'[^A-Za-z0-9]');
+
+/// I requisiti della password, in UN elenco solo.
 ///
-/// Il client NON li rivalida: la politica è del server e riscriverla qui come
-/// espressione regolare significherebbe avere due regole che possono
-/// smentirsi. Qui si dichiara l'attesa e si traduce il rifiuto.
-const String kRequisitiPasswordTesto =
-    'Almeno 8 caratteri, con una maiuscola e un numero.';
+/// ── COSA APPLICA IL SERVER, E COSA IN PIÙ APPLICA IL CLIENT ─────────────────
+///
+/// La politica del progetto Firebase è configurazione di console (`REQUIRE`,
+/// 8-64 caratteri, almeno una maiuscola e almeno una cifra) e questo
+/// repository non la può leggere. Il carattere speciale è una scelta del
+/// titolare ed è applicata QUI: il client è quindi più severo del server, mai
+/// più permissivo — ogni password che passa di qui il server la accetta.
+/// La direzione conta: il contrario sarebbe una promessa che il server
+/// smentisce davanti all'utente.
+///
+/// Se un giorno la console venisse allineata, questo elenco resta valido senza
+/// modifiche. Se invece la console diventasse più severa di qui, se ne
+/// accorgerebbe `signup_service.dart`, che traduce
+/// `password-does-not-meet-requirements` proprio con questa frase.
+final List<RequisitoPassword> kRequisitiPassword = [
+  RequisitoPassword(
+    'Almeno $kPasswordLunghezzaMinima caratteri',
+    (p) => p.length >= kPasswordLunghezzaMinima,
+  ),
+  RequisitoPassword('Una lettera maiuscola', _kMaiuscola.hasMatch),
+  RequisitoPassword('Un numero', _kCifra.hasMatch),
+  RequisitoPassword('Un carattere speciale', _kSpeciale.hasMatch),
+];
+
+/// `true` se la password soddisfa tutti i requisiti.
+bool passwordRispettaRequisiti(String password) =>
+    kRequisitiPassword.every((r) => r.soddisfattoDa(password));
+
+/// Gli stessi requisiti in UNA frase sola: è ciò che si mostra quando non c'è
+/// spazio per l'elenco, e ciò con cui si traduce il rifiuto del server.
+///
+/// Scritta a mano, perché una frase composta a pezzi si legge male in
+/// italiano. A tenerla onesta ci pensa una prova: `auth_service_test.dart`
+/// verifica che nomini ogni requisito dell'elenco.
+final String kRequisitiPasswordTesto =
+    'Almeno $kPasswordLunghezzaMinima caratteri, con una maiuscola, '
+    'un numero e un carattere speciale.';
 
 /// Il contratto minimo di cui la pagina «imposta la password» ha bisogno.
 ///

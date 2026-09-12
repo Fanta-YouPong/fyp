@@ -16,7 +16,29 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/router/app_router.dart';
 import 'package:fyp/core/router/auth_notifier.dart';
+import 'package:fyp/core/router/password_setup_store.dart';
 import 'package:fyp/core/services/invite_link.dart';
+
+/// Il marcatore durevole, in memoria: le prove non hanno
+/// `shared_preferences`, e quello che conta qui e' la POLITICA.
+class _StoreFinto implements PasswordSetupStore {
+  _StoreFinto({this.inSospeso = false, this.leggi});
+
+  bool inSospeso;
+  Future<bool> Function(String uid)? leggi;
+  final List<String> segnati = <String>[];
+  bool pulito = false;
+
+  @override
+  Future<void> segna(String uid) async => segnati.add(uid);
+
+  @override
+  Future<bool> inSospesoPer(String uid) =>
+      leggi?.call(uid) ?? Future<bool>.value(inSospeso);
+
+  @override
+  Future<void> pulisci() async => pulito = true;
+}
 
 String? _redirect({
   bool initialized = true,
@@ -268,7 +290,7 @@ void main() {
           uidStream: uids.stream,
           readProfileState: (_) async => StatoProfilo.assente,
           readAdminClaim: ({required forza}) async => false,
-          readHasPassword: () async => false,
+          passwordSetupStore: _StoreFinto(inSospeso: true),
         );
 
         String? rottaOra(String location) => resolveRedirect(
@@ -342,7 +364,7 @@ void main() {
           uidStream: uids.stream,
           readProfileState: (_) async => StatoProfilo.pronto,
           readAdminClaim: ({required forza}) async => false,
-          readHasPassword: () async => true,
+          passwordSetupStore: _StoreFinto(),
         );
 
         n.iniziaImpostazionePassword();
@@ -415,7 +437,7 @@ void main() {
           uidStream: Stream.value('riaperto'),
           readProfileState: (_) async => StatoProfilo.assente,
           readAdminClaim: ({required forza}) async => false,
-          readHasPassword: () async => false,
+          passwordSetupStore: _StoreFinto(inSospeso: true),
         );
         await pumpEventQueue();
 
@@ -442,10 +464,12 @@ void main() {
         uidStream: Stream.value('riaperto'),
         readProfileState: (_) async => StatoProfilo.assente,
         readAdminClaim: ({required forza}) async => false,
-        readHasPassword: () async {
-          await Future<void>.delayed(const Duration(milliseconds: 20));
-          return false;
-        },
+        passwordSetupStore: _StoreFinto(
+          leggi: (_) async {
+            await Future<void>.delayed(const Duration(milliseconds: 20));
+            return true;
+          },
+        ),
       );
       n.addListener(() => notifiche.add(n.passwordDaImpostare));
       await pumpEventQueue();
@@ -461,12 +485,12 @@ void main() {
       n.dispose();
     });
 
-    test('con il provider password non si contiene nessuno', () async {
+    test('senza marcatore non si contiene nessuno', () async {
       final n = AuthNotifier(
         uidStream: Stream.value('utente-1'),
         readProfileState: (_) async => StatoProfilo.assente,
         readAdminClaim: ({required forza}) async => false,
-        readHasPassword: () async => true,
+        passwordSetupStore: _StoreFinto(),
       );
       await pumpEventQueue();
       expect(n.passwordDaImpostare, isFalse);
@@ -489,7 +513,9 @@ void main() {
           uidStream: Stream.value('utente-1'),
           readProfileState: (_) async => StatoProfilo.pronto,
           readAdminClaim: ({required forza}) async => false,
-          readHasPassword: () async => throw StateError('plugin assente'),
+          passwordSetupStore: _StoreFinto(
+            leggi: (_) async => throw StateError('plugin assente'),
+          ),
         );
         await pumpEventQueue();
         expect(n.passwordDaImpostare, isFalse);
@@ -505,7 +531,7 @@ void main() {
         uidStream: Stream.value('appena-iscritto'),
         readProfileState: (_) async => StatoProfilo.assente,
         readAdminClaim: ({required forza}) async => false,
-        readHasPassword: () async => true,
+        passwordSetupStore: _StoreFinto(),
       );
       n.iniziaImpostazionePassword();
       await pumpEventQueue();
@@ -523,17 +549,19 @@ void main() {
           uidStream: uids.stream,
           readProfileState: (_) async => StatoProfilo.pronto,
           readAdminClaim: ({required forza}) async => false,
-          readHasPassword: () async {
-            letture++;
-            return letture == 1 ? cancello.future : true;
-          },
+          passwordSetupStore: _StoreFinto(
+            leggi: (_) async {
+              letture++;
+              return letture == 1 ? cancello.future : false;
+            },
+          ),
         );
         uids.add('primo');
         await pumpEventQueue();
         uids.add('secondo');
         await pumpEventQueue();
         // La lettura del PRIMO utente torna adesso e dice «niente password».
-        cancello.complete(false);
+        cancello.complete(true);
         await pumpEventQueue();
         expect(
           n.passwordDaImpostare,
@@ -544,6 +572,87 @@ void main() {
         n.dispose();
       },
     );
+
+    // ── LA REGRESSIONE ──────────────────────────────────────────────────────
+    //
+    // L'indietro sulla schermata dell'iscrizione chiude l'activity: al rientro
+    // Android riavvia l'app da `main()`, e il contenimento dichiarato — che
+    // era un campo in memoria — riparte da `false`. La seconda sorgente
+    // leggeva `providerData` e rispondeva sempre «la password c'e'», perche'
+    // Firebase elenca il provider anche per un account creato dall'Admin SDK
+    // senza password. Morte entrambe, si finiva dentro l'app con un account
+    // senza credenziali.
+
+    test('il contenimento sopravvive alla morte del processo', () async {
+      // Il processo precedente ha lasciato il marcatore; questo notifier e'
+      // nuovo di zecca, come dopo un riavvio dell'app.
+      final store = _StoreFinto(inSospeso: true);
+      final n = AuthNotifier(
+        uidStream: Stream.value('mezzo-iscritto'),
+        readProfileState: (_) async => StatoProfilo.assente,
+        readAdminClaim: ({required forza}) async => false,
+        passwordSetupStore: store,
+      );
+      await pumpEventQueue();
+
+      expect(n.passwordDaImpostare, isTrue);
+      expect(
+        _redirect(
+          profileAbsent: n.profiloAssente,
+          passwordSetupPending: n.passwordDaImpostare,
+          location: '/home',
+        ),
+        kSignupPath,
+        reason: 'da /home si torna all’iscrizione, non ci si resta',
+      );
+      n.dispose();
+    });
+
+    test('il marcatore si scrive quando la sessione ha un uid', () async {
+      final store = _StoreFinto();
+      final uids = StreamController<String?>();
+      final n = AuthNotifier(
+        uidStream: uids.stream,
+        readProfileState: (_) async => StatoProfilo.assente,
+        readAdminClaim: ({required forza}) async => false,
+        passwordSetupStore: store,
+      );
+
+      n.iniziaImpostazionePassword();
+      expect(
+        store.segnati,
+        isEmpty,
+        reason: 'prima del token non c’e’ un uid da registrare',
+      );
+
+      uids.add('appena-iscritto');
+      await pumpEventQueue();
+      expect(store.segnati, ['appena-iscritto']);
+
+      n.concludiImpostazionePassword();
+      await pumpEventQueue();
+      expect(store.pulito, isTrue, reason: 'la password c’e’: marcatore via');
+
+      await uids.close();
+      n.dispose();
+    });
+
+    test('il marcatore di un ALTRO utente non contiene nessuno', () async {
+      // Un'iscrizione interrotta non deve trattenere la persona diversa che
+      // si autentica dopo sullo stesso dispositivo: per questo il marcatore
+      // porta l'uid e non un booleano.
+      final store = _StoreFinto(leggi: (uid) async => uid == 'chi-si-iscrisse');
+      final n = AuthNotifier(
+        uidStream: Stream.value('qualcun-altro'),
+        readProfileState: (_) async => StatoProfilo.pronto,
+        readAdminClaim: ({required forza}) async => false,
+        passwordSetupStore: store,
+      );
+      await pumpEventQueue();
+
+      expect(n.passwordDaImpostare, isFalse);
+      n.dispose();
+    });
   });
 
   group('StatoProfilo — assente, da onboarding, pronto, ignoto', () {

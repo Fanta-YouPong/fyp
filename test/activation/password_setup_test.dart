@@ -296,10 +296,18 @@ void main() {
         expect(sorgente.contains("case 'weak-password':"), isTrue);
       });
 
-      test('l\'iscrizione promette la regola vera, dalla stessa costante', () {
+      test('l\'iscrizione promette la regola vera, dalla stessa lista', () {
         final pagina = _sorgente('lib/features/signup/signup_page.dart');
         final servizio = _sorgente('lib/features/signup/signup_service.dart');
-        expect(pagina.contains('kRequisitiPasswordTesto'), isTrue);
+        // La pagina non ripete piu' la frase: mostra l'elenco spuntabile, che
+        // legge `kRequisitiPassword` — la stessa lista da cui esce la frase.
+        expect(pagina.contains('RequisitiPassword('), isTrue);
+        expect(
+          _sorgente(
+            'lib/core/widgets/requisiti_password.dart',
+          ).contains('kRequisitiPassword'),
+          isTrue,
+        );
         expect(
           servizio.contains('kRequisitiPasswordTesto'),
           isTrue,

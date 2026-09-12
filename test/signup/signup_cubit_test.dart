@@ -11,6 +11,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/signup_errors.dart';
+import 'package:fyp/core/services/auth_service.dart';
 import 'package:fyp/features/signup/signup_cubit.dart';
 import 'package:fyp/features/signup/signup_state.dart';
 
@@ -253,7 +254,7 @@ void main() {
       await allaPassword();
       await cubit.impostaPassword('', '');
       expect(cubit.state.errore, 'Compila password e conferma.');
-      await cubit.impostaPassword('Segreta1x', 'Segreta2x');
+      await cubit.impostaPassword('Segreta1!', 'Segreta2!');
       expect(cubit.state.errore, 'Le password non coincidono.');
       expect(api.password, isEmpty);
       expect(tracker.pendente, isTrue, reason: 'il contenimento regge');
@@ -261,8 +262,8 @@ void main() {
 
     test('salvata: il contenimento finisce e il passo è concluso', () async {
       await allaPassword();
-      await cubit.impostaPassword('Segreta1x', 'Segreta1x');
-      expect(api.password, ['Segreta1x']);
+      await cubit.impostaPassword('Segreta1!', 'Segreta1!');
+      expect(api.password, ['Segreta1!']);
       expect(tracker.pendente, isFalse);
       expect(cubit.state.passo, PassoIscrizione.conclusa);
       expect(api.diario.last, 'concludi');
@@ -273,18 +274,43 @@ void main() {
       );
     });
 
-    test('rifiutata dalla politica: si resta, con la regola vera', () async {
+    test('non conforme: il giro di rete non parte nemmeno', () async {
+      // Il cancello sta PRIMA della rete: l'elenco spuntabile sotto il campo
+      // mostra la stessa lista, quindi l'utente sa gia' cosa manca e un
+      // rifiuto del server non aggiungerebbe niente.
       await allaPassword();
-      api.errorePassword = const SignupException(
-        'Almeno 8 caratteri, con una maiuscola e un numero.',
-        codice: SignupErrorCodes.passwordWeak,
-      );
       await cubit.impostaPassword('corta', 'corta');
       expect(cubit.state.passo, PassoIscrizione.password);
-      expect(cubit.state.errore, contains('Almeno 8 caratteri'));
+      expect(cubit.state.errore, kRequisitiPasswordTesto);
+      expect(api.password, isEmpty);
       expect(tracker.pendente, isTrue);
       expect(cubit.state.serveNuovoAccesso, isFalse);
     });
+
+    test('manca solo il carattere speciale: stesso rifiuto', () async {
+      await allaPassword();
+      await cubit.impostaPassword('Segreta1x', 'Segreta1x');
+      expect(cubit.state.errore, kRequisitiPasswordTesto);
+      expect(api.password, isEmpty);
+    });
+
+    test(
+      'rifiutata dalla politica del server: si resta, con la regola vera',
+      () async {
+        // Conforme per il client, rifiutata dal server: e' il caso in cui la
+        // console fosse piu' severa dell'elenco.
+        await allaPassword();
+        api.errorePassword = SignupException(
+          kRequisitiPasswordTesto,
+          codice: SignupErrorCodes.passwordWeak,
+        );
+        await cubit.impostaPassword('Segreta1!', 'Segreta1!');
+        expect(cubit.state.passo, PassoIscrizione.password);
+        expect(cubit.state.errore, contains('Almeno 8 caratteri'));
+        expect(tracker.pendente, isTrue);
+        expect(cubit.state.serveNuovoAccesso, isFalse);
+      },
+    );
 
     test('accesso non recente: serve un nuovo codice', () async {
       await allaPassword();
@@ -292,7 +318,7 @@ void main() {
         'Serve un accesso recente.',
         codice: SignupErrorCodes.recentLoginRequired,
       );
-      await cubit.impostaPassword('Segreta1x', 'Segreta1x');
+      await cubit.impostaPassword('Segreta1!', 'Segreta1!');
       expect(cubit.state.serveNuovoAccesso, isTrue);
       expect(tracker.pendente, isTrue, reason: 'la sessione c\'è ancora');
     });
@@ -323,8 +349,8 @@ void main() {
 
     test('da lì la password si salva come nel flusso normale', () async {
       cubit.riprendiDallaPassword();
-      await cubit.impostaPassword('Segreta1x', 'Segreta1x');
-      expect(api.password, ['Segreta1x']);
+      await cubit.impostaPassword('Segreta1!', 'Segreta1!');
+      expect(api.password, ['Segreta1!']);
       expect(tracker.conclusioni, 1);
       expect(cubit.state.passo, PassoIscrizione.conclusa);
     });

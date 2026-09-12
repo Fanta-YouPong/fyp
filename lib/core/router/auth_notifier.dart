@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import 'password_setup_store.dart';
+
 /// Contratto minimo di cui la schermata di avvio ha bisogno per sapere quando
 /// smettere di attendere. Tenerlo separato da [AuthNotifier] permette al gate
 /// di essere testato senza toccare Firebase.
@@ -56,15 +58,6 @@ typedef ProfileStateReader = Future<StatoProfilo> Function(String uid);
 /// dal server invece che dalla cache.
 typedef AdminClaimReader = Future<bool> Function({required bool forza});
 
-/// Legge se l'utente corrente ha una PASSWORD fra i suoi metodi di accesso.
-///
-/// Iniettabile come [ProfileStateReader] e per lo stesso motivo. Serve a un
-/// caso solo: chi si è iscritto con il codice via email, ha ottenuto la
-/// sessione e ha chiuso l'app PRIMA di scegliere la password. Al riavvio è
-/// autenticato senza una credenziale spendibile al prossimo accesso, e va
-/// riportato alla schermata della password.
-typedef PasswordProviderReader = Future<bool> Function();
-
 /// Le due dichiarazioni con cui il flusso d'iscrizione racconta al router
 /// dove si trova. Interfaccia a sé perché il cubit dell'iscrizione non deve
 /// conoscere [AuthNotifier]: gli basta poter dire «sto per aprire una
@@ -101,13 +94,6 @@ Future<StatoProfilo> _firestoreProfileState(String uid) async {
       : StatoProfilo.daOnboarding;
 }
 
-Future<bool> _firebaseHasPasswordProvider() async {
-  final user = FirebaseAuth.instance.currentUser;
-  // Fail-open: senza utente non c'è nessuna password da chiedere.
-  if (user == null) return true;
-  return user.providerData.any((p) => p.providerId == 'password');
-}
-
 Future<bool> _firebaseAdminClaim({required bool forza}) async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return false;
@@ -132,12 +118,13 @@ class AuthNotifier extends ChangeNotifier
     Stream<String?>? uidStream,
     ProfileStateReader? readProfileState,
     AdminClaimReader? readAdminClaim,
-    PasswordProviderReader? readHasPassword,
+    PasswordSetupStore? passwordSetupStore,
     Duration profileTimeout = const Duration(seconds: 4),
     List<Duration>? atteseRitentativoProfilo,
   }) : _readProfileState = readProfileState ?? _firestoreProfileState,
        _readAdminClaim = readAdminClaim ?? _firebaseAdminClaim,
-       _readHasPassword = readHasPassword ?? _firebaseHasPasswordProvider,
+       _passwordSetup =
+           passwordSetupStore ?? const SharedPrefsPasswordSetupStore(),
        _profileTimeout = profileTimeout,
        _attese = atteseRitentativoProfilo ?? kAtteseRitentativoProfilo {
     _sub = (uidStream ?? firebaseUidStream()).listen(_onUidChanged);
@@ -145,7 +132,7 @@ class AuthNotifier extends ChangeNotifier
 
   final ProfileStateReader _readProfileState;
   final AdminClaimReader _readAdminClaim;
-  final PasswordProviderReader _readHasPassword;
+  final PasswordSetupStore _passwordSetup;
   final Duration _profileTimeout;
 
   /// Scala delle attese fra un tentativo e il successivo. Iniettabile
@@ -225,9 +212,14 @@ class AuthNotifier extends ChangeNotifier
   ///   dichiarato   dal flusso d'iscrizione, PRIMA del custom token — nessun
   ///                ritardo distingue «la sta scegliendo» da «non l'ha mai
   ///                scelta», ma chi apre la sessione lo sa e lo dice;
-  ///   letto        dai `providerData` dell'utente a ogni evento di
-  ///                autenticazione — è il caso di chi ha chiuso l'app fra il
-  ///                token e la password e la riapre.
+  ///   letto        dal marcatore DUREVOLE ([PasswordSetupStore]) a ogni
+  ///                evento di autenticazione — è il caso di chi ha chiuso
+  ///                l'app fra il token e la password e la riapre.
+  ///
+  /// La seconda sorgente leggeva `user.providerData`, e rispondeva sempre «la
+  /// password c'è»: Firebase elenca il provider `password` anche per un
+  /// account creato dall'Admin SDK senza password, cioè per TUTTI gli account
+  /// di questo progetto. Vedi [PasswordSetupStore] per la storia intera.
   bool get passwordDaImpostare => _passwordDaImpostare;
   bool _passwordDaImpostare = false;
 
@@ -235,6 +227,9 @@ class AuthNotifier extends ChangeNotifier
   void iniziaImpostazionePassword() {
     if (_passwordDaImpostare) return;
     _passwordDaImpostare = true;
+    // Nessuna scrittura qui: prima del custom token l'uid non esiste, e un
+    // marcatore che non sa a chi si riferisce conterrebbe il prossimo che si
+    // autentica. Lo scrive `_onUidChanged` appena la sessione ha un nome.
     notifyListeners();
   }
 
@@ -242,26 +237,54 @@ class AuthNotifier extends ChangeNotifier
   void concludiImpostazionePassword() {
     if (!_passwordDaImpostare) return;
     _passwordDaImpostare = false;
+    // Best-effort, e in questa direzione si può: se la cancellazione fallisce
+    // la persona viene ricontenuta una volta di troppo sulla schermata della
+    // password, non lasciata fuori senza credenziali.
+    unawaited(_dimenticaMarcatore());
     notifyListeners();
   }
 
-  /// Rilegge dai metodi di accesso se manca la password.
+  Future<void> _ricordaMarcatore(String uid) async {
+    try {
+      await _passwordSetup.segna(uid);
+    } catch (_) {
+      // Un `shared_preferences` che non risponde non deve far fallire
+      // l'iscrizione: resta il contenimento in memoria, come prima.
+    }
+  }
+
+  Future<void> _dimenticaMarcatore() async {
+    try {
+      await _passwordSetup.pulisci();
+    } catch (_) {
+      // Idem: il contenimento in memoria è già finito.
+    }
+  }
+
+  /// Rilegge dal marcatore durevole se manca la password.
   ///
   /// Un guasto NON forza niente: fail-open come il profilo. Uno stato
   /// dichiarato dal flusso non viene contraddetto da una lettura — la lettura
   /// può precedere il token, e direbbe «ha la password» di un utente che non
   /// c'è ancora.
+  ///
+  /// Quando invece è il flusso a dichiararlo, questa è anche l'occasione in
+  /// cui il marcatore si scrive: è il primo istante in cui la sessione ha un
+  /// uid da registrare.
   Future<void> _leggiPasswordMancante(String uid) async {
-    if (_passwordDaImpostare) return;
-    bool haPassword;
+    if (_passwordDaImpostare) {
+      await _ricordaMarcatore(uid);
+      return;
+    }
+    bool inSospeso;
     try {
-      haPassword = await _readHasPassword();
+      inSospeso = await _passwordSetup.inSospesoPer(uid);
     } catch (_) {
       return;
     }
     // L'utente potrebbe essere cambiato durante l'await: ignoriamo dati stale.
     if (_uid != uid || _passwordDaImpostare) return;
-    if (haPassword) return;
+    if (!inSospeso) return;
     _passwordDaImpostare = true;
     if (_resolvedFirstEvent) _notifica();
   }

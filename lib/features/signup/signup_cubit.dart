@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/models/signup_errors.dart';
 import '../../core/router/auth_notifier.dart';
+import '../../core/services/auth_service.dart';
 import '../../core/utils/validators.dart';
 import 'signup_service.dart';
 import 'signup_state.dart';
@@ -173,6 +174,15 @@ class SignupCubit extends Cubit<SignupState> {
     }
     if (password != conferma) {
       emit(state.copyWith(errore: 'Le password non coincidono.'));
+      return;
+    }
+    // I requisiti si controllano QUI, prima della rete. Il rifiuto del server
+    // esiste ed e' l'autorita' vera, ma dice solo «non va bene»: farci
+    // arrivare una password che sappiamo gia' inadeguata costa un giro di
+    // rete per un messaggio che non spiega niente. L'elenco spuntabile sotto
+    // il campo mostra la stessa lista, quindi l'utente sa cosa manca.
+    if (!passwordRispettaRequisiti(password)) {
+      emit(state.copyWith(errore: kRequisitiPasswordTesto));
       return;
     }
     emit(state.copyWith(inCorso: true, azzeraMessaggi: true));

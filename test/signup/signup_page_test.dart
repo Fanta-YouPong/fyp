@@ -271,20 +271,71 @@ void main() {
   });
 
   group('schermata Password', () {
-    testWidgets('due campi, la regola vera sotto il primo', (tester) async {
+    testWidgets('due campi, e i requisiti in elenco sotto il primo', (
+      tester,
+    ) async {
       await _monta(tester, api, tracker);
       await _allaPassword(tester);
       expect(_campo('Password'), findsOneWidget);
       expect(_campo('Conferma password'), findsOneWidget);
-      expect(find.text(kRequisitiPasswordTesto), findsOneWidget);
       expect(find.text('Salva la password'), findsOneWidget);
+      // Ogni requisito ha la sua riga: la frase unica non compare piu' sotto
+      // il campo, resta solo per tradurre il rifiuto del server.
+      for (final requisito in kRequisitiPassword) {
+        expect(
+          find.text(requisito.etichetta),
+          findsOneWidget,
+          reason: requisito.etichetta,
+        );
+      }
+      expect(find.text(kRequisitiPasswordTesto), findsNothing);
+    });
+
+    testWidgets('i requisiti si spuntano mentre si digita', (tester) async {
+      await _monta(tester, api, tracker);
+      await _allaPassword(tester);
+
+      Iterable<Icon> spunte() =>
+          tester.widgetList<Icon>(find.byIcon(Icons.check_circle)).cast<Icon>();
+
+      expect(spunte(), isEmpty, reason: 'a campo vuoto non si spunta niente');
+
+      await tester.enterText(_campo('Password'), 'segreta');
+      await tester.pump();
+      expect(
+        spunte().length,
+        0,
+        reason: 'sette minuscole: nessun requisito soddisfatto',
+      );
+
+      await tester.enterText(_campo('Password'), 'Segreta1!');
+      await tester.pump();
+      expect(
+        spunte().length,
+        kRequisitiPassword.length,
+        reason: 'lunghezza, maiuscola, numero e speciale: tutte',
+      );
+    });
+
+    testWidgets('senza carattere speciale non parte nessuna chiamata', (
+      tester,
+    ) async {
+      await _monta(tester, api, tracker);
+      await _allaPassword(tester);
+      await tester.enterText(_campo('Password'), 'Segreta1x');
+      await tester.enterText(_campo('Conferma password'), 'Segreta1x');
+      await _tocca(tester, 'Salva la password');
+      await tester.pump();
+      expect(find.text(kRequisitiPasswordTesto), findsOneWidget);
+      expect(api.password, isEmpty, reason: 'il giro di rete si risparmia');
+      expect(tracker.pendente, isTrue);
     });
 
     testWidgets('password diverse: nessuna chiamata', (tester) async {
       await _monta(tester, api, tracker);
       await _allaPassword(tester);
-      await tester.enterText(_campo('Password'), 'Segreta1x');
-      await tester.enterText(_campo('Conferma password'), 'Segreta2x');
+      await tester.enterText(_campo('Password'), 'Segreta1!');
+      await tester.enterText(_campo('Conferma password'), 'Segreta2!');
       await _tocca(tester, 'Salva la password');
       await tester.pump();
       expect(find.text('Le password non coincidono.'), findsOneWidget);
@@ -297,12 +348,12 @@ void main() {
     ) async {
       await _monta(tester, api, tracker);
       await _allaPassword(tester);
-      await tester.enterText(_campo('Password'), 'Segreta1x');
-      await tester.enterText(_campo('Conferma password'), 'Segreta1x');
+      await tester.enterText(_campo('Password'), 'Segreta1!');
+      await tester.enterText(_campo('Conferma password'), 'Segreta1!');
       await _tocca(tester, 'Salva la password');
       await _avanza(tester);
 
-      expect(api.password, ['Segreta1x']);
+      expect(api.password, ['Segreta1!']);
       expect(tracker.pendente, isFalse);
       // Nessuna navigazione: la pagina resta in attesa della guardia.
       expect(find.text('Un istante'), findsOneWidget);
@@ -314,16 +365,18 @@ void main() {
     ) async {
       await _monta(tester, api, tracker);
       await _allaPassword(tester);
-      api.errorePassword = const SignupException(
+      api.errorePassword = SignupException(
         kRequisitiPasswordTesto,
         codice: SignupErrorCodes.passwordWeak,
       );
-      await tester.enterText(_campo('Password'), 'corta');
-      await tester.enterText(_campo('Conferma password'), 'corta');
+      // Rispetta i requisiti del client: serve per arrivare al server, che
+      // qui la rifiuta lo stesso. E' il caso in cui la console fosse piu'
+      // severa dell'elenco.
+      await tester.enterText(_campo('Password'), 'Segreta1!');
+      await tester.enterText(_campo('Conferma password'), 'Segreta1!');
       await _tocca(tester, 'Salva la password');
       await _avanza(tester);
-      // Nel banner E nell'helper del campo: la stessa costante.
-      expect(find.text(kRequisitiPasswordTesto), findsNWidgets(2));
+      expect(find.text(kRequisitiPasswordTesto), findsOneWidget);
       expect(_campo('Password'), findsOneWidget);
     });
 
@@ -336,8 +389,8 @@ void main() {
         'Per scegliere la password serve un accesso recente.',
         codice: SignupErrorCodes.recentLoginRequired,
       );
-      await tester.enterText(_campo('Password'), 'Segreta1x');
-      await tester.enterText(_campo('Conferma password'), 'Segreta1x');
+      await tester.enterText(_campo('Password'), 'Segreta1!');
+      await tester.enterText(_campo('Conferma password'), 'Segreta1!');
       await _tocca(tester, 'Salva la password');
       await _avanza(tester);
 
@@ -378,11 +431,11 @@ void main() {
       tester,
     ) async {
       await _monta(tester, api, tracker, riprendi: true);
-      await tester.enterText(_campo('Password'), 'Segreta1x');
-      await tester.enterText(_campo('Conferma password'), 'Segreta1x');
+      await tester.enterText(_campo('Password'), 'Segreta1!');
+      await tester.enterText(_campo('Conferma password'), 'Segreta1!');
       await _tocca(tester, 'Salva la password');
       await _avanza(tester);
-      expect(api.password, ['Segreta1x']);
+      expect(api.password, ['Segreta1!']);
       expect(tracker.conclusioni, 1);
     });
   });

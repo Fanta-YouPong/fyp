@@ -4,9 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/router/auth_notifier.dart';
-import '../../core/services/auth_service.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/custom_text_field.dart';
+import '../../core/widgets/requisiti_password.dart';
 import '../../core/widgets/status_banner.dart';
 import '../auth/widgets/auth_scaffold.dart';
 import 'signup_cubit.dart';
@@ -295,10 +295,12 @@ class _PassoPassword extends StatelessWidget {
             label: 'Password',
             icon: Icons.lock_outline,
             isPassword: true,
-            // La regola vera, dalla stessa costante che traduce il rifiuto
-            // del server: se cambia la politica, cambiano insieme.
-            helperText: kRequisitiPasswordTesto,
+            // Niente `helperText`: le regole stanno sotto, una per riga, e si
+            // spuntano mentre si digita. Ripeterle anche qui vorrebbe dire
+            // dirle due volte nello stesso schermo.
           ),
+          const SizedBox(height: AppSpacing.sm),
+          RequisitiPassword(controller: password),
           const SizedBox(height: AppSpacing.lg),
           CustomTextField(
             controller: conferma,

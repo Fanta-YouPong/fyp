@@ -40,7 +40,8 @@ enum BootstrapFailure { network, timeout, initialization }
 /// senza messaggio né possibilità di riprovare.
 ///
 /// Restituisce l'ambiente risolto (`kEnvBeta` / `kEnvProd`), che serve al
-/// chiamante per decidere cosa attivare (es. Crashlytics solo in beta).
+/// chiamante per decidere cosa attivare (es. Crashlytics, vedi
+/// `configuraCrashReporting`).
 Future<String> initializeFirebase() async {
   // Solo verticale. Il blocco vero è nativo (android:screenOrientation e
   // UISupportedInterfaceOrientations), perché questo agisce solo dopo l'avvio

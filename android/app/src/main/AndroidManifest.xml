@@ -88,9 +88,10 @@
             android:name="com.yalantis.ucrop.UCropActivity"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
-        <!-- Crashlytics (A1): raccolta DISATTIVATA di default — la prod non
-             invia mai nulla; il flavor beta la attiva a runtime in main.dart
-             (kFypEnv == 'beta'). -->
+        <!-- Crashlytics: raccolta DISATTIVATA di default, e la decide il
+             codice. Dal 2026-09-07 (#49) beta E produzione la accendono a
+             runtime; debug e web restano spenti. Regole e motivi in
+             lib/core/diagnostics/crash_reporting.dart. -->
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />

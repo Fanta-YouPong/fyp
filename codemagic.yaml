@@ -81,6 +81,30 @@ workflows:
             --dart-define=GIT_SHA="$CM_COMMIT" \
             --export-options-plist=/Users/builder/export_options.plist
 
+      - name: dSYM su Crashlytics
+        # Senza i dSYM dell'archive i crash NATIVI iOS arrivano su Crashlytics
+        # senza simboli (#49); gli errori Dart no, perche' non c'e'
+        # offuscamento. `upload-symbols` vuole un GoogleService-Info.plist,
+        # che nel repository non esiste: Firebase si inizializza da
+        # lib/firebase_options.dart. Il plist si genera qui, con il solo
+        # GOOGLE_APP_ID preso da quel file, che resta l'unica fonte.
+        # Un upload fallito non ferma la consegna su TestFlight: il passo
+        # resta rosso nel log e i dSYM di una build uscita si ricaricano dopo.
+        ignore_failure: true
+        script: |
+          set -euo pipefail
+          app_id=$(sed -n '/FirebaseOptions ios = FirebaseOptions(/,/);/p' lib/firebase_options.dart \
+            | sed -n "s/.*appId: '\([^']*\)'.*/\1/p")
+          if [[ -z "$app_id" ]]; then
+            echo "appId iOS non trovato in lib/firebase_options.dart" >&2
+            exit 1
+          fi
+          gsp="$(mktemp -d)/GoogleService-Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :GOOGLE_APP_ID string $app_id" "$gsp"
+          dsyms=build/ios/archive/Runner.xcarchive/dSYMs
+          ls "$dsyms"
+          ios/Pods/FirebaseCrashlytics/upload-symbols -gsp "$gsp" -p ios "$dsyms"
+
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

@@ -40,6 +40,8 @@ const Map<String, String> kCallableNote = {
   'claimPaidActivation': 'lib/features/activation/paid_activation_service.dart',
   'requestSignupCode': 'lib/features/signup/signup_service.dart',
   'verifySignupCode': 'lib/features/signup/signup_service.dart',
+  'requestAccountDeletion': 'lib/core/services/account_deletion_service.dart',
+  'cancelAccountDeletion': 'lib/core/services/account_deletion_service.dart',
 };
 
 void main() {

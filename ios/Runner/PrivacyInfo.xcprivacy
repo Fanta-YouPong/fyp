@@ -26,11 +26,10 @@
   `image_cropper` non ne porta nessuna, e non ne serve: cercate nel suo codice
   iOS, le API a motivazione obbligatoria non compaiono.
 
-  PERCHE' NON C'E' "Crash Data". Su iOS la raccolta Crashlytics e' spenta dal
-  manifest (`FirebaseCrashlyticsCollectionEnabled = false` in Info.plist) e il
-  flavor beta, l'unico che la accende, non esiste su iOS (vedi la guardia in
-  `lib/core/constants/environment.dart`). Niente viene raccolto, quindi niente
-  viene dichiarato.
+  "Crash Data" C'E' dal 2026-09-13 (#14). Info.plist tiene Crashlytics spento di
+  default, ma dal #82 e' il codice ad accenderlo anche in produzione
+  (`lib/core/diagnostics/crash_reporting.dart`): la raccolta esiste, quindi si
+  dichiara. Prima valeva il contrario, e il manifesto non la elencava.
 
   PERCHE' NON C'E' "Name". L'utente sceglie uno pseudonimo, non dichiara il
   proprio nome: rientra in `UserID` («screen name, handle, account ID»), che
@@ -55,8 +54,8 @@
 
 	<!--
 	  DATI RACCOLTI, uno per uno, con il posto del codice che li produce.
-	  Tutti LEGATI all'identita' (esiste un account) e nessuno usato per
-	  tracciare.
+	  Tutti LEGATI all'identita' (esiste un account) tranne i rapporti sui
+	  crash, e nessuno usato per tracciare.
 	-->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
@@ -136,6 +135,40 @@
 			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+
+		<!--
+		  Rapporti sui crash (Firebase Crashlytics), accesi in produzione da #82
+		  (2026-09-12; lib/core/diagnostics/crash_reporting.dart), spegnibili
+		  dal profilo. Unici NON legati all'identita': nessun identificativo
+		  utente viene associato ai rapporti (niente setUserIdentifier, fissato
+		  da test/crash_reporting_test.dart). Oltre alla traccia, il SDK allega
+		  lo stato del dispositivo (modello, versione di iOS, memoria):
+		  «altri dati diagnostici».
+		-->
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCrashData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>

@@ -78,8 +78,8 @@ class AppModeNotifier extends ChangeNotifier {
   /// un secondo ascolto significherebbe un secondo punto in cui sbagliare il
   /// ciclo di vita rispetto all'autenticazione — che e' esattamente l'errore
   /// gia' pagato una volta e documentato sopra. Chi lo consuma
-  /// (`UpdateGateNotifier`) ci aggiunge la memoria su disco, che qui non
-  /// c'entra.
+  /// (`UpdateGateNotifier`) lo confronta con la versione installata e non ne
+  /// tiene copie: vale solo la soglia letta in questa sessione.
   UpdateRequirement? get requisitoAggiornamento => _requisitoAggiornamento;
 
   /// `true` se il documento consente agli admin di usare l'app in manutenzione

@@ -77,7 +77,9 @@ class UpdateRequirement {
     return requisito.vuoto ? null : requisito;
   }
 
-  /// Forma serializzabile, per la copia su disco dell'ultimo requisito noto.
+  /// Forma serializzabile, speculare a [fromConfig]. La copia su disco che la
+  /// usava e' stata tolta (fail open stretto): resta per la prova di andata e
+  /// ritorno dei nomi dei campi.
   Map<String, dynamic> toJson() => {
     if (minVersion != null) 'minVersion': minVersion,
     if (minBuild != null) 'minBuild': minBuild,

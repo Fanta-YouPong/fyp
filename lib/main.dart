@@ -109,19 +109,19 @@ class _FantaYouPongAppState extends State<FantaYouPongApp>
     _authNotifier = AuthNotifier();
     _prefetch = AppPrefetch()..addListener(_onPrefetchChanged);
     _appMode = AppModeNotifier();
-    // Versione minima: legge il pacchetto installato e la copia su disco
-    // dell'ultimo requisito noto. Entrambe letture LOCALI, quindi entrano
-    // nell'attesa d'avvio senza allungarla — girano in parallelo alle altre —
-    // e in cambio il muro dell'aggiornamento è già deciso quando la schermata
-    // d'avvio si toglie, invece di comparire sopra una Home già visibile.
+    // Versione minima: legge il pacchetto installato, che è una lettura
+    // LOCALE, quindi entra nell'attesa d'avvio senza allungarla — gira in
+    // parallelo alle altre. La soglia arriva da `config/appMode` tramite
+    // AppModeNotifier e non si attende: si blocca solo su una soglia letta
+    // in questa sessione (vedi docs/aggiornamento-obbligatorio.md).
     _aggiornamento = UpdateGateNotifier(appMode: _appMode);
     unawaited(_aggiornamento.avvia());
     // Cosa DEVE trattenere la schermata d'avvio, e cosa no.
     //
     // Trattengono: l'autenticazione, perché senza sapere chi sei la prima
-    // rotta sarebbe sbagliata e si vedrebbe /login lampeggiare; e il requisito
-    // di versione, perché sono due letture LOCALI e senza di esse il muro
-    // dell'aggiornamento comparirebbe sopra una Home già scoperta.
+    // rotta sarebbe sbagliata e si vedrebbe /login lampeggiare; e la lettura
+    // del pacchetto installato, che è LOCALE e senza la quale il gate
+    // dell'aggiornamento non saprebbe con che versione confrontare la soglia.
     //
     // NON trattiene il precaricamento. È un'ottimizzazione — profilo, rosa,
     // calendario, formazione — e sono dati DELLE SCHERMATE, non dell'avvio:

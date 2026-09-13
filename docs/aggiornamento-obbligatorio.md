@@ -32,22 +32,40 @@ Tutti i campi sono **facoltativi**. Un documento senza soglie non blocca nulla.
 
 Basta **una** delle due soglie perché il gate blocchi: si applicano in OR.
 
+> **Stato del backend al 2026-09-13 (gestfyp `origin/main` `adb0153`).**
+> Nessuno di questi sei campi è scritto da gestfyp. La callable
+> `adminSetAppMode` accetta invece `minAppVersion` (stringa), che **questo
+> gate non legge**, e scrive `config/appMode` con un `set()` senza `merge` e
+> con un elenco chiuso di campi: una soglia scritta a mano dalla console
+> Firebase **viene cancellata al primo cambio di modalità** fatto dal
+> pannello. Le rules vietano la scrittura di `config/{docId}` ai client, quindi
+> oggi la soglia si pubblica solo dalla console o con l'Admin SDK. Allineare i
+> nomi (leggere `minAppVersion`, oppure far scrivere a gestfyp `minVersion` /
+> `minBuild` preservando i campi) è una decisione da prendere fra le due repo.
+
 ---
 
 ## Che cosa confronta
 
-`minBuild` è la soglia più affidabile e va preferita. È `versionCode` su
-Android e `CFBundleVersion` su iOS, e **entrambi derivano dallo stesso `+N` di
-`pubspec.yaml`**: un intero solo, monotòno, uguale sulle due piattaforme.
-
-`minVersion` è la forma leggibile. Il confronto ignora il suffisso di
-pre-release: il flavor `beta` dichiara `versionNameSuffix = "-beta"`, quindi
-`PackageInfo.version` vale `1.0.0-beta`, e **`1.0.0-beta` conta come `1.0.0`**.
-Senza questo taglio l'intera base di collaudo resterebbe fuori dal controllo.
+**`minVersion` è la soglia da usare.** La versione (`2.0.0`) viene da
+`pubspec.yaml` su entrambe le piattaforme: `versionName` su Android,
+`CFBundleShortVersionString` su iOS, e la build Codemagic non la sovrascrive.
+Il confronto ignora il suffisso di pre-release: il flavor `beta` dichiara
+`versionNameSuffix = "-beta"`, quindi `PackageInfo.version` vale `2.0.0-beta`,
+e **`2.0.0-beta` conta come `2.0.0`**. Senza questo taglio l'intera base di
+collaudo resterebbe fuori dal controllo.
 
 I livelli mancanti valgono zero: `1.2` e `1.2.0` sono la stessa soglia.
 
-**Al momento della scrittura l'app è a `1.0.0+3`.** Una soglia va pubblicata
+**`minBuild` NON è più un numero comune alle due piattaforme.** Su Android è
+`versionCode`, cioè il `+N` di `pubspec.yaml` (`+4` oggi). Su iOS è
+`CFBundleVersion`, che `codemagic.yaml` prende da App Store Connect (ultimo
+build caricato + 1: la scheda ereditata era già a 218). Il gate confronta la
+**stessa** `minBuild` con entrambi: un valore pensato per Android non ferma mai
+iOS, e uno pensato per iOS blocca **tutti** gli utenti Android. Finché il
+contratto non avrà soglie per piattaforma, `minBuild` va lasciato vuoto.
+
+**Al momento della scrittura l'app è a `2.0.0+4`.** Una soglia va pubblicata
 solo *dopo* che la versione nuova è effettivamente disponibile sullo store,
 altrimenti si blocca chi non ha nulla da scaricare.
 
@@ -105,26 +123,22 @@ assente*.
   Play. Quello di prod porterebbe a un'app *diversa*, quindi non viene offerto:
   il muro mostra le istruzioni. Se il canale beta avrà un indirizzo, lo si
   dichiara in `androidStoreUrl`.
-- **iOS**: `StoreLinks.appStore` è `null` finché l'app non esiste su App Store
-  Connect — l'id numerico non è ricavabile dal bundle identifier. Fino ad
-  allora si passa da `iosStoreUrl`, oppure il muro resta senza pulsante.
+- **iOS**: `StoreLinks.appStore` è ancora `null`, anche se la scheda esiste
+  (Apple ID `6751298249`, vedi `CLAUDE.md` e `codemagic.yaml`). Finché non
+  viene compilato, l'indirizzo va dichiarato in `iosStoreUrl`, altrimenti su
+  iOS il muro resta senza pulsante.
 
 Senza indirizzo il muro **non finge un pulsante**: dice dove andare. Con
 indirizzo, se l'apertura fallisce, l'indirizzo finisce negli appunti.
 
 ---
 
-## Debito iOS (pre-esistente, aggravato qui)
+## Debito iOS (risolto su main)
 
-`ios/Podfile.lock` non elenca `url_launcher_ios`. **Non è un difetto nato con
-questo lavoro**: `share_plus` è dipendenza diretta dal commit base
-`c259982`, porta un `share_plus.podspec` per iOS, ed è già assente dallo stesso
-`Podfile.lock`. Il lock era quindi già disallineato dal set di plugin.
-
-Questo lavoro ne aggiunge uno. La rigenerazione richiede macOS e non si fa a
-mano: `pod install` va eseguito prima di qualunque build o pilota iOS — la
-`plan` di `.github/workflows/core-002-ios-physical.yml` lo fa già ed è il
-posto dove il gate va reso obbligatorio.
+Sul branch d'origine `ios/Podfile.lock` non elencava né `share_plus` né
+`url_launcher_ios`. Su main il lock è stato rigenerato e li elenca entrambi:
+`url_launcher` è arrivato come dipendenza anche per i link legali (#75), quindi
+l'integrazione di questo lavoro non aggiunge plugin nativi.
 
 ---
 
@@ -137,6 +151,8 @@ soglia già vista ma non più validabile, assenza di indirizzo, web, e le due
 soglie (versione e build). `test/update_requirement_test.dart` copre il
 confronto puro — numerico, non lessicografico — e il suffisso `-beta`.
 
-Sul dispositivo, senza toccare la produzione: si scrive `minBuild` a un valore
-superiore a quello installato nel `config/appMode` dell'ambiente **beta** e si
-riapre l'app.
+Sul dispositivo, senza toccare la produzione: si scrive `minVersion` a un
+valore superiore a quello installato (es. `"2.0.1"`) nel `config/appMode`
+dell'ambiente **beta**, si accede e si riapre l'app. Su Android beta va bene
+anche `minBuild`, purché il documento venga ripulito prima di qualunque prova
+iOS (vedi sopra). Un cambio di modalità dal pannello admin cancella la soglia.

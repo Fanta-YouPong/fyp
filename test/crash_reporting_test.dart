@@ -22,9 +22,14 @@ class _CrashlyticsFinto implements FirebaseCrashlytics {
   final List<bool> raccolta = <bool>[];
   final List<Object> errori = <Object>[];
 
+  int cancellazioniNonInviati = 0;
+
   @override
   Future<void> setCrashlyticsCollectionEnabled(bool enabled) async =>
       raccolta.add(enabled);
+
+  @override
+  Future<void> deleteUnsentReports() async => cancellazioniNonInviati++;
 
   @override
   Future<void> recordError(
@@ -47,6 +52,27 @@ class _CrashlyticsFinto implements FirebaseCrashlytics {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// La scelta dell'utente, in memoria.
+class _PreferenzaFinta implements PreferenzaRapportiCrash {
+  _PreferenzaFinta({this.spenti = false, this.guasta = false});
+
+  bool spenti;
+  final bool guasta;
+  final List<bool> scritture = <bool>[];
+
+  @override
+  Future<bool> leggiSpenti() async {
+    if (guasta) throw StateError('shared_preferences non risponde');
+    return spenti;
+  }
+
+  @override
+  Future<void> scriviSpenti(bool valore) async {
+    scritture.add(valore);
+    spenti = valore;
+  }
 }
 
 void main() {
@@ -90,6 +116,21 @@ void main() {
       }
     });
 
+    test('chi li ha spenti non raccoglie, in nessun ambiente', () {
+      for (final env in [kEnvBeta, kEnvProd]) {
+        expect(
+          crashlyticsDaAttivare(
+            env: env,
+            web: false,
+            debug: false,
+            spentiDallUtente: true,
+          ),
+          isFalse,
+          reason: env,
+        );
+      }
+    });
+
     test('un ambiente imprevisto non raccoglie', () {
       for (final env in ['', 'staging', 'PROD', 'Beta']) {
         expect(
@@ -108,12 +149,14 @@ void main() {
     setUp(() {
       flutterPrima = FlutterError.onError;
       piattaformaPrima = PlatformDispatcher.instance.onError;
+      azzeraCrashReportingPerProve();
     });
 
     tearDown(() {
       // Il framework di test pretende FlutterError.onError com'era.
       FlutterError.onError = flutterPrima;
       PlatformDispatcher.instance.onError = piattaformaPrima;
+      azzeraCrashReportingPerProve();
     });
 
     test('produzione: accesa, e i due handler portano gli errori', () async {
@@ -123,6 +166,7 @@ void main() {
         web: false,
         debug: false,
         crashlytics: finto,
+        preferenza: _PreferenzaFinta(),
       );
       expect(finto.raccolta, [true]);
 
@@ -147,8 +191,10 @@ void main() {
         web: false,
         debug: true,
         crashlytics: finto,
+        preferenza: _PreferenzaFinta(),
       );
       expect(finto.raccolta, [false]);
+      expect(finto.cancellazioniNonInviati, 1);
       expect(FlutterError.onError, same(flutterPrima));
       expect(PlatformDispatcher.instance.onError, same(piattaformaPrima));
     });
@@ -160,10 +206,149 @@ void main() {
         web: true,
         debug: false,
         crashlytics: finto,
+        preferenza: _PreferenzaFinta(),
       );
       expect(finto.raccolta, isEmpty, reason: 'il plugin su web non esiste');
       expect(FlutterError.onError, same(flutterPrima));
     });
+  });
+
+  group('l\'interruttore dell\'utente', () {
+    late FlutterExceptionHandler? flutterPrima;
+    late ErrorCallback? piattaformaPrima;
+
+    setUp(() {
+      flutterPrima = FlutterError.onError;
+      piattaformaPrima = PlatformDispatcher.instance.onError;
+      azzeraCrashReportingPerProve();
+    });
+
+    tearDown(() {
+      FlutterError.onError = flutterPrima;
+      PlatformDispatcher.instance.onError = piattaformaPrima;
+      azzeraCrashReportingPerProve();
+    });
+
+    test('spenti all\'avvio: raccolta spenta, rapporti in coda cancellati, '
+        'nessun handler', () async {
+      final finto = _CrashlyticsFinto();
+      await configuraCrashReporting(
+        env: kEnvProd,
+        web: false,
+        debug: false,
+        crashlytics: finto,
+        preferenza: _PreferenzaFinta(spenti: true),
+      );
+      expect(finto.raccolta, [false]);
+      expect(
+        finto.cancellazioniNonInviati,
+        1,
+        reason: 'i crash scritti su disco prima non devono partire mai',
+      );
+      expect(FlutterError.onError, same(flutterPrima));
+      expect(PlatformDispatcher.instance.onError, same(piattaformaPrima));
+    });
+
+    test('preferenza illeggibile: NON si raccoglie', () async {
+      // Un rapporto inviato non torna indietro: nel dubbio vince
+      // l'opposizione, non la raccolta.
+      final finto = _CrashlyticsFinto();
+      await configuraCrashReporting(
+        env: kEnvProd,
+        web: false,
+        debug: false,
+        crashlytics: finto,
+        preferenza: _PreferenzaFinta(guasta: true),
+      );
+      expect(finto.raccolta, [false]);
+    });
+
+    test(
+      'spegnere a caldo: salva PRIMA, poi smette subito di inviare',
+      () async {
+        final finto = _CrashlyticsFinto();
+        final pref = _PreferenzaFinta();
+        await configuraCrashReporting(
+          env: kEnvProd,
+          web: false,
+          debug: false,
+          crashlytics: finto,
+          preferenza: pref,
+        );
+        expect(finto.raccolta, [true]);
+
+        await impostaRapportiCrash(false);
+
+        expect(pref.scritture, [true], reason: 'salvato «spenti»');
+        expect(finto.raccolta, [true, false]);
+        expect(finto.cancellazioniNonInviati, 1);
+
+        // Gli handler restano installati ma non inviano piu' niente.
+        final gestito = PlatformDispatcher.instance.onError!(
+          StateError('dopo lo spegnimento'),
+          StackTrace.current,
+        );
+        expect(gestito, isFalse, reason: 'l\'errore torna al motore');
+        expect(finto.errori, isEmpty);
+      },
+    );
+
+    test(
+      'riaccendere a caldo: torna a inviare, handler non duplicati',
+      () async {
+        final finto = _CrashlyticsFinto();
+        final pref = _PreferenzaFinta(spenti: true);
+        await configuraCrashReporting(
+          env: kEnvProd,
+          web: false,
+          debug: false,
+          crashlytics: finto,
+          preferenza: pref,
+        );
+        await impostaRapportiCrash(true);
+        final dopoPrimaAccensione = PlatformDispatcher.instance.onError;
+        await impostaRapportiCrash(false);
+        await impostaRapportiCrash(true);
+
+        expect(pref.scritture, [false, true, false]);
+        expect(
+          PlatformDispatcher.instance.onError,
+          same(dopoPrimaAccensione),
+          reason: 'gli handler si installano una volta sola',
+        );
+        final errore = StateError('di nuovo acceso');
+        PlatformDispatcher.instance.onError!(errore, StackTrace.current);
+        expect(finto.errori, [errore]);
+      },
+    );
+
+    test(
+      'in debug l\'interruttore salva la scelta ma non accende niente',
+      () async {
+        final finto = _CrashlyticsFinto();
+        final pref = _PreferenzaFinta(spenti: true);
+        await configuraCrashReporting(
+          env: kEnvProd,
+          web: false,
+          debug: true,
+          crashlytics: finto,
+          preferenza: pref,
+        );
+        await impostaRapportiCrash(true);
+        expect(pref.scritture, [false]);
+        expect(finto.raccolta, [false, false]);
+      },
+    );
+
+    test(
+      'il controllo predefinito legge «accesi» dove non c\'è una scelta',
+      () async {
+        final controllo = ControlloRapportiCrashPredefinito(
+          preferenza: _PreferenzaFinta(),
+        );
+        expect(await controllo.attivi(), isTrue);
+      },
+    );
   });
 
   group('l\'avvio vero usa questa regola', () {

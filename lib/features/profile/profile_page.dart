@@ -2,17 +2,12 @@ import 'package:flutter/material.dart';
 import '../../core/diagnostics/crash_reporting.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/skeletons.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-import 'package:firebase_core/firebase_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../core/utils/error_messages.dart';
-import '../../core/constants/backend.dart';
-import '../../core/constants/environment.dart';
 import '../../core/services/account_deletion_service.dart';
 import '../../core/services/auth_service.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/constants/fyp_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -526,59 +521,6 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
-  /// Dettagli tecnici della build, per le segnalazioni dei tester.
-  ///
-  /// [projectId] è quello REALE letto da Firebase, non l'ambiente dichiarato:
-  /// in caso di build incoerente (BLK-02) il define diceva "prod" mentre l'app
-  /// girava sul package `.beta`, cioè l'opposto di ciò che serve per fidarsi
-  /// di un report.
-  ///
-  /// Il pulsante di copia non è un vezzo: uno SHA trascritto a mano da uno
-  /// schermo è il modo più semplice per rendere inutile l'informazione.
-  void _mostraDettagliTecnici(BuildContext context, PackageInfo info) {
-    final projectId = Firebase.app().options.projectId;
-    final dettagli =
-        'Versione ${info.version} (build ${info.buildNumber})\n'
-        'Ambiente: $kFypEnv\n'
-        'Progetto: $projectId\n'
-        'Commit: $gitShaLabel';
-
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Dettagli tecnici'),
-        content: SelectableText(
-          dettagli,
-          style: const TextStyle(fontSize: 14, height: 1.5),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Chiudi'),
-          ),
-          ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.brandBlue,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: dettagli));
-              if (!dialogContext.mounted) return;
-              Navigator.pop(dialogContext);
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(content: Text('Dettagli copiati.')),
-                );
-            },
-            icon: const Icon(Icons.copy_rounded, size: 18),
-            label: const Text('Copia'),
-          ),
-        ],
-      ),
-    );
-  }
-
   // NUOVO: BottomSheet per le scelte
   void _showImageOptions(bool hasExistingImage) {
     showModalBottomSheet(
@@ -916,29 +858,19 @@ class _ProfilePageState extends State<ProfilePage> {
               const SectionHeader(title: 'Account'),
               SettingsGroup(
                 children: [
-                  // Versione: all'utente la sola versione, pulita. Numero di
-                  // build, ambiente, projectId e commit sono diagnostica —
-                  // non dicono nulla a chi gioca. Restano pero' raggiungibili
-                  // con un tap, e non per scrupolo: senza commit una
-                  // segnalazione di un tester non e' collegabile a un codice
-                  // preciso (REL-02/DAT-02), ed e' stato proprio uno SHA
-                  // discordante a rivelare che le build beta impacchettavano
-                  // codice vecchio.
+                  // Versione: la sola versione, e basta. Toccandola si apriva
+                  // un riquadro con numero di build, ambiente, identificativo
+                  // del progetto Firebase e commit: dati che a chi gioca non
+                  // servono, e uno dei quali descrive l'infrastruttura. Tolto
+                  // su richiesta del titolare il 2026-09-13. Il commit resta
+                  // dentro le segnalazioni (`report_sheet.dart`), dove serve.
                   FutureBuilder<PackageInfo>(
                     future: PackageInfo.fromPlatform(),
-                    builder: (context, snap) {
-                      final info = snap.data;
-                      return SettingsRow(
-                        icon: Icons.info_outline_rounded,
-                        label: 'Versione',
-                        // Il valore NON ripete la parola del titolo: era
-                        // «Versione» sopra e «Versione 1.2.3» sotto.
-                        value: info?.version ?? '…',
-                        onTap: info == null
-                            ? null
-                            : () => _mostraDettagliTecnici(context, info),
-                      );
-                    },
+                    builder: (context, snap) => SettingsRow(
+                      icon: Icons.info_outline_rounded,
+                      label: 'Versione',
+                      value: snap.data?.version ?? '…',
+                    ),
                   ),
                   SettingsRow(
                     icon: Icons.logout_rounded,
@@ -953,19 +885,6 @@ class _ProfilePageState extends State<ProfilePage> {
                     onTap: () => _showDeleteAccountDialog(context),
                   ),
                 ],
-              ),
-
-              const SizedBox(height: AppSpacing.xl),
-              // Etichetta TECNICA: micro-dato di sistema, in maiuscoletto con
-              // il tracking largo. E' il posto in cui il design system mette
-              // l'identita' della build.
-              Center(
-                child: Text(
-                  'FANTAYOUPONG · ${kFypEnv.toUpperCase()}',
-                  style: AppTypography.technical.copyWith(
-                    color: AppColors.textTertiary,
-                  ),
-                ),
               ),
 
               // Coda di pagina. Erano 100 px per scavalcare la barra in

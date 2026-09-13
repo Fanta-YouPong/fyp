@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/fantagiornata_model.dart';
+import '../../core/widgets/skeletons.dart';
 import '../../core/services/season_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -21,9 +22,9 @@ class CalendarPage extends StatelessWidget {
         stream: SeasonService().giornateStream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: AppColors.brandBlue),
-            );
+            // Elenco di giornate: stessa forma, stesso padding della ListView
+            // vera, cosi' le righe non scendono quando i dati arrivano.
+            return const SkeletonList();
           }
           if (snap.hasError) {
             return _messaggio(

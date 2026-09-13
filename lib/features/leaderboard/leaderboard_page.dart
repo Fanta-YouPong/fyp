@@ -12,6 +12,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/utils/score_format.dart';
 import '../../core/widgets/profile_avatar_button.dart';
+import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
@@ -69,7 +70,11 @@ class _LeaderboardView extends StatelessWidget {
       body: BlocBuilder<LeaderboardBloc, LeaderboardState>(
         builder: (context, state) {
           if (state is LeaderboardLoading) {
-            return const Center(child: CircularProgressIndicator());
+            // La classifica è un elenco di righe sotto una fascia di chip: si
+            // mostra la forma di ENTRAMBE. Con il solo elenco la fascia sarebbe
+            // comparsa dopo, spingendo ogni riga 60 px più in basso — cioè lo
+            // stesso salto che lo scheletro esiste per evitare.
+            return const _ClassificaSkeleton();
           }
           if (state is LeaderboardError) {
             final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
@@ -95,6 +100,62 @@ class _LeaderboardView extends StatelessWidget {
           return const SizedBox.shrink();
         },
       ),
+    );
+  }
+}
+
+/// La classifica mentre carica: la stessa geometria di quella piena.
+///
+/// La fascia delle chip ha la misura e il bordo di [_ChipsRow]; l'elenco ha lo
+/// stesso `padding` di quello vero (`md` in alto, `xl` in fondo), non quello
+/// predefinito di [SkeletonList] — quattro pixel di differenza sono comunque
+/// uno scatto quando arriva il contenuto.
+class _ClassificaSkeleton extends StatelessWidget {
+  const _ClassificaSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    // Dal tema, non dai token legacy: e' codice nuovo, e la regola di
+    // CLAUDE.md sul debito congelato vale proprio qui. `surface` e `outline`
+    // del ColorScheme sono gli stessi valori che usa `_ChipsRow` qui sotto.
+    final colori = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: colori.surface,
+            border: Border(bottom: BorderSide(color: colori.outline)),
+          ),
+          child: const SizedBox(
+            height: 60,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: AppLayout.pagePadding,
+                vertical: AppSpacing.sm,
+              ),
+              child: Row(
+                children: [
+                  SkeletonBox(width: 96, height: 36, radius: AppRadius.xl),
+                  SizedBox(width: AppSpacing.sm),
+                  SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+                  SizedBox(width: AppSpacing.sm),
+                  SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const Expanded(
+          child: SkeletonList(
+            padding: EdgeInsets.fromLTRB(
+              AppLayout.pagePadding,
+              AppSpacing.md,
+              AppLayout.pagePadding,
+              AppSpacing.xl,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -172,7 +233,8 @@ class _TabBody extends StatelessWidget {
     final tabId = state.selectedTab;
 
     if (state.loadingTabs.contains(tabId) && !state.cache.containsKey(tabId)) {
-      return const Center(child: CircularProgressIndicator());
+      // Cambio di scheda senza dati in cache: stessa forma, nessun salto.
+      return const SkeletonList();
     }
     final errore = state.errori[tabId];
     if (errore != null && !state.cache.containsKey(tabId)) {
@@ -221,10 +283,20 @@ class _ClassificaChiusa extends StatelessWidget {
 
     return RefreshIndicator(
       onRefresh: () async {
-        ricarica();
-        // Il bloc emette Loading e la vista cambia da sé: qui si attende solo
-        // che l'indicatore non sparisca prima di aver mostrato qualcosa.
-        await Future<void>.delayed(const Duration(milliseconds: 400));
+        final bloc = context.read<LeaderboardBloc>();
+        bloc.add(LoadLeaderboard(uid));
+        // Si attende il PRIMO stato terminale, non un tempo deciso a priori:
+        // l'indicatore sparisce quando i dati sono davvero arrivati. Prima
+        // c'erano 400 ms fissi, che su rete lenta mentivano (l'indicatore se
+        // ne andava mentre il caricamento era ancora in corso) e su rete
+        // veloce facevano aspettare per niente.
+        // `orElse` non e' un dettaglio: senza, `firstWhere` LANCIA uno
+        // StateError se il bloc si chiude mentre il refresh e' in corso —
+        // cioe' se l'utente lascia la schermata tirando giu'.
+        await bloc.stream.firstWhere(
+          (s) => s is! LeaderboardLoading,
+          orElse: () => bloc.state,
+        );
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),

@@ -125,5 +125,17 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Visibilita' dei pacchetti (Android 11, API 30). Un startActivity
+             implicito verso un https funziona anche senza questa voce: cio'
+             che la restrizione blocca e' INTERROGARE chi lo gestisce. Serve
+             quindi a url_launcher per canLaunchUrl e supportsLaunchMode, e a
+             qualunque modalita' diversa da externalApplication. La si dichiara
+             perche' il pulsante "Aggiorna l'app" e' l'unica via d'uscita dal
+             muro dell'aggiornamento, e nessuna delle sue interrogazioni deve
+             rispondere "non lo so" per una configurazione mancante. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
     </queries>
 </manifest>

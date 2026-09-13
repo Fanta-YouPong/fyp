@@ -210,7 +210,8 @@ class _RosterFilters extends StatelessWidget {
                     foregroundColor: AppColors.textSecondary,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     minimumSize: const Size(0, 36),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    // Alto 36 alla vista, ma l'area di tocco resta quella predefinita di
+                    // 48 dp: `shrinkWrap` la riduceva a 36 (#33).
                   ),
                 ),
               ),

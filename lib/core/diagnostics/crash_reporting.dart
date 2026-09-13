@@ -1,5 +1,6 @@
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/environment.dart';
 
@@ -13,7 +14,7 @@ import '../constants/environment.dart';
 /// nel flavor beta: un crash nell'app che gli iscritti usano davvero non
 /// lasciava traccia da nessuna parte.
 ///
-/// ── LE TRE ESCLUSIONI ───────────────────────────────────────────────────────
+/// ── LE QUATTRO ESCLUSIONI ───────────────────────────────────────────────────
 ///
 ///   web     il plugin non lo supporta;
 ///   debug   `flutter run` sul telefono di chi sviluppa: ogni errore voluto o
@@ -22,15 +23,77 @@ import '../constants/environment.dart';
 ///           ciò che arriva a tester e utenti;
 ///   env     solo i due ambienti noti. Un valore imprevisto non raccoglie:
 ///           la guardia d'ambiente lo avrebbe già fermato, ma qui non si
-///           presume.
+///           presume;
+///   utente  chi li ha spenti dal Profilo. La raccolta poggia sul legittimo
+///           interesse, e l'art. 21 dà il diritto di opporsi: senza un modo
+///           di esercitarlo su questo telefono, quel diritto esisteva solo
+///           sulla carta (l'informativa dell'app lo diceva apertamente).
 bool crashlyticsDaAttivare({
   required String env,
   required bool web,
   required bool debug,
+  bool spentiDallUtente = false,
 }) {
-  if (web || debug) return false;
+  if (web || debug || spentiDallUtente) return false;
   return env == kEnvBeta || env == kEnvProd;
 }
+
+/// La scelta dell'utente, salvata sul dispositivo.
+///
+/// Sul dispositivo e non sul profilo, perché è sul dispositivo che vive
+/// Crashlytics: raccoglie per INSTALLAZIONE, con un identificativo che non è
+/// quello dell'account. Una scelta legata al profilo spegnerebbe i rapporti
+/// su un telefono dopo il login e li lascerebbe accesi prima — cioè proprio
+/// nei primi secondi di avvio, dove i crash sono più probabili.
+abstract interface class PreferenzaRapportiCrash {
+  Future<bool> leggiSpenti();
+  Future<void> scriviSpenti(bool spenti);
+}
+
+/// L'implementazione vera, su `shared_preferences`.
+class SharedPrefsRapportiCrash implements PreferenzaRapportiCrash {
+  const SharedPrefsRapportiCrash();
+
+  /// Assente vale «accesi»: il default è quello deciso dal titolare, e chi
+  /// non ha mai toccato l'interruttore non ha espresso un'opposizione.
+  static const String chiave = 'diagnostica.rapporti_crash_spenti';
+
+  @override
+  Future<bool> leggiSpenti() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(chiave) ?? false;
+  }
+
+  @override
+  Future<void> scriviSpenti(bool spenti) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(chiave, spenti);
+  }
+}
+
+/// Ciò che l'avvio ha deciso, e che l'interruttore cambia a caldo.
+class _Configurazione {
+  _Configurazione({
+    required this.env,
+    required this.web,
+    required this.debug,
+    required this.istanza,
+    required this.preferenza,
+  });
+
+  final String env;
+  final bool web;
+  final bool debug;
+  final FirebaseCrashlytics istanza;
+  final PreferenzaRapportiCrash preferenza;
+
+  /// Letto dagli handler a ogni errore, quindi lo spegnimento vale subito e
+  /// non al prossimo avvio.
+  bool attiva = false;
+  bool handlerInstallati = false;
+}
+
+_Configurazione? _configurazione;
 
 /// Accende (o spegne esplicitamente) Crashlytics e installa i due handler
 /// globali degli errori.
@@ -44,6 +107,19 @@ bool crashlyticsDaAttivare({
 /// ritroverebbe la raccolta accesa ereditata. Quindi nei casi esclusi si
 /// spegne, invece di non toccare niente.
 ///
+/// ── E I RAPPORTI GIA' SUL TELEFONO ──────────────────────────────────────────
+///
+/// Con la raccolta spenta, l'SDK nativo continua a scrivere su disco i crash
+/// che intercetta: non li invia, ma li tiene per un eventuale invio manuale.
+/// Per chi ha spento l'interruttore quei file non devono partire mai, quindi
+/// si cancellano a ogni avvio in cui la raccolta è spenta.
+///
+/// ── SE LA PREFERENZA NON SI LEGGE ───────────────────────────────────────────
+///
+/// Non si raccoglie, per quella sessione. L'errore opposto — raccogliere
+/// perché non si sa se l'utente si è opposto — è quello che non si può
+/// rimediare dopo: un rapporto inviato non torna indietro.
+///
 /// ── I DUE HANDLER ───────────────────────────────────────────────────────────
 ///
 ///   `FlutterError.onError`              gli errori del framework: build,
@@ -55,22 +131,123 @@ bool crashlyticsDaAttivare({
 /// Senza il secondo, un'eccezione in una callback asincrona non arriva a
 /// Crashlytics: e' la parte che si perde piu' spesso.
 ///
-/// [crashlytics] e' iniettabile solo per le prove.
+/// [crashlytics] e [preferenza] sono iniettabili solo per le prove.
 Future<void> configuraCrashReporting({
   required String env,
   bool web = kIsWeb,
   bool debug = kDebugMode,
   FirebaseCrashlytics? crashlytics,
+  PreferenzaRapportiCrash? preferenza,
 }) async {
-  if (web) return;
-  final istanza = crashlytics ?? FirebaseCrashlytics.instance;
-  final attiva = crashlyticsDaAttivare(env: env, web: web, debug: debug);
-  await istanza.setCrashlyticsCollectionEnabled(attiva);
-  if (!attiva) return;
+  if (web) {
+    _configurazione = null;
+    return;
+  }
+  final c = _Configurazione(
+    env: env,
+    web: web,
+    debug: debug,
+    istanza: crashlytics ?? FirebaseCrashlytics.instance,
+    preferenza: preferenza ?? const SharedPrefsRapportiCrash(),
+  );
+  _configurazione = c;
 
-  FlutterError.onError = istanza.recordFlutterFatalError;
+  bool spenti;
+  try {
+    spenti = await c.preferenza.leggiSpenti();
+  } catch (_) {
+    spenti = true;
+  }
+  await _applica(
+    c,
+    attiva: crashlyticsDaAttivare(
+      env: env,
+      web: web,
+      debug: debug,
+      spentiDallUtente: spenti,
+    ),
+  );
+}
+
+/// Cambia la scelta dell'utente e la applica subito.
+///
+/// Prima si SALVA, poi si applica: se l'app si chiude fra le due cose, al
+/// prossimo avvio vale comunque la scelta appena fatta. L'ordine inverso
+/// lascerebbe una raccolta spenta per un minuto e riaccesa per sempre.
+///
+/// Chiamata prima di [configuraCrashReporting] (o su web) salva soltanto: la
+/// preferenza sarà letta al prossimo avvio.
+Future<void> impostaRapportiCrash(
+  bool attivi, {
+  PreferenzaRapportiCrash? preferenza,
+}) async {
+  final c = _configurazione;
+  final pref = preferenza ?? c?.preferenza ?? const SharedPrefsRapportiCrash();
+  await pref.scriviSpenti(!attivi);
+  if (c == null) return;
+  await _applica(
+    c,
+    attiva: crashlyticsDaAttivare(
+      env: c.env,
+      web: c.web,
+      debug: c.debug,
+      spentiDallUtente: !attivi,
+    ),
+  );
+}
+
+Future<void> _applica(_Configurazione c, {required bool attiva}) async {
+  c.attiva = attiva;
+  await c.istanza.setCrashlyticsCollectionEnabled(attiva);
+  if (!attiva) {
+    await c.istanza.deleteUnsentReports();
+    return;
+  }
+  if (c.handlerInstallati) return;
+  c.handlerInstallati = true;
+
+  // Gli handler si installano UNA volta e guardano `attiva` a ogni errore:
+  // riassegnarli a ogni cambio lascerebbe, per un istante, un errore senza
+  // nessuno che lo presenti.
+  FlutterError.onError = (details) {
+    if (c.attiva) {
+      c.istanza.recordFlutterFatalError(details);
+    } else {
+      FlutterError.presentError(details);
+    }
+  };
   PlatformDispatcher.instance.onError = (error, stack) {
-    istanza.recordError(error, stack, fatal: true);
+    if (!c.attiva) return false;
+    c.istanza.recordError(error, stack, fatal: true);
     return true;
   };
+}
+
+/// Solo per le prove: dimentica la configurazione dell'avvio.
+@visibleForTesting
+void azzeraCrashReportingPerProve() => _configurazione = null;
+
+/// Ciò che l'interruttore del Profilo legge e cambia.
+///
+/// Interfaccia a sé perché la sezione del Profilo si possa provare senza
+/// Firebase e senza `shared_preferences`, come le altre sezioni della pagina.
+abstract interface class ControlloRapportiCrash {
+  Future<bool> attivi();
+  Future<void> imposta(bool attivi);
+}
+
+/// L'implementazione vera: la preferenza salvata e [impostaRapportiCrash].
+class ControlloRapportiCrashPredefinito implements ControlloRapportiCrash {
+  const ControlloRapportiCrashPredefinito({
+    this.preferenza = const SharedPrefsRapportiCrash(),
+  });
+
+  final PreferenzaRapportiCrash preferenza;
+
+  @override
+  Future<bool> attivi() async => !(await preferenza.leggiSpenti());
+
+  @override
+  Future<void> imposta(bool attivi) =>
+      impostaRapportiCrash(attivi, preferenza: preferenza);
 }

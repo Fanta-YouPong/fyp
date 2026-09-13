@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/diagnostics/crash_reporting.dart';
 import '../../core/widgets/app_snackbar.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:firebase_core/firebase_core.dart';
@@ -32,6 +33,7 @@ import '../notifications/widgets/notifications_profile_section.dart';
 import 'blocked_users_page.dart';
 import 'documento_page.dart';
 import 'widgets/cambia_password_dialog.dart';
+import 'widgets/rapporti_crash_section.dart';
 import 'widgets/modifica_profilo_dialog.dart';
 
 class ProfilePage extends StatefulWidget {
@@ -41,6 +43,7 @@ class ProfilePage extends StatefulWidget {
     this.permissionService,
     this.preferencesService,
     this.cancellazioneOverride,
+    this.rapportiCrash,
   }) : documentiOverride = documenti;
 
   /// Servizio della cancellazione account. Serve solo ai test: in produzione
@@ -51,6 +54,10 @@ class ProfilePage extends StatefulWidget {
   /// Servono solo ai test: in produzione la sezione costruisce i propri.
   final NotificationPermissionService? permissionService;
   final NotificationPreferencesService? preferencesService;
+
+  /// Controllo dei rapporti di crash, inoltrato a [RapportiCrashSection].
+  /// Serve solo ai test: in produzione la sezione usa quello predefinito.
+  final ControlloRapportiCrash? rapportiCrash;
 
   /// Servizio dei testi informativi, iniettabile.
   ///
@@ -841,6 +848,12 @@ class _ProfilePageState extends State<ProfilePage> {
                   preferencesService: widget.preferencesService,
                 ),
               ],
+
+              // Diagnostica: NON dentro `if (user != null)`. La scelta sui
+              // rapporti di crash vive sul telefono, non sul profilo, e deve
+              // essere raggiungibile anche se il profilo tarda ad arrivare.
+              const SizedBox(height: AppSpacing.lg),
+              RapportiCrashSection(controllo: widget.rapportiCrash),
 
               const SizedBox(height: AppSpacing.lg),
               const SectionHeader(title: 'Informazioni e supporto'),

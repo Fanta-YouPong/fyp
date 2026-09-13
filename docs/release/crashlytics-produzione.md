@@ -20,6 +20,14 @@ produzione non aveva un handler globale.
 | debug (`flutter run`) | no, e la raccolta viene **spenta** | no, e la raccolta viene **spenta** |
 | web | no, il plugin non esiste | no |
 
+E in nessun caso **chi li ha spenti** dal Profilo, sezione «Diagnostica»,
+voce «Rapporti sui crash» (aggiunta il 2026-09-13). La raccolta poggia sul
+legittimo interesse, e quell'interruttore è il modo di esercitare
+l'opposizione (art. 21) su un singolo telefono. Vale per l'installazione, non
+per l'account, come Crashlytics. Spegnendolo si cancellano anche i rapporti
+rimasti sul telefono e non ancora inviati; se la scelta salvata non si riesce a
+leggere, in quella sessione non si raccoglie.
+
 Le regole e i motivi stanno in `lib/core/diagnostics/crash_reporting.dart`.
 Il manifest Android e l'`Info.plist` tengono la raccolta spenta di default: è
 il codice che la accende.

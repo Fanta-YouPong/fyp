@@ -9,6 +9,14 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  exclude:
+    # Su macOS la build iOS copia i sorgenti dei plugin, test compresi, in
+    # build/ios/SourcePackages per Swift Package Manager. Quei test dipendono
+    # dalle dev_dependencies dei plugin (mockito), che qui non esistono:
+    # `flutter analyze` falliva su 44 errori non nostri (Codemagic, #47).
+    - build/**
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`

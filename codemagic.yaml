@@ -103,7 +103,16 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :GOOGLE_APP_ID string $app_id" "$gsp"
           dsyms=build/ios/archive/Runner.xcarchive/dSYMs
           ls "$dsyms"
-          ios/Pods/FirebaseCrashlytics/upload-symbols -gsp "$gsp" -p ios "$dsyms"
+          # Con Flutter 3.44 i plugin Firebase arrivano da Swift Package
+          # Manager (build/ios/SourcePackages), non da CocoaPods: ios/Pods non
+          # ha upload-symbols (primo tentativo, 13/09/2026). Si cerca in tutti
+          # e due i posti, cosi' regge anche un ritorno a CocoaPods.
+          upload=$( { find build/ios/SourcePackages ios/Pods -type f -name upload-symbols 2>/dev/null || true; } | head -1)
+          if [[ -z "$upload" ]]; then
+            echo "upload-symbols non trovato ne' in build/ios/SourcePackages ne' in ios/Pods" >&2
+            exit 1
+          fi
+          "$upload" -gsp "$gsp" -p ios "$dsyms"
 
     artifacts:
       - build/ios/ipa/*.ipa

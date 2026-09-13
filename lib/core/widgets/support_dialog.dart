@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
+import '../constants/legal_urls.dart';
 import '../services/documenti_service.dart';
 
 /// Il contatto di supporto, in un posto solo.
@@ -16,11 +17,23 @@ import '../services/documenti_service.dart';
 /// degli intent su Android, e il risultato dipenderebbe comunque da come è
 /// configurato il dispositivo. Un indirizzo che si legge e si copia funziona
 /// ovunque allo stesso modo.
+/// L'indirizzo da mostrare: quello pubblicato su Firestore, altrimenti
+/// [kEmailSupporto]. Una lettura fallita vale come assente: il ripiego esiste
+/// proprio perché il dialogo non resti mai senza un contatto.
+Future<String> indirizzoSupporto(DocumentiService documenti) async {
+  try {
+    final email = (await documenti.emailSupporto()).trim();
+    return email.isEmpty ? kEmailSupporto : email;
+  } catch (_) {
+    return kEmailSupporto;
+  }
+}
+
 Future<void> showSupportDialog(
   BuildContext context, {
   DocumentiService? documenti,
 }) async {
-  final email = await (documenti ?? DocumentiService()).emailSupporto();
+  final email = await indirizzoSupporto(documenti ?? DocumentiService());
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,

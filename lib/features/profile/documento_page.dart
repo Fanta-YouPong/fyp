@@ -53,11 +53,16 @@ class _DocumentoPageState extends State<DocumentoPage> {
               testo:
                   'Impossibile caricare il documento.\n'
                   '${friendlyError(snap.error!)}',
-              azione: TextButton(
-                onPressed: () => setState(() {
-                  _future = _service.documento(widget.tipo);
-                }),
-                child: const Text('Riprova'),
+              azione: Column(
+                children: [
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _future = _service.documento(widget.tipo);
+                    }),
+                    child: const Text('Riprova'),
+                  ),
+                  ApriSulSito(url: _urlPubblico, apri: widget.apri),
+                ],
               ),
             );
           }
@@ -65,12 +70,16 @@ class _DocumentoPageState extends State<DocumentoPage> {
           final doc = snap.data!;
           // Non pubblicato ≠ errore: dirlo esplicitamente evita che una
           // pagina bianca venga scambiata per un guasto, e spiega perché.
+          // Senza copia in app, l'originale sul sito c'è comunque: in
+          // produzione `config/documenti` è mancato fino alla 2.0.1, e le tre
+          // voci si aprivano su una frase senza via d'uscita.
           if (!doc.pubblicato) {
             return _vuoto(
               icona: Icons.description_outlined,
               testo:
-                  '${doc.titolo} non è ancora pubblicato.\n'
-                  'Comparirà qui appena sarà disponibile.',
+                  '${doc.titolo} non è ancora disponibile nell\'app.\n'
+                  'Puoi leggerlo sul sito.',
+              azione: ApriSulSito(url: _urlPubblico, apri: widget.apri),
             );
           }
 

@@ -1,8 +1,13 @@
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:io';
+
+import 'package:fyp/core/constants/legal_urls.dart';
 import 'package:fyp/core/models/user_model.dart';
 import 'package:fyp/core/services/documenti_service.dart';
+import 'package:fyp/core/widgets/legal_links.dart';
+import 'package:fyp/core/widgets/support_dialog.dart';
 import 'package:fyp/features/profile/documento_page.dart';
 import 'package:fyp/features/profile/widgets/modifica_profilo_dialog.dart';
 
@@ -17,6 +22,15 @@ Future<FakeFirebaseFirestore> _conDocumenti(Map<String, dynamic> dati) async {
   final db = FakeFirebaseFirestore();
   await db.collection('config').doc('documenti').set(dati);
   return db;
+}
+
+/// Un servizio che non risponde: il dialogo di supporto non deve restare vuoto.
+class _DocumentiGuasti extends DocumentiService {
+  _DocumentiGuasti() : super(firestore: FakeFirebaseFirestore());
+
+  @override
+  Future<String> emailSupporto() async =>
+      throw StateError('Firestore non risponde');
 }
 
 void main() {
@@ -120,8 +134,83 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('non è ancora pubblicato'), findsOneWidget);
+      expect(
+        find.textContaining('non è ancora disponibile nell\'app'),
+        findsOneWidget,
+      );
+      // In produzione `config/documenti` è mancato fino alla 2.0.1: la
+      // pagina non deve finire su una frase senza via d'uscita.
+      final link = tester.widget<ApriSulSito>(find.byType(ApriSulSito));
+      expect(link.url, kUrlPrivacy);
     });
+  });
+
+  group('Supporto — mai senza un indirizzo', () {
+    test('usa quello pubblicato su Firestore, quando c\'è', () async {
+      expect(
+        await indirizzoSupporto(
+          DocumentiService(
+            firestore: await _conDocumenti({'supportEmail': ' aiuto@fyp.it '}),
+          ),
+        ),
+        'aiuto@fyp.it',
+      );
+    });
+
+    test(
+      'documento assente: il recapito deciso, non «non pubblicato»',
+      () async {
+        expect(
+          await indirizzoSupporto(
+            DocumentiService(firestore: FakeFirebaseFirestore()),
+          ),
+          kEmailSupporto,
+        );
+        expect(kEmailSupporto, 'support@fantayoupong.it');
+      },
+    );
+
+    test('lettura fallita: il recapito deciso', () async {
+      expect(await indirizzoSupporto(_DocumentiGuasti()), kEmailSupporto);
+    });
+  });
+
+  group('Release 2.0.1 — cosa l\'utente vede, e cosa no', () {
+    String codice(String path) => File(path)
+        .readAsStringSync()
+        .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
+        .replaceAll(RegExp(r'//[^\n]*'), '');
+
+    test('la privacy apre l\'informativa DELL\'APP', () {
+      expect(kUrlPrivacy, 'https://fantayoupong.it/privacy/app');
+    });
+
+    test('i termini aprono quelli DELL\'APP, non quelli dell\'iscrizione', () {
+      // I termini del sito parlano del contributo: l'app non può mostrarli.
+      expect(kUrlTermini, 'https://fantayoupong.it/termini/app');
+    });
+
+    test('anche la segnalazione non resta senza indirizzo di supporto', () {
+      final foglio = codice('lib/core/widgets/report_sheet.dart');
+      expect(foglio.contains('indirizzoSupporto('), isTrue);
+      expect(foglio.contains('.emailSupporto()'), isFalse);
+    });
+
+    test(
+      'la versione non apre dati tecnici e il piede non nomina l\'ambiente',
+      () {
+        final profilo = codice('lib/features/profile/profile_page.dart');
+        for (final vietato in [
+          'Dettagli tecnici',
+          'projectId',
+          'gitShaLabel',
+          'kFypEnv',
+          'FANTAYOUPONG ·',
+        ]) {
+          expect(profilo.contains(vietato), isFalse, reason: vietato);
+        }
+      },
+    );
   });
 
   group('ModificaProfiloDialog', () {

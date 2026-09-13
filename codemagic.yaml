@@ -1,0 +1,96 @@
+# Build iOS firmata e caricata su TestFlight (#47).
+#
+# Perche' Codemagic: nel team non c'e' un Mac, e su GitHub Actions i runner
+# macOS costano dieci volte i minuti Linux di un piano gratuito gia' al limite.
+# Qui l'account personale ha 500 minuti macOS al mese senza carta.
+#
+# Nessun `triggering`: la build parte solo a mano dalla UI di Codemagic. Ogni
+# push che la facesse partire brucerebbe minuti su commit che non vanno sul
+# telefono di nessuno.
+#
+# Cosa vive FUORI da questo file, e senza cui la firma fallisce:
+#   - Codemagic > Settings > Integrations > Developer Portal: la chiave API di
+#     App Store Connect `fantayoupong-asc` (ruolo App Manager);
+#   - Codemagic > Code signing identities: un certificato Apple Distribution
+#     e un profilo App Store per `com.fantayoupong.ios`. `ios_signing` li
+#     scarica, non li crea;
+#   - sull'App ID: Push Notifications e Associated Domains, perche'
+#     `ios/Runner/Runner.entitlements` li dichiara entrambi. Se si aggiunge una
+#     capability, il profilo va rigenerato e ricaricato.
+# La procedura completa e' in docs/RELEASE_IOS.md.
+
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: fantayoupong-asc
+    environment:
+      # Stessa versione di ci.yml e release-android.yml: `stable` si muove da
+      # solo, e una lint nuova farebbe fallire `flutter analyze` qui prima che
+      # sui runner che lo misurano ogni giorno.
+      flutter: 3.44.1
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        # Il bundle della scheda App Store esistente (l'app Adalo, Apple ID
+        # 6751298249), non l'applicationId Android `com.mav.fyp`: questa app
+        # si pubblica come aggiornamento di quella scheda.
+        bundle_identifier: com.fantayoupong.ios
+      vars:
+        APP_STORE_APPLE_ID: 6751298249
+    scripts:
+      - name: Dipendenze Flutter
+        script: flutter pub get
+
+      - name: flutter analyze
+        script: flutter analyze
+
+      - name: flutter test
+        # I golden si escludono come in ci.yml: il rendering del testo cambia
+        # fra macchine, e su macOS divergerebbero da riferimenti fatti altrove.
+        script: flutter test --exclude-tags golden
+
+      - name: Profili di firma nel progetto Xcode
+        script: xcode-project use-profiles
+
+      - name: Numero di build
+        # La scheda ereditata arriva a 218 (1.4.1). Il numero si prende da App
+        # Store Connect, non da pubspec.yaml (`+4`): e' l'unica fonte che sa
+        # cosa e' gia' stato caricato, e una numerazione che scende sotto 218
+        # dipenderebbe da una tolleranza di Apple fra versioni diverse.
+        script: |
+          set -euo pipefail
+          ultimo=$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID")
+          if ! [[ "$ultimo" =~ ^[0-9]+$ ]]; then
+            echo "Numero di build non numerico da App Store Connect: '$ultimo'" >&2
+            exit 1
+          fi
+          prossimo=$((ultimo + 1))
+          echo "Ultimo build su App Store Connect: $ultimo -> questa build: $prossimo"
+          echo "BUILD_NUMBER=$prossimo" >> "$CM_ENV"
+
+      - name: flutter build ipa
+        script: |
+          set -euo pipefail
+          flutter build ipa --release \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=FYP_ENV=prod \
+            --dart-define=GIT_SHA="$CM_COMMIT" \
+            --export-options-plist=/Users/builder/export_options.plist
+
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        # `submit_to_testflight` manda la build alla Beta App Review, che serve
+        # solo ai tester ESTERNI. I gruppi interni ricevono la build appena
+        # Apple finisce di elaborarla, senza revisione.
+        submit_to_testflight: false
+        beta_groups:
+          - gab

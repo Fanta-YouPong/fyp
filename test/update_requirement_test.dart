@@ -127,6 +127,25 @@ void main() {
       );
       expect(UpdateRequirement.fromConfig(originale.toJson()), originale);
     });
+
+    test('legge minAppVersion, il campo che scrive il pannello admin', () {
+      // gestfyp `adminSetAppMode` salva la soglia come `minAppVersion` e
+      // riscrive l'intero documento: un `minVersion` messo a mano in console
+      // sparirebbe al primo cambio di modalita'. Senza leggere questo nome
+      // il muro della 2.0 non si potrebbe mai accendere dal pannello.
+      expect(
+        UpdateRequirement.fromConfig({'minAppVersion': '2.1.0'})?.minVersion,
+        '2.1.0',
+      );
+      expect(
+        UpdateRequirement.fromConfig({
+          'minVersion': '2.2.0',
+          'minAppVersion': '2.1.0',
+        })?.minVersion,
+        '2.2.0',
+        reason: "se ci sono entrambi vale il nome del contratto dell'app",
+      );
+    });
   });
 
   group('aggiornamentoObbligatorio', () {
@@ -295,17 +314,17 @@ void main() {
       );
     });
 
-    test('iOS senza indirizzo dichiarato: quello di StoreLinks, oggi nullo', () {
-      // `StoreLinks.appStore` resta null finche' l'app non esiste su App Store
-      // Connect: l'id numerico non e' inventabile. Il muro mostrera' le
-      // istruzioni invece di un pulsante morto.
+    test('iOS senza indirizzo dichiarato: la scheda App Store esistente', () {
+      // La scheda c'e' (l'app Adalo, Apple ID 6751298249, che questa app
+      // aggiorna): senza, il muro su iPhone non avrebbe un pulsante.
       expect(
         indirizzoStore(
           piattaforma: PiattaformaStore.ios,
           packageName: kAndroidPackageProd,
         ),
-        StoreLinks.appStore,
+        'https://apps.apple.com/it/app/fantayoupong/id6751298249',
       );
+      expect(StoreLinks.righeDownload(), contains(startsWith('iPhone: ')));
     });
 
     test('iOS con indirizzo dichiarato: quello', () {

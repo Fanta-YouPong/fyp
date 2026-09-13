@@ -24,24 +24,24 @@ Tutti i campi sono **facoltativi**. Un documento senza soglie non blocca nulla.
 | Campo | Tipo | Significato |
 |---|---|---|
 | `minVersion` | stringa, es. `"1.2.0"` | Versione semantica minima ammessa |
+| `minAppVersion` | stringa | Stesso significato di `minVersion`: è il nome che scrive il pannello admin. Se ci sono entrambi vale `minVersion` |
 | `minBuild` | intero, es. `7` | Numero di build minimo ammesso |
 | `updateTitolo` | stringa | Titolo del muro. Se manca, ne usa uno suo |
 | `updateMessaggio` | stringa | Corpo del muro. Se manca, ne usa uno suo |
 | `androidStoreUrl` | stringa | Sovrascrive l'indirizzo Play |
-| `iosStoreUrl` | stringa | Indirizzo App Store — **necessario su iOS** |
+| `iosStoreUrl` | stringa | Sovrascrive l'indirizzo App Store |
 
 Basta **una** delle due soglie perché il gate blocchi: si applicano in OR.
 
 > **Stato del backend al 2026-09-13 (gestfyp `origin/main` `adb0153`).**
-> Nessuno di questi sei campi è scritto da gestfyp. La callable
-> `adminSetAppMode` accetta invece `minAppVersion` (stringa), che **questo
-> gate non legge**, e scrive `config/appMode` con un `set()` senza `merge` e
-> con un elenco chiuso di campi: una soglia scritta a mano dalla console
-> Firebase **viene cancellata al primo cambio di modalità** fatto dal
-> pannello. Le rules vietano la scrittura di `config/{docId}` ai client, quindi
-> oggi la soglia si pubblica solo dalla console o con l'Admin SDK. Allineare i
-> nomi (leggere `minAppVersion`, oppure far scrivere a gestfyp `minVersion` /
-> `minBuild` preservando i campi) è una decisione da prendere fra le due repo.
+> gestfyp non scrive nessuno dei campi della tabella tranne uno: la callable
+> `adminSetAppMode` salva la soglia come `minAppVersion`, ed è per questo che
+> l'app legge anche quel nome. La callable scrive `config/appMode` con un
+> `set()` senza `merge` e con un elenco chiuso di campi: **si imposta la soglia
+> dal pannello admin, non dalla console Firebase**, perché un campo scritto a
+> mano (`minBuild`, `updateTitolo`, gli URL) viene cancellato al primo cambio
+> di modalità fatto dal pannello. Far preservare a gestfyp gli altri campi è
+> un lavoro di quella repo.
 
 ---
 
@@ -123,10 +123,10 @@ assente*.
   Play. Quello di prod porterebbe a un'app *diversa*, quindi non viene offerto:
   il muro mostra le istruzioni. Se il canale beta avrà un indirizzo, lo si
   dichiara in `androidStoreUrl`.
-- **iOS**: `StoreLinks.appStore` è ancora `null`, anche se la scheda esiste
-  (Apple ID `6751298249`, vedi `CLAUDE.md` e `codemagic.yaml`). Finché non
-  viene compilato, l'indirizzo va dichiarato in `iosStoreUrl`, altrimenti su
-  iOS il muro resta senza pulsante.
+- **iOS**: `StoreLinks.appStore` è la scheda esistente
+  (`https://apps.apple.com/it/app/fantayoupong/id6751298249`, Apple ID
+  `6751298249`, vedi `CLAUDE.md` e `codemagic.yaml`); `iosStoreUrl` serve solo
+  a sovrascriverla.
 
 Senza indirizzo il muro **non finge un pulsante**: dice dove andare. Con
 indirizzo, se l'apertura fallisce, l'indirizzo finisce negli appunti.

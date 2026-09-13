@@ -67,7 +67,13 @@ class UpdateRequirement {
       // stringa, il confronto poi si rifiutava di decidere — stesso esito, ma
       // per due passaggi invece che per uno, e con un oggetto in giro che
       // sembrava una regola senza esserlo.
-      minVersion: _versioneLeggibile(data['minVersion']),
+      // `minAppVersion` e' il nome che scrive il pannello admin (gestfyp
+      // `adminSetAppMode`), che riscrive l'intero documento: senza leggerlo,
+      // la soglia non si potrebbe mai impostare da li'. `minVersion` resta il
+      // nome del contratto dell'app e, se ci sono entrambi, vince.
+      minVersion:
+          _versioneLeggibile(data['minVersion']) ??
+          _versioneLeggibile(data['minAppVersion']),
       minBuild: _intero(data['minBuild']),
       titolo: _stringaNonVuota(data['updateTitolo']),
       messaggio: _stringaNonVuota(data['updateMessaggio']),
@@ -220,9 +226,8 @@ bool aggiornamentoObbligatorio({
 ///   esattamente il link sbagliato che quella regola vieta: qui non se ne
 ///   restituisce nessuno, e il muro mostra le istruzioni. Se il canale di
 ///   distribuzione beta avrà un indirizzo, il backend può dichiararlo.
-/// - **iOS**: [StoreLinks.appStore] è deliberatamente `null` finché l'app non
-///   esiste su App Store Connect — l'id numerico non è ricavabile dal bundle
-///   identifier e non è inventabile.
+/// - **iOS**: [StoreLinks.appStore], la scheda App Store esistente (Apple ID
+///   6751298249) che questa app aggiorna.
 ///
 /// Un indirizzo dichiarato dal backend ha sempre la precedenza: è la via per
 /// correggere qualsiasi di questi casi senza un rilascio.

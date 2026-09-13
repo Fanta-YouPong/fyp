@@ -6,12 +6,11 @@
 /// un URL che trasporta il token. Il token viaggia come **codice**, che si
 /// legge, si detta e si incolla senza dipendere da nessun dominio.
 ///
-/// **Perché l'App Store è `null` e non un indirizzo plausibile.** Lo stesso
-/// principio di `applinks.invalid`: un link sbagliato è peggio di un link
-/// assente. L'identificativo numerico di App Store esiste solo dopo che l'app
-/// è stata creata su App Store Connect, e non è inventabile. Finché è `null`
-/// quella riga semplicemente non compare nel messaggio — che resta corretto e
-/// utile, perché il codice c'è comunque.
+/// **L'App Store è la scheda che esisteva già.** Era `null` finché
+/// l'identificativo numerico non era verificato: un link sbagliato è peggio di
+/// un link assente. Ora lo è (App Store Connect, 2026-09-12): la scheda
+/// «FantaYouPong», Apple ID 6751298249, è quella della vecchia app Adalo che
+/// questa app aggiorna con lo stesso bundle `com.fantayoupong.ios`.
 library;
 
 /// Pacchetto di produzione, da `android/app/build.gradle.kts` (flavor `prod`).
@@ -24,17 +23,13 @@ abstract final class StoreLinks {
   static const String playStore =
       'https://play.google.com/store/apps/details?id=$kAndroidPackageProd';
 
-  /// App Store: **da compilare quando l'app esiste su App Store Connect**.
-  /// La forma è `https://apps.apple.com/it/app/fantayoupong/id<numero>`.
-  /// Lasciarlo `null` non rompe nulla: la riga non viene scritta.
-  static const String? appStore = null;
+  /// App Store: la scheda esistente (Apple ID 6751298249).
+  static const String appStore =
+      'https://apps.apple.com/it/app/fantayoupong/id6751298249';
 
   /// Le righe «scarica l'app» da accodare a un messaggio condiviso.
-  ///
-  /// Vuoto se nessuno store è noto: meglio un messaggio con il solo codice che
-  /// un messaggio con un invito a scaricare da nessuna parte.
   static List<String> righeDownload() => [
     'Android: $playStore',
-    if (appStore != null) 'iPhone: $appStore',
+    'iPhone: $appStore',
   ];
 }

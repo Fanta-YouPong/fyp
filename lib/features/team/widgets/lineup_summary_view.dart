@@ -14,6 +14,14 @@ import '../../../core/utils/date_format_it.dart';
 import '../models/lineup_draft.dart';
 import 'lineup_card.dart';
 
+/// Cosa succede a chi non invia la formazione (FYP-CONTRACT-LS-001 §4,
+/// approvato il 2026-09-08). Il testo e' approvato dal titolare (#37,
+/// 2026-09-13): se la regola cambia nel contratto, cambia qui.
+const String kTestoFormazioneNonInviata =
+    "Se non invii la formazione entro la scadenza, vale l'ultima formazione "
+    "valida che hai salvato. Se non ne hai mai salvata una, la giornata vale "
+    "44 punti d'ufficio.";
+
 /// Vista di riepilogo della formazione.
 ///
 /// **La formazione si guarda come una formazione, non come una lista.** Erano
@@ -456,6 +464,14 @@ class _FasciaStato extends StatelessWidget {
                   if (!finestra.aperta && finestra.messaggio.isNotEmpty)
                     Text(
                       finestra.messaggio,
+                      style: testo.bodySmall?.copyWith(color: inchiostro),
+                    ),
+                  // A scadenza aperta e formazione da completare si dice cosa
+                  // succede se non la si invia: e' il momento in cui la regola
+                  // serve, e l'app non lo diceva da nessuna parte (#37).
+                  if (finestra.aperta && !valida)
+                    Text(
+                      kTestoFormazioneNonInviata,
                       style: testo.bodySmall?.copyWith(color: inchiostro),
                     ),
                 ],

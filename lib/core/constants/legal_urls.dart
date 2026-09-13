@@ -40,8 +40,14 @@ const String kUrlPrivacy = '$kSitoPubblico/privacy/app';
 /// pubblicato» lascia senza contatto proprio chi ne ha bisogno.
 const String kEmailSupporto = 'support@fantayoupong.it';
 
-/// Termini di servizio.
-const String kUrlTermini = '$kSitoPubblico/termini';
+/// Termini di servizio DELL'APP.
+///
+/// Non `/termini`: quelli regolano l'iscrizione sul sito e parlano del
+/// contributo, cioè di ciò che l'app non può mostrare (regola del titolare del
+/// 2026-09-07). `/termini/app` è il documento proprio dell'app, scelto il
+/// 2026-09-13 (fyp-site#26), e come per la privacy la release che lo porta si
+/// invia solo dopo che la pagina è online.
+const String kUrlTermini = '$kSitoPubblico/termini/app';
 
 /// Regolamento di gioco, versionato.
 const String kUrlRegolamento = '$kSitoPubblico/regolamento';

@@ -7,6 +7,7 @@ import '../moderation/blocked_users_store.dart';
 import '../services/documenti_service.dart';
 import '../theme/app_tokens.dart';
 import 'app_snackbar.dart';
+import 'support_dialog.dart';
 
 /// Che cosa si sta segnalando.
 enum ReportTargetType {
@@ -76,7 +77,9 @@ Future<void> showReportSheet(
   );
   if (scelta == null || !context.mounted) return;
 
-  final email = await (documenti ?? DocumentiService()).emailSupporto();
+  // Stesso ripiego del dialogo «Supporto»: una segnalazione che dice «mandala
+  // al supporto» senza un indirizzo non parte.
+  final email = await indirizzoSupporto(documenti ?? DocumentiService());
   if (!context.mounted) return;
 
   final testo = componiSegnalazione(target: target, motivo: scelta);

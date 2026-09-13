@@ -185,6 +185,17 @@ void main() {
       expect(kUrlPrivacy, 'https://fantayoupong.it/privacy/app');
     });
 
+    test('i termini aprono quelli DELL\'APP, non quelli dell\'iscrizione', () {
+      // I termini del sito parlano del contributo: l'app non può mostrarli.
+      expect(kUrlTermini, 'https://fantayoupong.it/termini/app');
+    });
+
+    test('anche la segnalazione non resta senza indirizzo di supporto', () {
+      final foglio = codice('lib/core/widgets/report_sheet.dart');
+      expect(foglio.contains('indirizzoSupporto('), isTrue);
+      expect(foglio.contains('.emailSupporto()'), isFalse);
+    });
+
     test(
       'la versione non apre dati tecnici e il piede non nomina l\'ambiente',
       () {

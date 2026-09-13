@@ -8,9 +8,12 @@ String friendlyError(Object error) {
     message = message.substring('Exception: '.length);
   }
   // Messaggi grezzi non pensati per l'utente (stack, codici, inglese tecnico):
-  // meglio un fallback onesto che un dump.
+  // meglio un fallback onesto che un dump. Il confronto su «firebase» e'
+  // senza maiuscole: `AuthService` rilancia «Errore Firebase (codice): …» per
+  // i codici che non conosce, e con la F maiuscola quel testo arrivava
+  // intatto all'utente (#50).
   final looksTechnical =
-      message.contains('firebase') ||
+      message.toLowerCase().contains('firebase') ||
       message.contains('cloud_firestore') ||
       message.contains('[') && message.contains(']') && message.contains('/') ||
       message.length > 180;

@@ -119,11 +119,12 @@ class MarketService {
     if (!userDoc.exists) return [];
 
     // BLK-04: modificando una rosa GIA' confermata il server non tocca piu'
-    // `roster`, ma salva la modifica in corso in `rosterBozza`. Prima la
-    // bozza sovrascriveva la rosa confermata e ne azzerava lo stato: se
-    // l'utente chiudeva l'app senza riconfermare, la rosa attiva restava
-    // invalidata. Ora la rosa confermata sopravvive e qui si ripristina la
-    // bozza quando esiste, così la modifica in corso non va persa.
+    // `roster`, ma salva la modifica in corso in `rosterBozza`. Qui si legge
+    // SOLO `roster`, cioe' la rosa in gara. Restituire la bozza quando
+    // esisteva (#85) faceva mostrare nel riepilogo una squadra mai
+    // confermata, e «Annulla» la riconfermava credendola l'originale. La
+    // modifica in corso si riprende da [getRosterBozza], quando l'utente
+    // rientra in modifica.
     final selectionSpan = _trace.start(
       MarketTracePhase.mapping,
       MarketTraceOperation.rosterIdSelection,
@@ -131,10 +132,7 @@ class MarketService {
     late final List<String> rosterIds;
     try {
       final data = userDoc.data();
-      final bozzaIds = List<String>.from(data?['rosterBozza'] ?? const []);
-      rosterIds = bozzaIds.isNotEmpty
-          ? bozzaIds
-          : List<String>.from(data?['roster'] ?? const []);
+      rosterIds = List<String>.from(data?['roster'] ?? const []);
       selectionSpan.end(athleteCount: rosterIds.length);
     } catch (_) {
       selectionSpan.error(MarketTraceErrorCategory.unknown);
@@ -142,6 +140,18 @@ class MarketService {
     }
     // Lettura mirata per id (no scansione dell'intera collection players).
     return fetchPlayersByIds(_firestore, rosterIds, trace: _trace);
+  }
+
+  /// La modifica in corso su una rosa gia' confermata (`rosterBozza`), vuota
+  /// se non ce n'e'. Serve solo a riprendere la modifica: la rosa in gara e'
+  /// quella di [getUserRoster].
+  Future<List<PlayerModel>> getRosterBozza(String uid) async {
+    final userDoc = await _getUserDocument(uid);
+    if (!userDoc.exists) return [];
+    final bozzaIds = List<String>.from(
+      userDoc.data()?['rosterBozza'] ?? const [],
+    );
+    return fetchPlayersByIds(_firestore, bozzaIds, trace: _trace);
   }
 
   // Cache di sessione del catalogo: il mercato lo richiede a ogni apertura ma

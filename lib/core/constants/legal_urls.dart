@@ -21,9 +21,24 @@ library;
 /// (Android) e `FYP_APPLINK_HOST` (iOS).
 const String kSitoPubblico = 'https://fantayoupong.it';
 
-/// Informativa privacy. Dichiarata anche in Play Console e in App Store
-/// Connect come «Privacy Policy URL».
-const String kUrlPrivacy = '$kSitoPubblico/privacy';
+/// Informativa privacy DELL'APP. Dichiarata anche in Play Console e in App
+/// Store Connect come «Privacy Policy URL».
+///
+/// Non `/privacy`: quella è l'informativa del SITO, e dice testualmente di non
+/// descrivere i trattamenti dell'app. `/privacy/app` è il documento proprio
+/// dell'app, scelto dal titolare il 2026-09-13 (fyp-site#26). La release che
+/// porta questo indirizzo si invia agli store solo dopo che quella pagina è
+/// online: prima sarebbe un link morto.
+const String kUrlPrivacy = '$kSitoPubblico/privacy/app';
+
+/// Indirizzo di supporto, se `config/documenti.supportEmail` manca.
+///
+/// È il recapito di supporto già deciso per il sito (iscrizione, pagamento,
+/// recupero dell'accesso), scelto per l'app il 2026-09-13. Serve come
+/// ripiego perché il documento Firestore può mancare — in produzione è
+/// mancato fino alla 2.0.1 — e un dialogo «Supporto» che dice «non ancora
+/// pubblicato» lascia senza contatto proprio chi ne ha bisogno.
+const String kEmailSupporto = 'support@fantayoupong.it';
 
 /// Termini di servizio.
 const String kUrlTermini = '$kSitoPubblico/termini';

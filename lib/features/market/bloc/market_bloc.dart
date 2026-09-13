@@ -329,10 +329,29 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     };
   }
 
-  void _onEditMarket(EditMarket event, Emitter<MarketState> emit) {
-    _rosaOriginale = state.draft; // snapshot della rosa completata
+  Future<void> _onEditMarket(
+    EditMarket event,
+    Emitter<MarketState> emit,
+  ) async {
+    // Snapshot della rosa CONFERMATA: il caricamento legge solo `roster`
+    // (#85), quindi e' davvero la squadra in gara e «Annulla» puo' tornarci.
+    _rosaOriginale = state.draft;
+
+    // Una modifica salvata come bozza e mai confermata riprende da dove era
+    // rimasta. Se la lettura fallisce si modifica la rosa confermata: la
+    // bozza resta sul server e la prossima conferma la sostituisce.
+    var draft = state.draft;
+    final user = authService.currentUser;
+    if (user != null) {
+      try {
+        final bozza = await marketService.getRosterBozza(user.uid);
+        if (bozza.isNotEmpty) draft = MarketDraft(players: bozza);
+      } catch (_) {}
+    }
+
     emit(
       state.copyWith(
+        draft: draft,
         status: MarketStatus.initial,
         currentCategoryIndex: 0,
         isDirty: false,

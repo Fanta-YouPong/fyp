@@ -3,10 +3,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/constants/legal_urls.dart';
 import 'package:fyp/core/models/activation_errors.dart';
 import 'package:fyp/core/router/auth_notifier.dart';
 import 'package:fyp/core/services/auth_service.dart';
 import 'package:fyp/core/theme/app_theme.dart';
+import 'package:fyp/core/widgets/legal_links.dart';
 import 'package:fyp/features/activation/activation_page.dart';
 import 'package:fyp/features/activation/foto_profilo.dart';
 import 'package:fyp/features/activation/paid_activation_service.dart';
@@ -95,6 +97,7 @@ Future<AuthNotifier> _monta(
   ProfileStateReader? profilo,
   ProfileImageUploader? uploader,
   FotoPicker? fotoPicker,
+  ApriIndirizzo? apri,
 }) async {
   final notifier = AuthNotifier(
     uidStream: Stream.value('utente-1'),
@@ -110,6 +113,7 @@ Future<AuthNotifier> _monta(
           service: fake,
           uploader: uploader,
           fotoPicker: fotoPicker,
+          apri: apri ?? (_) async => true,
         ),
       ),
     ),
@@ -714,6 +718,51 @@ void main() {
       for (final parola in ['consumat', 'pagamento è stato usato']) {
         expect(testi.contains(parola), isFalse, reason: parola);
       }
+      n.dispose();
+    });
+  });
+
+  group('il richiamo al consenso (#54)', () {
+    // Chi attiva l'account ha accettato Termini e Privacy sul sito. Il modulo
+    // non chiede una seconda accettazione: dice cosa e' stato accettato e
+    // dove rileggerlo, e lo dice PRIMA del pulsante.
+    testWidgets('Termini e Privacy stanno nel modulo, prima del pulsante', (
+      tester,
+    ) async {
+      final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'));
+      final n = await _monta(tester, fake);
+      await _avanza(tester);
+
+      expect(find.byType(RichiamoConsenso), findsOneWidget);
+      expect(find.textRange.ofSubstring('Termini di servizio'), findsOneWidget);
+      expect(find.textRange.ofSubstring('Informativa privacy'), findsOneWidget);
+      final richiamo = tester.getTopLeft(find.byType(RichiamoConsenso)).dy;
+      final pulsante = tester.getTopLeft(find.text('Attiva il mio account')).dy;
+      expect(richiamo, lessThan(pulsante));
+      n.dispose();
+    });
+
+    testWidgets('toccare «Informativa privacy» apre la pagina pubblica', (
+      tester,
+    ) async {
+      final aperti = <String>[];
+      final fake = _FakeAttivazione(esitoSonda: _esito('needs_profile'));
+      final n = await _monta(
+        tester,
+        fake,
+        apri: (url) async {
+          aperti.add(url);
+          return true;
+        },
+      );
+      await _avanza(tester);
+
+      await tester.ensureVisible(find.byType(RichiamoConsenso));
+      await tester.tapOnText(find.textRange.ofSubstring('Informativa privacy'));
+      await _avanza(tester, passi: 2);
+
+      expect(aperti, [kUrlPrivacy]);
+      expect(fake.attivazioni, 0, reason: 'aprire un link non attiva nulla');
       n.dispose();
     });
   });

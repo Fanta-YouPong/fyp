@@ -66,6 +66,10 @@ tool/beta_fixtures/.state/
 .env.*
 *.pem
 *.p12
+# Chiave API di App Store Connect (AuthKey_<KEYID>.p8): Apple la lascia scaricare
+# una sola volta e vive solo nell'integrazione Codemagic. Firma iOS: vedi anche
+# *.mobileprovision piu' sotto.
+*.p8
 
 # Backup del database beta: contengono dati personali (email dei tester).
 # Non devono MAI entrare nel repository, nemmeno con un `git add .`.

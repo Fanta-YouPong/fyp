@@ -388,5 +388,40 @@ void main() {
         isTrue,
       );
     });
+
+    test('il manifesto della privacy iOS dichiara i dati di crash (#14)', () {
+      // Da #82 la raccolta e' accesa in produzione: un manifesto che non la
+      // dichiara contraddice cio' che l'app fa, e le etichette privacy di App
+      // Store Connect si compilano a partire da qui. Nessun identificativo
+      // utente viene associato ai rapporti (niente setUserIdentifier), quindi
+      // i dati non sono legati all'identita'.
+      final manifesto = File(
+        'ios/Runner/PrivacyInfo.xcprivacy',
+      ).readAsStringSync();
+      for (final tipo in [
+        'NSPrivacyCollectedDataTypeCrashData',
+        'NSPrivacyCollectedDataTypeOtherDiagnosticData',
+      ]) {
+        expect(
+          RegExp(
+            '<string>$tipo</string>\\s*'
+            '<key>NSPrivacyCollectedDataTypeLinked</key>\\s*<false/>\\s*'
+            '<key>NSPrivacyCollectedDataTypeTracking</key>\\s*<false/>',
+          ).hasMatch(manifesto),
+          isTrue,
+          reason: '$tipo non dichiarato, o dichiarato legato/tracciante',
+        );
+      }
+      final conIdUtente = Directory('lib')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .where((f) => codice(f.path).contains('setUserIdentifier'));
+      expect(
+        conIdUtente.map((f) => f.path),
+        isEmpty,
+        reason: 'con un id utente i dati di crash diventano LEGATI',
+      );
+    });
   });
 }

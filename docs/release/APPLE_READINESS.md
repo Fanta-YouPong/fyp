@@ -1,6 +1,11 @@
 # Pubblicazione su App Store — stato e lavoro residuo
 
-**Aggiornato:** 2026-08-25 · **Branch:** `auto/fyp-followups`
+**Aggiornato:** 2026-09-13 (prima build su TestFlight) · prima stesura 2026-08-25
+
+> **Stato al 2026-09-13.** La build **2.0.0 (219)** e' firmata, caricata ed elaborata su
+> TestFlight (Codemagic, #84): §2.1 e §2.3 sono chiuse, §3bis.4 e §3.3 superate.
+> Procedura, pezzi della firma e scadenze stanno in [`docs/RELEASE_IOS.md`](../RELEASE_IOS.md);
+> questo file resta l'elenco di cio' che manca per la **revisione App Store**.
 
 Questo file dice tre cose, separate perché si risolvono in posti diversi: cosa
 è stato **corretto nel repo**, cosa richiede **un Mac o l'account Apple**, e
@@ -38,9 +43,9 @@ potuto verificare, lo dichiaro.
 
 | # | Che cosa | Chi/dove | Se non si fa |
 |---|---|---|---|
-| 1 | **Capability Push Notifications** *e* **Associated Domains** sull'App ID `TH3W7L75QT.com.fantayoupong.ios` (**non** `com.mav.fyp`, che e' l'applicationId Android: su iOS il bundle e' quello della scheda App Store esistente), e **rigenerazione dei provisioning profile** | portale Apple Developer | La firma **fallisce** con «doesn't include the aps-environment entitlement». È un errore chiaro e bloccante — molto meglio del silenzio di prima. **Le capability sono due, non una:** `Runner.entitlements` dichiara anche `com.apple.developer.associated-domains` (per i link d'invito), e quell'entitlement va abilitato sull'App ID esattamente come `aps-environment`, o codesign fallisce allo stesso modo. Non era scritto qui e non è controllato dal gate CI dei profili, che verifica team, application identifier e `get_task_allow` |
-| 2 | **Chiave APNs `.p8`** caricata in Firebase Console (progetto `fanta-youpong`) | Firebase Console | FCM non consegna a iOS nemmeno con tutto il resto a posto. L'app iOS è già registrata: `lib/firebase_options.dart` |
-| 3 | **Primo build iOS firmato e installabile** | macOS + Xcode | Precisato rispetto a prima, che diceva «nessuna evidenza di alcuna build iOS» ed era troppo forte. Evidenza che **esiste**: `core-002-ios-physical.yml` cita run reali su runner macOS che arrivano a `xcodebuild build-for-testing` (pilot 31962858935, 31964185164) e a una prova di codesign (31952824500). Evidenza che **non esiste**: una build firmata e installabile, o un archive. Non è mai stato eseguito `flutter build ipa`; quel workflow costruisce `-configuration Profile` per XCTest ed è ristretto a un branch di evidenza. Fino a una build firmata, tutto il resto è verificato solo staticamente |
+| 1 | ✅ **Fatto 2026-09-12/13.** **Capability Push Notifications** *e* **Associated Domains** sull'App ID `TH3W7L75QT.com.fantayoupong.ios` (**non** `com.mav.fyp`, che e' l'applicationId Android: su iOS il bundle e' quello della scheda App Store esistente), e **rigenerazione dei provisioning profile** | portale Apple Developer | La firma **fallisce** con «doesn't include the aps-environment entitlement». È un errore chiaro e bloccante — molto meglio del silenzio di prima. **Le capability sono due, non una:** `Runner.entitlements` dichiara anche `com.apple.developer.associated-domains` (per i link d'invito), e quell'entitlement va abilitato sull'App ID esattamente come `aps-environment`, o codesign fallisce allo stesso modo. Non era scritto qui e non è controllato dal gate CI dei profili, che verifica team, application identifier e `get_task_allow` |
+| 2 | **Chiave APNs `.p8`** caricata in Firebase Console (progetto `fanta-youpong`). La chiave «FantaYouPong APNs» (`GPA28J3SDN`, 2026-09-10) esiste nell'account Apple; che sia caricata in Firebase **non e' verificato da qui**: lo dimostra solo una push ricevuta su iPhone (#47) | Firebase Console | FCM non consegna a iOS nemmeno con tutto il resto a posto. L'app iOS è già registrata: `lib/firebase_options.dart` |
+| 3 | ✅ **Fatto 2026-09-13: 2.0.0 (219) su TestFlight**, firmata su Codemagic con certificato Apple Distribution e profilo App Store (entrambi scadono il 2027-09-13). La cronologia qui sotto resta per contesto. **Primo build iOS firmato e installabile** | Codemagic (macOS) | Precisato rispetto a prima, che diceva «nessuna evidenza di alcuna build iOS» ed era troppo forte. Evidenza che **esiste**: `core-002-ios-physical.yml` cita run reali su runner macOS che arrivano a `xcodebuild build-for-testing` (pilot 31962858935, 31964185164) e a una prova di codesign (31952824500). Evidenza che **non esiste**: una build firmata e installabile, o un archive. Non è mai stato eseguito `flutter build ipa`; quel workflow costruisce `-configuration Profile` per XCTest ed è ristretto a un branch di evidenza. Fino a una build firmata, tutto il resto è verificato solo staticamente |
 | 4 | **Collaudo del delegate delle notifiche** | device reale | `firebase_messaging` e `flutter_local_notifications` competono per il delegate di `UNUserNotificationCenter`. Compila e sembra a posto anche quando il tap non naviga |
 | 5 | **Account demo per il revisore** | App Store Connect | L'app è interamente dietro login: senza credenziali di prova il rifiuto è automatico (2.1) |
 | 6 | **URL pubblico della privacy policy**, nutrition labels, classificazione per età, screenshot, descrizione, support URL | App Store Connect | Metadati obbligatori. I documenti legali esistono già **dentro** l'app (Firestore), ma ASC vuole un URL |
@@ -85,6 +90,10 @@ all'acquisto.
 giudizio, il singolo motivo di rifiuto più probabile.
 
 ### 3.3 · Cancellazione dell'account: metà è fuori da questo repo
+
+> **Superato (2026-09-10).** La cancellazione con 30 giorni di ripensamento e' in app (#74,
+> `account_deletion_service.dart`) e la cancellazione dei dati e' nel backend (gestfyp #209).
+> Il testo sotto descrive lo stato del 2026-08-25.
 
 La voce «Elimina account» esiste in-app (5.1.1(v) soddisfatta come gesto), ma
 `AuthService.deleteAccount()` esegue solo `user.delete()`: cancella il record
@@ -142,6 +151,8 @@ primaria sbagliata, e una scheda si corregge dopo la pubblicazione soltanto
 con una nuova versione.
 
 ### 3bis.4 · `ios/Podfile.lock` è vecchio
+
+> **Risolto (#77):** il lock e' stato rigenerato su un Mac, e la build 219 l'ha usato.
 
 Elenca 16 pod e **non contiene `share_plus`**, che dal `pubspec.yaml` è una
 dipendenza **diretta** con un plugin iOS suo, né `path_provider_foundation`,

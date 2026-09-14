@@ -65,7 +65,10 @@ che team e stile di firma spariscano con una rigenerazione del progetto.
 4. Il workflow esegue, in ordine: `flutter pub get`, `flutter analyze`,
    `flutter test --exclude-tags golden`, `xcode-project use-profiles`,
    calcolo del numero di build, `flutter build ipa --release` con
-   `FYP_ENV=prod` e `GIT_SHA`, caricamento su App Store Connect.
+   `FYP_ENV=prod` e `GIT_SHA`, caricamento dei **dSYM su Crashlytics**,
+   caricamento su App Store Connect. Se il passo dei dSYM fallisce la build
+   prosegue lo stesso (`ignore_failure`), ma i crash nativi iOS di quella
+   build arrivano senza simboli: il passo va guardato nel log.
 5. Il **numero di build** e' l'ultimo presente su App Store Connect + 1 (la
    prima build Flutter e' la 219). Il `+N` di `pubspec.yaml` su iOS non conta;
    la **versione** (`2.0.0`) invece viene da `pubspec.yaml` e deve restare
@@ -108,6 +111,13 @@ Su macOS la build iOS mette i sorgenti dei plugin, test compresi, in
 `build/ios/SourcePackages` per Swift Package Manager; i loro test importano
 mockito, che nel progetto non c'e'. Risolto con `analyzer: exclude: build/**`
 in `analysis_options.yaml` (primo run Codemagic, 13/09/2026).
+
+### «dSYM su Crashlytics» rosso: `upload-symbols: No such file or directory`
+Con Flutter 3.44 i plugin Firebase arrivano da Swift Package Manager: il
+binario sta sotto `build/ios/SourcePackages`, non in `ios/Pods`, e il passo lo
+cerca in entrambi (13/09/2026, build 220 senza simboli, 221 con). Se cambia
+di nuovo posto, `find build ios -name upload-symbols` nel log lo ritrova. I
+dSYM di una build gia' uscita si caricano anche dopo, dall'archive.
 
 ### «Set up code signing identities» fallisce, o `use-profiles` non trova profili
 Certificato o profilo mancano in Codemagic > Code signing identities, oppure il

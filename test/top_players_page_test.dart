@@ -809,4 +809,17 @@ void main() {
     expect(find.byKey(const Key('top-filter-sesso-F')), findsNothing);
     expect(find.text('Mostra risultati'), findsNothing);
   });
+
+  testWidgets('il pulsante «Filtri» si tocca su almeno 48 dp (#33)', (
+    tester,
+  ) async {
+    final repository = _FakeTopPlayersRepository(
+      onFetch: (_) async => _page(rows),
+    );
+    await _showPage(tester, repository, 'Alice');
+
+    final filtri = find.byKey(const Key('top-filters-button'));
+    expect(filtri, findsOneWidget);
+    expect(tester.getSize(filtri).height, greaterThanOrEqualTo(48));
+  });
 }

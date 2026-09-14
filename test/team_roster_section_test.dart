@@ -367,4 +367,17 @@ void main() {
 
     expect(find.byKey(const Key('player-detail-sheet')), findsOneWidget);
   });
+
+  testWidgets('«Azzera filtri» si tocca su almeno 48 dp (#33)', (tester) async {
+    // Il pulsante e' basso di proposito (36 dp), ma `shrinkWrap` riduceva
+    // anche l'area di tocco a 36: sotto i 48 dp di Material e le linee guida
+    // di accessibilita', proprio sul comando che rimette a posto i filtri.
+    await tester.pumpWidget(app(TeamRosterSection(players: roster)));
+    await tester.tap(find.byKey(const Key('roster-category-2')));
+    await tester.pump();
+
+    final reset = find.byKey(const Key('roster-filters-reset'));
+    expect(reset, findsOneWidget);
+    expect(tester.getSize(reset).height, greaterThanOrEqualTo(48));
+  });
 }

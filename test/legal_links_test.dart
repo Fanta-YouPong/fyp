@@ -54,8 +54,22 @@ void main() {
 
     test('l\'indirizzo di cancellazione e quello che gli store pretendono', () {
       // Play lo vuole come URL dedicato nella scheda Data Safety: se cambia
-      // qui e non la', la scheda punta a un 404.
-      expect(kUrlEliminaAccount, 'https://fantayoupong.it/elimina-account');
+      // qui e non la', la scheda punta a un indirizzo diverso.
+      expect(kUrlEliminaAccount, 'https://fantayoupong.it/elimina-account/app');
+    });
+
+    test('ogni pagina aperta dall\'app e\' la versione /app del sito', () {
+      // Le pagine /app non hanno il menu del sito ne' riferimenti al
+      // contributo: dall'app non si arriva a un invito all'acquisto esterno
+      // (regola del titolare del 2026-09-07, linee guida App Store).
+      for (final url in [
+        kUrlPrivacy,
+        kUrlTermini,
+        kUrlRegolamento,
+        kUrlEliminaAccount,
+      ]) {
+        expect(url, endsWith('/app'), reason: url);
+      }
     });
   });
 

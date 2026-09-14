@@ -50,11 +50,15 @@ const String kEmailSupporto = 'support@fantayoupong.it';
 const String kUrlTermini = '$kSitoPubblico/termini/app';
 
 /// Regolamento di gioco, versionato.
-const String kUrlRegolamento = '$kSitoPubblico/regolamento';
+///
+/// La versione `/app` è lo stesso regolamento senza il menu del sito: da lì,
+/// con un tocco, si arriverebbe alle pagine dell'iscrizione.
+const String kUrlRegolamento = '$kSitoPubblico/regolamento/app';
 
 /// Pagina pubblica di cancellazione account e dati.
 ///
 /// Google Play la pretende come URL dedicato nella scheda Data Safety, e Apple
 /// vuole che la cancellazione sia possibile e documentata. Esiste dal
-/// 2026-09-10 (fyp-site #18).
-const String kUrlEliminaAccount = '$kSitoPubblico/elimina-account';
+/// 2026-09-10 (fyp-site #18); la versione `/app`, senza menu del sito, è
+/// quella dichiarata agli store dal 2026-09-14.
+const String kUrlEliminaAccount = '$kSitoPubblico/elimina-account/app';

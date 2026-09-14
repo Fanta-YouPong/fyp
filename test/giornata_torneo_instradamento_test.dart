@@ -47,8 +47,9 @@ FinestraSchieramento _finestra(TipoGiornata tipo, {bool aperta = true}) =>
 /// Card con un router vero: serve a osservare DOVE porta il bottone.
 Future<void> _mostraCard(
   WidgetTester tester,
-  FinestraSchieramento finestra,
-) async {
+  FinestraSchieramento finestra, {
+  bool rosaCompleta = true,
+}) async {
   final router = GoRouter(
     routes: [
       GoRoute(
@@ -59,6 +60,7 @@ Future<void> _mostraCard(
               finestra: finestra,
               now: () => _now,
               tickerStream: const Stream<void>.empty(),
+              rosaCompleta: rosaCompleta,
             ),
           ),
         ),
@@ -208,6 +210,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('FORMAZIONE'), findsOneWidget);
       expect(find.text('SCHEDA'), findsNothing);
+    });
+
+    testWidgets('giornata TORNEO a rosa incompleta: la scheda resta '
+        'raggiungibile', (tester) async {
+      // Il vincolo «senza rosa non si schiera» riguarda la formazione:
+      // `savePronostici` non chiede la rosa, quindi togliere il pulsante qui
+      // lascerebbe senza varco una scheda che si puo' compilare davvero.
+      await _mostraCard(
+        tester,
+        _finestra(TipoGiornata.torneo),
+        rosaCompleta: false,
+      );
+
+      expect(find.text('Compila i pronostici'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('next-matchday-open-pronostici')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('SCHEDA'), findsOneWidget);
+    });
+
+    testWidgets('giornata di CAMPIONATO a rosa incompleta: niente invito a '
+        'schierare', (tester) async {
+      await _mostraCard(
+        tester,
+        _finestra(TipoGiornata.campionato),
+        rosaCompleta: false,
+      );
+
+      expect(find.text('Schiera formazione'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('next-matchday-open-team')),
+        findsNothing,
+      );
     });
   });
 

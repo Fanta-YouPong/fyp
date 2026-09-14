@@ -46,6 +46,7 @@ Future<void> _showCard(
   DateTime Function()? now,
   Stream<void>? tickerStream,
   ValueChanged<FantagiornataModel>? onViewLineup,
+  bool rosaCompleta = true,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -57,6 +58,7 @@ Future<void> _showCard(
             now: now ?? () => _now,
             tickerStream: tickerStream ?? const Stream<void>.empty(),
             onViewLineup: onViewLineup,
+            rosaCompleta: rosaCompleta,
           ),
         ),
       ),
@@ -456,4 +458,47 @@ void main() {
       },
     );
   }
+
+  group('rosa incompleta: il comando non compete col promemoria', () {
+    testWidgets('niente invito a schierare, ma il countdown resta', (
+      tester,
+    ) async {
+      // Senza rosa non si schiera: /team mostrerebbe _RosterIncompletoView e
+      // rimanderebbe al Mercato. Un secondo invito primario qui annullerebbe
+      // quello vero, che sta nel promemoria della Home.
+      await _showCard(
+        tester,
+        _finestra(StatoGiornata.programmata, open: true),
+        rosaCompleta: false,
+      );
+
+      expect(find.text('Schiera formazione'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('next-matchday-open-team')),
+        findsNothing,
+      );
+      // L'informazione resta: la giornata e quanto manca.
+      expect(find.textContaining('8'), findsWidgets);
+      expect(find.byType(CommandSurface), findsOneWidget);
+    });
+
+    testWidgets("a rosa completa l'invito torna", (tester) async {
+      await _showCard(tester, _finestra(StatoGiornata.programmata, open: true));
+
+      expect(find.text('Schiera formazione'), findsOneWidget);
+    });
+
+    testWidgets('a finestra chiusa resta «Vedi la tua formazione»', (
+      tester,
+    ) async {
+      // Non e' un invito ad agire: e' una consultazione, e non compete.
+      await _showCard(
+        tester,
+        _finestra(StatoGiornata.calcolata, open: false),
+        rosaCompleta: false,
+      );
+
+      expect(find.text('Vedi la tua formazione'), findsOneWidget);
+    });
+  });
 }

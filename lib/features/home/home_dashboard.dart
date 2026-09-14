@@ -16,11 +16,12 @@ import '../../core/widgets/metric_card.dart';
 import '../../core/widgets/nav_row_card.dart';
 import '../../core/widgets/page_header.dart';
 import '../../core/widgets/player_avatar_circle.dart';
-import '../../core/widgets/status_banner.dart';
 import '../bootstrap/app_prefetch.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_prompt_banner.dart';
 import 'widgets/home_command_area.dart';
+import 'widgets/home_reminder.dart';
+import 'widgets/home_skeleton.dart';
 import 'widgets/pagelle_home_section.dart';
 import 'widgets/rank_info_card.dart';
 
@@ -38,12 +39,16 @@ import 'widgets/rank_info_card.dart';
 /// («Oggi») e chi sei (la squadra); il nome della persona vive nel Profilo, che
 /// è la schermata che parla di lei.
 class HomeDashboard extends StatefulWidget {
-  const HomeDashboard({super.key, this.marketInfoStream});
+  const HomeDashboard({super.key, this.marketInfoStream, this.lineupStream});
 
   /// Stato del mercato, iniettabile nei test come in `MarketPage`. La Home lo
   /// legge perché il suo invito a completare la rosa NON può dichiarare il
   /// mercato aperto senza averlo verificato.
   final Stream<MarketInfo>? marketInfoStream;
+
+  /// Formazione salvata, iniettabile nei test come gli altri stream: il
+  /// promemoria d'azione la legge per sapere se resta qualcosa da schierare.
+  final Stream<FormazioneSalvata?>? lineupStream;
 
   @override
   State<HomeDashboard> createState() => _HomeDashboardState();
@@ -123,11 +128,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
           // prefetch si conclude dopo la prima build di questo StreamBuilder.
           final waiting = snapshot.connectionState == ConnectionState.waiting;
           if (waiting && _prefetchedProfile == null) {
-            return const SafeArea(
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.brandBlue),
-              ),
-            );
+            return const HomeSkeleton();
           }
           if (snapshot.hasError) {
             return SafeArea(
@@ -201,8 +202,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   Widget _corpo(BuildContext context, UserModel user) {
-    // Visibile solo dopo aver scelto "Farlo dopo".
-    final needsMarket = user.hasSeenOnboarding && !user.rosterCompletato;
     final mancanti = FypRules.totalRosterSize - user.roster.length;
 
     return RefreshIndicator(
@@ -221,43 +220,39 @@ class _HomeDashboardState extends State<HomeDashboard> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: AppSpacing.md,
             children: [
-              // Si nasconde da sé quando le notifiche sono attive.
-              NotificationsPromptBanner(user: user),
-
-              // UN SOLO avviso sulla rosa, non due.
+              // UN SOLO promemoria d'azione, e sopra ogni altra cosa.
               //
-              // Prima ce n'erano due in fila: un «Attenzione, la tua squadra
-              // non è completa» e, poco sotto, un secondo riquadro con il
-              // bottone per il mercato. Due inviti alla stessa azione si
-              // annullano a vicenda e nessuno dei due dice il numero. Ora è un
-              // avviso solo, e porta il motivo con la cifra.
-              if (needsMarket)
-                StatusBanner(
-                  key: const ValueKey('home-roster-incomplete'),
-                  kind: _mercatoAperto == false
-                      ? StatusKind.warning
-                      : StatusKind.info,
-                  icon: Icons.storefront_rounded,
-                  // Con lo stato del mercato ancora ignoto non si afferma
-                  // nulla: l'invito a completare la rosa vale comunque, perché
-                  // la prima rosa si può creare anche a mercato chiuso.
-                  title: switch (_mercatoAperto) {
-                    true => 'Mercato aperto',
-                    false => 'Ultima possibilità',
-                    null => 'Completa la tua rosa',
-                  },
-                  message: _messaggioRosa(mancanti),
-                  actionLabel: 'Vai al mercato',
-                  onAction: () => context.go('/market'),
-                ),
+              // Prima ce n'erano due che non si conoscevano: l'avviso sulla
+              // rosa, scritto qui in linea, e la CTA sulla formazione — che
+              // esisteva come widget ma non era montata da nessuna parte. Le
+              // loro condizioni erano disgiunte, quindi potevano comparire
+              // insieme: e siccome la formazione non è raggiungibile senza
+              // rosa, il secondo invito portava su /team perché una schermata
+              // dicesse di tornare al Mercato. Ora a decidere è una funzione
+              // pura, e ne esce uno solo.
+              HomeReminder(
+                uid: user.id,
+                onboardingVisto: user.hasSeenOnboarding,
+                rosaCompletata: user.rosterCompletato,
+                mancantiRosa: mancanti,
+                mercatoAperto: _mercatoAperto,
+                lineupStream: widget.lineupStream,
+              ),
 
               HomeCommandArea(
                 key: ValueKey('command-$_refreshTick'),
                 uid: user.id,
+                rosaCompleta: user.rosterCompletato,
                 onOpenMatchday: (gid) => context.go(
                   '/team?giornata=${Uri.encodeQueryComponent(gid)}',
                 ),
               ),
+
+              // Sotto il promemoria d'azione, non sopra: non blocca nulla nel
+              // gioco, non costa punti, e la sua chiusura è già ricordata sul
+              // dispositivo. Stava per primo, cioè davanti alla sola cosa che
+              // costa punti. Si nasconde da sé quando le notifiche sono attive.
+              NotificationsPromptBanner(user: user),
 
               Row(
                 spacing: AppSpacing.md,
@@ -297,18 +292,5 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ),
       ),
     );
-  }
-
-  /// «Ogni divieto porta il suo motivo, con i numeri» — e l'accordo di numero
-  /// vale anche a 1. Con un roster vuoto il conteggio non aggiunge nulla e si
-  /// scrive la frase piena.
-  String _messaggioRosa(int mancanti) {
-    if (mancanti <= 0 || mancanti >= FypRules.totalRosterSize) {
-      return 'Devi ancora completare i ${FypRules.totalRosterSize} slot '
-          'obbligatori della rosa: senza, non ricevi punti.';
-    }
-    final atleti = mancanti == 1 ? 'atleta' : 'atleti';
-    return 'Ti manca${mancanti == 1 ? '' : 'no'} $mancanti $atleti: la rosa '
-        'non è ancora confermabile e non ricevi punti.';
   }
 }

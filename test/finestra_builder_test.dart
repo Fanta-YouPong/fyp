@@ -5,8 +5,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/stato_beta.dart';
 import 'package:fyp/core/widgets/finestra_builder.dart';
+import 'package:fyp/features/bootstrap/app_prefetch.dart';
 
 void main() {
+  testWidgets(
+    'il calendario precaricato innesta ANCHE se arriva dopo il montaggio',
+    (tester) async {
+      // Da quando il precaricamento non trattiene piu' l'avvio, i suoi dati
+      // possono arrivare DOPO che questa schermata e' gia' montata. Con
+      // l'innesto una volta sola si leggeva un PrefetchScope ancora vuoto, lo
+      // si dava per fatto, e la card della prossima giornata restava su
+      // «Calendario in arrivo» — un messaggio SBAGLIATO, non un'attesa —
+      // finche' non arrivava il primo snapshot di Firestore.
+      final giornate = [
+        FantagiornataModel(
+          id: 'g1',
+          numero: 1,
+          stato: StatoGiornata.programmata,
+          dataInizio: DateTime.now().add(const Duration(days: 2)),
+          dataFine: DateTime.now().add(const Duration(days: 2, hours: 5)),
+        ),
+      ];
+
+      Widget albero(PrefetchedData? dati) => MaterialApp(
+        home: PrefetchScope(
+          data: dati,
+          child: FinestraBuilder(
+            // Lo stream NON emette mai: se la finestra si apre, e' merito
+            // dell'innesto e di nient'altro.
+            giornateStream: const Stream<List<FantagiornataModel>>.empty(),
+            statoBetaStream: const Stream<StatoBeta>.empty(),
+            builder: (context, finestra) =>
+                Text(finestra.aperta ? 'aperta' : finestra.motivo.name),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(albero(null));
+      await tester.pump();
+      expect(find.text('indisponibile'), findsOneWidget);
+
+      // Il precaricamento si conclude ora.
+      await tester.pumpWidget(albero(PrefetchedData(giornate: giornate)));
+      await tester.pump();
+
+      expect(find.text('aperta'), findsOneWidget);
+    },
+  );
+
   testWidgets('prima del primo snapshot non espone azioni di modifica', (
     tester,
   ) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/diagnostics/crash_reporting.dart';
 import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/skeletons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -577,7 +578,11 @@ class _ProfilePageState extends State<ProfilePage> {
         stream: _userProfileStream,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            // Il Profilo e' un elenco di righe sotto una testata: se ne mostra
+            // la forma. L'AppBar sta FUORI da questo StreamBuilder e resta al
+            // suo posto — e' chrome, non dipende dalla lettura. Il `padding`
+            // predefinito di SkeletonList e' lo stesso della ListView vera.
+            return const SkeletonList();
           }
           if (snapshot.hasError) {
             // Stato d'errore CONDIVISO: era un `Text` centrato, senza icona e

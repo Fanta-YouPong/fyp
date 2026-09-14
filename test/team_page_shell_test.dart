@@ -4,6 +4,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
+import 'package:fyp/core/widgets/skeletons.dart';
 import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/features/team/bloc/lineup_state.dart';
 import 'package:fyp/features/team/models/lineup_draft.dart';
@@ -149,7 +150,10 @@ void main() {
         shell(state: const LineupLoading(), loadGiornate: () async => const []),
       );
       expect(find.byKey(const Key('team-section-switch')), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // Scheletro, non spinner: la rosa e' un elenco, e mostrarne la forma
+      // tiene ferma la pagina invece di sostituirla con un cerchio.
+      expect(find.byType(SkeletonList), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(
         tester
             .getSemantics(find.byKey(const Key('team-section-formation')))

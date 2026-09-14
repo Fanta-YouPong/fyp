@@ -41,6 +41,7 @@ class NextMatchdayCard extends StatelessWidget {
     this.tickerStream,
     this.onViewLineup,
     this.presentation = NextMatchdayPresentation.command,
+    this.rosaCompleta = true,
   });
 
   final FinestraSchieramento? finestra;
@@ -48,6 +49,23 @@ class NextMatchdayCard extends StatelessWidget {
   final Stream<void>? tickerStream;
   final ValueChanged<FantagiornataModel>? onViewLineup;
   final NextMatchdayPresentation presentation;
+
+  /// Se la rosa e' confermata.
+  ///
+  /// **Senza rosa non si schiera**: la pagina Squadra mostra
+  /// `_RosterIncompletoView` al posto del campo e la callable `saveLineup`
+  /// rifiuta comunque. Questa superficie non lo sapeva, quindi invitava a
+  /// «Schiera formazione» anche a rosa incompleta — un secondo invito
+  /// primario, in concorrenza con il promemoria della Home, che portava su
+  /// `/team` perche' una schermata dicesse di tornare al Mercato.
+  ///
+  /// Quando e' `false` restano il conto alla rovescia e lo stato — che sono
+  /// informazione, e servono — e sparisce l'azione: quella e' una sola, e sta
+  /// nel promemoria.
+  ///
+  /// Predefinito `true` perche' chi monta questa card senza saperlo (test,
+  /// calendario) non cambi comportamento.
+  final bool rosaCompleta;
 
   @override
   Widget build(BuildContext context) {
@@ -67,6 +85,7 @@ class NextMatchdayCard extends StatelessWidget {
         tickerStream: tickerStream,
         onViewLineup: onViewLineup,
         presentation: presentation,
+        rosaCompleta: rosaCompleta,
       ),
     );
   }
@@ -135,6 +154,7 @@ class _MatchdayCard extends StatefulWidget {
     required this.finestra,
     required this.now,
     required this.presentation,
+    required this.rosaCompleta,
     this.tickerStream,
     this.onViewLineup,
   });
@@ -144,6 +164,7 @@ class _MatchdayCard extends StatefulWidget {
   final Stream<void>? tickerStream;
   final ValueChanged<FantagiornataModel>? onViewLineup;
   final NextMatchdayPresentation presentation;
+  final bool rosaCompleta;
 
   @override
   State<_MatchdayCard> createState() => _MatchdayCardState();
@@ -299,10 +320,16 @@ class _MatchdayCardState extends State<_MatchdayCard> {
       // Il chevron non porta al calendario ma dove portava il bottone della
       // superficie di comando: l'azione non si perde cambiando posto in
       // gerarchia, cambia solo peso.
+      //
+      // La scheda dei pronostici non dipende dalla rosa (`savePronostici` non
+      // la chiede): resta raggiungibile anche a rosa incompleta. La formazione
+      // invece si offre solo con la rosa confermata.
       onTap: s.pronostici
           ? () => context.push(kPronosticiPath)
-          : s.aperta
+          : (s.aperta && widget.rosaCompleta)
           ? () => context.go('/team')
+          : s.aperta
+          ? null
           : () => _viewLineup(context, s.giornata),
     );
   }
@@ -418,46 +445,54 @@ class _MatchdayCardState extends State<_MatchdayCard> {
               context,
             ).textTheme.bodySmall?.copyWith(color: AppColors.onBrandMuted),
           ),
-          const SizedBox(height: AppSpacing.lg),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              // Due soli stati possibili: o si compila, o si guarda cio'
-              // che e' stato compilato. Nelle Fantagiornate Torneo la
-              // formazione non e' una delle due: non si schiera affatto
-              // (TP-001 §1), e il bottone porta alla scheda in entrambi i
-              // casi — aperta o gia' bloccata.
-              key: s.pronostici
-                  ? const ValueKey('next-matchday-open-pronostici')
-                  : isOpen
-                  ? const ValueKey('next-matchday-open-team')
-                  : const ValueKey('next-matchday-view-lineup'),
-              onPressed: s.pronostici
-                  ? () => context.push(kPronosticiPath)
-                  : isOpen
-                  ? () => context.go('/team')
-                  : () => _viewLineup(context, s.giornata),
-              style: ElevatedButton.styleFrom(
-                // Variante `onBrand`: bianco su navy.
-                backgroundColor: AppColors.surface,
-                foregroundColor: AppColors.brandDark,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              iconAlignment: IconAlignment.end,
-              icon: const Icon(Icons.arrow_forward_rounded, size: 21),
-              // Sentence case: il verbo del bottone dice cosa succede.
-              label: Text(
-                s.pronostici
-                    ? (isOpen
-                          ? 'Compila i pronostici'
-                          : 'Vedi i tuoi pronostici')
+          // Nessun pulsante di formazione a rosa incompleta: l'unica azione del
+          // momento e' completare la rosa, e vive nel promemoria sopra. Qui
+          // resterebbe un secondo invito primario che porta a una schermata
+          // che rimanda indietro. La scheda dei pronostici invece non chiede
+          // la rosa (`savePronostici` non la verifica), quindi il suo pulsante
+          // resta.
+          if (s.pronostici || widget.rosaCompleta || !isOpen) ...[
+            const SizedBox(height: AppSpacing.lg),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                // Due soli stati possibili: o si compila, o si guarda cio'
+                // che e' stato compilato. Nelle Fantagiornate Torneo la
+                // formazione non e' una delle due: non si schiera affatto
+                // (TP-001 §1), e il bottone porta alla scheda in entrambi i
+                // casi — aperta o gia' bloccata.
+                key: s.pronostici
+                    ? const ValueKey('next-matchday-open-pronostici')
                     : isOpen
-                    ? 'Schiera formazione'
-                    : 'Vedi la tua formazione',
-                style: Theme.of(context).textTheme.labelLarge,
+                    ? const ValueKey('next-matchday-open-team')
+                    : const ValueKey('next-matchday-view-lineup'),
+                onPressed: s.pronostici
+                    ? () => context.push(kPronosticiPath)
+                    : isOpen
+                    ? () => context.go('/team')
+                    : () => _viewLineup(context, s.giornata),
+                style: ElevatedButton.styleFrom(
+                  // Variante `onBrand`: bianco su navy.
+                  backgroundColor: AppColors.surface,
+                  foregroundColor: AppColors.brandDark,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                iconAlignment: IconAlignment.end,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 21),
+                // Sentence case: il verbo del bottone dice cosa succede.
+                label: Text(
+                  s.pronostici
+                      ? (isOpen
+                            ? 'Compila i pronostici'
+                            : 'Vedi i tuoi pronostici')
+                      : isOpen
+                      ? 'Schiera formazione'
+                      : 'Vedi la tua formazione',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

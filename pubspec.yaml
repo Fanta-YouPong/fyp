@@ -36,8 +36,16 @@ dependencies:
   #
   # Tocca la build nativa, quindi la prova che non la rompe non e' un'opinione:
   # il job `Build beta release (dry-run firma)` della CI esegue Gradle davvero.
-  # Per i soli http/https non serve nessun `<queries>` su Android ne'
-  # `LSApplicationQueriesSchemes` su iOS, quindi non si toccano manifest.
+  # Per aprire http/https non serve nessun `<queries>` su Android ne'
+  # `LSApplicationQueriesSchemes` su iOS.
+  #
+  # Serve anche all'aggiornamento obbligatorio (#48): il muro e' l'unico punto
+  # dell'app in cui l'utente NON puo' proseguire, e la sua unica via d'uscita
+  # e' lo store. Un indirizzo da leggere e copiare lo lascerebbe bloccato
+  # davanti a un testo; la copia negli appunti resta come ripiego se
+  # l'apertura fallisce. Per quel muro il manifest dichiara comunque l'intent
+  # https in `<queries>`, cosi' nessuna interrogazione del plugin risponde
+  # «non lo so» per una configurazione mancante.
   url_launcher: ^6.3.2
   package_info_plus: ^9.0.0
   firebase_crashlytics: ^5.2.6

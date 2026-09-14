@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 
+import 'update_requirement.dart';
+
 /// Modalità operativa globale dell'app, letta da `config/appMode` (scritta solo
 /// dal backend admin). Real-time: un cambio lato server — o il ritorno da
 /// background — riallinea la UI senza refresh manuale. Il router vi si aggancia
@@ -54,10 +56,31 @@ class AppModeNotifier extends ChangeNotifier {
   String? _titolo;
   String? _messaggio;
   bool _adminBypass = false;
+  bool _configLetta = false;
+  UpdateRequirement? _requisitoAggiornamento;
 
   String get mode => _mode;
   String? get titolo => _titolo;
   String? get messaggio => _messaggio;
+
+  /// `true` quando almeno uno snapshot del documento e' arrivato.
+  ///
+  /// Serve a distinguere «non lo so ancora» da «lo so, e non c'e' nulla»: senza
+  /// questa differenza il gate d'aggiornamento non potrebbe mai TOGLIERE un
+  /// blocco, perche' un documento ripulito dall'admin e un documento non
+  /// ancora letto avrebbero lo stesso aspetto.
+  bool get configLetta => _configLetta;
+
+  /// Requisito di versione minima pubblicato nello STESSO documento della
+  /// modalita' operativa.
+  ///
+  /// Sta qui e non in un notifier suo perche' e' lo stesso `config/appMode`:
+  /// un secondo ascolto significherebbe un secondo punto in cui sbagliare il
+  /// ciclo di vita rispetto all'autenticazione — che e' esattamente l'errore
+  /// gia' pagato una volta e documentato sopra. Chi lo consuma
+  /// (`UpdateGateNotifier`) lo confronta con la versione installata e non ne
+  /// tiene copie: vale solo la soglia letta in questa sessione.
+  UpdateRequirement? get requisitoAggiornamento => _requisitoAggiornamento;
 
   /// `true` se il documento consente agli admin di usare l'app in manutenzione
   /// (collaudo). Vale solo se l'utente è davvero admin (deciso nel router).
@@ -89,27 +112,42 @@ class AppModeNotifier extends ChangeNotifier {
       data?['titolo']?.toString(),
       data?['messaggio']?.toString(),
       data?['adminBypass'] == true,
+      configLetta: true,
+      requisito: UpdateRequirement.fromConfig(data),
     );
   }
 
-  void _reset() => _aggiorna('normal', null, null, false);
+  void _reset() => _aggiorna(
+    'normal',
+    null,
+    null,
+    false,
+    configLetta: false,
+    requisito: null,
+  );
 
   void _aggiorna(
     String mode,
     String? titolo,
     String? messaggio,
-    bool adminBypass,
-  ) {
+    bool adminBypass, {
+    required bool configLetta,
+    required UpdateRequirement? requisito,
+  }) {
     if (_mode == mode &&
         _titolo == titolo &&
         _messaggio == messaggio &&
-        _adminBypass == adminBypass) {
+        _adminBypass == adminBypass &&
+        _configLetta == configLetta &&
+        _requisitoAggiornamento == requisito) {
       return;
     }
     _mode = mode;
     _titolo = titolo;
     _messaggio = messaggio;
     _adminBypass = adminBypass;
+    _configLetta = configLetta;
+    _requisitoAggiornamento = requisito;
     notifyListeners();
   }
 

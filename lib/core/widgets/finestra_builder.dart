@@ -46,17 +46,23 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
   List<FantagiornataModel> _giornate = const [];
   StatoBeta _beta = StatoBeta.assente;
   bool _calendarReady = false;
-  bool _seeded = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Calendario letto durante il loader di avvio. Senza questo innesto la card
-    // della prossima giornata mostrerebbe per un istante "Calendario in arrivo.
-    // Nessuna giornata in programma": un messaggio sbagliato, non un semplice
-    // stato di attesa.
-    if (_seeded) return;
-    _seeded = true;
+    // Calendario letto durante la schermata d'avvio. Senza questo innesto la
+    // card della prossima giornata mostrerebbe per un istante "Calendario in
+    // arrivo. Nessuna giornata in programma": un messaggio sbagliato, non un
+    // semplice stato di attesa.
+    //
+    // La guardia è `_calendarReady`, NON «l'ho già fatto una volta». Da quando
+    // il precaricamento non trattiene più l'avvio, i suoi dati possono arrivare
+    // DOPO il montaggio di questa schermata: con l'innesto una volta sola si
+    // leggeva un `PrefetchScope` ancora vuoto, lo si dava per fatto, e la card
+    // restava sul messaggio sbagliato fino al primo snapshot di Firestore.
+    // Così invece si innesta appena il dato c'è, e non si sovrascrive mai un
+    // calendario già arrivato dallo stream.
+    if (_calendarReady) return;
     final prefetched = PrefetchScope.maybeOf(context)?.giornate;
     if (prefetched != null && prefetched.isNotEmpty) {
       _giornate = prefetched;

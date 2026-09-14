@@ -27,6 +27,13 @@ const String firebaseEmulatorHost = String.fromEnvironment(
   defaultValue: 'localhost',
 );
 
+/// Tempo massimo concesso all'attivazione di App Check.
+///
+/// Generoso di proposito: in condizioni normali si conclude in poche centinaia
+/// di millisecondi, e questo non è un budget di prestazioni ma una rete di
+/// sicurezza contro un'attesa senza fine.
+const Duration appCheckTimeout = Duration(seconds: 5);
+
 /// Causa dell'avvio fallito, tradotta in un messaggio comprensibile.
 ///
 /// Sono i soli tre casi che l'utente può distinguere e su cui può agire; non
@@ -42,7 +49,12 @@ enum BootstrapFailure { network, timeout, initialization }
 /// Restituisce l'ambiente risolto (`kEnvBeta` / `kEnvProd`), che serve al
 /// chiamante per decidere cosa attivare (es. Crashlytics, vedi
 /// `configuraCrashReporting`).
-Future<String> initializeFirebase() async {
+Future<String> initializeFirebase({
+  /// Iniettabile perche' il tempo massimo sia verificabile senza piattaforma:
+  /// e' una rete di sicurezza contro un'attesa senza fine, e una rete che
+  /// nessuno prova non si sa se regge.
+  Future<void> Function() attivaAppCheck = activateAppCheck,
+}) async {
   // Solo verticale. Il blocco vero è nativo (android:screenOrientation e
   // UISupportedInterfaceOrientations), perché questo agisce solo dopo l'avvio
   // del motore Flutter e da solo lascerebbe ruotare splash e primo frame.
@@ -108,14 +120,39 @@ Future<String> initializeFirebase() async {
     // errore d'avvio — cioè un livello di difesa opzionale impedirebbe di
     // usare l'app. L'ordine di importanza è l'opposto: prima l'app funziona,
     // poi il monitoring. Il guasto resta visibile nel log.
-    try {
-      await activateAppCheck();
-    } catch (e) {
-      logBootstrap('App Check non attivato: $e');
-    }
+    //
+    // E CON UN TEMPO MASSIMO, perché il `catch` protegge da un'eccezione, non
+    // da un'attesa. Play Integrity e App Attest parlano con la rete: se la
+    // chiamata non torna, `runApp` non viene mai raggiunto e il dispositivo
+    // resta sullo splash NATIVO — senza messaggio, senza «Riprova» e senza
+    // che il tempo massimo del gate d'avvio possa intervenire, perché quel
+    // gate non è ancora stato costruito. È esattamente il guasto che il
+    // docstring di questa funzione dichiara di aver risolto, rientrato da una
+    // porta diversa. Scaduto il tempo si prosegue senza attestazione: un
+    // livello di difesa aggiuntivo in meno vale infinitamente meno di un'app
+    // che non parte.
+    await attivaAppCheckSenzaBloccare(attivaAppCheck);
   }
 
   return env;
+}
+
+/// Attiva App Check e **non lascia che possa trattenere l'avvio**.
+///
+/// Estratta perche' sia verificabile da sola: `initializeFirebase` inizializza
+/// Firebase per davvero e non gira in un unit test, quindi la rete di sicurezza
+/// piu' importante dell'avvio sarebbe rimasta l'unica parte non provata.
+///
+/// Non rilancia mai: ne' l'eccezione ne' la scadenza. Il chiamante prosegue in
+/// ogni caso.
+Future<void> attivaAppCheckSenzaBloccare(Future<void> Function() attiva) async {
+  try {
+    await attiva().timeout(appCheckTimeout);
+  } on TimeoutException {
+    logBootstrap('App Check oltre il tempo massimo: proseguo senza');
+  } catch (e) {
+    logBootstrap('App Check non attivato: $e');
+  }
 }
 
 /// Classifica un errore di avvio in una delle cause mostrabili all'utente.

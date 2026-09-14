@@ -403,6 +403,15 @@ class AuthService implements PasswordResetSender, ProfileImageUploader {
           return kRequisitiPasswordTesto;
         case 'requires-recent-login':
           return 'Per motivi di sicurezza, questa operazione richiede un login recente. Esci, rientra e riprova.';
+        // Finivano nel ramo default, e l'utente leggeva il codice e il testo
+        // inglese di Firebase (#50). `too-many-requests` e' il piu' frequente:
+        // arriva dopo alcune password sbagliate di fila.
+        case 'too-many-requests':
+          return 'Troppi tentativi ravvicinati. Attendi qualche minuto e riprova.';
+        case 'user-disabled':
+          return 'Questo account è disattivato. Per informazioni contatta l\'assistenza.';
+        case 'operation-not-allowed':
+          return 'Accesso non disponibile in questo momento. Riprova più tardi.';
         default:
           return 'Errore Firebase (${e.code}): ${e.message}';
       }

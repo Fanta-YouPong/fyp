@@ -397,8 +397,18 @@ void main() {
   testWidgets('smontare il gate durante l\'attesa non lascia errori', (
     tester,
   ) async {
+    // Questo caso passa la durata VERA, e non il minimo azzerato degli altri,
+    // perché è la guardia sulla pulizia dei timer: con durata nulla
+    // `_armaMinimo` non ne crea nessuno, quindi verificherebbe lo smontaggio
+    // su un percorso che in produzione non esiste. Lo smontaggio cade a 300 ms,
+    // cioè con il pavimento ancora in volo — che è il solo momento in cui
+    // dimenticarsi di annullarlo si pagherebbe.
     final readiness = FakeReadiness();
-    await pumpGate(tester, readiness);
+    await pumpGate(
+      tester,
+      readiness,
+      durataMinima: FypLoaderSpec.durataMinimaSchermataAvvio,
+    );
     await tester.pump(const Duration(milliseconds: 300));
 
     await tester.pumpWidget(const MaterialApp(home: SizedBox()));

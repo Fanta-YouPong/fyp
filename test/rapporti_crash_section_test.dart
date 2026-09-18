@@ -53,6 +53,25 @@ void main() {
     expect(_switch(t).value, isTrue);
   });
 
+  test('la spiegazione descrive anche le segnalazioni senza blocco', () {
+    // Dal #50 l'app segnala anche i dati remoti degradati, cioe' quando NON
+    // si blocca: un testo che parla solo di blocchi descriverebbe meno di
+    // quello che succede, e l'interruttore poggerebbe su una promessa falsa.
+    expect(kRapportiCrashSpiegazione, contains("Se l'app si blocca"));
+    expect(
+      kRapportiCrashSpiegazione,
+      contains('riceve un dato che non riesce a leggere'),
+    );
+    // La promessa che regge la scelta di lasciarlo acceso resta invariata.
+    expect(
+      kRapportiCrashSpiegazione,
+      contains(
+        'Non contiene il tuo nome, la tua email né quello che hai scritto',
+      ),
+    );
+    expect(kRapportiCrashSpiegazione, contains('Vale per questo telefono'));
+  });
+
   testWidgets('spegnere: lo switch si sposta e la scelta arriva al controllo', (
     t,
   ) async {

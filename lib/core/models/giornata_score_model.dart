@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
 
+import '../utils/dati_remoti.dart';
 import 'fantagiornata_model.dart';
 import 'schieramento_window.dart';
 
@@ -20,13 +21,20 @@ class VotoEvento extends Equatable {
     this.icona,
   });
 
+  /// #50.1 — un evento senza `label` (o con un `valore` non numerico) non
+  /// deve far cadere Home e pagelle: si mostra quel che c'e'.
   factory VotoEvento.fromMap(Map<String, dynamic> map) {
     return VotoEvento(
-      codice: map['codice'] as String,
-      label: map['label'] as String,
-      valore: (map['valore'] as num).toDouble(),
-      moltiplicatore: (map['moltiplicatore'] as num?)?.toDouble(),
-      icona: map['icona'] as String?,
+      codice: testoRemoto(map['codice'], 'evento.codice'),
+      label: testoRemoto(map['label'], 'evento.label'),
+      valore: numeroRemoto(map['valore'], 'evento.valore'),
+      moltiplicatore: numeroRemotoOpt(
+        map['moltiplicatore'],
+        'evento.moltiplicatore',
+      ),
+      icona: map['icona'] == null
+          ? null
+          : testoRemoto(map['icona'], 'evento.icona'),
     );
   }
 
@@ -48,18 +56,20 @@ class VotoBreakdown extends Equatable {
     required this.delta,
   }) : eventi = List.unmodifiable(eventi);
 
+  /// #50.2 — `eventi` assente o di forma inattesa vale elenco vuoto: il voto
+  /// finale resta leggibile anche senza la sua scomposizione.
   factory VotoBreakdown.fromMap(Map<String, dynamic> map) {
-    final rawEventi = map['eventi'] as List<dynamic>;
     return VotoBreakdown(
-      base: (map['base'] as num).toDouble(),
-      eventi: rawEventi
-          .map(
-            (evento) =>
-                VotoEvento.fromMap(Map<String, dynamic>.from(evento as Map)),
-          )
-          .toList(growable: false),
-      preArrotondamento: (map['preArrotondamento'] as num).toDouble(),
-      delta: (map['delta'] as num).toDouble(),
+      base: numeroRemoto(map['base'], 'breakdown.base'),
+      eventi: mappeRemote(
+        map['eventi'],
+        'breakdown.eventi',
+      ).map(VotoEvento.fromMap).toList(growable: false),
+      preArrotondamento: numeroRemoto(
+        map['preArrotondamento'],
+        'breakdown.preArrotondamento',
+      ),
+      delta: numeroRemoto(map['delta'], 'breakdown.delta'),
     );
   }
 
@@ -96,18 +106,23 @@ class ScoreDetail extends Equatable {
   }) : titolareId = titolareId ?? playerId;
 
   factory ScoreDetail.fromMap(Map<String, dynamic> map) {
-    final playerId = (map['playerId'] ?? '').toString();
-    final rawBreakdown = map['breakdown'];
+    final playerId = testoRemoto(map['playerId'], 'dettaglio.playerId');
+    final breakdown = mappaRemota(map['breakdown'], 'dettaglio.breakdown');
     return ScoreDetail(
       playerId: playerId,
-      titolareId: (map['titolareId'] ?? playerId).toString(),
-      votoFinale: (map['votoFinale'] ?? 0).toDouble(),
-      breakdown: rawBreakdown is Map
-          ? VotoBreakdown.fromMap(Map<String, dynamic>.from(rawBreakdown))
-          : null,
-      sostituito: map['sostituito'] ?? false,
-      votoPolitico: map['votoPolitico'] ?? false,
-      overrideVoto: map['override'] ?? false,
+      titolareId: testoRemoto(
+        map['titolareId'],
+        'dettaglio.titolareId',
+        fallback: playerId,
+      ),
+      votoFinale: numeroRemoto(map['votoFinale'], 'dettaglio.votoFinale'),
+      breakdown: breakdown == null ? null : VotoBreakdown.fromMap(breakdown),
+      sostituito: booleanoRemoto(map['sostituito'], 'dettaglio.sostituito'),
+      votoPolitico: booleanoRemoto(
+        map['votoPolitico'],
+        'dettaglio.votoPolitico',
+      ),
+      overrideVoto: booleanoRemoto(map['override'], 'dettaglio.override'),
     );
   }
 
@@ -156,12 +171,18 @@ class PronosticiScore extends Equatable {
   final int? versioneScheda;
 
   factory PronosticiScore.fromMap(Map<String, dynamic> map) => PronosticiScore(
-    base: (map['base'] as num?)?.toDouble(),
-    puntiPronostici: (map['puntiPronostici'] as num?)?.toDouble() ?? 0,
-    corrette: (map['corrette'] as num?)?.toInt() ?? 0,
-    errate: (map['errate'] as num?)?.toInt() ?? 0,
-    annullate: (map['annullate'] as num?)?.toInt() ?? 0,
-    versioneScheda: (map['versioneScheda'] as num?)?.toInt(),
+    base: numeroRemotoOpt(map['base'], 'pronostici.base'),
+    puntiPronostici: numeroRemoto(
+      map['puntiPronostici'],
+      'pronostici.puntiPronostici',
+    ),
+    corrette: numeroRemoto(map['corrette'], 'pronostici.corrette').toInt(),
+    errate: numeroRemoto(map['errate'], 'pronostici.errate').toInt(),
+    annullate: numeroRemoto(map['annullate'], 'pronostici.annullate').toInt(),
+    versioneScheda: numeroRemotoOpt(
+      map['versioneScheda'],
+      'pronostici.versioneScheda',
+    )?.toInt(),
   );
 
   @override
@@ -227,25 +248,33 @@ class GiornataScoreModel extends Equatable {
   });
 
   factory GiornataScoreModel.fromFirestore(DocumentSnapshot doc) {
-    final map = doc.data() as Map<String, dynamic>? ?? {};
-    final rawDettaglio = (map['dettaglio'] as List<dynamic>? ?? const []);
-    final rawPronostici = map['pronostici'];
+    final map = mappaRemota(doc.data(), 'score') ?? const {};
+    final pronostici = mappaRemota(map['pronostici'], 'score.pronostici');
+    final calcolatoAt = map['calcolatoAt'];
     return GiornataScoreModel(
       giornataId: doc.id,
-      punti: (map['punti'] ?? map['punteggioFinale'] ?? 0).toDouble(),
-      dettaglio: rawDettaglio
-          .map((e) => ScoreDetail.fromMap(Map<String, dynamic>.from(e as Map)))
-          .toList(),
-      calcolatoAt: (map['calcolatoAt'] as Timestamp?)?.toDate(),
-      ufficio: map['ufficio'] ?? false,
+      punti: numeroRemoto(
+        map['punti'] ?? map['punteggioFinale'],
+        'score.punti',
+      ),
+      dettaglio: mappeRemote(
+        map['dettaglio'],
+        'score.dettaglio',
+      ).map(ScoreDetail.fromMap).toList(),
+      calcolatoAt: calcolatoAt is Timestamp ? calcolatoAt.toDate() : null,
+      ufficio: booleanoRemoto(map['ufficio'], 'score.ufficio'),
       // Uno score senza `tipo` è di campionato: è quello che il motore
       // scriveva prima dei contratti 2026/27, e ricadere sul default è
       // esattamente ciò che quegli score significano.
-      tipo: FantagiornataModel.tipoFromString(map['tipo'] as String?),
-      ufficioMotivo: map['ufficioMotivo'] as String?,
-      pronostici: rawPronostici is Map
-          ? PronosticiScore.fromMap(Map<String, dynamic>.from(rawPronostici))
+      tipo: FantagiornataModel.tipoFromString(
+        map['tipo'] is String ? map['tipo'] as String : null,
+      ),
+      ufficioMotivo: map['ufficioMotivo'] is String
+          ? map['ufficioMotivo'] as String
           : null,
+      pronostici: pronostici == null
+          ? null
+          : PronosticiScore.fromMap(pronostici),
     );
   }
 

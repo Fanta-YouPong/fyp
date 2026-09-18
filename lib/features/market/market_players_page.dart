@@ -718,10 +718,11 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
           size: 28,
         ),
         onPressed: () {
-          final exactDraftInstance = draft.players.firstWhere(
-            (p) => p.id == player.id,
-          );
-          context.read<MarketBloc>().add(RemovePlayer(exactDraftInstance));
+          // Se il draft non contiene piu' quell'id, si rimuove comunque il
+          // giocatore della riga: togliere qualcosa di gia' assente e' un
+          // no-op, far cadere la pagina no.
+          final istanzaDraft = draft.istanzaDi(player.id) ?? player;
+          context.read<MarketBloc>().add(RemovePlayer(istanzaDraft));
         },
         tooltip: 'Rimuovi dal roster',
       );

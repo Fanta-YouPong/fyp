@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
 
+import '../utils/dati_remoti.dart';
+
 class UserModel extends Equatable {
   final String id;
   final String email;
@@ -76,9 +78,12 @@ class UserModel extends Equatable {
       email: map['email'] ?? '',
       username: map['username'] ?? '',
       teamName: map['teamName'] ?? '',
-      punteggioTotale: (map['punteggioTotale'] ?? 0).toDouble(),
+      punteggioTotale: numeroRemoto(
+        map['punteggioTotale'],
+        'utente.punteggioTotale',
+      ),
       role: map['role'] ?? 'user',
-      roster: List<String>.from(map['roster'] ?? []),
+      roster: testiRemoti(map['roster'] ?? const [], 'utente.roster'),
       rosterCompletato: map['rosterCompletato'] ?? false,
       hasSeenOnboarding: map['hasSeenOnboarding'] ?? false,
       profileImageUrl: map['profileImageUrl']?.toString(),
@@ -104,9 +109,12 @@ class UserModel extends Equatable {
       email: '', // SECURITY: Campo oscurato intenzionalmente
       username: map['username'] ?? '',
       teamName: map['teamName'] ?? '',
-      punteggioTotale: (map['punteggioTotale'] ?? 0).toDouble(),
+      punteggioTotale: numeroRemoto(
+        map['punteggioTotale'],
+        'utente.punteggioTotale',
+      ),
       role: map['role'] ?? 'user',
-      roster: List<String>.from(map['roster'] ?? []),
+      roster: testiRemoti(map['roster'] ?? const [], 'utente.roster'),
       rosterCompletato: map['rosterCompletato'] ?? false,
       hasSeenOnboarding: false,
       profileImageUrl: map['profileImageUrl']?.toString(),

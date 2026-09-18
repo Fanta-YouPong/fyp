@@ -1,5 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../utils/dati_remoti.dart';
+
 /// Stato di moderazione dell'account del giocatore (Fase 9c/10), lato client.
 ///
 /// SPECCHIO di `functions/user_status.js` (backend) e di `gestfyp`
@@ -59,6 +61,13 @@ class ModerazioneUtente {
     return 'attivo';
   }
 }
+
+/// Il campo `moderazione` di un documento utente come mappa, oppure `null`
+/// se manca o non e' una mappa (#50.5). Il dato remoto puo' avere qualunque
+/// forma, e questa lettura avviene dentro un listener di stream: un `as` che
+/// fallisce li' non viene raccolto da `onError` e diventa un crash asincrono.
+Map<String, dynamic>? moderazioneDa(Object? raw) =>
+    mappaRemota(raw, 'utente.moderazione');
 
 /// Stato effettivo da una mappa `moderazione` grezza (assente ⇒ "attivo").
 String statoModerazioneEffettivo(Map<String, dynamic>? m, DateTime now) =>

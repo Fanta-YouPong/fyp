@@ -11,12 +11,25 @@ import '../../../core/widgets/settings_group.dart';
 ///
 /// Dice tre cose e nessuna di più: a cosa serve, cosa NON contiene, dove vale.
 /// Il «cosa non contiene» è la parte che decide se una persona lo lascia
-/// acceso — ed è anche verificabile: l'app non lega i rapporti all'account e
-/// non aggiunge registrazioni proprie (`crash_reporting.dart`).
+/// acceso — ed è anche verificabile: l'app non lega i rapporti all'account
+/// (`crash_reporting.dart`).
+///
+/// ── PERCHE' NON DICE PIU' SOLO «SI BLOCCA» ──────────────────────────────────
+///
+/// Dal #50 l'app manda anche quando NON si blocca: quando un dato ricevuto
+/// dal server ha una forma inattesa, lo sostituisce con un valore
+/// predefinito e segnala il degrado, che altrimenti resterebbe invisibile.
+/// È una registrazione propria dell'app, e questo testo è la descrizione del
+/// trattamento su cui si regge l'interruttore: se descrive meno di quello che
+/// succede, l'interruttore poggia su una promessa falsa. La promessa che
+/// invece resta vera — e che è quella che conta per chi legge — è la seconda
+/// frase: la segnalazione porta il punto del programma e il tipo del dato,
+/// mai il valore.
 const String kRapportiCrashSpiegazione =
-    "Se l'app si blocca, ci manda una descrizione tecnica dell'errore per "
-    'aiutarci a correggerlo. Non contiene il tuo nome, la tua email né quello '
-    'che hai scritto. Vale per questo telefono.';
+    "Se l'app si blocca, o se riceve un dato che non riesce a leggere, ci "
+    "manda una descrizione tecnica del problema per aiutarci a correggerlo. "
+    'Non contiene il tuo nome, la tua email né quello che hai scritto. '
+    'Vale per questo telefono.';
 
 /// La sezione «Diagnostica» del Profilo: l'interruttore dei rapporti di crash.
 ///

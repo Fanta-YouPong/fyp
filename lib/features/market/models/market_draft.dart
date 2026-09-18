@@ -14,6 +14,18 @@ class MarketDraft extends Equatable {
   const MarketDraft({this.players = const []});
 
   int get totalCost => players.fold(0, (sum, p) => sum + p.prezzo);
+
+  /// L'istanza presente nel draft con questo id, oppure `null` se non c'e'
+  /// piu' (#50.4). La riga del mercato e' costruita su uno stato che al
+  /// momento del tocco puo' essere gia' cambiato: un `firstWhere` senza
+  /// `orElse` lancerebbe «Bad state: No element».
+  PlayerModel? istanzaDi(String playerId) {
+    for (final p in players) {
+      if (p.id == playerId) return p;
+    }
+    return null;
+  }
+
   int get remainingBudget => maxBudget - totalCost;
 
   /// Restituisce i giocatori appartenenti a una specifica categoria (1, 2, 3, o 4)

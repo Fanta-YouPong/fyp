@@ -60,6 +60,15 @@ class ModerazioneUtente {
   }
 }
 
+/// Il campo `moderazione` di un documento utente come mappa, oppure `null`
+/// se manca o non e' una mappa (#50.5). Il dato remoto puo' avere qualunque
+/// forma, e questa lettura avviene dentro un listener di stream: un `as` che
+/// fallisce li' non viene raccolto da `onError` e diventa un crash asincrono.
+Map<String, dynamic>? moderazioneDa(Object? raw) {
+  if (raw is! Map) return null;
+  return {for (final e in raw.entries) e.key.toString(): e.value};
+}
+
 /// Stato effettivo da una mappa `moderazione` grezza (assente ⇒ "attivo").
 String statoModerazioneEffettivo(Map<String, dynamic>? m, DateTime now) =>
     ModerazioneUtente.fromMap(m)?.statoEffettivo(now) ?? 'attivo';

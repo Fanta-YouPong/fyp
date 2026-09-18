@@ -86,8 +86,13 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   late final PagelleSquadraDataSource _dataSource =
       widget.dataSource ?? _FirebasePagelleSquadraDataSource();
 
-  late String _gid = widget.selectedGid ?? widget.giornate.last.id;
-  late Future<_Riepilogo> _future = _carica(_gid);
+  // #50.3 — `giornate` puo' essere vuota: prima della prima giornata
+  // calcolata, e ogni volta che la lettura delle giornate torna a mani vuote.
+  // `giornate.last` lanciava «Bad state: No element» al primo build.
+  late String? _gid =
+      widget.selectedGid ??
+      (widget.giornate.isEmpty ? null : widget.giornate.last.id);
+  late Future<_Riepilogo>? _future = _gid == null ? null : _carica(_gid!);
 
   @override
   void didUpdateWidget(covariant PagelleSquadraView oldWidget) {
@@ -95,7 +100,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     final selectedGid = widget.selectedGid;
     if (selectedGid != null && selectedGid != _gid) {
       _gid = selectedGid;
-      _future = _carica(_gid);
+      _future = _carica(selectedGid);
     }
   }
 
@@ -159,12 +164,21 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
 
   @override
   Widget build(BuildContext context) {
+    final gid = _gid;
+    final future = _future;
+    if (gid == null || future == null) {
+      return _stato(
+        Icons.hourglass_empty,
+        'Nessuna giornata calcolata.\n'
+        'Le pagelle compaiono dopo il calcolo della prima giornata.',
+      );
+    }
     return Column(
       children: [
         if (widget.showSelector) _selettoreGiornata(),
         Expanded(
           child: FutureBuilder<_Riepilogo>(
-            future: _future,
+            future: future,
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
                 return const Center(
@@ -177,7 +191,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                   'Impossibile caricare le pagelle.\n'
                   'Controlla la connessione e riprova.',
                   azione: TextButton.icon(
-                    onPressed: () => setState(() => _future = _carica(_gid)),
+                    onPressed: () => setState(() => _future = _carica(gid)),
                     icon: const Icon(Icons.refresh),
                     label: const Text('Riprova'),
                   ),

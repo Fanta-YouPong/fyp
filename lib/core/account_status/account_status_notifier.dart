@@ -52,7 +52,7 @@ class AccountStatusNotifier extends ChangeNotifier {
   }
 
   void _onDoc(DocumentSnapshot<Map<String, dynamic>> snap) {
-    final mod = (snap.data()?['moderazione'] as Map?)?.cast<String, dynamic>();
+    final mod = moderazioneDa(snap.data()?['moderazione']);
     final record = ModerazioneUtente.fromMap(mod);
     _aggiorna(
       record?.statoEffettivo(DateTime.now()) ?? 'attivo',

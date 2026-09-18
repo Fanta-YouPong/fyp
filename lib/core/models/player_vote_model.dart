@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:equatable/equatable.dart';
 
+import '../utils/dati_remoti.dart';
+
 /// Voto di un giocatore in una specifica fantagiornata.
 /// Documento in `fantagiornate/{giornataId}/votes/{playerId}`.
 ///
@@ -29,11 +31,19 @@ class PlayerVoteModel extends Equatable {
     final map = doc.data() as Map<String, dynamic>? ?? {};
     return PlayerVoteModel(
       playerId: doc.id,
-      votoBase: (map['votoBase'] ?? 6).toDouble(),
-      bonus: (map['bonus'] ?? 0).toDouble(),
-      malus: (map['malus'] ?? 0).toDouble(),
-      votoFinale: (map['votoFinale'] ?? 6).toDouble(),
-      presente: map['presente'] ?? true,
+      votoBase: numeroRemoto(map['votoBase'], 'voto.votoBase', fallback: 6),
+      bonus: numeroRemoto(map['bonus'], 'voto.bonus'),
+      malus: numeroRemoto(map['malus'], 'voto.malus'),
+      votoFinale: numeroRemoto(
+        map['votoFinale'],
+        'voto.votoFinale',
+        fallback: 6,
+      ),
+      presente: booleanoRemoto(
+        map['presente'],
+        'voto.presente',
+        fallback: true,
+      ),
     );
   }
 

@@ -20,8 +20,13 @@ import '../../core/theme/app_colors.dart';
 ///
 /// Una posa ferma non ha quel problema: si può togliere in **qualunque
 /// istante** senza tagliare nulla a metà. Così la durata della schermata
-/// d'avvio smette di essere una scelta di regia e torna a essere quello che
-/// deve: il tempo che il lavoro vero ha impiegato.
+/// d'avvio smette di essere una scelta di regia e torna a dipendere dal
+/// lavoro vero.
+///
+/// Sopra a quel tempo c'è un solo pavimento dichiarato — la richiesta del
+/// titolare del 18/09/2026 (#117), `FypLoaderSpec.durataMinimaSchermataAvvio`
+/// — e lo applica il gate, non questa schermata: qui non si sa nulla di
+/// quando l'avvio sia concluso, ed è giusto che resti così.
 ///
 /// ## Il primo frame non dipende da alcun asset
 ///

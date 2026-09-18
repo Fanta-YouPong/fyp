@@ -36,15 +36,23 @@ class FakeReadiness extends ChangeNotifier implements AppReadiness {
   }
 }
 
+/// Monta il gate con il pavimento d'avvio AZZERATO.
+///
+/// I casi che non riguardano #117 verificano altro — errore, tempo massimo,
+/// tocchi, consegna — e farli scorrere ogni volta oltre i due secondi e mezzo
+/// del minimo li allungherebbe senza provare nulla di più. I due casi che
+/// riguardano la soglia passano la durata vera.
 Future<void> pumpGate(
   WidgetTester tester,
   FakeReadiness readiness, {
   VoidCallback? alTocco,
+  Duration durataMinima = Duration.zero,
 }) {
   return tester.pumpWidget(
     MaterialApp(
       home: FypBootstrapGate(
         readiness: readiness,
+        durataMinima: durataMinima,
         child: Scaffold(
           body: GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -154,11 +162,12 @@ void main() {
 
     final durata = await pumpUntil(tester, () => !loaderIsMounted());
 
-    // **Nessun tempo minimo.** La copertura se ne va appena il bootstrap è
-    // concluso, e l'unico tempo che resta è la dissolvenza di consegna. Prima
-    // qui c'erano circa 875 ms di scena obbligatoria (l'animazione non ha pose
-    // stabili intermedie, quindi il gate doveva lasciarla finire): è la
-    // regressione che questo limite impedisce di reintrodurre.
+    // **Nessuna attesa oltre il pavimento** (qui azzerato). Trascorso il
+    // minimo, la copertura se ne va appena il bootstrap è concluso e l'unico
+    // tempo che resta è la dissolvenza di consegna. Prima qui c'erano circa
+    // 875 ms di scena obbligatoria (l'animazione non ha pose stabili
+    // intermedie, quindi il gate doveva lasciarla finire): è la regressione
+    // che questo limite impedisce di reintrodurre.
     expect(
       durata,
       lessThan(_sogliaDiUscita),
@@ -262,9 +271,9 @@ void main() {
   });
 
   testWidgets('scoperta l\'app, non resta nulla di pendente', (tester) async {
-    // Un tempo minimo tornerebbe più facilmente come timer che come costante:
-    // qui si verifica che, a bootstrap concluso, non resti nulla da far
-    // scadere e nessuna eccezione dietro l'angolo.
+    // Il pavimento d'avvio è un timer, e un timer dimenticato si paga tardi:
+    // qui si verifica che, scoperta l'app, non resti nulla da far scadere e
+    // nessuna eccezione dietro l'angolo.
     final readiness = FakeReadiness();
     await pumpGate(tester, readiness);
     readiness.becomeReady();
@@ -397,6 +406,99 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
 
     expect(tester.takeException(), isNull);
+
+    readiness.dispose();
+  });
+
+  // ------------------------------------------------------------------
+  // Durata minima della schermata d'avvio (#117)
+  // ------------------------------------------------------------------
+
+  testWidgets('avvio veloce: la copertura resta almeno la durata minima', (
+    tester,
+  ) async {
+    // Su iPhone con rete veloce il bootstrap si chiude in poche centinaia di
+    // millisecondi: la schermata compariva e spariva, e si percepiva come uno
+    // sfarfallio invece che come un avvio.
+    final readiness = FakeReadiness()..becomeReady();
+    await pumpGate(
+      tester,
+      readiness,
+      durataMinima: FypLoaderSpec.durataMinimaSchermataAvvio,
+    );
+    await tester.pump();
+
+    // Un istante prima del minimo la copertura e' ancora li'.
+    await tester.pump(
+      FypLoaderSpec.durataMinimaSchermataAvvio -
+          const Duration(milliseconds: 100),
+    );
+    expect(
+      loaderIsMounted(),
+      isTrue,
+      reason: "la schermata d'avvio deve restare leggibile fino al minimo",
+    );
+
+    // Scaduto il minimo parte la dissolvenza, e finisce.
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(
+      FypLoaderSpec.handoffFade + const Duration(milliseconds: 100),
+    );
+    expect(loaderIsMounted(), isFalse);
+    expect(find.text('APP'), findsOneWidget);
+
+    readiness.dispose();
+  });
+
+  testWidgets('avvio lento: il minimo non aggiunge attesa in coda', (
+    tester,
+  ) async {
+    // La soglia e' un MINIMO, non un massimo: quando il bootstrap dura piu'
+    // del minimo, il minimo e' gia' trascorso e non deve sommarsi. Se questo
+    // limite salta, un avvio lento diventerebbe lento due volte.
+    final readiness = FakeReadiness();
+    await pumpGate(
+      tester,
+      readiness,
+      durataMinima: FypLoaderSpec.durataMinimaSchermataAvvio,
+    );
+    await tester.pump(FypLoaderSpec.durataMinimaSchermataAvvio * 2);
+    expect(
+      loaderIsMounted(),
+      isTrue,
+      reason: "il bootstrap non e' ancora concluso",
+    );
+
+    readiness.becomeReady();
+    await tester.pump();
+
+    final durata = await pumpUntil(tester, () => !loaderIsMounted());
+    expect(
+      durata,
+      lessThan(_sogliaDiUscita),
+      reason: 'dopo un avvio lento resta solo la dissolvenza di consegna',
+    );
+    expect(find.text('APP'), findsOneWidget);
+
+    readiness.dispose();
+  });
+
+  test('il pavimento predefinito e la soglia chiesta dal titolare', () {
+    // I due casi qui sopra iniettano la durata: senza questo controllo
+    // potrebbero restare verdi mentre l'app in mano all'utente usa un valore
+    // diverso, o nessuno.
+    final readiness = FakeReadiness();
+    final gate = FypBootstrapGate(
+      readiness: readiness,
+      child: const SizedBox(),
+    );
+
+    expect(gate.durataMinima, FypLoaderSpec.durataMinimaSchermataAvvio);
+    expect(
+      FypLoaderSpec.durataMinimaSchermataAvvio,
+      const Duration(milliseconds: 2500),
+      reason: 'richiesta del titolare del 18/09/2026 (#117)',
+    );
 
     readiness.dispose();
   });

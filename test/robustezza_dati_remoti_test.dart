@@ -1,20 +1,22 @@
+import 'dart:async' show runZonedGuarded;
 import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/account_status/account_status.dart';
 import 'package:fyp/core/constants/environment.dart';
 import 'package:fyp/core/diagnostics/crash_reporting.dart';
-import 'package:fyp/core/models/fantagiornata_model.dart';
-import 'package:fyp/core/utils/dati_remoti.dart';
-import 'package:fyp/core/account_status/account_status.dart';
 import 'package:fyp/core/models/classifica_entry.dart';
+import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
 import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/models/player_vote_model.dart';
 import 'package:fyp/core/models/user_model.dart';
+import 'package:fyp/core/utils/dati_remoti.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
 import 'package:fyp/features/team/pagelle_squadra_view.dart';
 
@@ -208,7 +210,9 @@ void main() {
       expect(segnalato.campo, 'classifica.punti');
       expect(segnalato.tipoTrovato, String);
       expect(crashlytics.nonFatali, 1);
-      expect(campiRemotiDegradati, contains('classifica.punti'));
+      // La chiave include il tipo: due rotture diverse sullo stesso campo
+      // sono due guasti diversi.
+      expect(campiRemotiDegradati, contains('classifica.punti/String'));
     });
 
     test('la segnalazione non porta il valore del campo', () async {
@@ -254,6 +258,42 @@ void main() {
 
       expect(() => numeroRemoto('tanti', 'classifica.punti'), returnsNormally);
     });
+
+    test('un canale di diagnostica guasto non rompe chi lo usa', () async {
+      // `recordError` e' async e il suo Future viene scartato: senza
+      // protezione un guasto del canale diventa un errore asincrono non
+      // intercettato, che finisce in `PlatformDispatcher.onError`, che
+      // richiama `recordError` — il guasto del canale rientrerebbe nel canale
+      // guasto. Il finto qui FALLISCE davvero: quello di prima non falliva
+      // mai, quindi non provava nulla.
+      crashlytics = _CrashlyticsFinto(guasto: true);
+      final asincroniNonIntercettati = <Object>[];
+      await runZonedGuarded(() async {
+        await avvia();
+        expect(numeroRemoto('tanti', 'classifica.punti'), 0);
+      }, (errore, _) => asincroniNonIntercettati.add(errore));
+      // Lascia scorrere i microtask: e' li' che il Future fallito esploderebbe.
+      await Future<void>.delayed(Duration.zero);
+
+      expect(asincroniNonIntercettati, isEmpty);
+      expect(crashlytics.nonFatali, 1);
+    });
+
+    test(
+      'due rotture diverse sullo stesso campo si segnalano entrambe',
+      () async {
+        await avvia();
+
+        numeroRemoto('tanti', 'classifica.punti');
+        numeroRemoto(const {'v': 1}, 'classifica.punti');
+        numeroRemoto('ancora', 'classifica.punti');
+
+        // Due tipi diversi, due guasti diversi: con la chiave del solo percorso
+        // il secondo sarebbe rimasto muto per tutta l'esecuzione.
+        expect(crashlytics.nonFatali, 2);
+        expect(campiRemotiDegradati, hasLength(2));
+      },
+    );
   });
 
   group('#50.4 MarketDraft.istanzaDi — giocatore non piu\' nel draft', () {
@@ -390,6 +430,12 @@ FantagiornataModel _giornata(String id) =>
 
 /// Crashlytics finto: registra solo cio' che serve a questa prova.
 class _CrashlyticsFinto implements FirebaseCrashlytics {
+  _CrashlyticsFinto({this.guasto = false});
+
+  /// Il canale della piattaforma che non risponde: `recordError` restituisce
+  /// un Future fallito, esattamente come una `MissingPluginException` vera.
+  final bool guasto;
+
   final List<Object> errori = <Object>[];
   int nonFatali = 0;
 
@@ -410,6 +456,7 @@ class _CrashlyticsFinto implements FirebaseCrashlytics {
   }) async {
     errori.add(exception as Object);
     if (!fatal) nonFatali++;
+    if (guasto) throw MissingPluginException('crashlytics non risponde');
   }
 
   @override

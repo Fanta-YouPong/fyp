@@ -31,17 +31,23 @@ class DatoRemotoDegradato implements Exception {
       'sostituito con il valore predefinito';
 }
 
-/// Percorsi gia' segnalati in questa esecuzione.
+/// Degradi gia' segnalati in questa esecuzione, come `percorso/tipo`.
 ///
 /// Un guasto di forma non e' mai su un documento solo: se una collezione
 /// intera ha il campo sbagliato, una segnalazione per riga esaurirebbe la
 /// quota dei non fatali sul primo elenco caricato e seppellirebbe tutto il
-/// resto. La prima occorrenza di ogni percorso dice gia' tutto quello che
-/// serve per andare a guardare.
+/// resto. La prima occorrenza dice gia' tutto quello che serve per andare a
+/// guardare.
+///
+/// La chiave include il TIPO e non solo il percorso: due rotture diverse
+/// sullo stesso campo (una stringa oggi, una mappa domani) sono due guasti
+/// diversi, e con la sola chiave del percorso il secondo sarebbe rimasto muto
+/// per tutta l'esecuzione. L'insieme resta comunque limitato, perche' i tipi
+/// che un campo puo' assumere sono pochi.
 final Set<String> _segnalati = <String>{};
 
-/// I percorsi degradati in questa esecuzione, per la sezione Diagnostica e
-/// per le prove.
+/// I degradi di questa esecuzione, come `percorso/tipo`. Serve alle prove;
+/// non e' (ancora) mostrato in nessuna schermata.
 Set<String> get campiRemotiDegradati => Set.unmodifiable(_segnalati);
 
 @visibleForTesting
@@ -63,7 +69,7 @@ void _annota(String campo, Object? valore) {
   // non lascia ne' crash ne' traccia, e la classifica puo' mostrare «0 punti»
   // come se fosse un dato vero: «un valore predefinito e' una bugia che
   // aspetta» (docs/AI_CONTEXT.md §8).
-  if (!_segnalati.add(campo)) return;
+  if (!_segnalati.add('$campo/$tipo')) return;
   registraNonFatale(DatoRemotoDegradato(campo, tipo));
 }
 

@@ -237,10 +237,26 @@ Future<void> _applica(_Configurazione c, {required bool attiva}) async {
 ///
 /// Chi chiama non deve MAI passare valori dei campi: quelli sono dati di un
 /// utente e non hanno motivo di lasciare il telefono.
+/// ── PERCHE' DUE RETI E NON UNA ──────────────────────────────────────────────
+///
+/// `recordError` e' `async`: il suo Future viene scartato qui, e un guasto del
+/// canale (`MissingPluginException`, `PlatformException`) diventerebbe un
+/// errore asincrono non intercettato. Quello finisce in
+/// `PlatformDispatcher.onError`, che richiama `recordError` con `fatal: true`
+/// — cioe' il guasto del canale rientrerebbe nel canale guasto. Il `catchError`
+/// copre il fallimento asincrono, il `try` quello sincrono al momento della
+/// chiamata: una segnalazione diagnostica non deve poter rompere l'app che sta
+/// diagnosticando.
 void registraNonFatale(Object errore, {StackTrace? stack}) {
   final c = _configurazione;
   if (c == null || !c.attiva) return;
-  c.istanza.recordError(errore, stack ?? StackTrace.current, fatal: false);
+  try {
+    c.istanza
+        .recordError(errore, stack ?? StackTrace.current, fatal: false)
+        .catchError((_) {});
+  } catch (_) {
+    // Volutamente muto: qui non c'e' nessun posto migliore dove andare.
+  }
 }
 
 /// Solo per le prove: dimentica la configurazione dell'avvio.

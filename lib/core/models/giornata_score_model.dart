@@ -249,7 +249,7 @@ class GiornataScoreModel extends Equatable {
 
   factory GiornataScoreModel.fromFirestore(DocumentSnapshot doc) {
     final map = mappaRemota(doc.data(), 'score') ?? const {};
-    final rawPronostici = map['pronostici'];
+    final pronostici = mappaRemota(map['pronostici'], 'score.pronostici');
     final calcolatoAt = map['calcolatoAt'];
     return GiornataScoreModel(
       giornataId: doc.id,
@@ -272,11 +272,9 @@ class GiornataScoreModel extends Equatable {
       ufficioMotivo: map['ufficioMotivo'] is String
           ? map['ufficioMotivo'] as String
           : null,
-      pronostici: rawPronostici is Map
-          ? PronosticiScore.fromMap(
-              mappaRemota(rawPronostici, 'score.pronostici')!,
-            )
-          : null,
+      pronostici: pronostici == null
+          ? null
+          : PronosticiScore.fromMap(pronostici),
     );
   }
 

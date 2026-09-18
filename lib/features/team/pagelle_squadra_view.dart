@@ -101,6 +101,16 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     if (selectedGid != null && selectedGid != _gid) {
       _gid = selectedGid;
       _future = _carica(selectedGid);
+      return;
+    }
+    // #50.3 — senza `selectedGid` il default e' l'ultima giornata calcolata.
+    // Se l'elenco arriva DOPO il primo build (era vuoto, ora no) la vista
+    // deve uscire dallo stato vuoto: prima ci restava per sempre, perche'
+    // `_gid` si calcolava una volta sola.
+    if (selectedGid == null && _gid == null && widget.giornate.isNotEmpty) {
+      final ultima = widget.giornate.last.id;
+      _gid = ultima;
+      _future = _carica(ultima);
     }
   }
 

@@ -223,6 +223,26 @@ Future<void> _applica(_Configurazione c, {required bool attiva}) async {
   };
 }
 
+/// Registra un guasto NON FATALE: l'app prosegue, ma la traccia non si perde.
+///
+/// Serve dove il codice DEGRADA invece di cadere — un documento remoto di
+/// forma inattesa che viene assorbito con un default (#50). Un degrado muto
+/// e' peggio di un crash: il crash almeno si vede, il default no, e il dato
+/// sbagliato viene mostrato all'utente come se fosse vero.
+///
+/// Passa dalla stessa configurazione dei due handler globali, quindi rispetta
+/// da sola le quattro esclusioni: web, debug, ambiente ignoto e soprattutto
+/// l'interruttore del Profilo. Prima dell'avvio (o con la raccolta spenta)
+/// non fa nulla e non solleva.
+///
+/// Chi chiama non deve MAI passare valori dei campi: quelli sono dati di un
+/// utente e non hanno motivo di lasciare il telefono.
+void registraNonFatale(Object errore, {StackTrace? stack}) {
+  final c = _configurazione;
+  if (c == null || !c.attiva) return;
+  c.istanza.recordError(errore, stack ?? StackTrace.current, fatal: false);
+}
+
 /// Solo per le prove: dimentica la configurazione dell'avvio.
 @visibleForTesting
 void azzeraCrashReportingPerProve() => _configurazione = null;

@@ -1,6 +1,14 @@
+import 'dart:ui' show ErrorCallback, PlatformDispatcher;
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/constants/environment.dart';
+import 'package:fyp/core/diagnostics/crash_reporting.dart';
+import 'package:fyp/core/models/fantagiornata_model.dart';
+import 'package:fyp/core/utils/dati_remoti.dart';
 import 'package:fyp/core/account_status/account_status.dart';
 import 'package:fyp/core/models/classifica_entry.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
@@ -124,6 +132,127 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.textContaining('Nessuna giornata'), findsOneWidget);
+    });
+  });
+
+  group('#50.3 PagelleSquadraView — le giornate arrivano dopo il build', () {
+    testWidgets('da elenco vuoto a elenco pieno la vista si sblocca', (
+      tester,
+    ) async {
+      // Senza `selectedGid` il default e' l'ultima giornata calcolata. Il
+      // caso non e' raggiungibile dai due chiamanti di oggi (passano sempre
+      // un gid), ma lo stato vuoto introdotto qui crea proprio la condizione
+      // in cui il buco smetterebbe di essere un crash e diventerebbe una
+      // schermata bloccata per sempre.
+      Widget vista(List<FantagiornataModel> giornate) => MaterialApp(
+        home: Scaffold(
+          body: PagelleSquadraView(
+            uid: 'u1',
+            giornate: giornate,
+            showSelector: false,
+            dataSource: const _SorgenteVuota(),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(vista(const []));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nessuna giornata'), findsOneWidget);
+
+      await tester.pumpWidget(vista([_giornata('g01')]));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Nessuna giornata'), findsNothing);
+      // La sorgente non ha punteggi: si arriva allo stato vuoto DELLA
+      // giornata, che e' un altro messaggio. Il punto e' che la vista ha
+      // ricaricato invece di restare bloccata.
+      expect(find.text('Nessun voto per questa giornata.'), findsOneWidget);
+    });
+  });
+
+  group('#50 il degrado lascia traccia anche in release', () {
+    late FlutterExceptionHandler? flutterPrima;
+    late ErrorCallback? piattaformaPrima;
+    late _CrashlyticsFinto crashlytics;
+
+    setUp(() {
+      flutterPrima = FlutterError.onError;
+      piattaformaPrima = PlatformDispatcher.instance.onError;
+      azzeraCrashReportingPerProve();
+      azzeraSegnalazioniDatiRemotiPerProve();
+      crashlytics = _CrashlyticsFinto();
+    });
+
+    tearDown(() {
+      FlutterError.onError = flutterPrima;
+      PlatformDispatcher.instance.onError = piattaformaPrima;
+      azzeraCrashReportingPerProve();
+      azzeraSegnalazioniDatiRemotiPerProve();
+    });
+
+    Future<void> avvia({bool spenti = false}) => configuraCrashReporting(
+      env: kEnvProd,
+      web: false,
+      debug: false,
+      crashlytics: crashlytics,
+      preferenza: _PreferenzaFinta(spenti: spenti),
+    );
+
+    test('un campo di tipo sbagliato diventa un non fatale', () async {
+      await avvia();
+
+      expect(numeroRemoto('tanti', 'classifica.punti'), 0);
+
+      final segnalato = crashlytics.errori.single as DatoRemotoDegradato;
+      expect(segnalato.campo, 'classifica.punti');
+      expect(segnalato.tipoTrovato, String);
+      expect(crashlytics.nonFatali, 1);
+      expect(campiRemotiDegradati, contains('classifica.punti'));
+    });
+
+    test('la segnalazione non porta il valore del campo', () async {
+      await avvia();
+
+      numeroRemoto('nome-cognome-di-un-utente', 'utente.punteggioTotale');
+
+      final segnalato = crashlytics.errori.single as DatoRemotoDegradato;
+      expect(segnalato.toString(), isNot(contains('nome-cognome')));
+    });
+
+    test("un campo assente non e' un degrado: nessuna segnalazione", () async {
+      await avvia();
+
+      expect(numeroRemoto(null, 'breakdown.base'), 0);
+
+      expect(crashlytics.errori, isEmpty);
+    });
+
+    test('lo stesso percorso si segnala una volta sola', () async {
+      await avvia();
+
+      // Una collezione intera con lo stesso campo rotto: una segnalazione
+      // per riga esaurirebbe la quota dei non fatali sul primo elenco.
+      for (var i = 0; i < 50; i++) {
+        numeroRemoto('rotto', 'classifica.punti');
+      }
+      numeroRemoto('rotto', 'classifica.rank');
+
+      expect(crashlytics.nonFatali, 2);
+    });
+
+    test('con i rapporti spenti dal Profilo non parte nulla', () async {
+      await avvia(spenti: true);
+
+      numeroRemoto('tanti', 'classifica.punti');
+
+      expect(crashlytics.errori, isEmpty);
+    });
+
+    test("prima dell'avvio non solleva", () {
+      azzeraCrashReportingPerProve();
+
+      expect(() => numeroRemoto('tanti', 'classifica.punti'), returnsNormally);
     });
   });
 
@@ -254,4 +383,47 @@ class _SorgenteVuota implements PagelleSquadraDataSource {
     String gid,
     List<String> ids,
   ) async => const {};
+}
+
+FantagiornataModel _giornata(String id) =>
+    FantagiornataModel(id: id, numero: 1, stato: StatoGiornata.calcolata);
+
+/// Crashlytics finto: registra solo cio' che serve a questa prova.
+class _CrashlyticsFinto implements FirebaseCrashlytics {
+  final List<Object> errori = <Object>[];
+  int nonFatali = 0;
+
+  @override
+  Future<void> setCrashlyticsCollectionEnabled(bool enabled) async {}
+
+  @override
+  Future<void> deleteUnsentReports() async {}
+
+  @override
+  Future<void> recordError(
+    dynamic exception,
+    StackTrace? stack, {
+    dynamic reason,
+    Iterable<Object> information = const [],
+    bool? printDetails,
+    bool fatal = false,
+  }) async {
+    errori.add(exception as Object);
+    if (!fatal) nonFatali++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PreferenzaFinta implements PreferenzaRapportiCrash {
+  _PreferenzaFinta({this.spenti = false});
+
+  bool spenti;
+
+  @override
+  Future<bool> leggiSpenti() async => spenti;
+
+  @override
+  Future<void> scriviSpenti(bool valore) async => spenti = valore;
 }

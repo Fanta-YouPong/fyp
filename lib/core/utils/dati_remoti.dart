@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../diagnostics/crash_reporting.dart';
+
 /// Conversioni TOLLERANTI per i campi che arrivano da Firestore (issue #50).
 ///
 /// Un documento remoto puo' avere qualunque forma: campo assente, numero
@@ -13,12 +15,56 @@ import 'package:flutter/foundation.dart';
 /// indovina (nessuna conversione da stringa a numero): il contratto del
 /// backend dice che quei campi sono numeri, e accettare «7,5» significherebbe
 /// nascondere un backend che sbaglia invece di lasciarlo vedere nei log.
+/// Un campo remoto scartato perche' di tipo inatteso.
+///
+/// Porta SOLO il percorso del dato e il tipo trovato: mai il valore, che e'
+/// il dato di un utente e non ha motivo di lasciare il telefono.
+class DatoRemotoDegradato implements Exception {
+  const DatoRemotoDegradato(this.campo, this.tipoTrovato);
+
+  final String campo;
+  final Type tipoTrovato;
+
+  @override
+  String toString() =>
+      'DatoRemotoDegradato: campo "$campo" di tipo $tipoTrovato, '
+      'sostituito con il valore predefinito';
+}
+
+/// Percorsi gia' segnalati in questa esecuzione.
+///
+/// Un guasto di forma non e' mai su un documento solo: se una collezione
+/// intera ha il campo sbagliato, una segnalazione per riga esaurirebbe la
+/// quota dei non fatali sul primo elenco caricato e seppellirebbe tutto il
+/// resto. La prima occorrenza di ogni percorso dice gia' tutto quello che
+/// serve per andare a guardare.
+final Set<String> _segnalati = <String>{};
+
+/// I percorsi degradati in questa esecuzione, per la sezione Diagnostica e
+/// per le prove.
+Set<String> get campiRemotiDegradati => Set.unmodifiable(_segnalati);
+
+@visibleForTesting
+void azzeraSegnalazioniDatiRemotiPerProve() => _segnalati.clear();
+
+/// Un campo assente NON e' un degrado: i documenti vecchi non hanno i campi
+/// aggiunti dopo, ed e' il caso che i default servono a coprire. Si annota
+/// solo un valore che c'e' ed e' del tipo sbagliato.
 void _annota(String campo, Object? valore) {
-  if (kReleaseMode || valore == null) return;
-  debugPrint(
-    '[dati-remoti] campo "$campo" ignorato: '
-    'atteso un altro tipo, ricevuto ${valore.runtimeType}',
-  );
+  if (valore == null) return;
+  final tipo = valore.runtimeType;
+  if (!kReleaseMode) {
+    debugPrint(
+      '[dati-remoti] campo "$campo" ignorato: '
+      'atteso un altro tipo, ricevuto $tipo',
+    );
+  }
+  // ANCHE IN RELEASE. Senza questa riga un documento corrotto in produzione
+  // non lascia ne' crash ne' traccia, e la classifica puo' mostrare «0 punti»
+  // come se fosse un dato vero: «un valore predefinito e' una bugia che
+  // aspetta» (docs/AI_CONTEXT.md §8).
+  if (!_segnalati.add(campo)) return;
+  registraNonFatale(DatoRemotoDegradato(campo, tipo));
 }
 
 /// Numero decimale, oppure [fallback] se [valore] non e' un numero.

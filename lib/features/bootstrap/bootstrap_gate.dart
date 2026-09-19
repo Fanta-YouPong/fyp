@@ -17,20 +17,25 @@ import 'startup.dart';
 /// definitiva: quando la dissolvenza finisce, l'app è **già** sulla rotta
 /// giusta.
 ///
-/// ## L'uscita non aspetta più nulla
+/// ## L'uscita: il lavoro vero, con un pavimento
 ///
 /// Prima la copertura era l'animazione nativa, e il gate era costretto a
 /// lasciarla finire: quella coreografia non ha pose stabili intermedie, quindi
 /// uscire a metà avrebbe tagliato un ribaltamento in corso. Il risultato era
 /// un minimo di circa 875 ms a schermo (la scena intera, accelerata di 1,6×)
-/// anche quando il bootstrap si chiudeva in 340 ms — cioè mezzo secondo di
-/// attesa fabbricata sopra un'attesa reale già conclusa.
+/// anche quando il bootstrap si chiudeva in 340 ms — un'attesa fabbricata
+/// sopra un'attesa reale già conclusa.
 ///
 /// Ora la copertura è ferma ([FypStartupScreen]) e si può togliere in
-/// qualunque istante: appena [AppReadiness.initialized] è vero parte la
-/// dissolvenza, e nient'altro. **Nessun tempo minimo, nessun timer di
-/// comodo**: la durata della schermata d'avvio è esattamente quella del
-/// lavoro che serviva davvero.
+/// qualunque istante, quindi la sua durata la decide il bootstrap. Sopra a
+/// questo c'è **un solo pavimento**, [durataMinima]: su iPhone con rete
+/// veloce l'avvio si chiudeva in poche centinaia di millisecondi e la
+/// schermata si percepiva come uno sfarfallio, non come un avvio (#117).
+///
+/// Il pavimento è un **minimo, non un massimo**, e non è un'attesa in coda: è
+/// un timer che parte al mount, in parallelo al bootstrap. Se l'avvio dura di
+/// più, il timer è già scattato quando la prontezza arriva e la dissolvenza
+/// parte subito — un avvio lento non diventa lento due volte.
 ///
 /// Responsabilità separate: qui vivono attesa, tempo massimo ed errore; la
 /// [FypStartupScreen] sottostante non sa nulla di autenticazione, e
@@ -40,6 +45,7 @@ class FypBootstrapGate extends StatefulWidget {
     super.key,
     required this.readiness,
     required this.child,
+    this.durataMinima = FypLoaderSpec.durataMinimaSchermataAvvio,
   });
 
   /// Sorgente che dichiara quando lo stato iniziale è risolto. In produzione è
@@ -47,6 +53,13 @@ class FypBootstrapGate extends StatefulWidget {
   final AppReadiness readiness;
 
   final Widget child;
+
+  /// Tempo minimo a schermo della copertura d'avvio, contato dal mount.
+  ///
+  /// Parametro — e non costante letta qui dentro — così i test che non
+  /// riguardano la soglia possono azzerarla invece di far scorrere due secondi
+  /// e mezzo di tempo simulato a ogni caso.
+  final Duration durataMinima;
 
   @override
   State<FypBootstrapGate> createState() => _FypBootstrapGateState();
@@ -60,6 +73,10 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
 
   /// Rete di sicurezza della consegna: vedi [_avviaDissolvenza].
   Timer? _consegna;
+
+  /// Timer e stato del pavimento di [FypBootstrapGate.durataMinima].
+  Timer? _minimo;
+  bool _minimoTrascorso = false;
   bool _retrying = false;
 
   @override
@@ -75,12 +92,14 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
       });
     }
     _armTimeout();
+    _armaMinimo();
   }
 
   @override
   void dispose() {
     _timeout?.cancel();
     _consegna?.cancel();
+    _minimo?.cancel();
     widget.readiness.removeListener(_onAuthChanged);
     super.dispose();
   }
@@ -96,6 +115,13 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
   /// processo. Un timer di pari durata rende quell'uscita indipendente
   /// dall'animazione.
   void _avviaDissolvenza() {
+    if (!_minimoTrascorso) {
+      // Il lavoro è finito, il pavimento no: si resta sulla copertura e sarà
+      // il timer del minimo a ripassare di qui. Il tempo massimo NON si
+      // annulla — finché si aspetta, la rete di sicurezza deve restare tesa.
+      _phase = _GatePhase.loading;
+      return;
+    }
     _timeout?.cancel();
     _phase = _GatePhase.fading;
     _consegna?.cancel();
@@ -103,6 +129,28 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
       if (mounted && _phase == _GatePhase.fading) {
         _applica(() => _phase = _GatePhase.done);
       }
+    });
+  }
+
+  /// Fa partire il pavimento della copertura d'avvio.
+  ///
+  /// Parte al mount, cioè nell'istante in cui la schermata Flutter compare, e
+  /// corre **insieme** al bootstrap: è questo che lo rende un minimo e non
+  /// un'attesa in coda. Alla scadenza ripassa da [_onAuthChanged], che scopre
+  /// l'app solo se nel frattempo la prontezza è arrivata.
+  ///
+  /// Una durata nulla non arma alcun timer: il pavimento è già trascorso e il
+  /// gate si comporta esattamente come prima di #117. Serve ai test che non
+  /// riguardano la soglia.
+  void _armaMinimo() {
+    if (widget.durataMinima <= Duration.zero) {
+      _minimoTrascorso = true;
+      return;
+    }
+    _minimo = Timer(widget.durataMinima, () {
+      if (!mounted) return;
+      _minimoTrascorso = true;
+      _onAuthChanged();
     });
   }
 

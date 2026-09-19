@@ -127,6 +127,16 @@ produce alcun salto.
 ridotto mostrava già esattamente questa immagine, e ora è il percorso unico —
 sparisce anche il suo minimo di 300 ms.
 
+**Aggiornamento del 18/09/2026 (#117): un pavimento, deciso dal titolare.**
+Tolto ogni minimo, su iPhone con rete veloce l'avvio si chiudeva in poche
+centinaia di millisecondi e la schermata si percepiva come uno sfarfallio.
+Il titolare ha chiesto che resti leggibile per **almeno 2,5 secondi**:
+`FypLoaderSpec.durataMinimaSchermataAvvio`, applicata dal `FypBootstrapGate`.
+Non contraddice quanto sopra, lo completa: ciò che era stato tolto era una
+scena da far finire — un minimo *derivato* da una coreografia, diverso a ogni
+cambio di regia e invisibile nel codice. Questo è un minimo **dichiarato**,
+parte al mount insieme al bootstrap e quindi non si somma a un avvio lento.
+
 **Eccezione `AppColors` registrata.** `FypStartupScreen` riferisce
 `AppColors.loaderBgCenter` e `loaderBgEdge`. Sono i due colori dello splash, e
 non stanno nel `ColorScheme` per un motivo che non è pigrizia: sono

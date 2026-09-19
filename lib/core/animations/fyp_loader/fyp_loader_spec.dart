@@ -134,6 +134,23 @@ class FypLoaderSpec {
   /// Dissolvenza dal loader all'app.
   static const Duration handoffFade = Duration(milliseconds: 200);
 
+  /// Tempo minimo in cui la schermata d'avvio resta a schermo.
+  ///
+  /// Richiesta del titolare del 18/09/2026 (issue #117): su iPhone con rete
+  /// veloce il bootstrap si chiude in poche centinaia di millisecondi, la
+  /// copertura compariva e spariva, e il risultato si percepiva come uno
+  /// sfarfallio invece che come un avvio.
+  ///
+  /// È un MINIMO, non un massimo: quando l'avvio dura di più, questo tempo è
+  /// già trascorso e non si somma a nulla. Si conta dal momento in cui la
+  /// schermata Flutter compare — lo splash NATIVO non è nostro, la sua durata
+  /// la decide il sistema.
+  ///
+  /// Unica soglia dichiarata: chi la cambia la cambia qui.
+  static const Duration durataMinimaSchermataAvvio = Duration(
+    milliseconds: 2500,
+  );
+
   /// Oltre questo limite il loader smette di attendere e mostra l'errore.
   static const Duration hardTimeout = Duration(seconds: 12);
 

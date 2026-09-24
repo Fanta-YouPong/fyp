@@ -60,7 +60,9 @@ const _authRoutes = {'/login', kSignupPath, '/forgot-password'};
 /// Di PRIMO LIVELLO, fuori dalla shell a cinque rami: chi ci arriva non ha
 /// ancora un profilo, quindi non ha né rosa né formazione né classifica da
 /// navigare, e una barra di navigazione porterebbe solo verso schermate che
-/// senza `users/{uid}` non hanno nulla da mostrare.
+/// senza `users/{uid}` non hanno nulla da mostrare. Ci arriva anche chi il
+/// profilo ce l'ha ma non ha l'iscrizione attiva (fyp#121): senza, il server
+/// gli rifiuta ogni scrittura di gioco.
 const String kActivationPath = '/attivazione';
 
 /// Rotta della scheda dei 10 pronostici delle Fantagiornate Torneo (TP-001).
@@ -104,11 +106,17 @@ String? teamGiornataFromUri(Uri uri) => uri.queryParameters['giornata'];
 /// ortogonale al profilo, e la guardia lo tratta come CONTENIMENTO —
 /// sull'iscrizione si resta, da ogni altra rotta ci si torna, perché senza
 /// password quell'account non ha una credenziale con cui rientrare.
+///
+/// [enrollmentInactive] è `true` SOLO quando si sa con certezza che
+/// `users/{uid}` esiste ma `entitlement.status` non è `active` (fyp#121). Gli
+/// admin non lo sono mai (vedi `statoProfiloDaDocumento`). Fail-open come
+/// [profileAbsent].
 String? resolveRedirect({
   required bool initialized,
   required bool isLoggedIn,
   required bool needsOnboarding,
   required bool profileAbsent,
+  bool enrollmentInactive = false,
   required bool passwordSetupPending,
   required bool accountBlocked,
   required String appMode,
@@ -184,6 +192,17 @@ String? resolveRedirect({
   //                    rules rifiutano, e l'utente resta incastrato lì senza
   //                    via d'uscita. È il vicolo cieco che questa riga chiude.
   if (profileAbsent) {
+    return location == kActivationPath ? null : kActivationPath;
+  }
+
+  // Autenticato CON profilo ma senza iscrizione attiva: attivazione (fyp#121).
+  //
+  // Decisione del titolare del 24/09/2026: solo chi ha completato
+  // l'iscrizione entra nell'app. Stesso posto e stesse ragioni del profilo
+  // assente: dopo manutenzione, blocco e password da scegliere, prima
+  // dell'onboarding. Da /attivazione `claimPaidActivation` ripara
+  // l'iscrizione a chi ne ha diritto, oppure si esce.
+  if (enrollmentInactive) {
     return location == kActivationPath ? null : kActivationPath;
   }
 
@@ -277,6 +296,7 @@ GoRouter _createRouter(
         isLoggedIn: auth.isLoggedIn,
         needsOnboarding: auth.needsOnboarding,
         profileAbsent: auth.profiloAssente,
+        enrollmentInactive: auth.iscrizioneNonAttiva,
         passwordSetupPending: auth.passwordDaImpostare,
         accountBlocked: accountStatus.bloccato,
         // Un admin con bypass abilitato "vede" normal anche in manutenzione, così
@@ -335,7 +355,8 @@ GoRouter _createRouter(
 
       // Attivazione di chi si è iscritto sul sito: schermo intero, FUORI
       // dalla shell. Non è linkabile da nessuna parte e non deve esserlo: ci
-      // si arriva solo dalla guardia, quando il profilo risulta assente.
+      // si arriva solo dalla guardia, quando il profilo risulta assente o
+      // l'iscrizione non risulta attiva.
       GoRoute(
         path: kActivationPath,
         builder: (context, state) => const ActivationPage(),

@@ -46,6 +46,44 @@ enum StatoProfilo {
 
   /// Documento presente e onboarding gia' visto.
   pronto,
+
+  /// Il documento esiste ma l'iscrizione NON e' attiva: destinazione
+  /// `/attivazione` (fyp#121).
+  ///
+  /// Decisione del titolare del 24/09/2026: solo chi ha completato
+  /// l'iscrizione entra nell'app. E' il profilo precedente all'iscrizione, o
+  /// quello con l'iscrizione revocata o rimborsata. Il server (gestfyp#275)
+  /// rifiuta gia' rosa, formazione e pronostici con ENTITLEMENT_MISSING:
+  /// senza questo stato l'utente entrava in home e scopriva il blocco solo al
+  /// primo salvataggio.
+  nonIscritto,
+}
+
+/// `true` solo se il profilo porta `entitlement.status == "active"`.
+///
+/// E' lo STESSO predicato del server (`iscrizioneAttiva` in gestfyp
+/// `functions/entitlement.js`), e fail-closed come quello: entitlement
+/// assente, `revoked`, `refunded`, `expired` o malformato non valgono.
+bool iscrizioneAttiva(Map<String, dynamic>? dati) {
+  final entitlement = dati?['entitlement'];
+  return entitlement is Map && entitlement['status'] == 'active';
+}
+
+/// Classifica il documento `users/{uid}` per la guardia del router.
+///
+/// Pura, per essere provata senza Firestore. Gli admin (`role == 'admin'`)
+/// non passano dal controllo dell'iscrizione: non vengono deviati.
+StatoProfilo statoProfiloDaDocumento({
+  required bool esiste,
+  required Map<String, dynamic>? dati,
+}) {
+  if (!esiste) return StatoProfilo.assente;
+  if (dati?['role'] != 'admin' && !iscrizioneAttiva(dati)) {
+    return StatoProfilo.nonIscritto;
+  }
+  return dati?['hasSeenOnboarding'] == true
+      ? StatoProfilo.pronto
+      : StatoProfilo.daOnboarding;
 }
 
 /// Legge lo stato del profilo dell'utente indicato.
@@ -88,10 +126,7 @@ Future<StatoProfilo> _firestoreProfileState(String uid) async {
   // L'ESISTENZA del documento e il flag sono due domande separate, e vanno
   // lette come tali: `doc.data()?['hasSeenOnboarding']` su un documento
   // assente vale `null`, indistinguibile da un flag mai scritto.
-  if (!doc.exists) return StatoProfilo.assente;
-  return doc.data()?['hasSeenOnboarding'] == true
-      ? StatoProfilo.pronto
-      : StatoProfilo.daOnboarding;
+  return statoProfiloDaDocumento(esiste: doc.exists, dati: doc.data());
 }
 
 Future<bool> _firebaseAdminClaim({required bool forza}) async {
@@ -185,6 +220,12 @@ class AuthNotifier extends ChangeNotifier
   /// sconosciuto trattato come "assente" manderebbe su `/attivazione` un
   /// utente con profilo e rosa solo perché Firestore ha risposto tardi.
   bool get profiloAssente => _profilo == StatoProfilo.assente;
+
+  /// `true` solo quando sappiamo con certezza che il profilo esiste ma
+  /// l'iscrizione non e' attiva (fyp#121). Fail-open come [profiloAssente]:
+  /// uno stato ignoto non devia nessuno, e le scritture restano comunque
+  /// rifiutate dal server.
+  bool get iscrizioneNonAttiva => _profilo == StatoProfilo.nonIscritto;
 
   /// LA PASSWORD È ANCORA DA SCEGLIERE, ed è uno stato a sé.
   ///
@@ -514,7 +555,10 @@ class AuthNotifier extends ChangeNotifier
   /// stato com'e'. Chi chiama deve offrire un'uscita manuale, perche' un
   /// riprova automatico senza fine e' lo stesso anello con un altro nome.
   ///
-  /// Restituisce `true` se il profilo risulta presente.
+  /// Restituisce `true` se il profilo risulta presente e con l'iscrizione
+  /// attiva: per chi aveva gia' il profilo, l'attivazione ripara solo
+  /// l'iscrizione, e fermarsi a «il documento c'e'» lascerebbe la pagina in
+  /// attesa di una guardia che non la porta via.
   Future<bool> attendiProfiloPresente({
     int tentativi = 5,
     Duration intervallo = const Duration(milliseconds: 300),
@@ -526,7 +570,11 @@ class AuthNotifier extends ChangeNotifier
       // L'utente e' cambiato sotto (logout, cambio account): non e' piu' la
       // domanda che avevamo fatto.
       if (_uid != uid) return false;
-      if (_profilo != null && _profilo != StatoProfilo.assente) return true;
+      if (_profilo != null &&
+          _profilo != StatoProfilo.assente &&
+          _profilo != StatoProfilo.nonIscritto) {
+        return true;
+      }
       if (i < tentativi - 1) await Future<void>.delayed(intervallo);
     }
     return false;

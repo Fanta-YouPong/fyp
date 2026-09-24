@@ -766,4 +766,66 @@ void main() {
       n.dispose();
     });
   });
+
+  group('profilo presente, iscrizione non attiva (#121)', () {
+    // Dal 24/09/2026 la guardia porta qui anche chi HA `users/{uid}` ma non
+    // un'iscrizione attiva. Per lui la sonda non risponde mai
+    // `needs_profile` (il server lo dice solo a documento assente): o ripara
+    // l'iscrizione, o rifiuta. I nomi di gioco non si richiedono.
+
+    testWidgets('la sonda ripara: niente nomi, si rilegge e si converge', (
+      tester,
+    ) async {
+      var letture = 0;
+      final fake = _FakeAttivazione(esitoSonda: _esito('activated'));
+      final n = await _monta(
+        tester,
+        fake,
+        profilo: (_) async {
+          letture++;
+          return letture <= 1 ? StatoProfilo.nonIscritto : StatoProfilo.pronto;
+        },
+      );
+      await _avanza(tester);
+
+      expect(fake.sonde, 1);
+      expect(fake.attivazioni, 0, reason: "il profilo c'è già");
+      expect(find.widgetWithText(TextField, 'Nome allenatore'), findsNothing);
+      expect(n.iscrizioneNonAttiva, isFalse);
+      n.dispose();
+    });
+
+    testWidgets('nessuna iscrizione da riattivare: testo chiaro e uscita', (
+      tester,
+    ) async {
+      final fake = _FakeAttivazione()
+        ..erroreSonda = ActivationException(
+          activationErrorMessage('not-found', null, const {
+            'codice': ActivationErrorCodes.noPaidClaim,
+          }),
+          codice: ActivationErrorCodes.noPaidClaim,
+        );
+      final n = await _monta(
+        tester,
+        fake,
+        profilo: (_) async => StatoProfilo.nonIscritto,
+      );
+      await _avanza(tester);
+
+      expect(find.text('La tua iscrizione non risulta attiva'), findsOneWidget);
+      expect(find.text('Non possiamo attivarti'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Nome allenatore'), findsNothing);
+      expect(find.text('Esci e usa un altro account'), findsOneWidget);
+      expect(find.text('Contatta il supporto'), findsOneWidget);
+
+      final tutto = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => (t.data ?? '').toLowerCase())
+          .join(' | ');
+      for (final vietato in ['acquist', 'pagat', 'pagament', 'abbonament']) {
+        expect(tutto.contains(vietato), isFalse, reason: vietato);
+      }
+      n.dispose();
+    });
+  });
 }

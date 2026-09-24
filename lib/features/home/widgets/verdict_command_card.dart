@@ -42,9 +42,9 @@ class VerdictCommandCard extends StatelessWidget {
     final testo = Theme.of(context).textTheme;
     final calcolatoAt = score.calcolatoAt;
     // Il voto d'ufficio non è un risultato conquistato e non si annuncia con
-    // la spunta verde: il regolamento (§8.7) lo assegna a chi non ha mai
-    // salvato una formazione, ed è un'informazione che l'utente deve capire,
-    // non un premio.
+    // la spunta verde: il motore lo assegna per formazione o scheda mancante
+    // alla deadline, o per iscrizione dopo la deadline (`ufficioMotivo`), ed è
+    // un'informazione che l'utente deve capire, non un premio.
     final ufficio = score.ufficio;
 
     return CommandSurface(
@@ -98,7 +98,7 @@ class VerdictCommandCard extends StatelessWidget {
           if (ufficio) ...[
             const SizedBox(height: AppSpacing.sm),
             Text(
-              'Nessuna formazione salvata per questa giornata.',
+              sintesiUfficio(score.ufficioMotivo),
               style: testo.bodySmall?.copyWith(color: AppColors.onBrandMuted),
             ),
           ],

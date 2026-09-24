@@ -8,7 +8,10 @@ import 'package:fyp/features/home/last_matchday_page.dart';
 ///
 /// La differenza è il punto del test: finché il valore d'esempio è 44, una
 /// stringa hard-coded e un dato letto dallo score sono indistinguibili.
-Future<FakeFirebaseFirestore> _firestoreConUfficio(num punti) async {
+Future<FakeFirebaseFirestore> _firestoreConUfficio(
+  num punti, {
+  String? motivo,
+}) async {
   final db = FakeFirebaseFirestore();
   await db.collection('users').doc('u1').collection('scores').doc('g01').set({
     'punteggioCalcolato': 44,
@@ -17,6 +20,7 @@ Future<FakeFirebaseFirestore> _firestoreConUfficio(num punti) async {
     'punteggioFinale': punti,
     'punti': punti,
     'ufficio': true,
+    if (motivo != null) 'ufficioMotivo': motivo,
     'dettaglio': <Map<String, dynamic>>[],
     'executionId': 'e1',
     'calcolatoAt': DateTime(2026, 7, 20),
@@ -66,5 +70,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('senza dettaglio per atleta'), findsOneWidget);
+  });
+
+  // #105: la card citava un «regolamento §8.7» che non esiste e dava per
+  // scontato il motivo. Il motivo si legge dallo score.
+  testWidgets("la card d'ufficio dice il motivo scritto dal motore", (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _app(await _firestoreConUfficio(44, motivo: 'iscrizioneTardiva')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('completata dopo la deadline di questa giornata'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Nessuna formazione'), findsNothing);
+    expect(find.textContaining('§'), findsNothing);
+  });
+
+  testWidgets('senza motivo la card non inventa una causa', (tester) async {
+    await tester.pumpWidget(_app(await _firestoreConUfficio(44)));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('assegnati 44 punti'), findsOneWidget);
+    expect(find.textContaining('formazione'), findsNothing);
+    expect(find.textContaining('§'), findsNothing);
   });
 }

@@ -209,10 +209,10 @@ class GiornataScoreModel extends Equatable {
   final List<ScoreDetail> dettaglio;
   final DateTime? calcolatoAt;
 
-  /// Voto d'ufficio 44: l'utente non aveva mai salvato una formazione
-  /// (regolamento §8.7) oppure, nelle giornate Torneo, nessuna scheda di
-  /// pronostici valida entro la deadline (TP-001 §3). In tal caso
-  /// [dettaglio] è vuoto e [ufficioMotivo] dice quale dei due.
+  /// Voto d'ufficio 44: alla deadline nessuna formazione valida (LS-001 §4),
+  /// oppure, nelle giornate Torneo, nessuna scheda di pronostici valida
+  /// (TP-001 §3), oppure rosa completata dopo la deadline (delibera PA-03).
+  /// In tal caso [dettaglio] è vuoto e [ufficioMotivo] dice quale dei tre.
   final bool ufficio;
 
   /// Il `tipo` della Fantagiornata come lo scrive il motore di calcolo:
@@ -220,8 +220,9 @@ class GiornataScoreModel extends Equatable {
   /// questo punteggio, e quindi come va letto.
   final TipoGiornata tipo;
 
-  /// Perché è stato assegnato il punteggio d'ufficio: `formazioneMancante`
-  /// oppure `schedaMancante`. Vuoto quando [ufficio] è falso.
+  /// Perché è stato assegnato il punteggio d'ufficio: `formazioneMancante`,
+  /// `iscrizioneTardiva` oppure `schedaMancante` (gestfyp
+  /// `functions/phases/calcolo.js`). Vuoto quando [ufficio] è falso.
   final String? ufficioMotivo;
 
   /// Scomposizione della scheda di pronostici; presente solo nelle giornate

@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/models/fantagiornata_model.dart';
 import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/player_model.dart';
+import '../../../core/models/schieramento_window.dart';
 import '../../../core/services/players_query.dart';
 import '../../../core/services/scores_repository.dart';
 import '../../team/services/lineup_service.dart';
@@ -27,6 +28,7 @@ class UserGiornataDetail {
     this.panchina = const [],
     this.players = const {},
     this.assente = false,
+    this.aPronostici = false,
   });
 
   final String gid;
@@ -44,6 +46,10 @@ class UserGiornataDetail {
 
   /// L'utente non ha una entry per questa giornata (nessun dato).
   final bool assente;
+
+  /// La giornata si gioca con la scheda di pronostici (torneo, ci): non c'è
+  /// formazione da mostrare, e la sua assenza non significa «d'ufficio».
+  final bool aPronostici;
 }
 
 /// Carica il dettaglio-giornata di un altro utente rispettando le regole
@@ -81,11 +87,32 @@ class UserGiornataRepository {
     }
     final entry = entrySnap.data() ?? const {};
     final totale = (entry['punti'] ?? 0).toDouble();
+    final ufficioFlag = entry['ufficio'] == true;
+
+    // Fantagiornata Torneo o CI: si gioca con la scheda di pronostici e il
+    // motore non congela MAI `lineups/{gid}` (gestfyp snapshot.js). Qui
+    // l'assenza di snapshot è la norma, non un indizio d'ufficio: decide solo
+    // il flag dell'entry (#105).
+    final giornataSnap = await _firestore
+        .collection('fantagiornate')
+        .doc(gid)
+        .get();
+    final tipo = FantagiornataModel.tipoFromString(
+      giornataSnap.data()?['tipo'] as String?,
+    );
+    if (giornataAPronostici(tipo)) {
+      return UserGiornataDetail(
+        gid: gid,
+        totale: totale,
+        ufficio: ufficioFlag,
+        aPronostici: true,
+      );
+    }
+
     final snapshot = await _lineup.snapshotLineup(uid, gid);
 
     // Caso d'ufficio: flag esplicito (Fase B) OPPURE assenza di snapshot
     // (Fase A) — mai dedotto dal totale.
-    final ufficioFlag = entry['ufficio'] == true;
     final senzaFormazione = snapshot == null || snapshot.titolari.isEmpty;
     if (ufficioFlag || senzaFormazione) {
       return UserGiornataDetail(gid: gid, totale: totale, ufficio: true);

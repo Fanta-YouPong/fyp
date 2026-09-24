@@ -39,26 +39,52 @@ class MarketRegulationPage extends StatelessWidget {
             Expanded(
               child: ListView(
                 children: [
+                  // #105: questi testi devono dire ciò che il motore
+                  // calcola. La deadline è quella esplicita del calendario
+                  // (CF-001 §2), mostrata in app per ogni giornata:
+                  // `finestraSchieramento()` ricade su un anticipo fisso solo
+                  // quando il calendario non la indica, quindi nessuna durata
+                  // va scritta qui come regola.
                   _buildRegulationTile(
                     context,
                     icon: Icons.gavel_rounded,
-                    title: 'Validità della Formazione',
+                    title: 'Deadline della formazione',
                     description:
-                        'Puoi modificare e salvare il tuo schieramento fino a 15 minuti prima dell\'inizio del primo match ufficiale della giornata di campionato.',
+                        'Puoi modificare e salvare la formazione fino alla '
+                        'deadline della giornata, che trovi indicata '
+                        'nell\'app. Superata la deadline, la formazione di '
+                        'quella giornata non si modifica più.',
                   ),
+                  // Regolamento 2026/27 §9, GOV-005 §10: il coefficiente è
+                  // del campionato in cui si gioca, non della categoria.
                   _buildRegulationTile(
                     context,
                     icon: Icons.sports_score_rounded,
                     title: 'Calcolo dei Punteggi',
                     description:
-                        'I punteggi dei singoli atleti saranno calcolati sulla base delle vittorie/sconfitte reali e dei coefficienti legati alla loro categoria di appartenenza.',
+                        'Il voto di ogni atleta dipende dai suoi risultati '
+                        'reali nei campionati a squadre: bonus e malus sono '
+                        'pesati con il coefficiente del campionato in cui si '
+                        'gioca la gara.',
                   ),
+                  // Regolamento 2026/27 §2: in stagione c'è UNA finestra di
+                  // riparazione. Finché il mercato è aperto la rosa
+                  // confermata resta modificabile (modalità modifica del
+                  // Mercato).
                   _buildRegulationTile(
                     context,
                     icon: Icons.loop_rounded,
-                    title: 'Finestre di Trasferimento',
+                    title: 'Mercato di riparazione',
                     description:
-                        'Una volta confermato il roster, eventuali cambi o sostituzioni strutturali saranno possibili solo durante le finestre di mercato dedicate.',
+                        'Finché il mercato è aperto puoi ancora modificare la '
+                        'rosa. Durante la stagione è prevista una finestra di '
+                        'mercato di riparazione: date e modalità saranno '
+                        'comunicate prima dell\'apertura.',
+                  ),
+                  Text(
+                    'Il regolamento completo è nel Profilo, alla voce '
+                    'Regolamento.',
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ],
               ),

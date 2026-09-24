@@ -134,7 +134,7 @@ class _Contenuto extends StatelessWidget {
               ? const Center(
                   child: CircularProgressIndicator(color: AppColors.brandBlue),
                 )
-              : _corpo(detail),
+              : _corpo(context, detail),
         ),
       ],
     );
@@ -175,7 +175,7 @@ class _Contenuto extends StatelessWidget {
     );
   }
 
-  Widget _corpo(UserGiornataDetail detail) {
+  Widget _corpo(BuildContext context, UserGiornataDetail detail) {
     if (detail.assente) {
       return Center(
         child: Padding(
@@ -189,7 +189,25 @@ class _Contenuto extends StatelessWidget {
       );
     }
     if (detail.ufficio) {
+      // L'entry pubblica non porta `ufficioMotivo`: testo neutro.
       return UfficioView(punteggio: detail.totale);
+    }
+    if (detail.aPronostici) {
+      // Giornata a pronostici: nessuna formazione da mostrare, e la scheda
+      // degli altri utenti non è pubblica. Il totale è quello della scheda.
+      return ListView(
+        controller: scrollController,
+        padding: const EdgeInsets.all(16),
+        children: [
+          _totaleGiornata(detail.totale),
+          const SizedBox(height: 12),
+          Text(
+            'Giornata a pronostici: il punteggio viene dalla scheda di '
+            'pronostici, non dalla formazione.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+        ],
+      );
     }
 
     final usaSlot = detail.slots.isNotEmpty;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
 import 'package:fyp/core/router/app_router.dart';
 import 'package:fyp/core/theme/app_theme.dart';
@@ -93,11 +94,37 @@ void main() {
 
     expect(find.text('Giornata 4 · voto d\'ufficio'), findsOneWidget);
     expect(find.text('Giornata 4 calcolata'), findsNothing);
+    // Senza motivo il verdetto non inventa una causa (#105).
     expect(
       find.text('Nessuna formazione salvata per questa giornata.'),
+      findsNothing,
+    );
+    expect(
+      find.text("Punteggio d'ufficio per questa giornata."),
       findsOneWidget,
     );
     expect(find.text('44'), findsOneWidget);
+  });
+
+  testWidgets("il verdetto d'ufficio dice il motivo scritto dal motore", (
+    tester,
+  ) async {
+    final score = GiornataScoreModel(
+      giornataId: 'g06',
+      punti: 44,
+      ufficio: true,
+      tipo: TipoGiornata.torneo,
+      ufficioMotivo: 'schedaMancante',
+      calcolatoAt: DateTime(2026, 7, 17, 11),
+    );
+
+    await _pump(tester, loadScore: () async => score, aperte: []);
+
+    expect(
+      find.text('Nessuna scheda di pronostici valida alla deadline.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('formazione'), findsNothing);
   });
 
   testWidgets('senza verdetto il comando resta la prossima giornata', (

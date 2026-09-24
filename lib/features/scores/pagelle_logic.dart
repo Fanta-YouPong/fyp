@@ -34,3 +34,62 @@ String etichettaGiornata(String gid) {
   final n = digits == null ? null : int.tryParse(digits);
   return n == null ? 'Giornata ${gid.toUpperCase()}' : 'Giornata $n';
 }
+
+/// Motivo del punteggio d'ufficio, come lo scrive il motore di calcolo in
+/// `users/{uid}/scores/{gid}.ufficioMotivo` (gestfyp
+/// `functions/phases/calcolo.js`).
+enum MotivoUfficio {
+  /// Campionato: alla deadline nessuna formazione valida (LS-001 §4).
+  formazioneMancante,
+
+  /// Rosa completata dopo la deadline della giornata (delibera PA-03).
+  iscrizioneTardiva,
+
+  /// Torneo: nessuna scheda di pronostici valida alla deadline (TP-001 §3).
+  schedaMancante,
+}
+
+/// Il motivo letto dallo score, o `null` se assente o sconosciuto.
+///
+/// Un valore che il client non conosce vale come nessun motivo: meglio un
+/// testo neutro che attribuire all'utente una causa che non è la sua.
+MotivoUfficio? motivoUfficioDa(String? raw) {
+  for (final m in MotivoUfficio.values) {
+    if (m.name == raw) return m;
+  }
+  return null;
+}
+
+/// Titolo del riquadro d'ufficio.
+String titoloUfficio(String? motivo) => switch (motivoUfficioDa(motivo)) {
+  MotivoUfficio.formazioneMancante => 'Formazione non inserita',
+  MotivoUfficio.iscrizioneTardiva => 'Iscrizione dopo la deadline',
+  MotivoUfficio.schedaMancante => 'Scheda di pronostici non inserita',
+  null => 'Punteggio d\'ufficio',
+};
+
+/// Causa del punteggio d'ufficio, come frase senza punto finale; `null`
+/// quando il motivo non è noto, e allora il testo non ne nomina alcuna.
+///
+/// Le frasi non citano paragrafi del regolamento: il paragrafo citato in
+/// precedenza non esisteva (#105).
+String? causaUfficio(String? motivo) => switch (motivoUfficioDa(motivo)) {
+  MotivoUfficio.formazioneMancante =>
+    'Alla deadline non risultava salvata alcuna formazione valida',
+  MotivoUfficio.iscrizioneTardiva =>
+    'La rosa è stata completata dopo la deadline di questa giornata',
+  MotivoUfficio.schedaMancante =>
+    'Alla deadline non risultava salvata alcuna scheda di pronostici valida',
+  null => null,
+};
+
+/// Riga breve del verdetto in Home.
+String sintesiUfficio(String? motivo) => switch (motivoUfficioDa(motivo)) {
+  MotivoUfficio.formazioneMancante =>
+    'Nessuna formazione valida alla deadline.',
+  MotivoUfficio.iscrizioneTardiva =>
+    'Rosa completata dopo la deadline di questa giornata.',
+  MotivoUfficio.schedaMancante =>
+    'Nessuna scheda di pronostici valida alla deadline.',
+  null => 'Punteggio d\'ufficio per questa giornata.',
+};

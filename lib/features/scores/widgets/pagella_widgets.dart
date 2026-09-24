@@ -8,6 +8,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/player_avatar_circle.dart';
 import '../../../core/widgets/player_row_card.dart';
 import '../../../core/widgets/vote_badge.dart';
+import '../pagelle_logic.dart';
 import 'voto_breakdown_widgets.dart';
 
 /// Widget condivisi delle pagelle, riusati da Home, Squadra, Dettaglio
@@ -531,18 +532,32 @@ class PagellaRosterRow extends StatelessWidget {
   }
 }
 
-/// Vista d'ufficio (44): schermata "Formazione non inserita" + card 44 +
+/// Vista d'ufficio (44): titolo del motivo + card col punteggio +
 /// spiegazione. Usata da Squadra e dal dettaglio Classifica quando
 /// `ufficio == true`. NON mostra giocatori né voti individuali.
+///
+/// Titolo e spiegazione dipendono da [motivo] (`ufficioMotivo` dello score);
+/// senza motivo — come nel dettaglio Classifica, dove l'entry pubblica non lo
+/// porta — il testo resta neutro e non attribuisce alcuna causa (#105).
 class UfficioView extends StatelessWidget {
   /// [punteggio] è OBBLIGATORIO: era `= 44`, e un valore predefinito qui e'
   /// una bugia che aspetta. Entrambi i chiamanti passano gia' il punteggio
   /// reale dello score; il default sarebbe servito solo a mostrare 44 a
   /// qualcuno che ha ricevuto altro — per esempio dopo una correzione
   /// amministrativa. Reso obbligatorio, il caso non e' piu' rappresentabile.
-  const UfficioView({super.key, required this.punteggio});
+  const UfficioView({super.key, required this.punteggio, this.motivo});
 
   final num punteggio;
+
+  /// `ufficioMotivo` come lo scrive il motore: `formazioneMancante`,
+  /// `iscrizioneTardiva`, `schedaMancante`, oppure `null` se non noto.
+  final String? motivo;
+
+  static String _spiegazione(String? causa) => causa == null
+      ? 'Per questa giornata alla squadra è stato assegnato il punteggio '
+            'd\'ufficio, senza voti per atleta.'
+      : '$causa: alla squadra è stato assegnato il punteggio d\'ufficio, '
+            'senza voti per atleta.';
 
   @override
   Widget build(BuildContext context) {
@@ -552,8 +567,8 @@ class UfficioView extends StatelessWidget {
         const SizedBox(height: 8),
         Icon(Icons.person_off_rounded, size: 56, color: AppColors.textDisabled),
         const SizedBox(height: 12),
-        const Text(
-          'Formazione non inserita',
+        Text(
+          titoloUfficio(motivo),
           textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 18,
@@ -588,11 +603,9 @@ class UfficioView extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    const Text(
-                      'Nessuna formazione salvata entro la deadline: alla '
-                      'squadra è stato assegnato automaticamente il punteggio '
-                      'd\'ufficio (regolamento §8.7), senza voti per atleta.',
-                      style: TextStyle(fontSize: 13),
+                    Text(
+                      _spiegazione(causaUfficio(motivo)),
+                      style: const TextStyle(fontSize: 13),
                     ),
                   ],
                 ),

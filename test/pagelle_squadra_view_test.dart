@@ -50,6 +50,30 @@ void main() {
     expect(find.text('Formazione storica non disponibile.'), findsNothing);
   });
 
+  // #105: il motivo scritto dal motore arriva fino al riquadro d'ufficio.
+  testWidgets('ufficio score shows the reason written by the engine', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _view(
+        _FakeSource(
+          score: const GiornataScoreModel(
+            giornataId: 'g01',
+            punti: 44,
+            ufficio: true,
+            ufficioMotivo: 'iscrizioneTardiva',
+          ),
+          snapshot: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final view = tester.widget<UfficioView>(find.byType(UfficioView));
+    expect(view.motivo, 'iscrizioneTardiva');
+    expect(find.text('Iscrizione dopo la deadline'), findsOneWidget);
+  });
+
   testWidgets('snapshot starter missing from score rejects the whole report', (
     tester,
   ) async {

@@ -224,7 +224,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                 return PronosticiScoreView(score: r.score!);
               }
               if (r.score!.ufficio) {
-                return UfficioView(punteggio: r.score!.punteggioFinale);
+                return UfficioView(
+                  punteggio: r.score!.punteggioFinale,
+                  motivo: r.score!.ufficioMotivo,
+                );
               }
               return _contenuto(r);
             },

@@ -60,8 +60,11 @@ sempre `FirebaseFunctions.instanceFor(region: kFunctionsRegion)`.
   **350 crediti**.
 - **Formazione**: 11 titolari (5 di 1ª/2ª + 6 di 3ª/4ª) + 5 in panchina
   **ordinata** — l'ordine decide chi subentra.
-- **Finestra**: la formazione si blocca 15 minuti prima dell'inizio della
-  giornata. Logica in `finestraSchieramento()`, UI sempre via `FinestraBuilder`.
+- **Finestra**: la formazione si blocca alla `deadline` esplicita del
+  calendario (CF-001 §2); 15 minuti prima di `dataInizio` solo se la giornata
+  non ne indica una. Nei testi per l'utente si rimanda alla deadline mostrata
+  in app, mai a una durata fissa (#105). Logica in `finestraSchieramento()`,
+  UI sempre via `FinestraBuilder`.
 - **Sostituzioni**: un titolare assente viene rimpiazzato dal primo panchinaro
   idoneo dello stesso blocco (alto = 1ª/2ª, basso = 3ª/4ª). Se non ce n'è, lo
   slot vale **4** (voto politico).

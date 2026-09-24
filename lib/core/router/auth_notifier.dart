@@ -118,8 +118,14 @@ abstract interface class PasswordSetupTracker {
 Stream<String?> firebaseUidStream() =>
     FirebaseAuth.instance.authStateChanges().map((user) => user?.uid);
 
-Future<StatoProfilo> _firestoreProfileState(String uid) async {
-  final doc = await FirebaseFirestore.instance
+/// Il [ProfileStateReader] di produzione. [firestore] è iniettabile solo per
+/// provare la lettura reale del documento contro un Firestore finto.
+@visibleForTesting
+Future<StatoProfilo> firestoreProfileState(
+  String uid, {
+  FirebaseFirestore? firestore,
+}) async {
+  final doc = await (firestore ?? FirebaseFirestore.instance)
       .collection('users')
       .doc(uid)
       .get();
@@ -156,7 +162,7 @@ class AuthNotifier extends ChangeNotifier
     PasswordSetupStore? passwordSetupStore,
     Duration profileTimeout = const Duration(seconds: 4),
     List<Duration>? atteseRitentativoProfilo,
-  }) : _readProfileState = readProfileState ?? _firestoreProfileState,
+  }) : _readProfileState = readProfileState ?? firestoreProfileState,
        _readAdminClaim = readAdminClaim ?? _firebaseAdminClaim,
        _passwordSetup =
            passwordSetupStore ?? const SharedPrefsPasswordSetupStore(),

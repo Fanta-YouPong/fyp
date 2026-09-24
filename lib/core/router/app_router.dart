@@ -296,7 +296,10 @@ GoRouter _createRouter(
         isLoggedIn: auth.isLoggedIn,
         needsOnboarding: auth.needsOnboarding,
         profileAbsent: auth.profiloAssente,
-        enrollmentInactive: auth.iscrizioneNonAttiva,
+        // Gli admin nominati dalla console (`applyRoleChange`) cambiano solo
+        // la claim: `users/{uid}.role` resta "user". La claim vale quanto il
+        // campo del documento, e nessuno dei due viene deviato.
+        enrollmentInactive: auth.iscrizioneNonAttiva && !auth.isAdmin,
         passwordSetupPending: auth.passwordDaImpostare,
         accountBlocked: accountStatus.bloccato,
         // Un admin con bypass abilitato "vede" normal anche in manutenzione, così

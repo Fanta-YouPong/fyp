@@ -21,6 +21,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:fyp/core/account_status/account_status_notifier.dart';
 import 'package:fyp/core/app_mode/app_mode_notifier.dart';
 import 'package:fyp/core/diagnostics/market_load_trace.dart';
@@ -207,6 +208,51 @@ void main() {
     });
   });
 
+  group('lettura reale del profilo da Firestore', () {
+    // La funzione che il notifier usa in produzione, contro un Firestore
+    // finto: prova che esistenza, ruolo, iscrizione e onboarding vengono
+    // letti dal documento vero e non solo dalla classificazione pura.
+    Future<StatoProfilo> leggi(Map<String, dynamic>? documento) async {
+      final db = FakeFirebaseFirestore();
+      if (documento != null) {
+        await db.collection('users').doc('utente-1').set(documento);
+      }
+      return firestoreProfileState('utente-1', firestore: db);
+    }
+
+    test('documento assente: assente', () async {
+      expect(await leggi(null), StatoProfilo.assente);
+    });
+
+    test('nessun entitlement: nonIscritto', () async {
+      expect(await leggi(_utente()), StatoProfilo.nonIscritto);
+    });
+
+    test('entitlement revoked: nonIscritto', () async {
+      expect(
+        await leggi(_utente(entitlement: {'status': 'revoked'})),
+        StatoProfilo.nonIscritto,
+      );
+    });
+
+    test('iscrizione attiva: pronto o daOnboarding', () async {
+      expect(
+        await leggi(_utente(entitlement: {'status': 'active'})),
+        StatoProfilo.pronto,
+      );
+      expect(
+        await leggi(
+          _utente(entitlement: {'status': 'active'}, hasSeenOnboarding: false),
+        ),
+        StatoProfilo.daOnboarding,
+      );
+    });
+
+    test('role "admin" senza iscrizione: non deviato', () async {
+      expect(await leggi(_utente(role: 'admin')), StatoProfilo.pronto);
+    });
+  });
+
   group('resolveRedirect — profilo presente, iscrizione non attiva', () {
     test('iscrizione attiva: nessuna deviazione', () async {
       final n = await _notifierCon(_utente(entitlement: {'status': 'active'}));
@@ -360,11 +406,17 @@ void main() {
     });
   });
 
-  testWidgets('router dell\'app: /home porta a /attivazione', (tester) async {
+  /// Il router VERO dell'app, con un utente autenticato che ha il profilo
+  /// `role: "user"` e nessun entitlement. [admin] e' la claim del token.
+  Future<(GoRouter, AuthNotifier)> montaRouter(
+    WidgetTester tester, {
+    required bool admin,
+  }) async {
     final auth = AuthNotifier(
       uidStream: Stream.value('utente-1'),
-      readProfileState: (_) async => StatoProfilo.nonIscritto,
-      readAdminClaim: ({required forza}) async => false,
+      readProfileState: (_) async =>
+          statoProfiloDaDocumento(esiste: true, dati: _utente()),
+      readAdminClaim: ({required forza}) async => admin,
       passwordSetupStore: _StoreVuoto(),
     );
     final appMode = AppModeNotifier(
@@ -404,6 +456,12 @@ void main() {
     }
     expect(auth.initialized, isTrue);
     expect(auth.iscrizioneNonAttiva, isTrue);
+    expect(auth.isAdmin, admin);
+    return (router, auth);
+  }
+
+  testWidgets('router dell\'app: /home porta a /attivazione', (tester) async {
+    final (router, _) = await montaRouter(tester, admin: false);
 
     router.go('/home');
     await tester.pump();
@@ -418,4 +476,20 @@ void main() {
     // activation_page_test.dart).
     tester.takeException();
   });
+
+  testWidgets(
+    'router dell\'app: admin per claim con `role: "user"` resta in /home',
+    (tester) async {
+      // `applyRoleChange` (gestfyp) nomina gli admin cambiando la claim e
+      // NON tocca `users/{uid}.role`: il documento dice ancora "user".
+      final (router, _) = await montaRouter(tester, admin: true);
+
+      router.go('/home');
+      await tester.pump();
+
+      expect(router.routerDelegate.currentConfiguration.uri.path, '/home');
+      // Idem: la home vera legge Firebase, che qui non c'è.
+      tester.takeException();
+    },
+  );
 }

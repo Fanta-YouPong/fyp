@@ -177,6 +177,37 @@ void main() {
       expect(find.text('Base della scheda'), findsNothing);
     });
 
+    // #105: il 44 di una giornata torneo non è sempre «scheda mancante».
+    // Chi completa la rosa dopo la deadline riceve il 44 con motivo
+    // `iscrizioneTardiva` (gestfyp calcolo.js, esitoTardivo), e il testo
+    // deve dire quello, come la Home.
+    testWidgets('rosa completata dopo la deadline: il motivo è quello vero', (
+      tester,
+    ) async {
+      final dati = Map<String, dynamic>.of(_senzaScheda)
+        ..['ufficioMotivo'] = 'iscrizioneTardiva';
+      await _mostra(tester, await _score(dati));
+
+      expect(find.text('Rosa completata dopo la deadline'), findsOneWidget);
+      expect(
+        find.textContaining('completata dopo la deadline di questa giornata'),
+        findsOneWidget,
+      );
+      expect(find.text('Scheda non compilata'), findsNothing);
+      expect(find.textContaining('Nessuna scheda'), findsNothing);
+      expect(find.textContaining('44 punti d\'ufficio'), findsOneWidget);
+    });
+
+    testWidgets('senza motivo il 44 non attribuisce una causa', (tester) async {
+      final dati = Map<String, dynamic>.of(_senzaScheda)
+        ..['ufficioMotivo'] = null;
+      await _mostra(tester, await _score(dati));
+
+      expect(find.text('Punteggio d\'ufficio'), findsOneWidget);
+      expect(find.text('Scheda non compilata'), findsNothing);
+      expect(find.textContaining('Nessuna scheda'), findsNothing);
+    });
+
     testWidgets('la correzione admin è già dentro il totale mostrato', (
       tester,
     ) async {

@@ -396,7 +396,7 @@ void main() {
     ) async {
       await pompa(tester, 'iscrizioneTardiva');
 
-      expect(find.text('Iscrizione dopo la deadline'), findsOneWidget);
+      expect(find.text('Rosa completata dopo la deadline'), findsOneWidget);
       expect(
         find.textContaining('completata dopo la deadline di questa giornata'),
         findsOneWidget,

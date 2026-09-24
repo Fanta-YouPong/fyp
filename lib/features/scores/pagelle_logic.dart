@@ -63,7 +63,9 @@ MotivoUfficio? motivoUfficioDa(String? raw) {
 /// Titolo del riquadro d'ufficio.
 String titoloUfficio(String? motivo) => switch (motivoUfficioDa(motivo)) {
   MotivoUfficio.formazioneMancante => 'Formazione non inserita',
-  MotivoUfficio.iscrizioneTardiva => 'Iscrizione dopo la deadline',
+  // Non «iscrizione»: nell'app l'iscrizione è quella fatta sul sito, mentre
+  // il motore guarda `rosterCompletatoAt` > deadline (gestfyp eligibility.js).
+  MotivoUfficio.iscrizioneTardiva => 'Rosa completata dopo la deadline',
   MotivoUfficio.schedaMancante => 'Scheda di pronostici non inserita',
   null => 'Punteggio d\'ufficio',
 };

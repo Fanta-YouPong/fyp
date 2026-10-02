@@ -146,14 +146,18 @@ class TopPlayersRepository {
     while (visibili.length < pageSize && hasMore) {
       final blocco = cursore == null ? q : q.startAfterDocument(cursore);
       final snap = await blocco.limit(pageSize).get();
-      hasMore = snap.docs.length >= pageSize;
-      for (final d in snap.docs) {
+      // `docs` crea wrapper nuovi a ogni accesso: si legge una volta sola e
+      // si ragiona per indice, non per identità.
+      final docs = snap.docs;
+      hasMore = docs.length >= pageSize;
+      for (var i = 0; i < docs.length; i++) {
+        final d = docs[i];
         cursore = d;
         if (!_attivo(d.data())) continue;
         visibili.add(d);
         if (visibili.length == pageSize) {
           // Pagina piena a metà blocco: dopo il cursore restano documenti.
-          if (d != snap.docs.last) hasMore = true;
+          if (i < docs.length - 1) hasMore = true;
           break;
         }
       }

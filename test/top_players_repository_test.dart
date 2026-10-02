@@ -132,5 +132,29 @@ void main() {
         ]);
       },
     );
+
+    test(
+      '1 disattivato in testa, poi esattamente 20 attivi: hasMore è false',
+      () async {
+        final db = FakeFirebaseFirestore();
+        final repo = TopPlayersRepository(firestore: db);
+        final players = db.collection('players');
+        const n = TopPlayersRepository.pageSize;
+        await players.doc('off').set(atleta('Off', 0, isActive: false));
+        for (var i = 0; i < n; i++) {
+          await players
+              .doc('on${i.toString().padLeft(2, '0')}')
+              .set(atleta('On $i', 100 + i, isActive: true));
+        }
+
+        final page = await repo.fetchPage(
+          chip: TopChip.acquistati,
+          gid: gid,
+          filters: const TopFilters(),
+        );
+        expect(page.rows, hasLength(n));
+        expect(page.hasMore, isFalse);
+      },
+    );
   });
 }

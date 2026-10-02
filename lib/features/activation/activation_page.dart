@@ -21,9 +21,14 @@ import '../../core/widgets/legal_links.dart';
 /// ── DOVE SI ARRIVA, E DA DOVE ───────────────────────────────────────────────
 ///
 /// Solo dalla guardia del router, quando l'utente è autenticato e
-/// `users/{uid}` NON esiste. Non c'è nessun collegamento a questa pagina, e
-/// non deve essercene: non è una schermata che si sceglie, è la risposta a uno
-/// stato.
+/// `users/{uid}` NON esiste, oppure esiste ma l'iscrizione non è attiva
+/// (fyp#121). Non c'è nessun collegamento a questa pagina, e non deve
+/// essercene: non è una schermata che si sceglie, è la risposta a uno stato.
+///
+/// Con il profilo già presente la sequenza è la stessa e si ferma prima: il
+/// server risponde `needs_profile` solo a documento assente, quindi la sonda
+/// ripara l'iscrizione (`activated`) oppure rifiuta, e il modulo dei nomi non
+/// compare mai. Cambia solo il titolo del rifiuto.
 ///
 /// ── LA SEQUENZA, E PERCHÉ È IN QUEST'ORDINE ────────────────────────────────
 ///
@@ -402,8 +407,13 @@ class _ActivationPageState extends State<ActivationPage> {
   Widget _errorePagina() {
     final errore = _errore;
     final senzaRitentativo = errore?.senzaRitentativo ?? false;
+    // Chi ha già il profilo non sta attivando un account nuovo: gli si dice
+    // cosa manca, cioè l'iscrizione.
+    final conProfilo = AuthScope.of(context).iscrizioneNonAttiva;
     return AuthScaffold(
-      title: 'Non possiamo attivarti',
+      title: conProfilo
+          ? 'La tua iscrizione non risulta attiva'
+          : 'Non possiamo attivarti',
       subtitle: _messaggio ?? 'Attivazione non riuscita.',
       formChildren: [
         // Il messaggio è già nel sottotitolo: qui restano le uscite. Un

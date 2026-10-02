@@ -361,7 +361,82 @@ void main() {
 
       expect(find.text('50 punti d\'ufficio'), findsOneWidget);
       expect(find.text('44 punti d\'ufficio'), findsNothing);
+    });
+
+    // #105: il testo era uno solo, «Nessuna formazione salvata… (regolamento
+    // §8.7)», per qualunque motivo. Il §8.7 non esiste e il motore scrive
+    // tre motivi distinti (gestfyp functions/phases/calcolo.js).
+    String testoDi(WidgetTester tester) => tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .join('\n');
+
+    Future<void> pompa(WidgetTester tester, String? motivo) =>
+        tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: UfficioView(punteggio: 50, motivo: motivo)),
+          ),
+        );
+
+    testWidgets('formazioneMancante: nessuna formazione valida alla deadline', (
+      tester,
+    ) async {
+      await pompa(tester, 'formazioneMancante');
+
       expect(find.text('Formazione non inserita'), findsOneWidget);
+      expect(
+        find.textContaining('non risultava salvata alcuna formazione valida'),
+        findsOneWidget,
+      );
+      expect(testoDi(tester), isNot(contains('§')));
+    });
+
+    testWidgets('iscrizioneTardiva: rosa completata dopo la deadline', (
+      tester,
+    ) async {
+      await pompa(tester, 'iscrizioneTardiva');
+
+      expect(find.text('Rosa completata dopo la deadline'), findsOneWidget);
+      expect(
+        find.textContaining('completata dopo la deadline di questa giornata'),
+        findsOneWidget,
+      );
+      expect(find.text('Formazione non inserita'), findsNothing);
+      expect(testoDi(tester), isNot(contains('§')));
+    });
+
+    testWidgets('schedaMancante: nessuna scheda di pronostici valida', (
+      tester,
+    ) async {
+      await pompa(tester, 'schedaMancante');
+
+      expect(find.text('Scheda di pronostici non inserita'), findsOneWidget);
+      expect(
+        find.textContaining('alcuna scheda di pronostici valida'),
+        findsOneWidget,
+      );
+      expect(find.text('Formazione non inserita'), findsNothing);
+      expect(testoDi(tester), isNot(contains('§')));
+    });
+
+    testWidgets('senza motivo il testo è neutro: non inventa una causa', (
+      tester,
+    ) async {
+      await pompa(tester, null);
+
+      expect(find.text('Punteggio d\'ufficio'), findsOneWidget);
+      final testo = testoDi(tester);
+      expect(testo, isNot(contains('formazione')));
+      expect(testo, isNot(contains('scheda')));
+      expect(testo, isNot(contains('§')));
+    });
+
+    testWidgets('un motivo sconosciuto vale come nessun motivo', (
+      tester,
+    ) async {
+      await pompa(tester, 'motivoFuturo');
+
+      expect(find.text('Punteggio d\'ufficio'), findsOneWidget);
     });
 
     testWidgets('arrotonda senza decimali', (tester) async {

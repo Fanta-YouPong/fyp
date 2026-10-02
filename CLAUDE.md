@@ -40,7 +40,7 @@ non modificarla da qui, non creare dipendenze tra le due repo.
   panchina 5 ordinata).
 - Finestra di schieramento: `finestraSchieramento()` in
   [lib/core/models/schieramento_window.dart](lib/core/models/schieramento_window.dart)
-  (blocco a dataInizio−15min, fail-open senza calendario). UI sempre via `FinestraBuilder`.
+  (blocco alla `deadline` del calendario, dataInizio−15min solo se manca). UI sempre via `FinestraBuilder`.
 - Scala colori punteggi: `scoreColor()` in
   [lib/core/theme/score_colors.dart](lib/core/theme/score_colors.dart) — UNICA mappatura
   voto→colore (null=SV grigio, ≤4 rosso, 4–6 arancio, 6–8 giallo, 8–10 verde, ≥10 verde scuro).

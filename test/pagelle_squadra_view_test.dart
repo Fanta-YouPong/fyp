@@ -50,6 +50,62 @@ void main() {
     expect(find.text('Formazione storica non disponibile.'), findsNothing);
   });
 
+  // #105: il motivo scritto dal motore arriva fino al riquadro d'ufficio.
+  testWidgets('ufficio score shows the reason written by the engine', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _view(
+        _FakeSource(
+          score: const GiornataScoreModel(
+            giornataId: 'g01',
+            punti: 44,
+            ufficio: true,
+            ufficioMotivo: 'iscrizioneTardiva',
+          ),
+          snapshot: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final view = tester.widget<UfficioView>(find.byType(UfficioView));
+    expect(view.motivo, 'iscrizioneTardiva');
+    expect(find.text('Rosa completata dopo la deadline'), findsOneWidget);
+  });
+
+  // #105: una giornata torneo va a PronosticiScoreView prima del controllo
+  // d'ufficio. Con `iscrizioneTardiva` (gestfyp calcolo.js, esitoTardivo)
+  // la vista diceva comunque «Scheda non compilata»: la Home diceva il
+  // motivo vero e Squadra un altro.
+  testWidgets('tournament ufficio for late roster shows the real reason', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _view(
+        _FakeSource(
+          score: const GiornataScoreModel(
+            giornataId: 'g01',
+            punti: 44,
+            ufficio: true,
+            tipo: TipoGiornata.torneo,
+            ufficioMotivo: 'iscrizioneTardiva',
+          ),
+          snapshot: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rosa completata dopo la deadline'), findsOneWidget);
+    expect(
+      find.textContaining('completata dopo la deadline di questa giornata'),
+      findsOneWidget,
+    );
+    expect(find.text('Scheda non compilata'), findsNothing);
+    expect(find.textContaining('Nessuna scheda'), findsNothing);
+  });
+
   testWidgets('snapshot starter missing from score rejects the whole report', (
     tester,
   ) async {

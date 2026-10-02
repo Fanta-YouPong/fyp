@@ -5,6 +5,7 @@ import '../../../core/models/pronostici_models.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/score_format.dart';
+import '../pagelle_logic.dart';
 
 /// DETTAGLIO DEL PUNTEGGIO DI UNA FANTAGIORNATA TORNEO (TP-001 §3).
 ///
@@ -49,7 +50,7 @@ class PronosticiScoreView extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
         Text(
-          ufficio ? 'Scheda non compilata' : 'Fantagiornata Torneo',
+          ufficio ? _titoloUfficio() : 'Fantagiornata Torneo',
           textAlign: TextAlign.center,
           style: testo.titleMedium,
         ),
@@ -73,11 +74,7 @@ class PronosticiScoreView extends StatelessWidget {
         if (ufficio)
           _Riquadro(
             titolo: '${PronosticiRules.ufficio} punti d\'ufficio',
-            messaggio:
-                'Nessuna scheda di pronostici salvata entro la scadenza: la '
-                'giornata vale il punteggio d\'ufficio, che sostituisce '
-                'interamente il calcolo e non parte dalla base di '
-                '${PronosticiRules.base} punti.',
+            messaggio: _messaggioUfficio(),
           )
         else ...[
           _Riga(
@@ -107,6 +104,29 @@ class PronosticiScoreView extends StatelessWidget {
         ],
       ],
     );
+  }
+
+  /// Il 44 di una giornata torneo non è sempre «scheda mancante»: chi
+  /// completa la rosa dopo la deadline lo riceve con `iscrizioneTardiva`
+  /// (gestfyp calcolo.js, esitoTardivo). Il titolo dice il motivo vero, come
+  /// la Home; senza motivo resta neutro (#105).
+  String _titoloUfficio() =>
+      motivoUfficioDa(score.ufficioMotivo) == MotivoUfficio.schedaMancante
+      ? 'Scheda non compilata'
+      : titoloUfficio(score.ufficioMotivo);
+
+  String _messaggioUfficio() {
+    final conseguenza =
+        'vale il punteggio d\'ufficio, che sostituisce interamente il calcolo '
+        'e non parte dalla base di ${PronosticiRules.base} punti.';
+    if (motivoUfficioDa(score.ufficioMotivo) == MotivoUfficio.schedaMancante) {
+      return 'Nessuna scheda di pronostici salvata entro la scadenza: la '
+          'giornata $conseguenza';
+    }
+    final causa = causaUfficio(score.ufficioMotivo);
+    return causa == null
+        ? 'La giornata $conseguenza'
+        : '$causa: la giornata $conseguenza';
   }
 
   /// Il conto delle domande, con l'accordo di numero. Le annullate si dicono

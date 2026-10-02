@@ -221,15 +221,22 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   /// amministratore correggesse il punteggio di quella giornata, questa
   /// schermata continuerebbe a dire 44 accanto a un totale diverso — e la
   /// contraddizione sarebbe visibile all'utente nella stessa pagina.
+  ///
+  /// Anche la causa si legge: `ufficioMotivo` distingue formazione mancante,
+  /// iscrizione tardiva e scheda di pronostici mancante (#105). Senza motivo
+  /// il testo non ne attribuisce alcuno.
   Widget _cardUfficio(GiornataScoreModel score) {
+    final punti = formattaPunti(score.punti);
+    final causa = causaUfficio(score.ufficioMotivo);
     return StatusBanner(
       kind: StatusKind.warning,
       icon: Icons.gavel_rounded,
       title: 'Voto d\'ufficio',
-      message:
-          'Nessuna formazione salvata entro la deadline: alla squadra sono '
-          'stati assegnati ${formattaPunti(score.punti)} punti '
-          '(regolamento §8.7), senza dettaglio per atleta.',
+      message: causa == null
+          ? 'Alla squadra sono stati assegnati $punti punti d\'ufficio, '
+                'senza dettaglio per atleta.'
+          : '$causa: alla squadra sono stati assegnati $punti punti, '
+                'senza dettaglio per atleta.',
     );
   }
 

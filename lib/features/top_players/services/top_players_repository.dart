@@ -133,11 +133,37 @@ class TopPlayersRepository {
       }
     }
 
-    q = q.limit(pageSize);
-    if (startAfter != null) q = q.startAfterDocument(startAfter);
+    // Solo atleti attivi (fyp#123): chi esce dal listino resta in `players`
+    // con `isActive: false` e la publish gli scrive comunque le chiavi di
+    // ordinamento. Il filtro è lato client per non chiedere un indice
+    // composito per ogni chiave di ordinamento: si leggono blocchi da 20 e
+    // si scartano i disattivati finché la pagina è piena o i documenti
+    // finiscono. Il cursore è l'ultimo documento LETTO, anche se scartato,
+    // quindi la pagina successiva riparte da lì: niente buchi né doppioni.
+    final visibili = <DocumentSnapshot<Map<String, dynamic>>>[];
+    DocumentSnapshot? cursore = startAfter;
+    var hasMore = true;
+    while (visibili.length < pageSize && hasMore) {
+      final blocco = cursore == null ? q : q.startAfterDocument(cursore);
+      final snap = await blocco.limit(pageSize).get();
+      // `docs` crea wrapper nuovi a ogni accesso: si legge una volta sola e
+      // si ragiona per indice, non per identità.
+      final docs = snap.docs;
+      hasMore = docs.length >= pageSize;
+      for (var i = 0; i < docs.length; i++) {
+        final d = docs[i];
+        cursore = d;
+        if (!_attivo(d.data())) continue;
+        visibili.add(d);
+        if (visibili.length == pageSize) {
+          // Pagina piena a metà blocco: dopo il cursore restano documenti.
+          if (i < docs.length - 1) hasMore = true;
+          break;
+        }
+      }
+    }
 
-    final snap = await q.get();
-    var rows = snap.docs
+    var rows = visibili
         .map(
           (d) => daResults
               ? TopPlayerRow.fromResultDoc(d)
@@ -151,12 +177,13 @@ class TopPlayersRepository {
       rows = await _conVariazioni(gid, rows);
     }
 
-    return TopPage(
-      rows: rows,
-      cursore: snap.docs.isEmpty ? null : snap.docs.last,
-      hasMore: snap.docs.length >= pageSize,
-    );
+    return TopPage(rows: rows, cursore: cursore, hasMore: hasMore);
   }
+
+  /// Un documento senza `isActive` è attivo, come in
+  /// `PlayerModel.fromFirestore` e nel backend: escluso solo `false`.
+  /// Le righe di `results` non portano il campo e restano tutte.
+  static bool _attivo(Map<String, dynamic> m) => m['isActive'] != false;
 
   Future<List<TopPlayerRow>> _conVariazioni(
     String gid,

@@ -373,6 +373,7 @@ class _FasciaStato extends StatelessWidget {
     final testo = Theme.of(context).textTheme;
     final valida = draft.validazione.isValida;
     final termine = finestra.termine;
+    final giornata = finestra.giornataTarget;
 
     // A FINESTRA CHIUSA I MOTIVI SONO TRE, E NON SONO LA STESSA COSA.
     //
@@ -458,6 +459,27 @@ class _FasciaStato extends StatelessWidget {
                       color: inchiostro,
                     ),
                   ),
+                  // Quale giornata e quando si chiude, con la DATA: il conto
+                  // a destra dice quanto manca, questa riga dice a cosa. Poi,
+                  // più piccolo, che cosa si gioca.
+                  if (giornata != null && termine != null)
+                    Text(
+                      '${etichettaScadenza(giornata.tipo)}: '
+                      '${formatDataOraIt(termine)}',
+                      style: testo.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: inchiostro,
+                      ),
+                    ),
+                  if (giornata != null)
+                    Text(
+                      [
+                        '${giornata.numero}ª giornata',
+                        ?giornata.titoloEvento,
+                        ?giornata.notaEvento,
+                      ].join(' · '),
+                      style: testo.bodySmall?.copyWith(color: inchiostro),
+                    ),
                   // A finestra chiusa la fascia porta anche il MOTIVO per
                   // esteso: dire soltanto «bloccata» lascia l'utente senza
                   // sapere se è colpa sua, di un orario o di un guasto.

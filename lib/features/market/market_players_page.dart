@@ -4,7 +4,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/widgets/skeletons.dart';
-import '../../core/constants/fyp_rules.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
@@ -16,6 +15,7 @@ import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
 import 'bloc/market_state.dart';
 import 'models/market_draft.dart';
+import 'widgets/crediti_widgets.dart';
 
 enum PlayerSort { prezzoDesc, prezzoAsc, mediaDesc, nomeAsc, nomeDesc }
 
@@ -168,7 +168,12 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                   child: const Text('Fine'),
                 ),
               ),
-              _buildCountersHeader(context, draft, currentTargetCategory),
+              _buildCountersHeader(
+                context,
+                draft,
+                currentTargetCategory,
+                state.minRequiredBudget,
+              ),
               Container(
                 color: AppColors.surface,
                 padding: const EdgeInsets.symmetric(
@@ -417,9 +422,13 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                     // genere e prezzo, non sul rendimento
                                     // passato. La media resta nel riepilogo
                                     // della Rosa e nel listino.
+                                    //
+                                    // Il prezzo non sta piu' nella riga di
+                                    // contesto: e' il dato che decide la
+                                    // scelta, e ha la sua pastiglia a destra.
                                     meta:
                                         '${player.categoria}ª · '
-                                        '${player.sesso} · ${player.prezzo} CR',
+                                        '${player.sesso}',
                                     reason: motivo,
                                     categoria: player.categoria,
                                     avatarUrl: player.avatarUrl,
@@ -434,6 +443,16 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                     onTap: () =>
                                         showPlayerDetailSheet(context, player),
                                     trailing: [
+                                      PrezzoCrediti(
+                                        prezzo: player.prezzo,
+                                        // Gia' in rosa il prezzo e' speso:
+                                        // non e' ne' alla portata ne' fuori.
+                                        stato: isAlreadySelected
+                                            ? PrezzoStato.giaInRosa
+                                            : isBudgetInsufficient
+                                            ? PrezzoStato.fuoriPortata
+                                            : PrezzoStato.allaPortata,
+                                      ),
                                       AbsorbPointer(
                                         absorbing: !isCardActive,
                                         child: _buildTrailingAction(
@@ -779,20 +798,22 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     );
   }
 
-  /// Contatori sulla **superficie di comando**: categoria, rosa, crediti.
+  /// Contatori sulla **superficie di comando**: crediti, categoria, rosa.
   ///
-  /// Tre cose cambiate, tutte con un motivo:
-  /// - il navy e' `brandDark`, non `brandBlue`: erano due superfici scure
-  ///   diverse per lo stesso ruolo nella stessa app;
-  /// - il completamento porta la **spunta**, non il solo colore — e non usa
-  ///   piu' `gold`, che e' il token della 1ª CATEGORIA e qui significava
-  ///   un'altra cosa;
-  /// - i numeri sono in Archivo tabulare: senza, le cifre ballavano a ogni
-  ///   acquisto.
+  /// I CREDITI comandano: sono l'unica quota che cambia a ogni scelta e
+  /// l'unica che, finita male, rende la rosa incompletabile. Per questo hanno
+  /// una riga tutta loro con la cifra piu' grande della pagina, e il colore
+  /// dice se bastano per gli slot ancora vuoti. Categoria e rosa restano
+  /// sotto, piu' piccole.
   ///
-  /// I CREDITI entrano qui perche' sono la terza quota che vincola la scelta,
-  /// e stavano nell'AppBar come se fossero un'azione.
-  Widget _buildCountersHeader(BuildContext context, var draft, int category) {
+  /// Il navy e' `brandDark`, i numeri in Archivo tabulare: senza, le cifre
+  /// ballavano a ogni acquisto.
+  Widget _buildCountersHeader(
+    BuildContext context,
+    MarketDraft draft,
+    int category,
+    int minimoNecessario,
+  ) {
     final catCount = draft.getPlayersByCategory(category).length;
     final catMax = MarketDraft.categoryLimits[category] ?? 0;
     final totalCount = draft.players.length;
@@ -802,29 +823,33 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
       color: AppColors.brandDark,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
-        child: Row(
-          spacing: AppSpacing.sm,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildCounterItem(
-              context,
-              '$categoryª categoria',
-              '$catCount',
-              '/ $catMax',
-              catCount == catMax,
+            CreditiResidui(
+              residui: draft.remainingBudget,
+              minimoNecessario: draft.isRosterComplete ? 0 : minimoNecessario,
             ),
-            _buildCounterItem(
-              context,
-              'Rosa',
-              '$totalCount',
-              '/ $totalMax',
-              totalCount == totalMax,
-            ),
-            _buildCounterItem(
-              context,
-              'Crediti',
-              '${draft.remainingBudget}',
-              'su ${FypRules.maxBudget}',
-              false,
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              spacing: AppSpacing.sm,
+              children: [
+                _buildCounterItem(
+                  context,
+                  '$categoryª categoria',
+                  '$catCount',
+                  '/ $catMax',
+                  catCount == catMax,
+                ),
+                _buildCounterItem(
+                  context,
+                  'Rosa',
+                  '$totalCount',
+                  '/ $totalMax',
+                  totalCount == totalMax,
+                ),
+              ],
             ),
           ],
         ),
@@ -841,7 +866,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
   ) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           // Bianco velato: l'unica trasparenza ammessa sul navy.
           color: AppColors.onBrandVeil,
@@ -871,22 +896,32 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                   ),
               ],
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              valore,
-              style: AppNumeric.price.copyWith(
-                fontSize: 22,
-                color: isComplete ? AppColors.successBright : Colors.white,
-              ),
-            ),
             const SizedBox(height: 2),
-            Text(
-              quota,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: AppColors.onBrandFaint),
+            // Cifra e quota sulla stessa riga: sono contatori secondari, e
+            // l'altezza risparmiata va all'elenco degli atleti.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  valore,
+                  style: AppNumeric.price.copyWith(
+                    fontSize: 18,
+                    color: isComplete ? AppColors.successBright : Colors.white,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.xs),
+                Flexible(
+                  child: Text(
+                    quota,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: AppColors.onBrandFaint,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

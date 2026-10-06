@@ -22,6 +22,7 @@ import '../../core/widgets/error_state.dart';
 import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/finestra_builder.dart';
 import '../../core/widgets/section_header.dart';
+import '../calendar/widgets/scadenza_giornata_strip.dart';
 import 'pagelle_squadra_view.dart';
 import 'bloc/lineup_bloc.dart';
 import 'bloc/lineup_event.dart';
@@ -426,7 +427,7 @@ class _TeamPageViewState extends State<_TeamPageView>
                 currentFormationBuilder: (context, active) =>
                     _buildBody(context, active, finestra, mode),
                 rosterBuilder: (context, active) =>
-                    _buildRosterBody(context, active),
+                    _buildRosterBody(context, active, finestra),
                 historicalFormationBuilder: (context, gid, giornate) =>
                     PagelleSquadraView(
                       uid: widget.uid,
@@ -461,11 +462,24 @@ class _TeamPageViewState extends State<_TeamPageView>
     return _mode!;
   }
 
-  Widget _buildRosterBody(BuildContext context, LineupState state) {
+  Widget _buildRosterBody(
+    BuildContext context,
+    LineupState state,
+    FinestraSchieramento finestra,
+  ) {
     if (state is LineupActive) {
-      return TeamRosterSection(
-        players: state.draft.roster,
-        onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // La rosa serve per schierare: sopra l'elenco, entro quando.
+          ScadenzaGiornataStrip(finestra: finestra),
+          Expanded(
+            child: TeamRosterSection(
+              players: state.draft.roster,
+              onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+            ),
+          ),
+        ],
       );
     }
     return const SizedBox.shrink();

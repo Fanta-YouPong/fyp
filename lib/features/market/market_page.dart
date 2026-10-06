@@ -20,6 +20,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/budget_ring.dart';
+import '../calendar/widgets/scadenza_giornata_strip.dart';
 import '../../core/widgets/command_surface.dart';
 import '../../core/widgets/player_row_card.dart';
 import '../../core/widgets/section_header.dart';
@@ -529,6 +530,11 @@ class _MarketPageState extends State<MarketPage> {
                   ),
                 _buildTestataMercato(state),
                 _buildQuoteCategorie(state),
+                // La prossima scadenza viene DOPO crediti e quote: qui si
+                // decide la rosa, e il calendario dice entro quando serve
+                // averla pronta per schierare la formazione. Compatta: ogni
+                // riga in piu' qui e' un atleta in meno a schermo.
+                const ProssimaScadenzaStrip(compatta: true),
 
                 if (state.draft.remainingBudget < state.minRequiredBudget &&
                     !state.draft.isRosterComplete)
@@ -728,18 +734,32 @@ class _MarketPageState extends State<MarketPage> {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      const Expanded(child: CommandLabel('Crediti')),
+                      const Expanded(child: CommandLabel('Crediti residui')),
+                      // I crediti sono il vincolo che decide ogni scelta del
+                      // mercato: la cifra piu' grande della testata, con
+                      // l'unita' accanto perche' non si confonda con gli
+                      // atleti dell'anello.
                       Text(
                         '$residuo',
                         style: AppNumeric.price.copyWith(
+                          fontSize: 34,
                           color: insufficiente
                               ? AppColors.errorSoft
                               : AppColors.successBright,
                         ),
                       ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Text(
+                        'CR',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onInverseSurface,
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  // Spaziature strette sotto la cifra: la testata cresce della
+                  // cifra piu' grande e di nient'altro, l'elenco sotto no.
+                  const SizedBox(height: AppSpacing.xs),
                   ClipRRect(
                     borderRadius: BorderRadius.circular(999),
                     child: LinearProgressIndicator(
@@ -753,7 +773,7 @@ class _MarketPageState extends State<MarketPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.xs),
                   Text(
                     draft.isRosterComplete
                         ? '$spesi spesi su ${FypRules.maxBudget} · rosa completa'
@@ -1160,6 +1180,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                 ],
               ),
             ),
+          const ProssimaScadenzaStrip(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: TextField(

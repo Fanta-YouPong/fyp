@@ -35,6 +35,13 @@ const String kPronosticiWaitingCalcMessage =
 bool giornataAPronostici(TipoGiornata tipo) =>
     tipo == TipoGiornata.torneo || tipo == TipoGiornata.ci;
 
+/// Che cosa chiude la deadline di una giornata di questo [tipo]: la
+/// formazione o la scheda di pronostici. Il calendario pubblicato la chiama
+/// «Scadenza formazioni» / «Scadenza predictions»; nell'app la scheda si
+/// chiama «pronostici» ovunque, e qui pure.
+String etichettaScadenza(TipoGiornata tipo) =>
+    giornataAPronostici(tipo) ? 'Scadenza pronostici' : 'Scadenza formazioni';
+
 /// Perché la finestra è chiusa. Serve alla UI per dire *cosa sta succedendo*
 /// invece di un generico "non disponibile".
 enum MotivoFinestraSchieramento {

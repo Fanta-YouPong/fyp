@@ -1,25 +1,78 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/models/fantagiornata_model.dart';
+import '../../core/models/schieramento_window.dart';
+import '../../core/utils/date_format_it.dart';
+import '../../core/widgets/command_surface.dart';
 import '../../core/widgets/skeletons.dart';
 import '../../core/services/season_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
 import 'formazione_giornata_view.dart';
 
-/// Calendario completo delle giornate (sola lettura). Raggiungibile
-/// toccando la card "prossima giornata" in Home. Mostra stato, data
-/// d'inizio e deadline di schieramento di ogni giornata.
-class CalendarPage extends StatelessWidget {
-  const CalendarPage({super.key});
+/// Calendario completo delle fantagiornate (sola lettura). Raggiungibile
+/// toccando la card "prossima giornata" in Home.
+///
+/// GERARCHIA, in ordine d'importanza — è l'ordine del peso visivo, non solo
+/// della lettura:
+///
+/// 1. **la scadenza** (formazioni o pronostici), con giorno, data e ora: è
+///    l'unica informazione su cui il giocatore deve agire, e la sola che, se
+///    persa, costa punti;
+/// 2. **che cosa si gioca** («Campionati a squadre», «Torneo assoluto»…);
+/// 3. **il periodo** della giornata, dal primo all'ultimo giorno;
+/// 4. **la nota** del calendario (le giornate di serie incluse);
+/// 5. **lo stato** della giornata.
+///
+/// In testa, la prossima giornata utile sulla superficie di comando: è quella
+/// che conta adesso. Sotto, tutte le giornate raggruppate per mese; quelle
+/// concluse si attenuano, perché non chiedono più nulla.
+class CalendarPage extends StatefulWidget {
+  const CalendarPage({super.key, this.giornateStream, this.now});
+
+  /// Iniettabile nei test; in produzione arriva da [SeasonService].
+  final Stream<List<FantagiornataModel>>? giornateStream;
+
+  /// Orologio iniettabile nei test.
+  final DateTime Function()? now;
+
+  @override
+  State<CalendarPage> createState() => _CalendarPageState();
+}
+
+class _CalendarPageState extends State<CalendarPage> {
+  late final Stream<List<FantagiornataModel>> _stream =
+      widget.giornateStream ?? SeasonService().giornateStream;
+
+  // Il «tra 3 giorni» della testata deve scorrere anche a pagina aperta.
+  Timer? _tick;
+
+  DateTime _now() => (widget.now ?? DateTime.now)();
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Calendario')),
       body: StreamBuilder<List<FantagiornataModel>>(
-        stream: SeasonService().giornateStream,
+        stream: _stream,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting) {
             // Elenco di giornate: stessa forma, stesso padding della ListView
@@ -39,12 +92,87 @@ class CalendarPage extends StatelessWidget {
               'Nessuna giornata in programma.',
             );
           }
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: giornate.length,
-            itemBuilder: (context, i) => _GiornataCard(g: giornate[i]),
-          );
+          return _elenco(context, giornate);
         },
+      ),
+    );
+  }
+
+  Widget _elenco(BuildContext context, List<FantagiornataModel> giornate) {
+    // La prossima giornata utile è la prima non ancora calcolata, nello
+    // stesso ordine (per `dataInizio`) in cui la sceglie la finestra di
+    // schieramento.
+    final prossima = giornate
+        .where((g) => g.stato != StatoGiornata.calcolata)
+        .firstOrNull;
+    final now = _now();
+
+    final righe = <Widget>[
+      if (prossima != null) ...[
+        _ProssimaGiornata(
+          g: prossima,
+          now: now,
+          onTap: () => _apri(context, prossima),
+        ),
+        const SizedBox(height: AppSpacing.xl),
+      ],
+    ];
+
+    String? meseCorrente;
+    for (final g in giornate) {
+      final riferimento = g.dataInizio ?? g.deadline;
+      final mese = riferimento == null ? null : formatMeseAnnoIt(riferimento);
+      if (mese != null && mese != meseCorrente) {
+        meseCorrente = mese;
+        righe.add(_IntestazioneMese(mese));
+      }
+      righe.add(
+        _GiornataCard(
+          g: g,
+          evidenziata: identical(g, prossima),
+          onTap: () => _apri(context, g),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+        AppLayout.pagePadding,
+        AppSpacing.xl,
+      ),
+      children: righe,
+    );
+  }
+
+  /// Tap su una giornata ⇒ formazione della giornata in sola lettura (E1).
+  void _apri(BuildContext context, FantagiornataModel g) {
+    // Giornata non ancora aperta ⇒ non c'è formazione da consultare:
+    // piccolo avviso e nessuna navigazione (richiesta esplicita).
+    if (g.stato == StatoGiornata.programmata) {
+      final apre = g.aperturaAt;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              apre == null
+                  ? 'La ${g.numero}ª giornata non è ancora aperta.'
+                  : 'La ${g.numero}ª giornata si apre '
+                        '${formatDataOraIt(apre)}.',
+            ),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      return;
+    }
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FormazioneGiornataView(uid: uid, giornata: g),
       ),
     );
   }
@@ -55,7 +183,11 @@ class CalendarPage extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icona, size: 48, color: AppColors.textDisabled),
+          Icon(
+            icona,
+            size: 48,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           Text(testo, textAlign: TextAlign.center),
         ],
@@ -64,146 +196,285 @@ class CalendarPage extends StatelessWidget {
   );
 }
 
-class _GiornataCard extends StatelessWidget {
-  const _GiornataCard({required this.g});
+/// La prossima giornata utile, sulla superficie di comando.
+///
+/// La scadenza è il numero grande; l'evento e il periodo vengono dopo, più
+/// piccoli; la nota per ultima.
+class _ProssimaGiornata extends StatelessWidget {
+  const _ProssimaGiornata({
+    required this.g,
+    required this.now,
+    required this.onTap,
+  });
 
   final FantagiornataModel g;
+  final DateTime now;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (etichetta, colore) = _stato(g.stato);
-    // Un SOLO momento chiave: la deadline coincide con la chiusura delle
-    // formazioni e l'inizio della giornata (niente più "Schieri entro"
-    // separato). Fallback a dataInizio se la deadline non è impostata.
-    final momento = g.deadline ?? g.dataInizio;
-    return InkWell(
-      // Tap ⇒ formazione della giornata in sola lettura (E1).
-      borderRadius: BorderRadius.circular(16),
-      onTap: () {
-        // Giornata non ancora aperta ⇒ non c'è formazione da consultare:
-        // piccolo avviso e nessuna navigazione (richiesta esplicita).
-        if (g.stato == StatoGiornata.programmata) {
-          final apre = g.aperturaAt;
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text(
-                  apre == null
-                      ? 'La ${g.numero}ª giornata non è ancora aperta.'
-                      : 'La ${g.numero}ª giornata si apre '
-                            '${_data(apre)}.',
-                ),
-                behavior: SnackBarBehavior.floating,
-                duration: const Duration(seconds: 2),
+    final schema = Theme.of(context).colorScheme;
+    final testo = Theme.of(context).textTheme;
+    final chiaro = schema.onInverseSurface;
+    final attenuato = chiaro.withValues(alpha: 0.72);
+    final scadenza = g.deadline;
+    final evento = g.titoloEvento;
+    final nota = g.notaEvento;
+    final inizio = g.dataInizio;
+    final fine = g.dataFine;
+    final pronostici = giornataAPronostici(g.tipo);
+    final passata = scadenza != null && !now.isBefore(scadenza);
+
+    return CommandSurface(
+      key: const ValueKey('calendario-prossima-giornata'),
+      onTap: onTap,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                pronostici
+                    ? Icons.emoji_events_rounded
+                    : Icons.calendar_month_rounded,
+                size: 18,
+                color: attenuato,
               ),
-            );
-          return;
-        }
-        final uid = FirebaseAuth.instance.currentUser?.uid;
-        if (uid == null) return;
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => FormazioneGiornataView(uid: uid, giornata: g),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'PROSSIMA GIORNATA · ${g.numero}ª',
+                  style: AppTypography.technical.copyWith(color: attenuato),
+                ),
+              ),
+            ],
           ),
-        );
-      },
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.brandBlue.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    '${g.numero}',
-                    style: const TextStyle(
-                      color: AppColors.brandBlue,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 22,
-                      height: 1,
-                    ),
-                  ),
-                  Text(
-                    'GIORN.',
-                    style: AppTypography.technical.copyWith(
-                      color: AppColors.brandBlue,
-                    ),
-                  ),
-                ],
-              ),
+          const SizedBox(height: AppSpacing.md),
+          // 1. LA SCADENZA — il dato più grande della pagina.
+          Text(
+            etichettaScadenza(g.tipo).toUpperCase(),
+            style: testo.labelSmall?.copyWith(color: attenuato),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            scadenza == null ? 'Da definire' : formatDataOraIt(scadenza),
+            style: testo.headlineSmall?.copyWith(
+              color: chiaro,
+              fontWeight: FontWeight.w800,
             ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // La DATA è l'informazione principale (a colpo d'occhio).
-                  Text(
-                    momento == null ? 'Data da definire' : _data(momento),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 17,
-                      color: AppColors.textPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Inizio giornata e chiusura formazioni',
-                    style: TextStyle(
-                      color: AppColors.textDisabled,
-                      fontSize: 11,
-                    ),
-                  ),
-                  // L'apertura è l'altro estremo della finestra: senza, una
-                  // giornata "In programma" non dice quando diventerà
-                  // schierabile e la Home sembra contraddire il calendario.
-                  if (g.stato == StatoGiornata.programmata &&
-                      g.aperturaAt != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      'Formazioni dal ${_data(g.aperturaAt!)}',
-                      style: const TextStyle(
-                        color: AppColors.brandBlue,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: colore.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                etichetta,
-                style: TextStyle(
-                  color: colore,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 11,
-                ),
+          ),
+          if (scadenza != null) ...[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              passata ? 'Scaduta' : formatTraIt(scadenza.difference(now)),
+              style: testo.bodyLarge?.copyWith(
+                color: chiaro,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ],
+          const SizedBox(height: AppSpacing.lg),
+          // 2. CHE COSA SI GIOCA.
+          Text(
+            evento ?? 'Fantagiornata ${g.numero}',
+            style: testo.titleMedium?.copyWith(color: chiaro),
+          ),
+          // 3. IL PERIODO.
+          if (inizio != null && fine != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              formatPeriodoIt(inizio, fine),
+              style: testo.bodyMedium?.copyWith(color: attenuato),
+            ),
+          ],
+          // 4. LA NOTA.
+          if (nota != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded, size: 16, color: attenuato),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    nota,
+                    style: testo.bodySmall?.copyWith(color: attenuato),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _IntestazioneMese extends StatelessWidget {
+  const _IntestazioneMese(this.mese);
+
+  final String mese;
+
+  @override
+  Widget build(BuildContext context) {
+    final schema = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.sm),
+      child: Text(
+        mese.toUpperCase(),
+        style: AppTypography.technical.copyWith(color: schema.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+class _GiornataCard extends StatelessWidget {
+  const _GiornataCard({
+    required this.g,
+    required this.evidenziata,
+    required this.onTap,
+  });
+
+  final FantagiornataModel g;
+
+  /// La prossima giornata utile: bordo in evidenza anche nell'elenco, così
+  /// scorrendo si ritrova il punto in cui si è.
+  final bool evidenziata;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final schema = Theme.of(context).colorScheme;
+    final testo = Theme.of(context).textTheme;
+    final (etichetta, colore) = _stato(g.stato);
+    final conclusa = g.stato == StatoGiornata.calcolata;
+    final pronostici = giornataAPronostici(g.tipo);
+    final evento = g.titoloEvento;
+    final nota = g.notaEvento;
+    final inizio = g.dataInizio;
+    final fine = g.dataFine;
+    // La deadline è il momento chiave; se manca si ripiega su dataInizio,
+    // come la finestra di schieramento.
+    final scadenza = g.deadline ?? g.dataInizio;
+
+    final card = Container(
+      margin: const EdgeInsets.only(bottom: AppSpacing.md),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: schema.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(
+          color: evidenziata ? schema.primary : schema.outline,
+          width: evidenziata ? 2 : 1,
         ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Numero(numero: g.numero, pronostici: pronostici),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 2. Che cosa si gioca, con lo stato a destra (5).
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        evento ?? 'Fantagiornata ${g.numero}',
+                        style: testo.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: schema.onSurface,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    _Pastiglia(etichetta: etichetta, colore: colore),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                // 1. La scadenza: riquadro tinto, cifre in grassetto.
+                _Scadenza(
+                  etichetta: etichettaScadenza(g.tipo),
+                  quando: scadenza,
+                  pronostici: pronostici,
+                ),
+                // 3. Il periodo.
+                if (inizio != null && fine != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.date_range_rounded,
+                        size: 16,
+                        color: schema.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          formatPeriodoIt(inizio, fine),
+                          style: testo.bodySmall?.copyWith(
+                            color: schema.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                // 4. La nota.
+                if (nota != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: schema.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          nota,
+                          style: testo.bodySmall?.copyWith(
+                            color: schema.onSurfaceVariant,
+                            fontStyle: FontStyle.italic,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                // Quando si apre la finestra: l'altro estremo, utile solo
+                // finché la giornata è in programma.
+                if (g.stato == StatoGiornata.programmata &&
+                    g.aperturaAt != null) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    '${pronostici ? 'Pronostici aperti' : 'Formazioni aperte'}'
+                    ' dal ${formatDataOraIt(g.aperturaAt!)}',
+                    style: testo.bodySmall?.copyWith(color: schema.primary),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        onTap: onTap,
+        // Le giornate concluse non chiedono più nulla: si attenuano senza
+        // diventare illeggibili.
+        child: conclusa ? Opacity(opacity: 0.6, child: card) : card,
       ),
     );
   }
@@ -214,12 +485,124 @@ class _GiornataCard extends StatelessWidget {
     StatoGiornata.chiusa => ('In attesa voti', AppColors.warning),
     StatoGiornata.calcolata => ('Conclusa', AppColors.brandBlue),
   };
+}
 
-  String _data(DateTime d) {
-    final dd = d.day.toString().padLeft(2, '0');
-    final mm = d.month.toString().padLeft(2, '0');
-    final hh = d.hour.toString().padLeft(2, '0');
-    final min = d.minute.toString().padLeft(2, '0');
-    return '$dd/$mm ore $hh:$min';
+/// Casella del numero: dice anche se la giornata si gioca a formazione o a
+/// pronostici, con l'icona e non con il solo colore.
+class _Numero extends StatelessWidget {
+  const _Numero({required this.numero, required this.pronostici});
+
+  final int numero;
+  final bool pronostici;
+
+  @override
+  Widget build(BuildContext context) {
+    final schema = Theme.of(context).colorScheme;
+    final fondo = pronostici ? schema.inverseSurface : schema.primaryContainer;
+    final inchiostro = pronostici ? schema.onInverseSurface : schema.primary;
+    return Container(
+      width: 52,
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: fondo,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            '$numero',
+            style: AppNumeric.rank.copyWith(fontSize: 22, color: inchiostro),
+          ),
+          const SizedBox(height: 2),
+          Icon(
+            pronostici ? Icons.emoji_events_rounded : Icons.groups_rounded,
+            size: 16,
+            color: inchiostro,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Scadenza extends StatelessWidget {
+  const _Scadenza({
+    required this.etichetta,
+    required this.quando,
+    required this.pronostici,
+  });
+
+  final String etichetta;
+  final DateTime? quando;
+  final bool pronostici;
+
+  @override
+  Widget build(BuildContext context) {
+    final schema = Theme.of(context).colorScheme;
+    final testo = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.sm,
+      ),
+      decoration: BoxDecoration(
+        color: schema.primaryContainer,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.alarm_rounded, size: 18, color: schema.primary),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  etichetta.toUpperCase(),
+                  style: AppTypography.technical.copyWith(
+                    color: schema.primary,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  quando == null ? 'Da definire' : formatDataOraIt(quando!),
+                  style: testo.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: schema.onPrimaryContainer,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Pastiglia extends StatelessWidget {
+  const _Pastiglia({required this.etichetta, required this.colore});
+
+  final String etichetta;
+  final Color colore;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.sm,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: colore.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        etichetta,
+        style: AppTypography.technical.copyWith(color: colore),
+      ),
+    );
   }
 }

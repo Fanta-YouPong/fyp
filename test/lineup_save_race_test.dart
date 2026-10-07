@@ -5,6 +5,7 @@ import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/features/team/bloc/lineup_bloc.dart';
 import 'package:fyp/features/team/bloc/lineup_event.dart';
 import 'package:fyp/features/team/bloc/lineup_state.dart';
+import 'package:fyp/features/team/models/rimossi_dalla_rosa.dart';
 import 'package:fyp/features/team/services/lineup_service.dart';
 
 /// BLK-07 — race fra la modifica del draft e la callable in corso.
@@ -198,6 +199,9 @@ class _FakeLineupService implements LineupService {
   Future<({List<String> titolari, List<String> panchina})?> getSavedLineup(
     String uid,
   ) async => null;
+
+  @override
+  Future<FormazioneCorrente?> getCurrentLineup(String uid) async => null;
 
   @override
   Future<({List<String> titolari, List<String> panchina})?> snapshotLineup(

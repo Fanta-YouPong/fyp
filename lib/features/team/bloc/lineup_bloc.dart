@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/constants/fyp_rules.dart';
 import '../../../core/models/player_model.dart';
 import '../models/lineup_draft.dart';
+import '../models/rimossi_dalla_rosa.dart';
 import '../services/lineup_service.dart';
 import 'lineup_event.dart';
 import 'lineup_state.dart';
@@ -27,31 +28,28 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
     emit(const LineupLoading());
     try {
       final roster = await _lineupService.getRosterPlayers(event.uid);
-      final saved = await _lineupService.getSavedLineup(event.uid);
+      final saved = await _lineupService.getCurrentLineup(event.uid);
 
       // Ricostruiamo l'ultima formazione salvata dalla rosa, mantenendo l'ordine
-      // della panchina e scartando eventuali id non più presenti in rosa.
-      List<PlayerModel> titolari = const [];
-      List<PlayerModel> panchina = const [];
-      if (saved != null) {
-        final byId = {for (final p in roster) p.id: p};
-        titolari = saved.titolari
-            .map((id) => byId[id])
-            .whereType<PlayerModel>()
-            .toList();
-        panchina = saved.panchina
-            .map((id) => byId[id])
-            .whereType<PlayerModel>()
-            .toList();
-      }
+      // della panchina e scartando ogni id non più presente in rosa (#126: un
+      // atleta fuori rosa non compare mai come titolare). Gli scarti, uniti a
+      // quelli dichiarati dal server, diventano l'avviso per l'utente.
+      final riconciliata = riconciliaFormazione(
+        roster: roster,
+        titolariIds: saved?.titolari ?? const [],
+        panchinaIds: saved?.panchina ?? const [],
+        dalServer: saved?.rimossiDallaRosa,
+      );
+      final rimossi = riconciliata.rimossi;
 
       emit(
         LineupActive(
           draft: LineupDraft(
             roster: roster,
-            titolari: titolari,
-            panchina: panchina,
+            titolari: riconciliata.titolari,
+            panchina: riconciliata.panchina,
           ),
+          avvisoRimossi: rimossi == null ? null : await _avviso(rimossi),
         ),
       );
     } catch (e) {
@@ -203,6 +201,29 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
         ),
       );
     }
+  }
+
+  /// Dà un nome agli atleti tolti, che per definizione non sono più nella
+  /// rosa già caricata. Un'anagrafica irraggiungibile non deve far fallire il
+  /// caricamento della formazione: l'avviso resta, con un nome neutro.
+  Future<AvvisoRimossi> _avviso(RimossiDallaRosa rimossi) async {
+    var nomi = <String, String>{};
+    try {
+      final atleti = await _lineupService.getPlayersByIds([
+        ...rimossi.titolari,
+        ...rimossi.panchina,
+      ]);
+      nomi = {for (final p in atleti) p.id: p.nome};
+    } catch (_) {
+      // Si ripiega sul nome neutro qui sotto.
+    }
+    List<String> nomina(List<String> ids) =>
+        ids.map((id) => nomi[id] ?? kNomeAtletaSconosciuto).toList();
+    return AvvisoRimossi(
+      titolari: nomina(rimossi.titolari),
+      panchina: nomina(rimossi.panchina),
+      chiave: rimossi.chiave,
+    );
   }
 
   /// Vero mentre una write è in volo: il draft non deve cambiare.

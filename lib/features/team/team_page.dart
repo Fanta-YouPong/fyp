@@ -27,9 +27,11 @@ import 'bloc/lineup_bloc.dart';
 import 'bloc/lineup_event.dart';
 import 'bloc/lineup_state.dart';
 import 'models/lineup_draft.dart';
+import 'models/rimossi_dalla_rosa.dart';
 import 'services/lineup_service.dart';
 import 'team_roster_section.dart';
 import 'widgets/add_cta.dart';
+import 'widgets/avviso_rimossi_dialog.dart';
 import 'widgets/formation_content_selector.dart';
 import 'widgets/giornata_torneo_view.dart';
 import 'widgets/lineup_selector_page.dart';
@@ -350,6 +352,12 @@ class _TeamPageViewState extends State<_TeamPageView>
       builder: (context, finestra) {
         return BlocConsumer<LineupBloc, LineupState>(
           listener: (context, state) {
+            // #126: atleti tolti dalla formazione perché non più in rosa.
+            // Arriva solo con il caricamento; il «già visto» lo decide
+            // l'avviso stesso.
+            if (state is LineupActive && state.avvisoRimossi != null) {
+              _avvisaRimossi(context, state.avvisoRimossi!, finestra);
+            }
             if (state is LineupActive && state.errorMessage != null) {
               showAppSnack(
                 context,
@@ -441,6 +449,38 @@ class _TeamPageViewState extends State<_TeamPageView>
           },
         );
       },
+    );
+  }
+
+  /// Chiave dell'ultimo avviso aperto in questa pagina: due caricamenti
+  /// ravvicinati non devono aprirne due prima che il «già visto» sia scritto.
+  String? _chiaveAvvisoAperto;
+
+  /// Avvisa degli atleti tolti dalla formazione (#126) e, se l'utente sceglie
+  /// di completarla, apre l'editor: la modifica a schede se resta qualcuno
+  /// schierato, la composizione guidata se la formazione è rimasta vuota.
+  Future<void> _avvisaRimossi(
+    BuildContext context,
+    AvvisoRimossi avviso,
+    FinestraSchieramento finestra,
+  ) async {
+    if (_chiaveAvvisoAperto == avviso.chiave) return;
+    _chiaveAvvisoAperto = avviso.chiave;
+    final bloc = context.read<LineupBloc>();
+    final completa = await mostraAvvisoRimossiSeNuovo(
+      context,
+      uid: widget.uid,
+      avviso: avviso,
+      puoiCompletare: finestra.formazioneAperta,
+    );
+    if (!completa || !mounted) return;
+    final s = bloc.state;
+    final vuota =
+        s is LineupActive &&
+        s.draft.titolari.isEmpty &&
+        s.draft.panchina.isEmpty;
+    setState(
+      () => _mode = vuota ? _TeamViewMode.composizione : _TeamViewMode.modifica,
     );
   }
 

@@ -4,6 +4,7 @@ import 'package:fyp/features/team/services/lineup_service.dart';
 import 'package:fyp/features/team/bloc/lineup_bloc.dart';
 import 'package:fyp/features/team/bloc/lineup_event.dart';
 import 'package:fyp/features/team/bloc/lineup_state.dart';
+import 'package:fyp/features/team/models/rimossi_dalla_rosa.dart';
 
 PlayerModel _p(String id, int cat) => PlayerModel(
   id: id,
@@ -22,10 +23,28 @@ PlayerModel _p(String id, int cat) => PlayerModel(
 class FakeLineupService implements LineupService {
   final List<PlayerModel> roster;
   final Object? saveError;
-  FakeLineupService(this.roster, {this.saveError});
+
+  /// `lineups/current` come lo legge il servizio; null = documento assente.
+  final FormazioneCorrente? corrente;
+
+  /// Anagrafica degli atleti FUORI rosa, per i nomi dell'avviso (#126).
+  final List<PlayerModel> atleti;
+  FakeLineupService(
+    this.roster, {
+    this.saveError,
+    this.corrente,
+    this.atleti = const [],
+  });
 
   @override
   Future<List<PlayerModel>> getRosterPlayers(String uid) async => roster;
+
+  @override
+  Future<FormazioneCorrente?> getCurrentLineup(String uid) async => corrente;
+
+  @override
+  Future<List<PlayerModel>> getPlayersByIds(List<String> ids) async =>
+      atleti.where((p) => ids.contains(p.id)).toList();
 
   @override
   Future<({List<String> titolari, List<String> panchina})?> getSavedLineup(
@@ -197,5 +216,111 @@ void main() {
     // La guardia resta: nessuna write parte da una formazione incompleta.
     expect(s.saveStatus, LineupSaveStatus.idle);
     await bloc.close();
+  });
+
+  group('#126 atleti non più in rosa', () {
+    // Formazione salvata completa, poi due atleti escono dalla rosa: un
+    // titolare (c0) e un panchinaro (b2). La rosa corrente non li ha più.
+    final rosaDopo = roster.where((p) => p.id != 'c0' && p.id != 'b2').toList();
+    final venduti = [_p('c0', 3), _p('b2', 2)];
+
+    Future<LineupActive> carica(FakeLineupService service) async {
+      final bloc = LineupBloc(service);
+      bloc.add(const LoadLineup('u'));
+      final s =
+          await bloc.stream.firstWhere((s) => s is LineupActive)
+              as LineupActive;
+      await bloc.close();
+      return s;
+    }
+
+    test(
+      "senza il campo del server: scarta gli id e prepara l'avviso",
+      () async {
+        final s = await carica(
+          FakeLineupService(
+            rosaDopo,
+            atleti: venduti,
+            corrente: FormazioneCorrente(
+              titolari: titolari.map((p) => p.id).toList(),
+              panchina: panchina.map((p) => p.id).toList(),
+            ),
+          ),
+        );
+        expect(s.draft.titolari.length, 10);
+        expect(s.draft.titolari.map((p) => p.id), isNot(contains('c0')));
+        expect(s.draft.panchina.length, 4);
+        expect(s.avvisoRimossi, isNotNull);
+        expect(s.avvisoRimossi!.titolari, ['Pc0']);
+        expect(s.avvisoRimossi!.panchina, ['Pb2']);
+      },
+    );
+
+    test(
+      'con il campo del server: nomi dal campo, chiave dal suo at',
+      () async {
+        final at = DateTime(2026, 10, 7, 9);
+        final s = await carica(
+          FakeLineupService(
+            rosaDopo,
+            atleti: venduti,
+            corrente: FormazioneCorrente(
+              // Il backend ha già tolto gli id: la formazione è coerente.
+              titolari: titolari
+                  .where((p) => p.id != 'c0')
+                  .map((p) => p.id)
+                  .toList(),
+              panchina: panchina
+                  .where((p) => p.id != 'b2')
+                  .map((p) => p.id)
+                  .toList(),
+              rimossiDallaRosa: RimossiDallaRosa(
+                titolari: const ['c0'],
+                panchina: const ['b2'],
+                at: at,
+              ),
+            ),
+          ),
+        );
+        expect(s.draft.titolari.length, 10);
+        expect(s.avvisoRimossi!.titolari, ['Pc0']);
+        expect(s.avvisoRimossi!.panchina, ['Pb2']);
+        expect(
+          s.avvisoRimossi!.chiave,
+          RimossiDallaRosa(titolari: const ['c0'], at: at).chiave,
+        );
+      },
+    );
+
+    test('formazione coerente e nessun campo: nessun avviso', () async {
+      final s = await carica(
+        FakeLineupService(
+          roster,
+          corrente: FormazioneCorrente(
+            titolari: titolari.map((p) => p.id).toList(),
+            panchina: panchina.map((p) => p.id).toList(),
+          ),
+        ),
+      );
+      expect(s.draft.titolari.length, 11);
+      expect(s.avvisoRimossi, isNull);
+    });
+
+    test(
+      "anagrafica irraggiungibile: l'avviso resta, con un nome neutro",
+      () async {
+        final s = await carica(
+          FakeLineupService(
+            rosaDopo,
+            corrente: FormazioneCorrente(
+              titolari: titolari.map((p) => p.id).toList(),
+              panchina: const [],
+            ),
+          ),
+        );
+        expect(s.avvisoRimossi!.titolari, [kNomeAtletaSconosciuto]);
+        expect(s.avvisoRimossi!.panchina, isEmpty);
+      },
+    );
   });
 }

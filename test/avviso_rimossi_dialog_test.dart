@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/theme/app_theme.dart';
@@ -48,6 +50,20 @@ Future<void> _monta(
   );
   await tester.tap(find.text('apri'));
   await tester.pumpAndSettle();
+}
+
+/// Store che trattiene la lettura del «già visto» finché il test non la
+/// sblocca: è la finestra in cui la pagina può sparire.
+class _StoreTrattenuto implements AvvisoRimossiStore {
+  final lettura = Completer<bool>();
+  final segnati = <String>[];
+
+  @override
+  Future<bool> giaVisto(String uid, String chiave) => lettura.future;
+
+  @override
+  Future<void> segnaVisto(String uid, String chiave) async =>
+      segnati.add(chiave);
 }
 
 void main() {
@@ -140,7 +156,7 @@ void main() {
     expect(find.text('Completa la formazione'), findsNothing);
     expect(
       find.text(
-        'Potrai completare la formazione quando si riapre la finestra di '
+        'Potrai completare la formazione quando si riaprirà la finestra di '
         'schieramento.',
       ),
       findsOneWidget,
@@ -148,5 +164,40 @@ void main() {
     await tester.tap(find.text('Ho capito'));
     await tester.pumpAndSettle();
     expect(esito, [false]);
+  });
+
+  testWidgets("pagina sparita prima del dialog: l'evento non risulta visto", (
+    tester,
+  ) async {
+    final store = _StoreTrattenuto();
+    final esito = <bool>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => esito.add(
+              await mostraAvvisoRimossiSeNuovo(
+                context,
+                uid: 'u1',
+                avviso: _avviso,
+                puoiCompletare: true,
+                store: store,
+              ),
+            ),
+            child: const Text('apri'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('apri'));
+    await tester.pump();
+
+    // La pagina se ne va mentre si legge il «già visto».
+    await tester.pumpWidget(const SizedBox());
+    store.lettura.complete(false);
+    await tester.pumpAndSettle();
+
+    expect(esito, [false]);
+    expect(store.segnati, isEmpty);
   });
 }

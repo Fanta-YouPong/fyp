@@ -10,8 +10,9 @@ import '../services/avviso_rimossi_store.dart';
 /// Restituisce `true` se l'utente sceglie di completare la formazione: è il
 /// chiamante a portarlo nell'editor, perché è lui a sapere dov'è.
 ///
-/// Il «già visto» si segna PRIMA di aprire il dialog: un avviso già mostrato
-/// non deve ripresentarsi, qualunque cosa l'utente faccia dopo. Un
+/// Il «già visto» si segna appena prima di aprire il dialog, e solo se la
+/// pagina c'è ancora: un avviso mai mostrato non deve risultare visto, uno
+/// mostrato non deve ripresentarsi qualunque cosa l'utente faccia dopo. Un
 /// `shared_preferences` che non risponde non blocca nulla: al peggio l'avviso
 /// si ripete.
 Future<bool> mostraAvvisoRimossiSeNuovo(
@@ -26,6 +27,7 @@ Future<bool> mostraAvvisoRimossiSeNuovo(
   } catch (_) {
     // Si mostra comunque: meglio un avviso ripetuto che uno perso.
   }
+  if (!context.mounted) return false;
   try {
     await store.segnaVisto(uid, avviso.chiave);
   } catch (_) {
@@ -85,7 +87,7 @@ class AvvisoRimossiDialog extends StatelessWidget {
               puoiCompletare
                   ? 'Scegli chi schierare al ${uno ? 'suo' : 'loro'} posto '
                         'prima della scadenza.'
-                  : 'Potrai completare la formazione quando si riapre la '
+                  : 'Potrai completare la formazione quando si riaprirà la '
                         'finestra di schieramento.',
               style: testo.bodySmall,
             ),

@@ -13,6 +13,7 @@ import '../../core/services/scores_repository.dart';
 import '../../core/constants/fyp_rules.dart';
 import '../../core/models/player_model.dart';
 import '../../core/models/schieramento_window.dart';
+import '../../core/models/stato_beta.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/profile_avatar_button.dart';
@@ -50,16 +51,32 @@ enum _TeamViewMode { composizione, modifica, riepilogo }
 
 /// Pagina Squadra a due sezioni sempre disponibili: Formazione e Rosa.
 class TeamPage extends StatefulWidget {
-  const TeamPage({super.key, this.initialGiornataId});
+  const TeamPage({
+    super.key,
+    this.initialGiornataId,
+    this.lineupService,
+    this.giornateStream,
+    this.statoBetaStream,
+    this.loadGiornate,
+  });
 
   final String? initialGiornataId;
+
+  /// Iniettabili nei test, come in MarketPage: senza, la pagina legge da
+  /// Firebase.
+  final LineupService? lineupService;
+  final Stream<List<FantagiornataModel>>? giornateStream;
+  final Stream<StatoBeta>? statoBetaStream;
+  final Future<List<FantagiornataModel>> Function()? loadGiornate;
 
   @override
   State<TeamPage> createState() => _TeamPageState();
 }
 
 class _TeamPageState extends State<TeamPage> {
-  final ScoresRepository _scoresRepo = ScoresRepository();
+  /// `late`: costruirlo tocca FirebaseFirestore.instance, che nei test non
+  /// c'è quando [TeamPage.loadGiornate] è iniettato.
+  late final ScoresRepository _scoresRepo = ScoresRepository();
 
   @override
   Widget build(BuildContext context) {
@@ -76,12 +93,16 @@ class _TeamPageState extends State<TeamPage> {
     }
 
     return BlocProvider(
-      create: (context) => LineupBloc(LineupService())..add(LoadLineup(uid)),
+      create: (context) =>
+          LineupBloc(widget.lineupService ?? LineupService())
+            ..add(LoadLineup(uid)),
       child: _TeamPageView(
         key: ValueKey(widget.initialGiornataId),
         uid: uid,
-        loadGiornate: _scoresRepo.giornateCalcolate,
+        loadGiornate: widget.loadGiornate ?? _scoresRepo.giornateCalcolate,
         initialGiornataId: widget.initialGiornataId,
+        giornateStream: widget.giornateStream,
+        statoBetaStream: widget.statoBetaStream,
       ),
     );
   }
@@ -296,12 +317,16 @@ class _TeamPageView extends StatefulWidget {
   final String uid;
   final Future<List<FantagiornataModel>> Function() loadGiornate;
   final String? initialGiornataId;
+  final Stream<List<FantagiornataModel>>? giornateStream;
+  final Stream<StatoBeta>? statoBetaStream;
 
   const _TeamPageView({
     super.key,
     required this.uid,
     required this.loadGiornate,
     this.initialGiornataId,
+    this.giornateStream,
+    this.statoBetaStream,
   });
 
   @override
@@ -349,14 +374,20 @@ class _TeamPageViewState extends State<_TeamPageView>
   @override
   Widget build(BuildContext context) {
     return FinestraBuilder(
+      giornateStream: widget.giornateStream,
+      statoBetaStream: widget.statoBetaStream,
       builder: (context, finestra) {
+        // Il calendario può arrivare DOPO la formazione: l'avviso in attesa
+        // parte appena la finestra è nota.
+        _programmaAvviso(finestra);
         return BlocConsumer<LineupBloc, LineupState>(
           listener: (context, state) {
             // #126: atleti tolti dalla formazione perché non più in rosa.
             // Arriva solo con il caricamento; il «già visto» lo decide
             // l'avviso stesso.
             if (state is LineupActive && state.avvisoRimossi != null) {
-              _avvisaRimossi(context, state.avvisoRimossi!, finestra);
+              _avvisoInAttesa = state.avvisoRimossi;
+              _programmaAvviso(finestra);
             }
             if (state is LineupActive && state.errorMessage != null) {
               showAppSnack(
@@ -456,11 +487,39 @@ class _TeamPageViewState extends State<_TeamPageView>
   /// ravvicinati non devono aprirne due prima che il «già visto» sia scritto.
   String? _chiaveAvvisoAperto;
 
+  /// Avviso arrivato con il caricamento e non ancora mostrato perché il
+  /// calendario non è ancora noto.
+  AvvisoRimossi? _avvisoInAttesa;
+
+  /// Rosa confermata e completa, come la vede l'ultimo profilo arrivato: la
+  /// stessa condizione che in [_buildBody] decide se l'editor è raggiungibile.
+  bool _rosaConfermata = false;
+
+  /// Mostra l'avviso in attesa solo a calendario NOTO. Prima del primo
+  /// snapshot [FinestraBuilder] dà una finestra chiusa: l'avviso direbbe
+  /// «quando si riaprirà» anche a finestra aperta, e resterebbe segnato come
+  /// visto con il testo sbagliato.
+  ///
+  /// Una finestra «indisponibile» senza giornata bersaglio è anche quella di
+  /// un calendario vuoto: lì non c'è comunque niente da schierare, e l'avviso
+  /// aspetta la prima giornata.
+  void _programmaAvviso(FinestraSchieramento finestra) {
+    final avviso = _avvisoInAttesa;
+    if (avviso == null) return;
+    if (finestra.motivo == MotivoFinestraSchieramento.indisponibile &&
+        finestra.giornataTarget == null) {
+      return;
+    }
+    _avvisoInAttesa = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _avvisaRimossi(avviso, finestra);
+    });
+  }
+
   /// Avvisa degli atleti tolti dalla formazione (#126) e, se l'utente sceglie
   /// di completarla, apre l'editor: la modifica a schede se resta qualcuno
   /// schierato, la composizione guidata se la formazione è rimasta vuota.
   Future<void> _avvisaRimossi(
-    BuildContext context,
     AvvisoRimossi avviso,
     FinestraSchieramento finestra,
   ) async {
@@ -473,7 +532,9 @@ class _TeamPageViewState extends State<_TeamPageView>
       avviso: avviso,
       puoiCompletare: finestra.formazioneAperta,
     );
-    if (!completa || !mounted) return;
+    // Rosa non pronta: l'editor non è raggiungibile, si resta sul riepilogo
+    // (che spiega cosa manca).
+    if (!completa || !mounted || !_rosaConfermata) return;
     final s = bloc.state;
     final vuota =
         s is LineupActive &&
@@ -566,7 +627,9 @@ class _TeamPageViewState extends State<_TeamPageView>
         stream: _profileStream,
         builder: (context, snap) {
           final completata = snap.data?.rosterCompletato == true;
-          if (!completata || draft.roster.length < FypRules.totalRosterSize) {
+          _rosaConfermata =
+              completata && draft.roster.length >= FypRules.totalRosterSize;
+          if (!_rosaConfermata) {
             return _RosterIncompletoView(uid: widget.uid);
           }
           return _buildModalita(context, state, finestra, mode, draft);

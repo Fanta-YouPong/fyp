@@ -50,9 +50,9 @@ void main() {
       onTap: () => toccata = true,
     );
 
-    expect(find.text('SCADENZA FORMAZIONI'), findsOneWidget);
+    expect(find.text('SCADENZA FORMAZIONI · 1ª'), findsOneWidget);
     expect(find.text('Sab 10/10/26 · ore 12:00'), findsOneWidget);
-    expect(find.text('1ª giornata · Campionati a squadre'), findsOneWidget);
+    expect(find.text('Campionati a squadre'), findsOneWidget);
     expect(find.text('3g 2h'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('scadenza-giornata-strip')));

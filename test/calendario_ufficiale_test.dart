@@ -58,13 +58,16 @@ void main() {
       expect(nota(1), isNull);
       expect(nota(3), contains('V giornata di Serie A1 M'));
       expect(nota(3), contains('IV di Serie A1 F'));
-      expect(nota(4), contains('III giornata di A2 F'));
+      expect(nota(4), 'Inclusa la III giornata di Serie A2 F');
       expect(evento(6), 'Tornei nazionali di categoria');
-      expect(nota(8), contains('V di A2 F'));
+      expect(
+        nota(8),
+        'Incluse la VII giornata di Serie A1 M, la VII di Serie A1 F e la V di Serie A2 F',
+      );
       expect(evento(13), 'Torneo assoluto');
       expect(evento(15), contains('U21 e U19'));
-      expect(nota(12), contains('II di ritorno'));
-      expect(nota(16), contains('IV di ritorno'));
+      expect(nota(12), 'Inclusa la II giornata di ritorno di Serie A2 F');
+      expect(nota(16), 'Inclusa la IV giornata di ritorno di Serie A2 F');
     });
   });
 

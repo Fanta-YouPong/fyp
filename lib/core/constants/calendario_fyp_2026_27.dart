@@ -62,7 +62,7 @@ const List<VoceCalendario> kCalendarioFyp202627 = [
     mese: 11,
     giorno: 2,
     evento: _squadre,
-    nota: 'Inclusa la V giornata di Serie A1 M e la IV di Serie A1 F',
+    nota: 'Incluse la V giornata di Serie A1 M e la IV di Serie A1 F',
   ),
   VoceCalendario(
     numero: 4,
@@ -70,7 +70,7 @@ const List<VoceCalendario> kCalendarioFyp202627 = [
     mese: 11,
     giorno: 14,
     evento: _squadre,
-    nota: 'Inclusa la III giornata di A2 F',
+    nota: 'Inclusa la III giornata di Serie A2 F',
   ),
   VoceCalendario(numero: 5, anno: 2026, mese: 11, giorno: 21, evento: _squadre),
   VoceCalendario(
@@ -87,7 +87,9 @@ const List<VoceCalendario> kCalendarioFyp202627 = [
     mese: 12,
     giorno: 16,
     evento: _squadre,
-    nota: 'Inclusa la VII giornata di A1 M, la VII di A1 F e la V di A2 F',
+    nota:
+        'Incluse la VII giornata di Serie A1 M, la VII di Serie A1 F '
+        'e la V di Serie A2 F',
   ),
   VoceCalendario(
     numero: 9,
@@ -104,7 +106,7 @@ const List<VoceCalendario> kCalendarioFyp202627 = [
     mese: 2,
     giorno: 6,
     evento: _squadre,
-    nota: 'Inclusa la II di ritorno di A2 F',
+    nota: 'Inclusa la II giornata di ritorno di Serie A2 F',
   ),
   VoceCalendario(
     numero: 13,
@@ -127,7 +129,7 @@ const List<VoceCalendario> kCalendarioFyp202627 = [
     mese: 3,
     giorno: 6,
     evento: _squadre,
-    nota: 'Inclusa la IV di ritorno di A2 F',
+    nota: 'Inclusa la IV giornata di ritorno di Serie A2 F',
   ),
   VoceCalendario(
     numero: 17,

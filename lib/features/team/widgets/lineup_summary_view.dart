@@ -476,9 +476,17 @@ class _FasciaStato extends StatelessWidget {
                       [
                         '${giornata.numero}ª giornata',
                         ?giornata.titoloEvento,
-                        ?giornata.notaEvento,
                       ].join(' · '),
                       style: testo.bodySmall?.copyWith(color: inchiostro),
+                    ),
+                  // La nota su una riga sua: in coda all'evento lo spezzava.
+                  if (giornata?.notaEvento case final nota?)
+                    Text(
+                      nota,
+                      style: testo.bodySmall?.copyWith(
+                        color: inchiostro,
+                        fontStyle: FontStyle.italic,
+                      ),
                     ),
                   // A finestra chiusa la fascia porta anche il MOTIVO per
                   // esteso: dire soltanto «bloccata» lascia l'utente senza

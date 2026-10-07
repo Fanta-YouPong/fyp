@@ -85,7 +85,7 @@ void main() {
     expect(find.text('NOVEMBRE 2026'), findsOneWidget);
     expect(find.text("Dal 02/11/26 all'08/11/26"), findsOneWidget);
     expect(
-      find.text('Inclusa la V giornata di Serie A1 M e la IV di Serie A1 F'),
+      find.text('Incluse la V giornata di Serie A1 M e la IV di Serie A1 F'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

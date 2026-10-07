@@ -119,7 +119,8 @@ class ScadenzaGiornataStrip extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        etichettaScadenza(g.tipo).toUpperCase(),
+                        '${etichettaScadenza(g.tipo)} · ${g.numero}ª'
+                            .toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: AppTypography.technical.copyWith(
@@ -128,23 +129,40 @@ class ScadenzaGiornataStrip extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       // 1. La scadenza: il dato più pesante della fascia.
-                      Text(
-                        termine == null
-                            ? 'Scadenza da definire'
-                            : formatDataOraIt(termine),
-                        style: testo.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: schema.onPrimaryContainer,
+                      // Su una riga sola, come nel Calendario: sotto i 390 px
+                      // la cifra si riduce un poco invece di andare a capo.
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          termine == null
+                              ? 'Scadenza da definire'
+                              : formatDataOraIt(termine),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: testo.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: schema.onPrimaryContainer,
+                          ),
                         ),
                       ),
-                      // 2–3. Che cosa si gioca, e la nota.
-                      if (!compatta)
+                      // 2. Che cosa si gioca, su una riga sua: in coda a
+                      // «1ª giornata ·» il nome dell'evento andava a capo.
+                      if (!compatta && evento != null)
                         Text(
-                          ['${g.numero}ª giornata', ?evento, ?nota].join(' · '),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          evento,
                           style: testo.bodySmall?.copyWith(
                             color: schema.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      // 3. La nota, per intero.
+                      if (!compatta && nota != null)
+                        Text(
+                          nota,
+                          style: testo.bodySmall?.copyWith(
+                            color: schema.onSurfaceVariant,
+                            fontStyle: FontStyle.italic,
                           ),
                         ),
                     ],

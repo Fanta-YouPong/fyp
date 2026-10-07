@@ -378,22 +378,14 @@ class _GiornataCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 2. Che cosa si gioca, con lo stato a destra (5).
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        evento ?? 'Fantagiornata ${g.numero}',
-                        style: testo.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: schema.onSurface,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    _Pastiglia(etichetta: etichetta, colore: colore),
-                  ],
+                // 2. Che cosa si gioca, a tutta larghezza: con lo stato
+                // accanto «Campionati a squadre» andava a capo.
+                Text(
+                  evento ?? 'Fantagiornata ${g.numero}',
+                  style: testo.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: schema.onSurface,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 // 1. La scadenza: riquadro tinto, cifre in grassetto.
@@ -460,6 +452,11 @@ class _GiornataCard extends StatelessWidget {
                     style: testo.bodySmall?.copyWith(color: schema.primary),
                   ),
                 ],
+                // 5. Lo stato, per ultimo: è l'informazione meno urgente.
+                // In una riga sua, così non stringe né il titolo né il
+                // periodo.
+                const SizedBox(height: AppSpacing.sm),
+                _Pastiglia(etichetta: etichetta, colore: colore),
               ],
             ),
           ),
@@ -566,11 +563,20 @@ class _Scadenza extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  quando == null ? 'Da definire' : formatDataOraIt(quando!),
-                  style: testo.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: schema.onPrimaryContainer,
+                // Sempre su una riga: «ore 12:00» staccato dal giorno su
+                // un telefono stretto si leggeva come un'altra data. Sotto
+                // i 390 px la cifra si riduce un poco invece di andare a capo.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    quando == null ? 'Da definire' : formatDataOraIt(quando!),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: testo.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: schema.onPrimaryContainer,
+                    ),
                   ),
                 ),
               ],

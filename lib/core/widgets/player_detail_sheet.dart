@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../models/player_model.dart';
+import '../services/fascia_config.dart';
 import '../theme/app_colors.dart';
 import '../theme/score_colors.dart';
+import 'fascia_badge.dart';
 
 int playerAge(DateTime birthDate, DateTime now) {
   var age = now.year - birthDate.year;
@@ -50,6 +52,13 @@ class PlayerDetailSheet extends StatelessWidget {
     final referenceDate = now ?? DateTime.now();
     final birthDate = player.dataNascita;
     final media = player.media;
+    final fascia = player.fascia;
+    final def = fascia == null
+        ? null
+        : fasceUfficiali
+              .tabellaFor(player.sesso)
+              .where((f) => f.label == fascia)
+              .firstOrNull;
     return DraggableScrollableSheet(
       key: const Key('player-detail-sheet'),
       expand: false,
@@ -97,9 +106,34 @@ class PlayerDetailSheet extends StatelessWidget {
                 color: AppColors.textPrimary,
               ),
             ),
+            // La fascia ufficiale, grande e nella tinta della categoria,
+            // subito sotto il nome: è la prima cosa che il listone dice
+            // dell'atleta.
+            if (fascia != null) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: FasciaBadge(
+                  key: const Key('player-detail-fascia'),
+                  fascia: fascia,
+                  size: FasciaBadgeSize.grande,
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
             _DetailValue(label: 'Genere', value: player.sesso),
             _DetailValue(label: 'Categoria', value: '${player.categoria}ª'),
+            if (fascia != null)
+              _DetailValue(
+                label: 'Fascia',
+                // Il range su una riga sua: spezzato a metà («41–» / «70»)
+                // non si legge più come un intervallo.
+                value: [
+                  '$fascia · ${fasciaPerEsteso(fascia)}',
+                  if (def != null)
+                    'Rank ${def.rankMin}–${def.rankMax} '
+                        '${player.sesso.toUpperCase() == 'F' ? 'fra le donne' : 'fra gli uomini'}',
+                ].join('\n'),
+              ),
             _DetailValue(label: 'Rank', value: '${player.rank}'),
             _DetailValue(label: 'Prezzo', value: '${player.prezzo} crediti'),
             _DetailValue(

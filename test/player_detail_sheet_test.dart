@@ -85,8 +85,11 @@ void main() {
     expect(find.text('Presenze a voto'), findsOneWidget);
     expect(find.text('7'), findsOneWidget);
 
-    expect(find.textContaining('Fascia', findRichText: true), findsNothing);
-    expect(find.text('2.3'), findsNothing);
+    // La fascia si mostra: pastiglia grande sotto il nome e riga per esteso.
+    expect(find.byKey(const Key('player-detail-fascia')), findsOneWidget);
+    expect(find.text('2.3'), findsOneWidget);
+    expect(find.text('Fascia'), findsOneWidget);
+    expect(find.textContaining('2.3 · terza fascia della'), findsOneWidget);
     expect(
       find.textContaining('public-player', findRichText: true),
       findsNothing,

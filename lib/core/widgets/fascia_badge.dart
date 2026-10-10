@@ -4,6 +4,26 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import '../theme/fascia_colors.dart';
 
+const List<String> _ordinali = [
+  'prima',
+  'seconda',
+  'terza',
+  'quarta',
+  'quinta',
+  'sesta',
+];
+
+/// La fascia detta a parole: «2.3» → «terza fascia della 2ª categoria».
+/// Un'etichetta malformata torna com'è.
+String fasciaPerEsteso(String fascia) {
+  final parti = fascia.split('.');
+  final cat = parti.isNotEmpty ? int.tryParse(parti[0]) : null;
+  final n = parti.length > 1 ? int.tryParse(parti[1]) : null;
+  if (cat == null || n == null || n < 1) return fascia;
+  final ord = n <= _ordinali.length ? _ordinali[n - 1] : '$nª';
+  return '$ord fascia della $catª categoria';
+}
+
 /// Quanto è grande la pastiglia di fascia.
 enum FasciaBadgeSize {
   /// Nella riga atleta, accanto ai metadati: «Fascia 2.3».

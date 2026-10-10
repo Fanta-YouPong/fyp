@@ -36,6 +36,12 @@ PlayerModel _atleta({String? fascia, int categoria = 2}) => PlayerModel(
 );
 
 void main() {
+  test('la fascia detta a parole', () {
+    expect(fasciaPerEsteso('2.3'), 'terza fascia della 2ª categoria');
+    expect(fasciaPerEsteso('4.1'), 'prima fascia della 4ª categoria');
+    expect(fasciaPerEsteso('?'), '?');
+  });
+
   group('colore', () {
     test('la fascia prende la tinta della sua categoria', () {
       for (final (fascia, cat) in [

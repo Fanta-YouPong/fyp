@@ -47,6 +47,9 @@ class FypStartupScreen extends StatefulWidget {
   /// senza ispezionare i pixel.
   static const Key sceneKey = Key('fyp-startup-scene');
 
+  /// Chiave dell'indicatore di caricamento sotto la scena.
+  static const Key indicatoreKey = Key('fyp-startup-indicatore');
+
   /// Il precaching richiede `runAsync` nel binding di test: i widget test lo
   /// disattivano e la scena compare subito. Stessa scelta — e stesso motivo —
   /// di [FypLoaderAnimation].
@@ -55,6 +58,9 @@ class FypStartupScreen extends StatefulWidget {
   @override
   State<FypStartupScreen> createState() => _FypStartupScreenState();
 }
+
+/// Altezza riservata all'indicatore sotto la scena (e, uguale, sopra).
+const double _spazioIndicatore = 56;
 
 class _FypStartupScreenState extends State<FypStartupScreen> {
   bool _dipendenzeRisolte = false;
@@ -130,26 +136,55 @@ class _FypStartupScreenState extends State<FypStartupScreen> {
           ),
         ),
         child: Center(
-          child: SizedBox(
-            width: lato,
-            height: lato,
-            child: AnimatedOpacity(
-              opacity: _scenaPronta ? 1 : 0,
-              duration: senzaMovimento
-                  ? Duration.zero
-                  : const Duration(milliseconds: 120),
-              child: _scenaPronta
-                  ? Image(
-                      key: FypStartupScreen.sceneKey,
-                      image: _provider(context),
-                      width: lato,
-                      height: lato,
-                      fit: BoxFit.contain,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    )
-                  : null,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Lo stesso ingombro dell'indicatore, sopra: la scena resta al
+              // centro esatto dello schermo, dove la lascia lo splash nativo.
+              const SizedBox(height: _spazioIndicatore),
+              SizedBox(
+                width: lato,
+                height: lato,
+                child: AnimatedOpacity(
+                  opacity: _scenaPronta ? 1 : 0,
+                  duration: senzaMovimento
+                      ? Duration.zero
+                      : const Duration(milliseconds: 120),
+                  child: _scenaPronta
+                      ? Image(
+                          key: FypStartupScreen.sceneKey,
+                          image: _provider(context),
+                          width: lato,
+                          height: lato,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        )
+                      : null,
+                ),
+              ),
+              // Il segno che l'app sta lavorando. La posa ferma, da sola,
+              // per 2,5 secondi sembrava un'app bloccata (segnalazione del
+              // titolare del 10/10/2026). Chi ha chiesto di ridurre le
+              // animazioni non lo vede: un indicatore che gira è movimento.
+              SizedBox(
+                height: _spazioIndicatore,
+                child: senzaMovimento
+                    ? null
+                    : Center(
+                        child: SizedBox.square(
+                          dimension: 22,
+                          child: CircularProgressIndicator(
+                            key: FypStartupScreen.indicatoreKey,
+                            strokeWidth: 2.5,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onPrimary.withValues(alpha: 0.75),
+                          ),
+                        ),
+                      ),
+              ),
+            ],
           ),
         ),
       ),

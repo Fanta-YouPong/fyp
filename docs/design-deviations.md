@@ -149,6 +149,20 @@ L'eccezione **non aumenta il debito**: i due riferimenti erano già in
 `FypLoaderAnimation`, che l'avvio non usa più, e il conteggio fuori dal tema è
 sceso da 589 a 587.
 
+**Aggiornamento del 10/10/2026: niente quadrato, e un segno di attività.**
+Il titolare ha segnalato la schermata d'avvio «bloccata o strana». Due cause,
+due correzioni:
+- `fyp_loader_fallback.png` era un RGB opaco con il proprio fondo dipinto,
+  più scuro del gradiente della schermata ai suoi bordi: si vedeva un
+  quadrato. L'immagine ora ha un canale alfa che sfuma i bordi (fascia del
+  7% del lato, angoli più morbidi): la luce della scena si fonde nel
+  gradiente. Contenuto invariato.
+- 2,5 secondi di posa ferma senza alcun movimento sembravano un'app
+  bloccata. Sotto la scena c'è un `CircularProgressIndicator` sottile,
+  nel bianco del tema (`colorScheme.onPrimary`, 75%), e lo stesso spazio
+  sopra tiene la scena al centro esatto, dove la lascia lo splash nativo.
+  Con le animazioni ridotte l'indicatore non c'è.
+
 ---
 
 ### A-bis.5 · Gli scheletri di caricamento, e dove NON si mettono

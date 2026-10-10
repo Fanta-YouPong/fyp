@@ -205,8 +205,11 @@ delle fasce nel regolamento (fyp-site#44).
   più/meno, tocco sul segmento) e la scheda che spiega l'etichetta. I numeri
   vengono solo da `fasceUfficiali`.
 
-**Cosa NON cambia.** Niente filtro per fascia nel mercato (categoria, genere e
-prezzo bastano), e la scheda dettaglio dell'atleta resta senza fascia.
+- Nella scheda di dettaglio dell'atleta: pastiglia grande sotto il nome e
+  riga «Fascia» per esteso (`fasciaPerEsteso()`), con il range di rank.
+
+**Cosa NON cambia.** Niente filtro per fascia nel mercato: categoria, genere e
+prezzo bastano.
 
 ---
 

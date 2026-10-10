@@ -10,7 +10,9 @@ import '../app_mode/app_mode_errors.dart';
 import '../../features/market/models/market_draft.dart';
 import '../constants/backend.dart';
 import '../models/player_model.dart';
+import '../models/aperture_personali.dart';
 import '../models/stato_beta.dart';
+import 'aperture_personali_service.dart';
 import 'players_query.dart';
 import 'regole_sentinella.dart';
 import 'sessione_sentinella.dart';
@@ -255,6 +257,9 @@ class MarketService {
     return _combina(
       _firestore.collection('config').doc('market').snapshots(),
       beta,
+      // Terza fonte: le aperture per utente (eccezione personale o apertura
+      // ristretta), come le applica `saveRoster`.
+      AperturePersonaliService().stream,
     );
   }
 
@@ -267,21 +272,26 @@ class MarketService {
   Stream<MarketInfo> _combina(
     Stream<DocumentSnapshot<Map<String, dynamic>>> mercato,
     Stream<StatoBeta> beta,
+    Stream<AperturePersonali> aperture,
   ) {
     final controller = StreamController<MarketInfo>();
     Map<String, dynamic>? datiMercato;
     var statoBeta = StatoBeta.assente;
+    var personali = AperturePersonali.assente;
     var mercatoRicevuto = false;
 
     void emetti() {
       // Finché non è arrivato `config/market` non si sa nulla: dire "aperto"
       // sarebbe una promessa non verificata.
       if (!mercatoRicevuto) return;
-      controller.add(_calcola(datiMercato, statoBeta, DateTime.now()));
+      controller.add(
+        _calcola(datiMercato, statoBeta, DateTime.now(), personali),
+      );
     }
 
     late final StreamSubscription<DocumentSnapshot<Map<String, dynamic>>> subM;
     late final StreamSubscription<StatoBeta> subB;
+    late final StreamSubscription<AperturePersonali> subA;
 
     controller.onListen = () {
       subM = mercato.listen((s) {
@@ -301,10 +311,22 @@ class MarketService {
           emetti();
         },
       );
+      // Anche le aperture per utente sono informative.
+      subA = aperture.listen(
+        (a) {
+          personali = a;
+          emetti();
+        },
+        onError: (_) {
+          personali = AperturePersonali.assente;
+          emetti();
+        },
+      );
     };
     controller.onCancel = () async {
       await subM.cancel();
       await subB.cancel();
+      await subA.cancel();
     };
     return controller.stream;
   }
@@ -313,8 +335,9 @@ class MarketService {
   static MarketInfo _calcola(
     Map<String, dynamic>? data,
     StatoBeta beta,
-    DateTime ora,
-  ) {
+    DateTime ora, [
+    AperturePersonali personali = AperturePersonali.assente,
+  ]) {
     final chiusura = data?['chiusuraAt'] is Timestamp
         ? (data!['chiusuraAt'] as Timestamp).toDate()
         : null;
@@ -335,11 +358,19 @@ class MarketService {
       aperto = flag && (chiusura == null || ora.isBefore(chiusura));
     }
 
-    return (
-      aperto: aperto,
+    // Le aperture per utente vengono DOPO la regola generale, come in
+    // `saveRoster`: eccezione personale → aperto; ristretto e non ammesso →
+    // chiuso.
+    final perUtente = personali.mercatoPerUtente(
+      aperto,
       // Con un'apertura forzata la scadenza ordinaria non vale più: mostrarla
       // farebbe apparire un conto alla rovescia che non scade nulla.
-      chiusuraAt: modo == BetaMode.forcedOpen ? null : chiusura,
+      modo == BetaMode.forcedOpen ? null : chiusura,
+      ora,
+    );
+    return (
+      aperto: perUtente.aperto,
+      chiusuraAt: perUtente.chiusuraAt,
       riaperturaTesto: riapertura,
       riaperturaSessione: sessione,
     );
@@ -350,8 +381,9 @@ class MarketService {
   static MarketInfo statoMercato(
     Map<String, dynamic>? market,
     StatoBeta beta,
-    DateTime ora,
-  ) => _calcola(market, beta, ora);
+    DateTime ora, [
+    AperturePersonali personali = AperturePersonali.assente,
+  ]) => _calcola(market, beta, ora, personali);
 
   // Controlla se l'utente ha già completato la rosa in precedenza
   Future<bool> isRosterCompleted(String uid) async {

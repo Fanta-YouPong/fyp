@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
+import 'fascia_badge.dart';
 import 'player_avatar_circle.dart';
 
 /// Stato di una riga atleta.
@@ -40,6 +41,7 @@ class PlayerRowCard extends StatelessWidget {
     this.meta,
     this.reason,
     this.categoria = 4,
+    this.fascia,
     this.avatarUrl = '',
     this.index,
     this.state = PlayerRowState.normale,
@@ -59,6 +61,12 @@ class PlayerRowCard extends StatelessWidget {
   final String? reason;
 
   final int categoria;
+
+  /// Fascia ufficiale dell'atleta («2.3»), mostrata come [FasciaBadge] in
+  /// testa alla riga di contesto. `null` (atleta fuori listone, o documento
+  /// senza fascia) ⇒ nessuna pastiglia.
+  final String? fascia;
+
   final String avatarUrl;
 
   /// Casella dell'indice a sinistra, **già scritta dal chiamante**.
@@ -146,20 +154,36 @@ class PlayerRowCard extends StatelessWidget {
                       : AppColors.textPrimary,
                 ),
               ),
-              if (reason != null || meta != null)
-                Text(
-                  reason ?? meta!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: testo.bodySmall?.copyWith(
-                    fontWeight: reason != null
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                    color: reason != null
-                        ? AppColors.warningInk
-                        : scelto
-                        ? AppColors.successInk
-                        : AppColors.textTertiary,
+              if (reason != null || meta != null || fascia != null)
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: fascia != null ? AppSpacing.xs : 0,
+                  ),
+                  child: Row(
+                    children: [
+                      if (fascia != null) ...[
+                        FasciaBadge(fascia: fascia!),
+                        const SizedBox(width: AppSpacing.sm),
+                      ],
+                      if (reason != null || meta != null)
+                        Flexible(
+                          child: Text(
+                            reason ?? meta!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: testo.bodySmall?.copyWith(
+                              fontWeight: reason != null
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: reason != null
+                                  ? AppColors.warningInk
+                                  : scelto
+                                  ? AppColors.successInk
+                                  : AppColors.textTertiary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
             ],

@@ -176,6 +176,38 @@ qui», e un luccichio costerebbe un'animazione continua su una schermata che per
 definizione è di passaggio. Se il DS live dirà altro, va ri-congelato secondo
 la procedura di `CLAUDE.md`, non consumato in silenzio.
 
+### A-bis.6 · La fascia si vede: pastiglia colorata e spiegazione interattiva
+
+**Contesto.** Fino alla 2.0.2 la fascia ufficiale («2.3») era un dato tecnico
+del listino, mai mostrato: il filtro per fascia era stato tolto dal mercato e
+tre test presidiavano che l'etichetta non comparisse. Il Design System non ha
+un componente per la fascia.
+
+**Decisione del titolare (10/10/2026).** La fascia si mostra, chiara e
+colorata, in mercato, rosa e formazione, e il regolamento in app la spiega con
+una grafica interattiva. Lo stesso giorno il sito ha pubblicato la tabella
+delle fasce nel regolamento (fyp-site#44).
+
+**Come.**
+- `FasciaBadge` (`lib/core/widgets/fascia_badge.dart`): pastiglia piena nella
+  tinta della **categoria** della fascia, testo bianco. Nessuna palette nuova:
+  la mappatura vive in `fasciaColor()` (`lib/core/theme/fascia_colors.dart`),
+  unica come `scoreColor()`, e i widget non leggono `AppColors` da sé — il
+  conteggio congelato resta invariato.
+- Nella riga atleta (`PlayerRowCard.fascia`) sta in testa alla riga di
+  contesto e dice «Fascia 2.3» per intero: un «2.3» da solo accanto al voto si
+  leggerebbe come un altro voto. Resta anche sulle righe bloccate, accanto al
+  motivo.
+- Nella griglia della formazione (`LineupCard`) prende il posto della sigla di
+  categoria in forma compatta («2.3»): «Fascia 2.3» non entra in una card da
+  tre per riga, e il primo numero È la categoria. Senza fascia resta la sigla.
+- `FasceExplorer` apre il regolamento (`DocumentoPage`): sesso, rank (slider,
+  più/meno, tocco sul segmento) e la scheda che spiega l'etichetta. I numeri
+  vengono solo da `fasceUfficiali`.
+
+**Cosa NON cambia.** Niente filtro per fascia nel mercato (categoria, genere e
+prezzo bastano), e la scheda dettaglio dell'atleta resta senza fascia.
+
 ---
 
 ## B. Regolamento e accessibilità che prevalgono sul design

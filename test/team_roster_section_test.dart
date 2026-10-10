@@ -26,7 +26,7 @@ PlayerModel player({
     sesso: gender,
     dataNascita: birthDate ?? DateTime(2000, 8, 20),
     avatarUrl: '',
-    fascia: 'fascia-segreta',
+    fascia: '$category.2',
     ordineFascia: 2,
     media: average,
   );
@@ -140,7 +140,11 @@ void main() {
       isNull,
     );
     expect(find.textContaining('rank'), findsNothing);
-    expect(find.textContaining('fascia', findRichText: true), findsNothing);
+    // La fascia ufficiale si vede in ogni riga che la porta, nella pastiglia
+    // colorata (decisione del titolare, 10/10/2026).
+    for (final p in roster.where((p) => p.fascia != null)) {
+      expect(find.text('Fascia ${p.fascia}'), findsWidgets);
+    }
   });
 
   testWidgets('selected category adds larger avatar, rank and correct age', (

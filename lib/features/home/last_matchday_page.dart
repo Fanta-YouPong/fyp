@@ -262,7 +262,8 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
       child: PlayerRowCard(
         name: nome,
-        // Niente fascia: e' un dato tecnico del listino, mai esposto.
+        // Niente fascia qui: la riga racconta la giornata, non il listino
+        // (la pastiglia sta in mercato, rosa e formazione).
         meta: effettivo != null
             ? '${effettivo.categoria}ª categoria'
             : 'Titolare',

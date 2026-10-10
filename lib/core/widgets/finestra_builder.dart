@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../features/bootstrap/app_prefetch.dart';
+import '../models/aperture_personali.dart';
 import '../models/fantagiornata_model.dart';
 import '../models/schieramento_window.dart';
 import '../models/stato_beta.dart';
+import '../services/aperture_personali_service.dart';
 import '../services/season_service.dart';
 
 /// Ricalcola la [FinestraSchieramento] quando cambia il calendario, quando
@@ -24,6 +26,10 @@ class FinestraBuilder extends StatefulWidget {
   /// Stream della proiezione pubblica dei controlli beta. Iniettabile nei
   /// test; in produzione arriva da [SeasonService].
   final Stream<StatoBeta>? statoBetaStream;
+
+  /// Aperture per utente (deadline personale, formazione ristretta).
+  /// Iniettabile nei test; in produzione arriva da [AperturePersonaliService].
+  final Stream<AperturePersonali>? apertureStream;
   final DateTime Function() now;
 
   const FinestraBuilder({
@@ -31,6 +37,7 @@ class FinestraBuilder extends StatefulWidget {
     required this.builder,
     this.giornateStream,
     this.statoBetaStream,
+    this.apertureStream,
     this.now = DateTime.now,
   });
 
@@ -41,6 +48,8 @@ class FinestraBuilder extends StatefulWidget {
 class _FinestraBuilderState extends State<FinestraBuilder> {
   StreamSubscription<List<FantagiornataModel>>? _sub;
   StreamSubscription<StatoBeta>? _betaSub;
+  StreamSubscription<AperturePersonali>? _apertureSub;
+  AperturePersonali _aperture = AperturePersonali.assente;
   Timer? _tick;
   Timer? _deadlineRefresh;
   List<FantagiornataModel> _giornate = const [];
@@ -107,6 +116,18 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
             if (mounted) setState(() => _beta = StatoBeta.assente);
           },
         );
+    _apertureSub = (widget.apertureStream ?? AperturePersonaliService().stream)
+        .listen(
+          (a) {
+            if (mounted) {
+              setState(() => _aperture = a);
+              _scheduleDeadlineRefresh();
+            }
+          },
+          onError: (_) {
+            if (mounted) setState(() => _aperture = AperturePersonali.assente);
+          },
+        );
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) {
         setState(() {});
@@ -152,17 +173,27 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
 
   /// Finestra con gli override applicati. Punto unico: il builder e il
   /// timer della deadline devono vedere lo stesso esito.
-  FinestraSchieramento _calcola(DateTime now) => finestraSchieramento(
-    _giornate,
-    now,
-    mode: _modo,
-    giornataForzataId: _beta.targetGiornataId,
-  );
+  ///
+  /// Le aperture per utente vengono dopo, come in `saveLineup`: una deadline
+  /// personale riapre la giornata, una formazione ristretta la chiude a chi
+  /// non è ammesso.
+  FinestraSchieramento _calcola(DateTime now) =>
+      _aperture.applicaAllaFormazione(
+        finestraSchieramento(
+          _giornate,
+          now,
+          mode: _modo,
+          giornataForzataId: _beta.targetGiornataId,
+        ),
+        _giornate,
+        now,
+      );
 
   @override
   void dispose() {
     _sub?.cancel();
     _betaSub?.cancel();
+    _apertureSub?.cancel();
     _tick?.cancel();
     _deadlineRefresh?.cancel();
     super.dispose();

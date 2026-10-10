@@ -5,6 +5,7 @@ import '../../../core/models/schieramento_window.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/status_banner.dart';
+import '../../calendar/widgets/scadenza_giornata_strip.dart';
 
 /// Cosa mostra la scheda Formazione quando la giornata bersaglio si gioca a
 /// PRONOSTICI (FYP-CONTRACT-TP-001 §1).
@@ -24,6 +25,11 @@ class GiornataTorneoView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(AppLayout.pagePadding),
       children: [
+        // Che torneo è e entro quando si compila: prima del perché.
+        ScadenzaGiornataStrip(
+          finestra: finestra,
+          margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        ),
         StatusBanner(
           key: const ValueKey('team-giornata-torneo'),
           kind: StatusKind.info,

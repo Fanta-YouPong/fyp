@@ -84,3 +84,92 @@ String formatRestoCompatto(Duration d) {
   final ss = (d.inSeconds % 60).toString().padLeft(2, '0');
   return '$hh:$mm:$ss';
 }
+
+const List<String> _giorniBreviIt = [
+  'Lun',
+  'Mar',
+  'Mer',
+  'Gio',
+  'Ven',
+  'Sab',
+  'Dom',
+];
+
+const List<String> _mesiIt = [
+  'Gennaio',
+  'Febbraio',
+  'Marzo',
+  'Aprile',
+  'Maggio',
+  'Giugno',
+  'Luglio',
+  'Agosto',
+  'Settembre',
+  'Ottobre',
+  'Novembre',
+  'Dicembre',
+];
+
+/// Data compatta `gg/mm/aa`, come la scrive il calendario pubblicato.
+String formatDataBreveIt(DateTime d) {
+  final gg = d.day.toString().padLeft(2, '0');
+  final mm = d.month.toString().padLeft(2, '0');
+  final aa = (d.year % 100).toString().padLeft(2, '0');
+  return '$gg/$mm/$aa';
+}
+
+/// Scadenza con il GIORNO: `Sab 10/10/26 · ore 12:00`.
+///
+/// Diversa da [formatScadenzaIt], che dice solo il giorno della settimana e
+/// basta quando la scadenza è a pochi giorni. Nel calendario le giornate sono
+/// venti e distano mesi: senza la data, «Sabato, ore 12:00» non dice quale.
+String formatDataOraIt(DateTime d) {
+  final giorno = _giorniBreviIt[d.weekday - 1];
+  final hh = d.hour.toString().padLeft(2, '0');
+  final mm = d.minute.toString().padLeft(2, '0');
+  return '$giorno ${formatDataBreveIt(d)} · ore $hh:$mm';
+}
+
+/// `Ottobre 2026`: intestazione di mese del calendario.
+String formatMeseAnnoIt(DateTime d) => '${_mesiIt[d.month - 1]} ${d.year}';
+
+/// Periodo di una giornata: `Dal 10/10/26 al 17/10/26`, `Il 10/10/26` se
+/// inizio e fine cadono nello stesso giorno.
+///
+/// L'articolo si elide davanti a 1, 8 e 11 («dall'8», «all'11»), che si
+/// leggono con una vocale iniziale: è come lo scrive il calendario
+/// pubblicato, e «al 11» si legge come un refuso.
+String formatPeriodoIt(DateTime inizio, DateTime fine) {
+  final stessoGiorno =
+      inizio.year == fine.year &&
+      inizio.month == fine.month &&
+      inizio.day == fine.day;
+  if (stessoGiorno) return 'Il ${formatDataBreveIt(inizio)}';
+  return '${_preposizione('Dal', inizio)}${formatDataBreveIt(inizio)} '
+      '${_preposizione('al', fine)}${formatDataBreveIt(fine)}';
+}
+
+String _preposizione(String base, DateTime d) {
+  final elide = d.day == 1 || d.day == 8 || d.day == 11;
+  if (!elide) return '$base ';
+  // «Dal» → «Dall'», «al» → «all'».
+  return "${base}l'";
+}
+
+/// Quanto manca, in prosa: `tra 3 giorni`, `tra 1 ora`, `tra 12 minuti`,
+/// `tra meno di un minuto`. Alla grana che serve, con l'accordo di numero
+/// anche a 1.
+String formatTraIt(Duration d) {
+  if (d.isNegative) d = Duration.zero;
+  if (d.inDays >= 1) {
+    final g = d.inDays;
+    return g == 1 ? 'tra 1 giorno' : 'tra $g giorni';
+  }
+  if (d.inHours >= 1) {
+    final h = d.inHours;
+    return h == 1 ? 'tra 1 ora' : 'tra $h ore';
+  }
+  final m = d.inMinutes;
+  if (m < 1) return 'tra meno di un minuto';
+  return m == 1 ? 'tra 1 minuto' : 'tra $m minuti';
+}

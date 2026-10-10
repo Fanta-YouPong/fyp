@@ -10,6 +10,7 @@ import 'package:fyp/features/market/bloc/market_bloc.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_players_page.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
+import 'package:fyp/features/market/widgets/crediti_widgets.dart';
 
 class _NoNetworkMarketService implements MarketService {
   @override
@@ -37,12 +38,13 @@ PlayerModel _player(
   double? media,
   int presenze = 0,
   String? fascia,
+  int prezzo = 10,
 }) => PlayerModel(
   id: id,
   nome: name,
   categoria: 1,
   rank: 1,
-  prezzo: 10,
+  prezzo: prezzo,
   punteggioMedio: 6,
   sesso: 'F',
   dataNascita: DateTime(2000),
@@ -223,5 +225,49 @@ void main() {
     expect(find.byTooltip('Rimuovi dal roster'), findsNothing);
     expect(find.byIcon(Icons.add_circle_rounded), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  group('crediti nella scelta', () {
+    testWidgets('i crediti residui sono la cifra più grande della testata', (
+      tester,
+    ) async {
+      await _showPlayers(tester, catalog: [_player('a', 'Atleta A')]);
+
+      final cifra = find.byKey(const ValueKey('crediti-residui-cifra'));
+      expect(cifra, findsOneWidget);
+      expect(tester.widget<Text>(cifra).data, '350');
+      expect(find.text('CREDITI RESIDUI'), findsOneWidget);
+      expect(find.text('CR su 350'), findsOneWidget);
+
+      // Le altre due quote restano, ma più piccole.
+      final dimCrediti = tester.widget<Text>(cifra).style!.fontSize!;
+      final dimRosa = tester
+          .widget<Text>(find.text('0').first)
+          .style!
+          .fontSize!;
+      expect(dimCrediti, greaterThan(dimRosa));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('il prezzo ha la sua pastiglia, barrata se fuori portata', (
+      tester,
+    ) async {
+      final caro = _player('caro', 'Atleta Caro', prezzo: 400);
+      final economico = _player('eco', 'Atleta Economico', prezzo: 12);
+
+      await _showPlayers(tester, catalog: [caro, economico]);
+
+      final pastiglie = tester
+          .widgetList<PrezzoCrediti>(find.byType(PrezzoCrediti))
+          .toList();
+      final perPrezzo = {for (final p in pastiglie) p.prezzo: p.stato};
+      expect(perPrezzo[400], PrezzoStato.fuoriPortata);
+      expect(perPrezzo[12], PrezzoStato.allaPortata);
+
+      final testoCaro = tester.widget<Text>(find.text('400 CR'));
+      expect(testoCaro.style!.decoration, TextDecoration.lineThrough);
+      expect(find.text('Ti mancano 50 CR per prenderlo'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

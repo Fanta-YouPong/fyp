@@ -136,6 +136,28 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # Dal 07/10/2026 la terza build Android del job (la debug) finisce il
+      # disco del runner: "LLVM ERROR: IO failure on output stream: No space
+      # left on device" in :app:stripBetaDebugDebugSymbols, dopo che Gradle ha
+      # anche installato CMake 3.22.1 nell'SDK. Le tre build servono tutte
+      # (fail-closed, rapporto unico, compilazione vera), quindi invece di
+      # ridurre cio' che il job produce si libera spazio PRIMA, togliendo
+      # toolchain dell'immagine che qui nessuno usa: .NET, Haskell (GHC),
+      # CodeQL, Swift e le immagini Docker, circa 15-20 GB.
+      # Non si tocca l'SDK Android: le NDK preinstallate sono grandi, ma quale
+      # serve lo decidono flutter.ndkVersion e i plugin, e indovinarla male
+      # farebbe scaricare l'NDK a ogni run. `rm` in parallelo per spendere
+      # meno secondi fatturati; i `df` restano nel log come misura.
+      - name: Libera spazio sul runner
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet &
+          sudo rm -rf /opt/ghc /usr/local/.ghcup &
+          sudo rm -rf /opt/hostedtoolcache/CodeQL &
+          sudo rm -rf /usr/share/swift &
+          sudo docker image prune --all --force > /dev/null &
+          wait
+          df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:

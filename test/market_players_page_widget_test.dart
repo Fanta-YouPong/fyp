@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/services/auth_service.dart';
 import 'package:fyp/core/services/market_service.dart';
+import 'package:fyp/core/widgets/fascia_badge.dart';
 import 'package:fyp/core/widgets/skeletons.dart';
 import 'package:fyp/features/market/bloc/market_bloc.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
@@ -171,16 +172,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // La fascia è un dato tecnico del listino: non deve comparire in nessuna
-  // schermata rivolta all'utente.
-  testWidgets('la card non espone mai la fascia del giocatore', (tester) async {
+  // La fascia ufficiale si mostra su ogni riga del mercato, nella pastiglia
+  // colorata della sua categoria (decisione del titolare, 10/10/2026: prima
+  // era un dato tecnico nascosto).
+  testWidgets('la card mostra la fascia del giocatore', (tester) async {
     final player = _player('con-fascia', 'Con Fascia', fascia: '1.1');
 
     await _showPlayers(tester, catalog: [player]);
 
     expect(find.text('Con Fascia'), findsOneWidget);
-    expect(find.textContaining('fascia'), findsNothing);
-    expect(find.textContaining('1.1'), findsNothing);
+    expect(find.text('Fascia 1.1'), findsOneWidget);
+    expect(tester.widget<FasciaBadge>(find.byType(FasciaBadge)).fascia, '1.1');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('senza fascia nel documento la card non inventa la pastiglia', (
+    tester,
+  ) async {
+    await _showPlayers(tester, catalog: [_player('senza', 'Senza Fascia')]);
+
+    expect(find.text('Senza Fascia'), findsOneWidget);
+    expect(find.textContaining('Fascia '), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

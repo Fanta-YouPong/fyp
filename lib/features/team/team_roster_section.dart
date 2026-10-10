@@ -341,6 +341,7 @@ class _RosterCard extends StatelessWidget {
         name: player.nome,
         meta: meta,
         categoria: player.categoria,
+        fascia: player.fascia,
         avatarUrl: player.avatarUrl,
         onTap: onTap,
         trailing: [

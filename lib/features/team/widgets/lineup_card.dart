@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/score_colors.dart';
 import '../../../core/widgets/category_badge.dart';
+import '../../../core/widgets/fascia_badge.dart';
 import '../../../core/widgets/player_avatar_circle.dart';
 
 /// Card compatta dello schierato: **la griglia della formazione**, non una
@@ -49,7 +50,15 @@ class LineupCard extends StatelessWidget {
                 radius: 15,
                 categoria: player.categoria,
               ),
-              CategoryBadge(categoria: player.categoria),
+              // La fascia al posto della sigla di categoria: ne porta la
+              // tinta e, come primo numero, la categoria stessa.
+              if (player.fascia != null)
+                FasciaBadge(
+                  fascia: player.fascia!,
+                  size: FasciaBadgeSize.compatta,
+                )
+              else
+                CategoryBadge(categoria: player.categoria),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),

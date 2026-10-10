@@ -431,6 +431,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                         '${player.sesso}',
                                     reason: motivo,
                                     categoria: player.categoria,
+                                    fascia: player.fascia,
                                     avatarUrl: player.avatarUrl,
                                     state: isAlreadySelected
                                         ? PlayerRowState.scelto
@@ -530,9 +531,8 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
               _buildGenderButton('F', AppColors.genderF),
             ],
           ),
-          // Il filtro per fascia è stato rimosso: le sue chip erano l'ultimo
-          // punto in cui l'etichetta di fascia (1.1, 2.3, …) restava visibile
-          // all'utente. Categoria, genere e prezzo bastano a restringere.
+          // Niente filtro per fascia: categoria, genere e prezzo bastano a
+          // restringere, e la fascia si legge sulla pastiglia di ogni riga.
           const SizedBox(height: 12),
           // Nasconde chi è già nella rosa in composizione.
           SwitchListTile(

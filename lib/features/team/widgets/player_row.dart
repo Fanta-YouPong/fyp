@@ -65,6 +65,7 @@ class PlayerRow extends StatelessWidget {
         meta: '${player.categoria}ª · ${player.sesso}',
         reason: disabledReason,
         categoria: player.categoria,
+        fascia: player.fascia,
         avatarUrl: player.avatarUrl,
         index: orderIndex == null ? null : '$orderIndexº',
         state: bloccato

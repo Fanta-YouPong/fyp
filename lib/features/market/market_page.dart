@@ -925,6 +925,7 @@ class _MarketPageState extends State<MarketPage> {
                       '${player.categoria}ª · ${player.sesso} · '
                       '${player.prezzo} CR',
                   categoria: player.categoria,
+                  fascia: player.fascia,
                   avatarUrl: player.avatarUrl,
                   // Stato NORMALE, non «scelto». Il verde di `owned` distingue
                   // cio' che hai gia' preso da cio' che potresti prendere: in
@@ -1305,14 +1306,15 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     itemCount: lista.length,
                     itemBuilder: (context, i) {
                       final p = lista[i];
-                      // Riga atleta condivisa. La fascia resta un dato tecnico
-                      // del listino e non si mostra in nessuna schermata.
+                      // Riga atleta condivisa, con la pastiglia della fascia
+                      // ufficiale accanto ai metadati.
                       return Padding(
                         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                         child: PlayerRowCard(
                           name: p.nome,
                           meta: '${p.categoria}ª · ${p.sesso} · ${p.prezzo} CR',
                           categoria: p.categoria,
+                          fascia: p.fascia,
                           avatarUrl: p.avatarUrl,
                           onTap: () => showPlayerDetailSheet(context, p),
                           trailing: [MediaBadge(player: p)],

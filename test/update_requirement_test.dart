@@ -124,8 +124,24 @@ void main() {
         messaggio: 'Serve una versione più recente.',
         androidUrl: 'https://play.google.com/x',
         iosUrl: 'https://apps.apple.com/y',
+        novita: ['Fasce colorate', 'Regolamento interattivo'],
       );
       expect(UpdateRequirement.fromConfig(originale.toJson()), originale);
+    });
+
+    test('novità: solo testi non vuoti, al massimo sei', () {
+      final r = UpdateRequirement.fromConfig({
+        'minVersion': '2.1.0',
+        'updateNovita': ['Uno', '', 3, '  Due  ', 'a', 'b', 'c', 'd', 'e'],
+      });
+      expect(r?.novita, ['Uno', 'Due', 'a', 'b', 'c', 'd']);
+      expect(
+        UpdateRequirement.fromConfig({
+          'minVersion': '2.1.0',
+          'updateNovita': 'non una lista',
+        })?.novita,
+        isEmpty,
+      );
     });
 
     test('legge minAppVersion, il campo che scrive il pannello admin', () {

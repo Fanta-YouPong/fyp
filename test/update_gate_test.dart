@@ -381,7 +381,7 @@ void main() {
       );
 
       expect(find.byType(UpdateRequiredPage), findsOneWidget);
-      expect(find.text('Aggiorna l\'app'), findsOneWidget);
+      expect(find.text('Aggiorna ora'), findsOneWidget);
       // L'app resta montata sotto: nessuno stato viene perso.
       expect(find.text('APP'), findsOneWidget);
 
@@ -452,8 +452,13 @@ void main() {
       WidgetTester tester, {
       String? indirizzo,
       required ApriIndirizzo apri,
-    }) {
-      return tester.pumpWidget(
+    }) async {
+      // Un telefono vero: nella vista di prova 800×600 il pulsante finirebbe
+      // sotto la piega.
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
         MaterialApp(
           home: UpdateRequiredPage(
             indirizzoStore: indirizzo,
@@ -462,6 +467,7 @@ void main() {
           ),
         ),
       );
+      await tester.pumpAndSettle();
     }
 
     testWidgets('la CTA apre lo store', (tester) async {
@@ -524,6 +530,51 @@ void main() {
       expect(find.textContaining('Apri lo store'), findsOneWidget);
       // La versione installata resta scritta: serve al supporto.
       expect(find.textContaining('1.0.0+3'), findsOneWidget);
+    });
+
+    testWidgets('testi predefiniti e riquadro novità solo se ci sono', (
+      tester,
+    ) async {
+      await monta(tester, apri: (_) async => true);
+      await tester.pumpAndSettle();
+      expect(find.text(UpdateRequiredPage.titoloPredefinito), findsOneWidget);
+      expect(find.byKey(UpdateRequiredPage.novitaKey), findsNothing);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: UpdateRequiredPage(
+            titolo: 'Arriva la 2.1',
+            novita: ['Fasce colorate', 'Regolamento interattivo'],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Arriva la 2.1'), findsOneWidget);
+      expect(find.byKey(UpdateRequiredPage.novitaKey), findsOneWidget);
+      expect(find.text('Regolamento interattivo'), findsOneWidget);
+    });
+
+    testWidgets('sta in un telefono piccolo senza traboccare', (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: UpdateRequiredPage(
+            indirizzoStore: 'https://play.google.com/x',
+            versioneInstallata: '2.0.0+1',
+            novita: List.generate(6, (i) => 'Novità numero ${i + 1}'),
+            apri: (_) async => true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.scrollUntilVisible(
+        find.byKey(UpdateRequiredPage.ctaKey),
+        100,
+      );
+      expect(find.byKey(UpdateRequiredPage.ctaKey), findsOneWidget);
     });
   });
 }

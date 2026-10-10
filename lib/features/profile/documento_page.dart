@@ -6,6 +6,7 @@ import '../../core/theme/app_tokens.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/constants/legal_urls.dart';
 import '../../core/widgets/legal_links.dart';
+import 'widgets/fasce_explorer.dart';
 
 /// Visualizzatore dei documenti informativi (regolamento, privacy, termini).
 ///
@@ -100,6 +101,12 @@ class _DocumentoPageState extends State<DocumentoPage> {
                     ),
                   ),
                 ),
+              // Nel regolamento, prima del testo, la spiegazione interattiva
+              // delle fasce: è la parte che la prosa spiega peggio.
+              if (widget.tipo == TipoDocumento.regolamento) ...[
+                const FasceExplorer(),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               SelectableText(doc.testo, style: const TextStyle(fontSize: 15)),
               const SizedBox(height: AppSpacing.lg),
               // Il rimando all'ORIGINALE. Il testo qui sopra e' una copia di

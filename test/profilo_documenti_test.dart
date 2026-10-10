@@ -115,8 +115,36 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Articolo 1: si gioca.'), findsOneWidget);
+      // Il regolamento si apre con la spiegazione interattiva delle fasce;
+      // il testo viene subito dopo.
+      expect(find.byKey(const Key('fasce-explorer')), findsOneWidget);
       expect(find.textContaining('Versione 1.0'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Articolo 1: si gioca.'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Articolo 1: si gioca.'), findsOneWidget);
+    });
+
+    testWidgets('la spiegazione delle fasce sta solo nel regolamento', (
+      tester,
+    ) async {
+      final db = await _conDocumenti({
+        'privacy': {'testo': 'Informativa.', 'versione': '1.0'},
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DocumentoPage(
+            tipo: TipoDocumento.privacy,
+            service: DocumentiService(firestore: db),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Informativa.'), findsOneWidget);
+      expect(find.byKey(const Key('fasce-explorer')), findsNothing);
     });
 
     // Una pagina bianca sembra un guasto: qui deve esserci una frase che

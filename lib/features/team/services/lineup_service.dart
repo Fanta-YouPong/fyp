@@ -10,6 +10,7 @@ import '../../../core/models/user_model.dart';
 import '../../../core/services/players_query.dart';
 import '../../../core/services/regole_sentinella.dart';
 import '../../../core/services/sessione_sentinella.dart';
+import '../models/rimossi_dalla_rosa.dart';
 
 String lineupSaveErrorMessage(String code, String? message, [Object? details]) {
   // Account sospeso/bannato: blocco personale, ha la precedenza su tutto.
@@ -89,6 +90,31 @@ class LineupService {
       panchina: List<String>.from(data['panchina'] ?? const []),
     );
   }
+
+  /// `lineups/current` per l'editor della formazione: gli id e, se c'è, il
+  /// campo `rimossiDallaRosa` scritto dal backend quando un atleta esce dalla
+  /// rosa (#126). Il campo può mancare: la lettura lo tollera. Null se il
+  /// documento non esiste.
+  Future<FormazioneCorrente?> getCurrentLineup(String uid) async {
+    final doc = await _firestore
+        .collection('users')
+        .doc(uid)
+        .collection('lineups')
+        .doc('current')
+        .get();
+    if (!doc.exists) return null;
+    final data = doc.data()!;
+    return FormazioneCorrente(
+      titolari: List<String>.from(data['titolari'] ?? const []),
+      panchina: List<String>.from(data['panchina'] ?? const []),
+      rimossiDallaRosa: RimossiDallaRosa.daFirestore(data['rimossiDallaRosa']),
+    );
+  }
+
+  /// Anagrafica di atleti qualsiasi, anche fuori rosa: serve a dare un nome
+  /// agli atleti tolti dalla formazione (#126).
+  Future<List<PlayerModel>> getPlayersByIds(List<String> ids) =>
+      fetchPlayersByIds(_firestore, ids);
 
   /// Snapshot IMMUTABILE della formazione di una giornata
   /// (`lineups/{gid}`, congelato alla deadline). Serve al riepilogo Pagelle

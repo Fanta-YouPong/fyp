@@ -49,6 +49,7 @@ class UpdateGate extends StatelessWidget {
                 child: UpdateRequiredPage(
                   titolo: notifier.requisito?.titolo,
                   messaggio: notifier.requisito?.messaggio,
+                  novita: notifier.requisito?.novita ?? const [],
                   indirizzoStore: notifier.indirizzo,
                   versioneInstallata: notifier.versioneInstallata,
                 ),

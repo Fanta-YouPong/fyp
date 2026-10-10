@@ -25,6 +25,7 @@ class UpdateRequirement {
     this.messaggio,
     this.androidUrl,
     this.iosUrl,
+    this.novita = const [],
   });
 
   /// Versione semantica minima ammessa, es. `"1.2.0"`.
@@ -46,6 +47,10 @@ class UpdateRequirement {
   /// bundle identifier).
   final String? androidUrl;
   final String? iosUrl;
+
+  /// Righe «Cosa c'è di nuovo» scritte dal pannello (al massimo sei). Vuoto
+  /// ⇒ la schermata non mostra il riquadro.
+  final List<String> novita;
 
   /// `true` quando il documento non chiede nulla: nessuna soglia da
   /// confrontare, quindi nessun blocco possibile.
@@ -79,6 +84,7 @@ class UpdateRequirement {
       messaggio: _stringaNonVuota(data['updateMessaggio']),
       androidUrl: _stringaNonVuota(data['androidStoreUrl']),
       iosUrl: _stringaNonVuota(data['iosStoreUrl']),
+      novita: _righe(data['updateNovita']),
     );
     return requisito.vuoto ? null : requisito;
   }
@@ -93,6 +99,7 @@ class UpdateRequirement {
     if (messaggio != null) 'updateMessaggio': messaggio,
     if (androidUrl != null) 'androidStoreUrl': androidUrl,
     if (iosUrl != null) 'iosStoreUrl': iosUrl,
+    if (novita.isNotEmpty) 'updateNovita': novita,
   };
 
   /// Una versione dichiarata, ma solo se è confrontabile.
@@ -105,6 +112,15 @@ class UpdateRequirement {
     if (raw is! String) return null;
     final pulita = raw.trim();
     return pulita.isEmpty ? null : pulita;
+  }
+
+  /// Righe di testo da una lista: si tengono le stringhe non vuote, al
+  /// massimo sei. Qualunque altra forma vale «nessuna novità».
+  static List<String> _righe(Object? raw) {
+    if (raw is! List) return const [];
+    return List.unmodifiable(
+      raw.map(_stringaNonVuota).whereType<String>().take(6),
+    );
   }
 
   static int? _intero(Object? raw) => switch (raw) {
@@ -122,11 +138,19 @@ class UpdateRequirement {
       other.titolo == titolo &&
       other.messaggio == messaggio &&
       other.androidUrl == androidUrl &&
-      other.iosUrl == iosUrl;
+      other.iosUrl == iosUrl &&
+      listEquals(other.novita, novita);
 
   @override
-  int get hashCode =>
-      Object.hash(minVersion, minBuild, titolo, messaggio, androidUrl, iosUrl);
+  int get hashCode => Object.hash(
+    minVersion,
+    minBuild,
+    titolo,
+    messaggio,
+    androidUrl,
+    iosUrl,
+    Object.hashAll(novita),
+  );
 }
 
 /// Riduce una versione a numeri confrontabili. PURA.

@@ -31,7 +31,11 @@ workflows:
       # solo, e una lint nuova farebbe fallire `flutter analyze` qui prima che
       # sui runner che lo misurano ogni giorno.
       flutter: 3.44.1
-      xcode: latest
+      # Versione esplicita, non `latest`: il 12/10/2026 `latest` puntava a
+      # un'immagine non disponibile sulle mac_mini_m2 del piano gratuito e la
+      # build restava «queued» senza mai partire. 26.6 e' la predefinita di
+      # Codemagic sia su M2 sia su M4 (docs.codemagic.io/specs/versions-macos).
+      xcode: 26.6
       cocoapods: default
       ios_signing:
         distribution_type: app_store

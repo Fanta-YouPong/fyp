@@ -13,6 +13,7 @@ import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show NetworkImageLoadException;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/constants/environment.dart';
 import 'package:fyp/core/diagnostics/crash_reporting.dart';
@@ -21,6 +22,9 @@ import 'package:fyp/core/diagnostics/crash_reporting.dart';
 class _CrashlyticsFinto implements FirebaseCrashlytics {
   final List<bool> raccolta = <bool>[];
   final List<Object> errori = <Object>[];
+
+  /// Per gli errori del framework: `true` se registrato come fatale.
+  final List<bool> fatali = <bool>[];
 
   int cancellazioniNonInviati = 0;
 
@@ -48,6 +52,16 @@ class _CrashlyticsFinto implements FirebaseCrashlytics {
     FlutterErrorDetails flutterErrorDetails,
   ) async {
     errori.add(flutterErrorDetails.exception);
+    fatali.add(true);
+  }
+
+  @override
+  Future<void> recordFlutterError(
+    FlutterErrorDetails flutterErrorDetails, {
+    bool fatal = false,
+  }) async {
+    errori.add(flutterErrorDetails.exception);
+    fatali.add(fatal);
   }
 
   @override
@@ -181,6 +195,47 @@ void main() {
       expect(gestito, isTrue, reason: 'altrimenti il motore lo rilancia');
       expect(finto.errori, [errore, asincrono]);
     });
+
+    test(
+      "un'immagine che non carica è NON fatale; il resto resta fatale",
+      () async {
+        final finto = _CrashlyticsFinto();
+        await configuraCrashReporting(
+          env: kEnvProd,
+          web: false,
+          debug: false,
+          crashlytics: finto,
+          preferenza: _PreferenzaFinta(),
+        );
+
+        // Le tre forme viste in Crashlytics sulla 2.0.1, tutte avatar DiceBear.
+        final immagini = <Object>[
+          NetworkImageLoadException(
+            statusCode: 429,
+            uri: Uri.parse('https://api.dicebear.com/9.x/avataaars/png'),
+          ),
+          const SocketException('Network is unreachable'),
+          const HttpException('Connection reset by peer'),
+        ];
+        for (final e in immagini) {
+          FlutterError.onError!(
+            FlutterErrorDetails(exception: e, library: libreriaImmagini),
+          );
+        }
+        // La stessa eccezione di rete fuori dal caricamento di un'immagine
+        // non si declassa: lì nessuno ha deciso che sia innocua.
+        const fuori = HttpException('Connection reset by peer');
+        FlutterError.onError!(
+          const FlutterErrorDetails(
+            exception: fuori,
+            library: 'widgets library',
+          ),
+        );
+
+        expect(finto.errori, [...immagini, fuori]);
+        expect(finto.fatali, [false, false, false, true]);
+      },
+    );
 
     test('debug: SPENTA esplicitamente, handler non toccati', () async {
       // Lo spegnimento e' esplicito perche' l'impostazione e' persistente:

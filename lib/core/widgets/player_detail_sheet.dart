@@ -5,6 +5,7 @@ import '../services/fascia_config.dart';
 import '../theme/app_colors.dart';
 import '../theme/score_colors.dart';
 import 'fascia_badge.dart';
+import 'player_avatar_circle.dart';
 
 int playerAge(DateTime birthDate, DateTime now) {
   var age = now.year - birthDate.year;
@@ -172,19 +173,16 @@ class _PlayerAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasAvatar = player.avatarUrl.trim().isNotEmpty;
+    // `PlayerAvatarCircle` e non `CircleAvatar` + `NetworkImage`: senza un
+    // gestore d'errore, un avatar che non carica (429 di DiceBear, telefono
+    // offline) arrivava a `FlutterError.onError` e Crashlytics lo contava
+    // come arresto anomalo.
     return Center(
-      child: CircleAvatar(
+      child: PlayerAvatarCircle(
+        avatarUrl: player.avatarUrl.trim(),
+        name: player.nome,
+        categoria: player.categoria,
         radius: 48,
-        backgroundColor: AppColors.brandBlue.withValues(alpha: .1),
-        backgroundImage: hasAvatar ? NetworkImage(player.avatarUrl) : null,
-        child: hasAvatar
-            ? null
-            : const Icon(
-                Icons.person_outline_rounded,
-                size: 52,
-                color: AppColors.brandBlue,
-              ),
       ),
     );
   }

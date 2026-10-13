@@ -6,6 +6,7 @@ import '../../core/models/player_model.dart';
 import '../../core/services/players_query.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/player_detail_sheet.dart';
+import '../../core/widgets/player_avatar_circle.dart';
 import '../team/pagelle_squadra_view.dart';
 import '../team/services/lineup_service.dart';
 
@@ -231,15 +232,13 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
             ),
             const SizedBox(width: 12),
           ],
-          CircleAvatar(
+          // Con il ripiego sulle iniziali: un avatar che non carica non deve
+          // arrivare a Crashlytics come arresto anomalo.
+          PlayerAvatarCircle(
+            avatarUrl: p?.avatarUrl ?? '',
+            name: p?.nome ?? '',
+            categoria: p?.categoria,
             radius: 18,
-            backgroundColor: AppColors.brandBlue.withValues(alpha: 0.1),
-            backgroundImage: p != null && p.avatarUrl.isNotEmpty
-                ? NetworkImage(p.avatarUrl)
-                : null,
-            child: p == null || p.avatarUrl.isEmpty
-                ? const Icon(Icons.person, color: AppColors.brandBlue, size: 20)
-                : null,
           ),
           const SizedBox(width: 12),
           Expanded(

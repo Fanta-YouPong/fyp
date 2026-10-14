@@ -18,6 +18,7 @@ import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import '../scores/widgets/pronostici_score_view.dart';
 import 'services/lineup_service.dart';
+import 'widgets/stato_vuoto_scorrevole.dart';
 
 abstract interface class PagelleSquadraDataSource {
   Future<GiornataScoreModel?> scoreFor(String uid, String gid);
@@ -248,27 +249,31 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-      child: SizedBox(
-        height: 60,
-        child: ListView(
+      // Alta quanto le chip, non 60 fissi: col testo grande le chip non ci
+      // stavano. Pastiglie limitate a 1,5x, come le chip della formazione.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.5,
+        child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(
             horizontal: AppLayout.pagePadding,
             vertical: AppSpacing.sm,
           ),
-          children: [
-            for (var i = 0; i < giornate.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: AppFilterChip(
-                  label:
-                      etichettaGiornata(giornate[i].id) +
-                      (i == 0 ? ' · ultima' : ''),
-                  selected: giornate[i].id == _gid,
-                  onTap: () => _cambiaGiornata(giornate[i].id),
+          child: Row(
+            children: [
+              for (var i = 0; i < giornate.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: AppFilterChip(
+                    label:
+                        etichettaGiornata(giornate[i].id) +
+                        (i == 0 ? ' · ultima' : ''),
+                    selected: giornate[i].id == _gid,
+                    onTap: () => _cambiaGiornata(giornate[i].id),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -368,6 +373,39 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       if (politici > 0)
         '$politici ${politici == 1 ? 'voto politico' : 'voti politici'}',
     ];
+    final etichette = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'TOTALE GIORNATA',
+          style: Theme.of(
+            context,
+          ).textTheme.labelSmall?.copyWith(color: AppColors.textTertiary),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          parti.join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+        ),
+      ],
+    );
+    // Il numero piu' grande della schermata: oltre 1,5x non si legge meglio,
+    // spinge solo fuori la scomposizione accanto.
+    final totale = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: Text(
+        formattaPunti(score.punteggioFinale),
+        style: AppNumeric.score,
+      ),
+    );
+    // Sopra il 130% etichette e totale non stanno su una riga: il totale va
+    // sotto, a destra, invece di schiacciare le etichette.
+    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -380,39 +418,23 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
             horizontal: AppLayout.pagePadding,
             vertical: 14,
           ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          child: testoGrande
+              ? Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      'TOTALE GIORNATA',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      parti.join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
+                    etichette,
+                    Align(alignment: Alignment.centerRight, child: totale),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: etichette),
+                    const SizedBox(width: AppSpacing.md),
+                    totale,
                   ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Text(
-                formattaPunti(score.punteggioFinale),
-                style: AppNumeric.score,
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -421,8 +443,12 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
   Widget _titoloSezione(String t, int quanti) =>
       SectionHeader(title: t, count: '$quanti');
 
+  /// Scorrevole: al 200% icona, frase e «Riprova» non entrano sotto il
+  /// selettore di sezione.
   Widget _stato(IconData icona, String testo, {Widget? azione}) =>
-      EmptyState(icon: icona, title: testo, action: azione);
+      StatoVuotoScorrevole(
+        child: EmptyState(icon: icona, title: testo, action: azione),
+      );
 }
 
 class _Riepilogo {

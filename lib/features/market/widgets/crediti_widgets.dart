@@ -75,20 +75,27 @@ class CreditiResidui extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
-                    Text(
-                      '$residui',
-                      key: const ValueKey('crediti-residui-cifra'),
-                      style: AppNumeric.score.copyWith(
-                        fontSize: 40,
-                        color: cifra,
+                    // Gia' a 40 punti: oltre 1,3x la cifra non si legge
+                    // meglio, spinge solo fuori dallo schermo l'unita'.
+                    MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.3,
+                      child: Text(
+                        '$residui',
+                        key: const ValueKey('crediti-residui-cifra'),
+                        style: AppNumeric.score.copyWith(
+                          fontSize: 40,
+                          color: cifra,
+                        ),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      'CR su ${FypRules.maxBudget}',
-                      style: testo.bodyMedium?.copyWith(
-                        color: attenuato,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        'CR su ${FypRules.maxBudget}',
+                        style: testo.bodyMedium?.copyWith(
+                          color: attenuato,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],

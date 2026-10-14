@@ -14,6 +14,7 @@ import '../../core/widgets/error_state.dart';
 import '../../core/widgets/skeletons.dart';
 import 'bloc/invite_confirmation_cubit.dart';
 import 'widgets/league_visuals.dart';
+import '../../core/widgets/avviso_chiudibile.dart';
 
 /// Pagina di conferma di un invito.
 ///
@@ -523,6 +524,13 @@ class _Avviso extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AvvisoChiudibile(
+      contenuto: messaggio,
+      builder: (context, chiudi) => _avviso(context, chiudi),
+    );
+  }
+
+  Widget _avviso(BuildContext context, VoidCallback chiudi) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -542,6 +550,7 @@ class _Avviso extends StatelessWidget {
               ).textTheme.bodySmall?.copyWith(color: colore),
             ),
           ),
+          ChiudiAvvisoButton(color: colore, onPressed: chiudi),
         ],
       ),
     );

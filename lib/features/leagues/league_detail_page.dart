@@ -28,6 +28,7 @@ import 'bloc/league_detail_cubit.dart';
 import 'widgets/h2h_board.dart';
 import 'widgets/league_logo_editor.dart';
 import 'widgets/league_visuals.dart';
+import '../../core/widgets/avviso_chiudibile.dart';
 
 /// Testo che accompagna l'invito condiviso. Uno solo, in un posto solo: se il
 /// messaggio cambia deve cambiare ovunque, e riscriverlo a mano nelle due o
@@ -472,62 +473,71 @@ class _RiquadroFormazione extends StatelessWidget {
       ),
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.warningSoft,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.hourglass_top_rounded,
-                size: 20,
-                color: AppColors.warning,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Text(
-                'La competizione non è ancora iniziata',
-                style: Theme.of(
-                  context,
-                ).textTheme.titleSmall?.copyWith(color: AppColors.warning),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          ...requisiti.map(
-            (r) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: Row(
-                children: [
-                  Icon(
-                    r.$1
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 16,
-                    color: r.$1 ? AppColors.successInk : AppColors.textDisabled,
+    // Avviso chiudibile come gli altri: si riapre se cambiano i membri.
+    return AvvisoChiudibile(
+      contenuto: '$membri|${state.requisitiHeadToHeadOk}',
+      builder: (context, chiudi) => Container(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        decoration: BoxDecoration(
+          color: AppColors.warningSoft,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.hourglass_top_rounded,
+                  size: 20,
+                  color: AppColors.warning,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'La competizione non è ancora iniziata',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleSmall?.copyWith(color: AppColors.warning),
                   ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      r.$2,
-                      style: Theme.of(context).textTheme.bodySmall,
+                ),
+                ChiudiAvvisoButton(color: AppColors.warning, onPressed: chiudi),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ...requisiti.map(
+              (r) => Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                child: Row(
+                  children: [
+                    Icon(
+                      r.$1
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      size: 16,
+                      color: r.$1
+                          ? AppColors.successInk
+                          : AppColors.textDisabled,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        r.$2,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          if (state.requisitiHeadToHeadOk)
-            Text(
-              'I requisiti sono soddisfatti: il calendario si genera da solo '
-              'alla prossima giornata calcolata. Non c\'è nulla da avviare.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-        ],
+            if (state.requisitiHeadToHeadOk)
+              Text(
+                'I requisiti sono soddisfatti: il calendario si genera da solo '
+                'alla prossima giornata calcolata. Non c\'è nulla da avviare.',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+          ],
+        ),
       ),
     );
   }

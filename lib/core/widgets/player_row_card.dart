@@ -191,10 +191,16 @@ class PlayerRowCard extends StatelessWidget {
         ),
         if (trailing.isNotEmpty) ...[
           const SizedBox(width: AppSpacing.md),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpacing.sm,
-            children: trailing,
+          // Coda limitata a 1,5x: sono pastiglie e bottoni, non testo da
+          // leggere, e al 200% spingevano la riga fuori dallo schermo
+          // togliendo spazio al nome.
+          MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.5,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.sm,
+              children: trailing,
+            ),
           ),
         ],
       ],

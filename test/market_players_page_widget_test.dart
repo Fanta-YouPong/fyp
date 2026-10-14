@@ -270,4 +270,50 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  // Stesso schermo della segnalazione del 13/10/2026 (360×640, testo grande):
+  // la pagina «Scegli un atleta» ha testate fisse sopra l'elenco come la
+  // Mercato, e l'elenco deve restare raggiungibile anche coi filtri aperti.
+  group('schermo piccolo e testo grande', () {
+    for (final scala in const [1.3, 1.6, 2.0]) {
+      for (final filtri in const [false, true]) {
+        testWidgets('360×640 a ${scala}x${filtri ? ', filtri aperti' : ''}: '
+            'atleta raggiungibile', (tester) async {
+          tester.view.physicalSize = const Size(1080, 1920);
+          tester.view.devicePixelRatio = 3;
+          tester.platformDispatcher.textScaleFactorTestValue = scala;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+          final bloc = await _showPlayers(
+            tester,
+            catalog: [
+              for (var i = 0; i < 6; i++)
+                _player('p$i', 'Atleta $i', prezzo: 10 + i),
+            ],
+          );
+          if (filtri) {
+            await tester.tap(find.byTooltip('Mostra/Nascondi Filtri'));
+            await tester.pumpAndSettle();
+          }
+
+          final aggiungi = find.byIcon(Icons.add_circle_rounded);
+          for (
+            var i = 0;
+            i < 40 && aggiungi.hitTestable().evaluate().isEmpty;
+            i++
+          ) {
+            await tester.drag(
+              find.byType(NestedScrollView),
+              const Offset(0, -60),
+            );
+            await tester.pump();
+          }
+          await tester.tap(aggiungi.hitTestable().first);
+          await _pumpUntil(tester, () => bloc.state.draft.players.isNotEmpty);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
 }

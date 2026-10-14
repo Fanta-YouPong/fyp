@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'avviso_chiudibile.dart';
 import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 
@@ -23,6 +24,10 @@ class GlobalStrip extends StatelessWidget {
     required this.tone,
   });
 
+  // Anche la striscia ha la sua X (regola del titolare, 14/10/2026: ogni
+  // avviso si chiude). Si riapre se cambia il messaggio o se la condizione
+  // che la mostra cessa e poi torna.
+
   final IconData icon;
   final String message;
 
@@ -32,6 +37,13 @@ class GlobalStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AvvisoChiudibile(
+      contenuto: message,
+      builder: (context, chiudi) => _striscia(chiudi),
+    );
+  }
+
+  Widget _striscia(VoidCallback chiudi) {
     return Material(
       color: tone,
       child: SafeArea(
@@ -58,6 +70,7 @@ class GlobalStrip extends StatelessWidget {
                   ),
                 ),
               ),
+              ChiudiAvvisoButton(color: Colors.white, onPressed: chiudi),
             ],
           ),
         ),

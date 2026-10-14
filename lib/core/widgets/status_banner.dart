@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_tokens.dart';
+import 'avviso_chiudibile.dart';
 
 enum StatusKind { success, warning, error, info }
 
@@ -48,6 +49,19 @@ class StatusBanner extends StatelessWidget {
   /// Chevron a destra: la riga intera è toccabile e porta altrove.
   final VoidCallback? onTap;
 
+  /// X a destra: **ogni avviso si chiude** (regola del titolare, 14/10/2026).
+  /// Di norma lo stato «chiuso» lo tiene il banner stesso, con
+  /// [AvvisoChiudibile]: si riapre se cambia il testo o se il banner viene
+  /// tolto e rimesso. Con [onClose] lo tiene invece chi lo monta, per gli
+  /// avvisi che devono restare chiusi anche quando la pagina li ricostruisce.
+  final VoidCallback? onClose;
+
+  /// `false` solo dove una X non avrebbe senso; di norma `true`.
+  final bool chiudibile;
+
+  /// Chiave della X, per i test.
+  final Key? closeKey;
+
   const StatusBanner({
     super.key,
     required this.kind,
@@ -58,6 +72,9 @@ class StatusBanner extends StatelessWidget {
     this.onAction,
     this.icon,
     this.onTap,
+    this.onClose,
+    this.closeKey,
+    this.chiudibile = true,
   }) : assert(
          title != null || message != null,
          'Un avviso senza titolo e senza messaggio non dice nulla.',
@@ -99,6 +116,14 @@ class StatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onClose != null || !chiudibile) return _avviso(context, onClose);
+    return AvvisoChiudibile(
+      contenuto: '$kind|$title|$message',
+      builder: _avviso,
+    );
+  }
+
+  Widget _avviso(BuildContext context, VoidCallback? chiudi) {
     final t = _tono;
     final testo = Theme.of(context).textTheme;
 
@@ -137,6 +162,10 @@ class StatusBanner extends StatelessWidget {
         ] else if (onTap != null) ...[
           const SizedBox(width: AppSpacing.sm),
           Icon(Icons.chevron_right_rounded, color: t.tinta, size: 20),
+        ],
+        if (chiudi != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          ChiudiAvvisoButton(key: closeKey, color: t.tinta, onPressed: chiudi),
         ],
       ],
     );

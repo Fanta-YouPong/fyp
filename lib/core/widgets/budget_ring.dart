@@ -65,30 +65,37 @@ class BudgetRing extends StatelessWidget {
             traccia: onBrand ? AppColors.onBrandVeil : AppColors.ringTrack,
             spessore: spessore,
           ),
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$filled',
-                  style: AppNumeric.price.copyWith(
-                    fontSize: (size * 0.28).roundToDouble(),
-                    color: onBrand ? Colors.white : AppColors.textPrimary,
+          // `FittedBox` in riduzione: l'anello ha un diametro fisso, e con il
+          // testo di sistema al 200% cifra e didascalia ne uscivano. Il
+          // margine e' lo spessore dell'arco, cosi' il testo non lo copre.
+          child: Padding(
+            padding: EdgeInsets.all(spessore),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$filled',
+                    style: AppNumeric.price.copyWith(
+                      fontSize: (size * 0.28).roundToDouble(),
+                      color: onBrand ? Colors.white : AppColors.textPrimary,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 1),
-                Text(
-                  caption ?? 'di $total',
-                  style: TextStyle(
-                    fontSize: (size * 0.13).roundToDouble(),
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                    color: onBrand
-                        ? AppColors.onBrandMuted
-                        : AppColors.textTertiary,
+                  const SizedBox(height: 1),
+                  Text(
+                    caption ?? 'di $total',
+                    style: TextStyle(
+                      fontSize: (size * 0.13).roundToDouble(),
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      color: onBrand
+                          ? AppColors.onBrandMuted
+                          : AppColors.textTertiary,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

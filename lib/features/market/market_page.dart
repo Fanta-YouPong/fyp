@@ -491,21 +491,27 @@ class _MarketPageState extends State<MarketPage> {
                 state.isEditMode ? 'Modifica la rosa' : 'Componi la rosa',
               ),
               actions: [
-                TextButton.icon(
-                  onPressed:
-                      state.isDirty &&
-                          state.status != MarketStatus.loading &&
-                          !solaLettura
-                      ? () => context.read<MarketBloc>().add(SaveDraft())
-                      : null,
-                  icon: const Icon(Icons.save_outlined),
-                  // Sentence case: la maiuscola in mezzo alla frase non ha
-                  // nessuna funzione.
-                  label: const Text('Salva bozza'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: state.isDirty
-                        ? Theme.of(context).colorScheme.primary
-                        : AppColors.textDisabled,
+                // Testo dell'azione limitato a 1,3x: al 200% «Salva bozza» e
+                // l'avatar uscivano dalla barra (il titolo invece si tronca
+                // da solo).
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: TextButton.icon(
+                    onPressed:
+                        state.isDirty &&
+                            state.status != MarketStatus.loading &&
+                            !solaLettura
+                        ? () => context.read<MarketBloc>().add(SaveDraft())
+                        : null,
+                    icon: const Icon(Icons.save_outlined),
+                    // Sentence case: la maiuscola in mezzo alla frase non ha
+                    // nessuna funzione.
+                    label: const Text('Salva bozza'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: state.isDirty
+                          ? Theme.of(context).colorScheme.primary
+                          : AppColors.textDisabled,
+                    ),
                   ),
                 ),
                 // Varco verso il Profilo, che ha lasciato la barra in fondo.
@@ -518,54 +524,66 @@ class _MarketPageState extends State<MarketPage> {
                 ],
               ],
             ),
-            body: Column(
-              children: [
-                // A mercato APERTO nessuno striscione (rimosso il banner
-                // "MERCATO APERTO": budget e progressione bastano). A
-                // mercato chiuso resta l'avviso "ultima possibilità", che
-                // non blocca il completamento della prima rosa.
-                if (!isOpen)
-                  _UltimaPossibilitaBanner(
-                    riaperturaSessione: _riaperturaSessione,
-                  ),
-                _buildTestataMercato(state),
-                _buildQuoteCategorie(state),
-                // La prossima scadenza viene DOPO crediti e quote: qui si
-                // decide la rosa, e il calendario dice entro quando serve
-                // averla pronta per schierare la formazione. Compatta: ogni
-                // riga in piu' qui e' un atleta in meno a schermo.
-                const ProssimaScadenzaStrip(compatta: true),
+            // Le testate SCORRONO con l'elenco. Prima erano blocchi fissi in
+            // una `Column` sopra un `Expanded`: su un telefono con testo
+            // grande, a mercato chiuso e con i crediti insufficienti,
+            // occupavano tutta l'altezza e l'elenco della categoria restava
+            // alto zero (segnalazione del 13/10/2026: «non mi fa
+            // modificare»). Con il `NestedScrollView` la testata esce dallo
+            // schermo quando si scorre l'elenco, e l'elenco ha sempre almeno
+            // l'altezza dello schermo.
+            body: NestedScrollView(
+              headerSliverBuilder: (context, _) => [
+                SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      // A mercato APERTO nessuno striscione (rimosso il banner
+                      // "MERCATO APERTO": budget e progressione bastano). A
+                      // mercato chiuso resta l'avviso "ultima possibilità", che
+                      // non blocca il completamento della prima rosa.
+                      if (!isOpen)
+                        _UltimaPossibilitaBanner(
+                          riaperturaSessione: _riaperturaSessione,
+                        ),
+                      _buildTestataMercato(state),
+                      _buildQuoteCategorie(state),
+                      // La prossima scadenza viene DOPO crediti e quote: qui si
+                      // decide la rosa, e il calendario dice entro quando serve
+                      // averla pronta per schierare la formazione. Compatta: ogni
+                      // riga in piu' qui e' un atleta in meno a schermo.
+                      const ProssimaScadenzaStrip(compatta: true),
 
-                if (state.draft.remainingBudget < state.minRequiredBudget &&
-                    !state.draft.isRosterComplete)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppLayout.pagePadding,
-                      AppSpacing.md,
-                      AppLayout.pagePadding,
-                      0,
-                    ),
-                    child: StatusBanner(
-                      kind: StatusKind.error,
-                      title: 'Crediti insufficienti',
-                      message:
-                          'Ti servono almeno ${state.minRequiredBudget} CR '
-                          'per riempire gli slot vuoti con gli atleti più '
-                          'economici.',
-                    ),
-                  ),
-
-                Expanded(
-                  child: PageView.builder(
-                    controller: _pageController,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: 4,
-                    itemBuilder: (context, index) {
-                      return _buildCategoryView(index + 1, state);
-                    },
+                      if (state.draft.remainingBudget <
+                              state.minRequiredBudget &&
+                          !state.draft.isRosterComplete)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppLayout.pagePadding,
+                            AppSpacing.md,
+                            AppLayout.pagePadding,
+                            0,
+                          ),
+                          child: StatusBanner(
+                            kind: StatusKind.error,
+                            title: 'Crediti insufficienti',
+                            message:
+                                'Ti servono almeno ${state.minRequiredBudget} CR '
+                                'per riempire gli slot vuoti con gli atleti più '
+                                'economici.',
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
+              body: PageView.builder(
+                controller: _pageController,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: 4,
+                itemBuilder: (context, index) {
+                  return _buildCategoryView(index + 1, state);
+                },
+              ),
             ),
             // BARRA D'AZIONE: porta lo STATO insieme al comando. Prima era
             // una fila di bottoni dentro un padding, e un bottone spento non
@@ -739,13 +757,18 @@ class _MarketPageState extends State<MarketPage> {
                       // mercato: la cifra piu' grande della testata, con
                       // l'unita' accanto perche' non si confonda con gli
                       // atleti dell'anello.
-                      Text(
-                        '$residuo',
-                        style: AppNumeric.price.copyWith(
-                          fontSize: 34,
-                          color: insufficiente
-                              ? AppColors.errorSoft
-                              : AppColors.successBright,
+                      // Gia' a 34 punti: oltre 1,5x la cifra non si legge
+                      // meglio, spinge solo fuori dalla card l'unita'.
+                      MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.5,
+                        child: Text(
+                          '$residuo',
+                          style: AppNumeric.price.copyWith(
+                            fontSize: 34,
+                            color: insufficiente
+                                ? AppColors.errorSoft
+                                : AppColors.successBright,
+                          ),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.xs),
@@ -848,108 +871,121 @@ class _MarketPageState extends State<MarketPage> {
     final maxPlayers = MarketDraft.categoryLimits[category]!;
     final isComplete = selectedPlayers.length == maxPlayers;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppLayout.pagePadding,
-            AppSpacing.lg,
-            AppLayout.pagePadding,
-            0,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: SectionHeader(
-                  title: '$categoryª categoria',
-                  meta: isComplete ? 'completa' : 'in composizione',
-                  count: '${selectedPlayers.length} / $maxPlayers',
-                  complete: isComplete,
+    // L'intestazione della categoria e' la prima riga dell'elenco, non un
+    // blocco fisso sopra di esso: con il testo grande ogni riga fissa ruba
+    // spazio agli atleti, ed e' cosi' che l'elenco era arrivato ad altezza
+    // zero.
+    final intestazione = SectionHeader(
+      title: '$categoryª categoria',
+      meta: isComplete ? 'completa' : 'in composizione',
+      count: '${selectedPlayers.length} / $maxPlayers',
+      complete: isComplete,
+    );
+    final scegli = FilledButton.icon(
+      onPressed: !isComplete
+          ? () {
+              final marketBloc = context.read<MarketBloc>();
+              Navigator.of(context, rootNavigator: true).push(
+                MaterialPageRoute(
+                  builder: (_) => BlocProvider.value(
+                    value: marketBloc,
+                    child: const MarketPlayersPage(),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              FilledButton.icon(
-                onPressed: !isComplete
-                    ? () {
-                        final marketBloc = context.read<MarketBloc>();
-                        Navigator.of(context, rootNavigator: true).push(
-                          MaterialPageRoute(
-                            builder: (_) => BlocProvider.value(
-                              value: marketBloc,
-                              child: const MarketPlayersPage(),
-                            ),
-                          ),
-                        );
-                      }
-                    : null,
-                icon: const Icon(Icons.add_rounded, size: 21),
-                // Il verbo del bottone dice cosa succede: si sceglie un
-                // atleta, non si «cerca» e basta.
-                label: const Text('Scegli'),
+              );
+            }
+          : null,
+      icon: const Icon(Icons.add_rounded, size: 21),
+      // Il verbo del bottone dice cosa succede: si sceglie un
+      // atleta, non si «cerca» e basta.
+      label: const Text('Scegli'),
+    );
+    // Sopra il 130% (stessa soglia di `PlayerRowCard`) titolo, quota e
+    // bottone non stanno su una riga: il bottone va sotto, allineato a destra,
+    // invece di spingere la quota fuori dallo schermo.
+    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final header = Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: testoGrande
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                intestazione,
+                Align(alignment: Alignment.centerRight, child: scegli),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: intestazione),
+                const SizedBox(width: AppSpacing.md),
+                scegli,
+              ],
+            ),
+    );
+
+    // Giocatori acquistati seguiti dai posti ancora liberi. Con la
+    // categoria vuota restava una scritta grigia in mezzo allo schermo,
+    // che non diceva quanti giocatori servissero: i placeholder danno
+    // alla rosa una forma fin dall'inizio. Spariscono da soli man mano
+    // che gli acquisti li sostituiscono, e riappaiono a una rimozione,
+    // perché il loro numero è derivato dal conteggio.
+    return ListView.builder(
+      // `primary`: l'elenco si aggancia al controller interno del
+      // `NestedScrollView`, cosi' scorrerlo fa uscire prima la testata.
+      // Esplicito perche' l'aggancio automatico vale solo su mobile, e
+      // il codice gira anche sul web di sviluppo.
+      primary: true,
+      padding: const EdgeInsets.fromLTRB(
+        AppLayout.pagePadding,
+        AppSpacing.lg,
+        AppLayout.pagePadding,
+        AppSpacing.xl,
+      ),
+      itemCount: maxPlayers + 1,
+      itemBuilder: (context, riga) {
+        if (riga == 0) return header;
+        final index = riga - 1;
+        if (index >= selectedPlayers.length) {
+          return RosterSlotPlaceholder(
+            categoria: category,
+            numero: index - selectedPlayers.length + 1,
+          );
+        }
+        final player = selectedPlayers[index];
+        // RIGA ATLETA condivisa: dorso di categoria, avatar con le
+        // iniziali tinte, prezzo nella riga di contesto. Era una
+        // `ListTile` dentro un Container con raggio 12 e la stessa
+        // icona di persona per tutti.
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          child: PlayerRowCard(
+            name: player.nome,
+            meta:
+                '${player.categoria}ª · ${player.sesso} · '
+                '${player.prezzo} CR',
+            categoria: player.categoria,
+            fascia: player.fascia,
+            avatarUrl: player.avatarUrl,
+            // Stato NORMALE, non «scelto». Il verde di `owned` distingue
+            // cio' che hai gia' preso da cio' che potresti prendere: in
+            // un elenco dove TUTTO e' gia' tuo non distingue nulla, e
+            // tinge di verde l'intera schermata. Il verde resta nella
+            // pagina «Scegli un atleta», dove la distinzione esiste.
+            trailing: [
+              IconButton(
+                icon: const Icon(
+                  Icons.remove_circle_outline_rounded,
+                  color: AppColors.error,
+                  size: 21,
+                ),
+                tooltip: 'Togli dalla rosa',
+                onPressed: () =>
+                    context.read<MarketBloc>().add(RemovePlayer(player)),
               ),
             ],
           ),
-        ),
-        Expanded(
-          // Giocatori acquistati seguiti dai posti ancora liberi. Con la
-          // categoria vuota restava una scritta grigia in mezzo allo schermo,
-          // che non diceva quanti giocatori servissero: i placeholder danno
-          // alla rosa una forma fin dall'inizio. Spariscono da soli man mano
-          // che gli acquisti li sostituiscono, e riappaiono a una rimozione,
-          // perché il loro numero è derivato dal conteggio.
-          child: ListView.builder(
-            padding: const EdgeInsets.fromLTRB(
-              AppLayout.pagePadding,
-              AppSpacing.sm,
-              AppLayout.pagePadding,
-              AppSpacing.xl,
-            ),
-            itemCount: maxPlayers,
-            itemBuilder: (context, index) {
-              if (index >= selectedPlayers.length) {
-                return RosterSlotPlaceholder(
-                  categoria: category,
-                  numero: index - selectedPlayers.length + 1,
-                );
-              }
-              final player = selectedPlayers[index];
-              // RIGA ATLETA condivisa: dorso di categoria, avatar con le
-              // iniziali tinte, prezzo nella riga di contesto. Era una
-              // `ListTile` dentro un Container con raggio 12 e la stessa
-              // icona di persona per tutti.
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                child: PlayerRowCard(
-                  name: player.nome,
-                  meta:
-                      '${player.categoria}ª · ${player.sesso} · '
-                      '${player.prezzo} CR',
-                  categoria: player.categoria,
-                  fascia: player.fascia,
-                  avatarUrl: player.avatarUrl,
-                  // Stato NORMALE, non «scelto». Il verde di `owned` distingue
-                  // cio' che hai gia' preso da cio' che potresti prendere: in
-                  // un elenco dove TUTTO e' gia' tuo non distingue nulla, e
-                  // tinge di verde l'intera schermata. Il verde resta nella
-                  // pagina «Scegli un atleta», dove la distinzione esiste.
-                  trailing: [
-                    IconButton(
-                      icon: const Icon(
-                        Icons.remove_circle_outline_rounded,
-                        color: AppColors.error,
-                        size: 21,
-                      ),
-                      tooltip: 'Togli dalla rosa',
-                      onPressed: () =>
-                          context.read<MarketBloc>().add(RemovePlayer(player)),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -1147,183 +1183,212 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
               onPressed: () => context.read<MarketBloc>().add(EditMarket()),
             )
           : null,
-      body: Column(
-        children: [
-          // Reminder mostrato SOLO a mercato chiuso (mercatoAperto == false).
-          // Con `null` (stato ancora sconosciuto) o `true` non compare: a
-          // mercato aperto il titolo dice "Listino" e il pulsante "Modifica
-          // rosa" e' attivo, e un banner "Mercato chiuso · Solo consultazione"
-          // accanto a quel pulsante direbbe il falso. Stessa condizione del
-          // titolo (sopra) e dell'avviso che si reclama in _claimAndShowNotice.
-          if (widget.mercatoAperto == false)
-            Container(
-              width: double.infinity,
-              color: AppColors.border,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.lock_rounded,
-                    size: 16,
-                    color: AppColors.textSecondary,
+      // Testate che SCORRONO con l'elenco, come nella composizione: col
+      // testo grande avviso, scadenza, ricerca e filtri lasciavano al
+      // listino una striscia di pochi atleti.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: Column(
+              children: [
+                // Reminder mostrato SOLO a mercato chiuso (mercatoAperto == false).
+                // Con `null` (stato ancora sconosciuto) o `true` non compare: a
+                // mercato aperto il titolo dice "Listino" e il pulsante "Modifica
+                // rosa" e' attivo, e un banner "Mercato chiuso · Solo consultazione"
+                // accanto a quel pulsante direbbe il falso. Stessa condizione del
+                // titolo (sopra) e dell'avviso che si reclama in _claimAndShowNotice.
+                if (widget.mercatoAperto == false)
+                  Container(
+                    width: double.infinity,
+                    color: AppColors.border,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.lock_rounded,
+                          size: 16,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _CopyMercatoChiuso(
+                              widget.riaperturaSessione,
+                            ).banner,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      _CopyMercatoChiuso(widget.riaperturaSessione).banner,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textSecondary,
-                        fontWeight: FontWeight.w600,
+                const ProssimaScadenzaStrip(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: TextField(
+                    textInputAction: TextInputAction.search,
+                    // La ricerca filtra già a ogni carattere: "Cerca" non ha altro
+                    // da fare che togliersi di mezzo e mostrare i risultati.
+                    onSubmitted: (_) => chiudiTastiera(),
+                    decoration: InputDecoration(
+                      hintText: 'Cerca per nome...',
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: AppColors.brandBlue,
+                      ),
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: AppColors.border),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          const ProssimaScadenzaStrip(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: TextField(
-              textInputAction: TextInputAction.search,
-              // La ricerca filtra già a ogni carattere: "Cerca" non ha altro
-              // da fare che togliersi di mezzo e mostrare i risultati.
-              onSubmitted: (_) => chiudiTastiera(),
-              decoration: InputDecoration(
-                hintText: 'Cerca per nome...',
-                prefixIcon: const Icon(
-                  Icons.search_rounded,
-                  color: AppColors.brandBlue,
-                ),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: AppColors.border),
-                ),
-              ),
-              onChanged: (v) => setState(() => _query = v.toLowerCase()),
-            ),
-          ),
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final c in const [0, 1, 2, 3, 4])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: AppFilterChip(
-                      label: c == 0 ? 'Tutti' : '$cª cat',
-                      selected: _categoria == c,
-                      onTap: () => setState(() => _categoria = c),
-                      // "Tutti" non è una categoria: resta neutro, così le
-                      // quattro tinte restano riferite a qualcosa.
-                      accent: c == 0 ? null : AppColors.categoria(c),
-                      accentSoft: c == 0 ? null : AppColors.categoriaSoft(c),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Row(
-            children: [
-              const SizedBox(width: 12),
-              for (final s in const ['Tutti', 'M', 'F'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: AppFilterChip(
-                    label: s,
-                    selected: _sesso == s,
-                    onTap: () => setState(() => _sesso = s),
-                    accent: switch (s) {
-                      'M' => AppColors.genderM,
-                      'F' => AppColors.genderF,
-                      _ => null,
-                    },
-                    accentSoft: switch (s) {
-                      'M' => AppColors.brandBlueSoft,
-                      'F' => AppColors.errorSoft,
-                      _ => null,
-                    },
+                    onChanged: (v) => setState(() => _query = v.toLowerCase()),
                   ),
                 ),
-              const Spacer(),
-              PopupMenuButton<PlayerSort>(
-                initialValue: _sort,
-                onSelected: (v) => setState(() => _sort = v),
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: PlayerSort.prezzoDesc,
-                    child: Text('Prezzo ↓'),
-                  ),
-                  PopupMenuItem(
-                    value: PlayerSort.prezzoAsc,
-                    child: Text('Prezzo ↑'),
-                  ),
-                  PopupMenuItem(
-                    value: PlayerSort.mediaDesc,
-                    child: Text('Media ↓'),
-                  ),
-                  PopupMenuItem(
-                    value: PlayerSort.nomeAsc,
-                    child: Text('Nome A-Z'),
-                  ),
-                  PopupMenuItem(
-                    value: PlayerSort.nomeDesc,
-                    child: Text('Nome Z-A'),
-                  ),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
+                SizedBox(
+                  height: 44,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
                     children: [
-                      Icon(Icons.sort_rounded, color: AppColors.textSecondary),
-                      const SizedBox(width: 4),
-                      const Text('Ordina'),
+                      for (final c in const [0, 1, 2, 3, 4])
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: AppFilterChip(
+                            label: c == 0 ? 'Tutti' : '$cª cat',
+                            selected: _categoria == c,
+                            onTap: () => setState(() => _categoria = c),
+                            // "Tutti" non è una categoria: resta neutro, così le
+                            // quattro tinte restano riferite a qualcosa.
+                            accent: c == 0 ? null : AppColors.categoria(c),
+                            accentSoft: c == 0
+                                ? null
+                                : AppColors.categoriaSoft(c),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Expanded(
-            child: lista.isEmpty
-                ? const EmptyState(
-                    icon: Icons.search_off_rounded,
-                    title: 'Nessun atleta con questi filtri.',
-                    message: 'Prova ad allargare la ricerca.',
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppLayout.pagePadding,
-                      AppSpacing.sm,
-                      AppLayout.pagePadding,
-                      AppSpacing.xl,
-                    ),
-                    itemCount: lista.length,
-                    itemBuilder: (context, i) {
-                      final p = lista[i];
-                      // Riga atleta condivisa, con la pastiglia della fascia
-                      // ufficiale accanto ai metadati.
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: PlayerRowCard(
-                          name: p.nome,
-                          meta: '${p.categoria}ª · ${p.sesso} · ${p.prezzo} CR',
-                          categoria: p.categoria,
-                          fascia: p.fascia,
-                          avatarUrl: p.avatarUrl,
-                          onTap: () => showPlayerDetailSheet(context, p),
-                          trailing: [MediaBadge(player: p)],
+                Row(
+                  children: [
+                    // I tre filtri scorrono di lato invece di spingere «Ordina»
+                    // fuori dallo schermo: col testo al 130% uscivano di 106 pt.
+                    Expanded(
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Row(
+                          children: [
+                            for (final s in const ['Tutti', 'M', 'F'])
+                              Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: AppFilterChip(
+                                  label: s,
+                                  selected: _sesso == s,
+                                  onTap: () => setState(() => _sesso = s),
+                                  accent: switch (s) {
+                                    'M' => AppColors.genderM,
+                                    'F' => AppColors.genderF,
+                                    _ => null,
+                                  },
+                                  accentSoft: switch (s) {
+                                    'M' => AppColors.brandBlueSoft,
+                                    'F' => AppColors.errorSoft,
+                                    _ => null,
+                                  },
+                                ),
+                              ),
+                          ],
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                    PopupMenuButton<PlayerSort>(
+                      initialValue: _sort,
+                      onSelected: (v) => setState(() => _sort = v),
+                      itemBuilder: (context) => const [
+                        PopupMenuItem(
+                          value: PlayerSort.prezzoDesc,
+                          child: Text('Prezzo ↓'),
+                        ),
+                        PopupMenuItem(
+                          value: PlayerSort.prezzoAsc,
+                          child: Text('Prezzo ↑'),
+                        ),
+                        PopupMenuItem(
+                          value: PlayerSort.mediaDesc,
+                          child: Text('Media ↓'),
+                        ),
+                        PopupMenuItem(
+                          value: PlayerSort.nomeAsc,
+                          child: Text('Nome A-Z'),
+                        ),
+                        PopupMenuItem(
+                          value: PlayerSort.nomeDesc,
+                          child: Text('Nome Z-A'),
+                        ),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.sort_rounded,
+                              color: AppColors.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            const Text('Ordina'),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+              ],
+            ),
           ),
         ],
+        body: lista.isEmpty
+            ? const EmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'Nessun atleta con questi filtri.',
+                message: 'Prova ad allargare la ricerca.',
+              )
+            : ListView.builder(
+                // Controller interno del `NestedScrollView`.
+                primary: true,
+                padding: const EdgeInsets.fromLTRB(
+                  AppLayout.pagePadding,
+                  AppSpacing.sm,
+                  AppLayout.pagePadding,
+                  AppSpacing.xl,
+                ),
+                itemCount: lista.length,
+                itemBuilder: (context, i) {
+                  final p = lista[i];
+                  // Riga atleta condivisa, con la pastiglia della fascia
+                  // ufficiale accanto ai metadati.
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: PlayerRowCard(
+                      name: p.nome,
+                      meta: '${p.categoria}ª · ${p.sesso} · ${p.prezzo} CR',
+                      categoria: p.categoria,
+                      fascia: p.fascia,
+                      avatarUrl: p.avatarUrl,
+                      onTap: () => showPlayerDetailSheet(context, p),
+                      trailing: [MediaBadge(player: p)],
+                    ),
+                  );
+                },
+              ),
       ),
     );
   }

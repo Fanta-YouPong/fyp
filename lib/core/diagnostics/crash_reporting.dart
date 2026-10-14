@@ -95,6 +95,30 @@ class _Configurazione {
 
 _Configurazione? _configurazione;
 
+/// La libreria con cui il framework firma gli errori di caricamento delle
+/// immagini (`ImageStreamCompleter.reportError`).
+const String libreriaImmagini = 'image resource service';
+
+/// Se un errore del framework va registrato come NON FATALE. PURA.
+///
+/// ── PERCHE' ──────────────────────────────────────────────────────────────────
+///
+/// Un'immagine che non carica non chiude l'app: il framework intercetta
+/// l'errore, lo passa a `FlutterError.onError` e il widget si disegna senza
+/// immagine. Contarlo come arresto anomalo falsava «utenti senza arresti
+/// anomali»: nella 2.0.1 le prime voci di Crashlytics, su Android e iOS, erano
+/// tutte avatar di DiceBear — `429` (troppe richieste), `SocketException`
+/// (telefono senza rete), `HttpException` (connessione chiusa a metà).
+///
+/// ── PERCHE' TUTTA LA LIBRERIA E NON L'ELENCO DELLE ECCEZIONI ────────────────
+///
+/// Qualunque cosa la firmi — rete, immagine corrotta, file mancante — ha la
+/// stessa conseguenza: un'immagine assente, non un crash. L'errore NON si
+/// perde: arriva a Crashlytics come non fatale, con la sua traccia, e se è un
+/// bug vero lo si vede lo stesso. Tutto il resto resta fatale com'era.
+bool erroreNonFatale(FlutterErrorDetails details) =>
+    details.library == libreriaImmagini;
+
 /// Accende (o spegne esplicitamente) Crashlytics e installa i due handler
 /// globali degli errori.
 ///
@@ -211,7 +235,11 @@ Future<void> _applica(_Configurazione c, {required bool attiva}) async {
   // nessuno che lo presenti.
   FlutterError.onError = (details) {
     if (c.attiva) {
-      c.istanza.recordFlutterFatalError(details);
+      if (erroreNonFatale(details)) {
+        c.istanza.recordFlutterError(details);
+      } else {
+        c.istanza.recordFlutterFatalError(details);
+      }
     } else {
       FlutterError.presentError(details);
     }

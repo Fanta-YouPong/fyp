@@ -9,6 +9,7 @@ import '../../core/utils/score_format.dart';
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/dismiss_keyboard.dart';
+import '../../core/widgets/player_avatar_circle.dart';
 import '../../core/services/fascia_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
@@ -862,15 +863,13 @@ class _TopThreePodium extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
-                CircleAvatar(
+                // Con il ripiego sulle iniziali: un avatar che non carica
+                // non deve arrivare a Crashlytics come arresto anomalo.
+                PlayerAvatarCircle(
+                  avatarUrl: row.avatarUrl,
+                  name: row.nome,
+                  categoria: row.categoria,
                   radius: posizione == 1 ? 23 : 20,
-                  backgroundColor: AppColors.brandBlue.withValues(alpha: 0.08),
-                  backgroundImage: row.avatarUrl.isNotEmpty
-                      ? NetworkImage(row.avatarUrl)
-                      : null,
-                  child: row.avatarUrl.isEmpty
-                      ? const Icon(Icons.person, color: AppColors.brandBlue)
-                      : null,
                 ),
                 const SizedBox(height: 6),
                 Text(

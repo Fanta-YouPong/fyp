@@ -117,7 +117,8 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.textContaining('Formazione da completare'), findsOneWidget);
     expect(find.text('5 / 6'), findsOneWidget); // blocco basso
-    expect(find.text('4 / 5'), findsOneWidget); // panchina
+    // La panchina è divisa per blocco: il totale è scritto sotto i blocchi.
+    expect(find.text('Panchina: 4 su 5'), findsOneWidget);
     expect(find.text('Modifica'), findsOneWidget);
   });
 }

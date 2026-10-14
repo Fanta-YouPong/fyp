@@ -177,9 +177,10 @@ void main() {
         await _monta(tester, scala: scala);
         expect(find.text('La tua squadra'), findsOneWidget);
 
+        // L'ultimo cambio del blocco basso, in fondo alla pagina.
         await _scorriFino(
           tester,
-          find.text('c5'),
+          find.text('c5 Atleta'),
           area: find.byType(NestedScrollView),
         );
         expect(find.text('Modifica').hitTestable(), findsOneWidget);
@@ -193,11 +194,9 @@ void main() {
         await _posa(tester);
         expect(find.text('Modifica la formazione'), findsOneWidget);
 
+        // Scheda Formazione: titolari e cambi per blocco, l'ultimo cambio
+        // del blocco basso sta in fondo.
         final area = find.byType(NestedScrollView);
-        await _scorriFino(tester, find.text('d1 Atleta'), area: area);
-
-        await tester.tap(find.text('Panchina').first);
-        await _posa(tester);
         await _scorriFino(tester, find.text('c5 Atleta'), area: area);
 
         await tester.tap(find.text('Disponibili'));

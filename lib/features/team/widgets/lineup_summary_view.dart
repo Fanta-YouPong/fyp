@@ -13,6 +13,7 @@ import '../../../core/widgets/section_header.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../models/lineup_draft.dart';
 import 'lineup_card.dart';
+import 'stato_vuoto_scorrevole.dart';
 
 /// Cosa succede a chi non invia la formazione (FYP-CONTRACT-LS-001 §4,
 /// approvato il 2026-09-08). Il testo e' approvato dal titolare (#37,
@@ -122,35 +123,58 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
   Widget build(BuildContext context) {
     // La fascia di stato c'è SEMPRE, anche a formazione vuota: era proprio il
     // caso in cui la pagina non spiegava nulla.
+    //
+    // La fascia scorre via con la formazione (fyp#138): fissa sopra un
+    // `Expanded`, insieme alla barra d'azione, col testo grande lasciava alla
+    // formazione altezza zero.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _FasciaStato(finestra: widget.finestra, draft: _draft, now: widget.now),
-        Expanded(child: _vuota ? _statoVuoto(context) : _corpo(context)),
+        Expanded(
+          child: NestedScrollView(
+            headerSliverBuilder: (context, _) => [
+              SliverToBoxAdapter(
+                child: _FasciaStato(
+                  finestra: widget.finestra,
+                  draft: _draft,
+                  now: widget.now,
+                ),
+              ),
+            ],
+            body: _vuota ? _statoVuoto(context) : _corpo(context),
+          ),
+        ),
         if (!_vuota && widget.onModifica != null) _barraAzione(context),
       ],
     );
   }
 
-  Widget _statoVuoto(BuildContext context) => EmptyState(
-    icon: Icons.groups_rounded,
-    title: 'Non hai ancora schierato nessuno.',
-    message: widget.onInserisci == null
-        ? 'La finestra di schieramento è chiusa: potrai comporre la '
-              'formazione quando riaprirà.'
-        : 'Servono ${FypRules.totalTitolari} titolari '
-              '(${FypRules.titolariCat12} di 1ª/2ª e ${FypRules.titolariCat34} '
-              'di 3ª/4ª) e ${FypRules.maxPanchina} in panchina.',
-    action: widget.onInserisci == null
-        ? null
-        : FilledButton(
-            onPressed: widget.onInserisci,
-            child: const Text('Inserisci la formazione'),
-          ),
+  /// Scorrevole e `primary`: al 200% non entra nell'altezza che resta sotto
+  /// la fascia.
+  Widget _statoVuoto(BuildContext context) => StatoVuotoScorrevole(
+    primary: true,
+    child: EmptyState(
+      icon: Icons.groups_rounded,
+      title: 'Non hai ancora schierato nessuno.',
+      message: widget.onInserisci == null
+          ? 'La finestra di schieramento è chiusa: potrai comporre la '
+                'formazione quando riaprirà.'
+          : 'Servono ${FypRules.totalTitolari} titolari '
+                '(${FypRules.titolariCat12} di 1ª/2ª e ${FypRules.titolariCat34} '
+                'di 3ª/4ª) e ${FypRules.maxPanchina} in panchina.',
+      action: widget.onInserisci == null
+          ? null
+          : FilledButton(
+              onPressed: widget.onInserisci,
+              child: const Text('Inserisci la formazione'),
+            ),
+    ),
   );
 
   Widget _corpo(BuildContext context) {
     return ListView(
+      // Controller interno del `NestedScrollView`.
+      primary: true,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
         AppSpacing.lg,
@@ -313,6 +337,21 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
     final validazione = _draft.validazione;
     final riepilogo = validazione.riepilogo(_draft.conteggi);
     final testo = Theme.of(context).textTheme;
+    final stato = Text(
+      riepilogo ?? 'Formazione valida · nessuna modifica da salvare',
+      style: testo.bodySmall?.copyWith(
+        fontWeight: FontWeight.w600,
+        color: riepilogo == null ? AppColors.successInk : AppColors.warningInk,
+      ),
+    );
+    final modifica = OutlinedButton(
+      onPressed: widget.onModifica,
+      child: const Text('Modifica'),
+    );
+    // Sopra il 130% stato e bottone non stanno su una riga: il bottone va
+    // sotto, invece di stringere la frase in una colonna di poche lettere
+    // che alzava la barra fino a coprire la formazione.
+    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -325,27 +364,23 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
             horizontal: AppLayout.pagePadding,
             vertical: AppSpacing.md,
           ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  riepilogo ??
-                      'Formazione valida · nessuna modifica da salvare',
-                  style: testo.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: riepilogo == null
-                        ? AppColors.successInk
-                        : AppColors.warningInk,
-                  ),
+          child: testoGrande
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    stato,
+                    const SizedBox(height: AppSpacing.sm),
+                    Align(alignment: Alignment.centerRight, child: modifica),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(child: stato),
+                    const SizedBox(width: AppSpacing.md),
+                    modifica,
+                  ],
                 ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              OutlinedButton(
-                onPressed: widget.onModifica,
-                child: const Text('Modifica'),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -509,9 +544,14 @@ class _FasciaStato extends StatelessWidget {
             ),
             if (resto != null) ...[
               const SizedBox(width: AppSpacing.sm),
-              Text(
-                formatRestoCompatto(resto),
-                style: AppNumeric.rank.copyWith(color: inchiostro),
+              // Cifra grande: oltre 1,5x non si legge meglio, stringe solo
+              // la colonna delle frasi.
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.5,
+                child: Text(
+                  formatRestoCompatto(resto),
+                  style: AppNumeric.rank.copyWith(color: inchiostro),
+                ),
               ),
             ],
           ],

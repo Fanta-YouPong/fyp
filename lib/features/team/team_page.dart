@@ -39,6 +39,7 @@ import 'widgets/giornata_torneo_view.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
 import 'widgets/player_row.dart';
+import 'widgets/stato_vuoto_scorrevole.dart';
 import '../../core/widgets/player_detail_sheet.dart';
 import 'widgets/swap_sheet.dart';
 import 'widgets/team_section_switch.dart';
@@ -569,18 +570,12 @@ class _TeamPageViewState extends State<_TeamPageView>
     FinestraSchieramento finestra,
   ) {
     if (state is LineupActive) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // La rosa serve per schierare: sopra l'elenco, entro quando.
-          ScadenzaGiornataStrip(finestra: finestra),
-          Expanded(
-            child: TeamRosterSection(
-              players: state.draft.roster,
-              onPlayerTap: (player) => showPlayerDetailSheet(context, player),
-            ),
-          ),
-        ],
+      return TeamRosterSection(
+        // La rosa serve per schierare: sopra l'elenco, entro quando. Scorre
+        // via con l'elenco invece di restargli sopra fissa.
+        header: ScadenzaGiornataStrip(finestra: finestra),
+        players: state.draft.roster,
+        onPlayerTap: (player) => showPlayerDetailSheet(context, player),
       );
     }
     return const SizedBox.shrink();
@@ -691,100 +686,117 @@ class _TeamPageViewState extends State<_TeamPageView>
     final draft = state.draft;
     return Column(
       children: [
-        _buildProgressChips(context, draft),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              SectionHeader(
-                title: 'Titolari',
-                meta:
-                    '${FypRules.titolariCat12} di 1ª/2ª + '
-                    '${FypRules.titolariCat34} di 3ª/4ª',
-                count: '${draft.titolari.length} / ${FypRules.totalTitolari}',
-                complete: draft.isTitolariCompleti,
-              ),
-              for (final player in draft.titolari)
-                PlayerRow(
-                  player: player,
-                  actions: [
-                    _actionButton(
-                      Icons.close_rounded,
-                      AppColors.error,
-                      'Rimuovi',
-                      () => context.read<LineupBloc>().add(
-                        MovePlayerToRiserve(player),
-                      ),
-                    ),
-                  ],
+          child: _conChip(
+            context,
+            draft,
+            ListView(
+              primary: true,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                SectionHeader(
+                  title: 'Titolari',
+                  meta:
+                      '${FypRules.titolariCat12} di 1ª/2ª + '
+                      '${FypRules.titolariCat34} di 3ª/4ª',
+                  count: '${draft.titolari.length} / ${FypRules.totalTitolari}',
+                  complete: draft.isTitolariCompleti,
                 ),
-              if (!draft.isTitolariCompleti)
-                AddCta(
-                  label: 'Aggiungi titolari',
-                  sublabel:
-                      '${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª',
-                  onTap: () => _openSelector(context, SelectorMode.titolari),
-                ),
-              const SizedBox(height: 8),
-              SectionHeader(
-                title: 'Panchina',
-                meta: 'in ordine di subentro',
-                count: '${draft.panchina.length} / ${FypRules.maxPanchina}',
-                complete: draft.isPanchinaCompleta,
-              ),
-              if (draft.panchina.isNotEmpty)
-                ReorderableListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: draft.panchina.length,
-                  onReorderItem: (oldIndex, newIndex) => context
-                      .read<LineupBloc>()
-                      .add(ReorderPanchina(oldIndex, newIndex)),
-                  itemBuilder: (context, index) {
-                    final player = draft.panchina[index];
-                    return PlayerRow(
-                      key: ValueKey(player.id),
-                      player: player,
-                      orderIndex: index + 1,
-                      actions: [
-                        _actionButton(
-                          Icons.close_rounded,
-                          AppColors.error,
-                          'Rimuovi',
-                          () => context.read<LineupBloc>().add(
-                            MovePlayerToRiserve(player),
-                          ),
+                for (final player in draft.titolari)
+                  PlayerRow(
+                    player: player,
+                    actions: [
+                      _actionButton(
+                        Icons.close_rounded,
+                        AppColors.error,
+                        'Rimuovi',
+                        () => context.read<LineupBloc>().add(
+                          MovePlayerToRiserve(player),
                         ),
-                        ReorderableDragStartListener(
-                          index: index,
-                          // Il disegno resta l'icona; l'area di presa sale a
-                          // 48dp. Nuda era un bersaglio da 24.
-                          child: const SizedBox(
-                            width: AppLayout.minTouchTarget,
-                            height: AppLayout.minTouchTarget,
-                            child: Icon(
-                              Icons.drag_handle_rounded,
-                              color: AppColors.textDisabled,
+                      ),
+                    ],
+                  ),
+                if (!draft.isTitolariCompleti)
+                  AddCta(
+                    label: 'Aggiungi titolari',
+                    sublabel:
+                        '${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª',
+                    onTap: () => _openSelector(context, SelectorMode.titolari),
+                  ),
+                const SizedBox(height: 8),
+                SectionHeader(
+                  title: 'Panchina',
+                  meta: 'in ordine di subentro',
+                  count: '${draft.panchina.length} / ${FypRules.maxPanchina}',
+                  complete: draft.isPanchinaCompleta,
+                ),
+                if (draft.panchina.isNotEmpty)
+                  ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: draft.panchina.length,
+                    onReorderItem: (oldIndex, newIndex) => context
+                        .read<LineupBloc>()
+                        .add(ReorderPanchina(oldIndex, newIndex)),
+                    itemBuilder: (context, index) {
+                      final player = draft.panchina[index];
+                      return PlayerRow(
+                        key: ValueKey(player.id),
+                        player: player,
+                        orderIndex: index + 1,
+                        actions: [
+                          _actionButton(
+                            Icons.close_rounded,
+                            AppColors.error,
+                            'Rimuovi',
+                            () => context.read<LineupBloc>().add(
+                              MovePlayerToRiserve(player),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              if (!draft.isPanchinaCompleta)
-                AddCta(
-                  label: 'Aggiungi panchinari',
-                  sublabel:
-                      'Fino a ${FypRules.maxPanchina} sostituti in ordine di subentro',
-                  onTap: () => _openSelector(context, SelectorMode.panchina),
-                ),
-              const SizedBox(height: 8),
-            ],
+                          ReorderableDragStartListener(
+                            index: index,
+                            // Il disegno resta l'icona; l'area di presa sale a
+                            // 48dp. Nuda era un bersaglio da 24.
+                            child: const SizedBox(
+                              width: AppLayout.minTouchTarget,
+                              height: AppLayout.minTouchTarget,
+                              child: Icon(
+                                Icons.drag_handle_rounded,
+                                color: AppColors.textDisabled,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                if (!draft.isPanchinaCompleta)
+                  AddCta(
+                    label: 'Aggiungi panchinari',
+                    sublabel:
+                        'Fino a ${FypRules.maxPanchina} sostituti in ordine di subentro',
+                    onTap: () => _openSelector(context, SelectorMode.panchina),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
         _buildSaveButton(context, state),
       ],
+    );
+  }
+
+  /// Chip di avanzamento sopra [elenco], in un `NestedScrollView`: scorrono
+  /// via con l'elenco (fyp#138). Fisse sopra un `Expanded`, insieme alla barra
+  /// di salvataggio e alle schede, col testo grande lasciavano all'elenco
+  /// pochi punti o nessuno.
+  Widget _conChip(BuildContext context, LineupDraft draft, Widget elenco) {
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [
+        SliverToBoxAdapter(child: _buildProgressChips(context, draft)),
+      ],
+      body: elenco,
     );
   }
 
@@ -822,15 +834,20 @@ class _TeamPageViewState extends State<_TeamPageView>
     final draft = state.draft;
     return Column(
       children: [
-        _buildProgressChips(context, draft),
         Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _buildTitolariList(context, draft),
-              _buildPanchinaList(context, draft),
-              _buildRiserveList(context, draft),
-            ],
+          child: _conChip(
+            context,
+            draft,
+            // Ogni scheda ha il suo elenco `primary`: il controller interno
+            // del `NestedScrollView` li regge tutti e tre.
+            TabBarView(
+              controller: _tabController,
+              children: [
+                _buildTitolariList(context, draft),
+                _buildPanchinaList(context, draft),
+                _buildRiserveList(context, draft),
+              ],
+            ),
           ),
         ),
         _buildSaveButton(context, state),
@@ -939,13 +956,20 @@ class _TeamPageViewState extends State<_TeamPageView>
           AppLayout.pagePadding,
           AppSpacing.md,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            chip('1ª/2ª', draft.titolariCat12, FypRules.titolariCat12),
-            chip('3ª/4ª', draft.titolariCat34, FypRules.titolariCat34),
-            chip('Panchina', draft.panchina.length, FypRules.maxPanchina),
-          ],
+        // `Wrap` e pastiglie limitate a 1,5x: in una `Row` le tre chip
+        // uscivano dallo schermo gia' a 1,3x.
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: Wrap(
+            alignment: WrapAlignment.spaceEvenly,
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              chip('1ª/2ª', draft.titolariCat12, FypRules.titolariCat12),
+              chip('3ª/4ª', draft.titolariCat34, FypRules.titolariCat34),
+              chip('Panchina', draft.panchina.length, FypRules.maxPanchina),
+            ],
+          ),
         ),
       ),
     );
@@ -960,6 +984,7 @@ class _TeamPageViewState extends State<_TeamPageView>
       );
     }
     return ListView.builder(
+      primary: true,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
         AppSpacing.md,
@@ -1000,6 +1025,7 @@ class _TeamPageViewState extends State<_TeamPageView>
       );
     }
     return ReorderableListView.builder(
+      primary: true,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
         AppSpacing.md,
@@ -1055,6 +1081,7 @@ class _TeamPageViewState extends State<_TeamPageView>
       );
     }
     return ListView.builder(
+      primary: true,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
         AppSpacing.md,
@@ -1157,8 +1184,14 @@ class _TeamPageViewState extends State<_TeamPageView>
   /// centrato scritto con `textDisabled`, il token che indica un controllo
   /// DISABILITATO e che `app_colors.dart` vieta di usare come grigio chiaro
   /// generico.
+  ///
+  /// Scorrevole e `primary`: sta nel corpo del `NestedScrollView`, e al 200%
+  /// non entra nell'altezza che resta.
   Widget _emptyHint(IconData icona, String titolo, String messaggio) =>
-      EmptyState(icon: icona, title: titolo, message: messaggio);
+      StatoVuotoScorrevole(
+        primary: true,
+        child: EmptyState(icon: icona, title: titolo, message: messaggio),
+      );
 
   Widget _actionButton(
     IconData icon,
@@ -1229,21 +1262,24 @@ class _RosterIncompletoViewState extends State<_RosterIncompletoView> {
         final acquistati = user?.roster.length ?? 0;
         final mancanti = FypRules.totalRosterSize - acquistati;
         // Ogni divieto porta il suo motivo, con i numeri — e l'accordo di
-        // numero vale anche a 1.
-        return EmptyState(
-          icon: Icons.storefront_rounded,
-          title: acquistati == 0
-              ? 'La tua rosa è vuota.'
-              : 'Ti manca${mancanti == 1 ? '' : 'no'} $mancanti '
-                    '${mancanti == 1 ? 'atleta' : 'atleti'}.',
-          message: acquistati == 0
-              ? 'Servono ${FypRules.totalRosterSize} atleti prima di poter '
-                    'schierare una formazione.'
-              : 'Hai $acquistati atleti su ${FypRules.totalRosterSize}: la '
-                    'formazione si sblocca a rosa confermata.',
-          action: FilledButton(
-            onPressed: () => context.go('/market'),
-            child: const Text('Vai al mercato'),
+        // numero vale anche a 1. Scorrevole: al 200% non entra sotto il
+        // selettore di sezione.
+        return StatoVuotoScorrevole(
+          child: EmptyState(
+            icon: Icons.storefront_rounded,
+            title: acquistati == 0
+                ? 'La tua rosa è vuota.'
+                : 'Ti manca${mancanti == 1 ? '' : 'no'} $mancanti '
+                      '${mancanti == 1 ? 'atleta' : 'atleti'}.',
+            message: acquistati == 0
+                ? 'Servono ${FypRules.totalRosterSize} atleti prima di poter '
+                      'schierare una formazione.'
+                : 'Hai $acquistati atleti su ${FypRules.totalRosterSize}: la '
+                      'formazione si sblocca a rosa confermata.',
+            action: FilledButton(
+              onPressed: () => context.go('/market'),
+              child: const Text('Vai al mercato'),
+            ),
           ),
         );
       },

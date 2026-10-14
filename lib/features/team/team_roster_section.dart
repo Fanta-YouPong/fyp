@@ -12,17 +12,23 @@ import '../../core/widgets/player_row_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/vote_badge.dart';
 import 'models/roster_filter.dart';
+import 'widgets/stato_vuoto_scorrevole.dart';
 import '../../core/widgets/player_detail_sheet.dart';
 
 class TeamRosterSection extends StatefulWidget {
   const TeamRosterSection({
     super.key,
     required this.players,
+    this.header,
     this.onPlayerTap,
     this.now = DateTime.now,
   });
 
   final List<PlayerModel> players;
+
+  /// Blocco sopra ricerca e filtri (nella pagina Squadra, la scadenza della
+  /// giornata). Scorre via con loro.
+  final Widget? header;
   final ValueChanged<PlayerModel>? onPlayerTap;
   final DateTime Function() now;
 
@@ -47,47 +53,51 @@ class _TeamRosterSectionState extends State<TeamRosterSection> {
   @override
   Widget build(BuildContext context) {
     final players = filterRoster(widget.players, _filter);
-    return Column(
-      children: [
-        _RosterFilters(
-          query: _query,
-          queryChanged: (value) => setState(() => _query = value),
-          category: _category,
-          // Toggle: ritoccare la categoria attiva la deseleziona. Fa a meno
-          // della chip "Tutte", che ripeteva lo stato di default gia' leggibile
-          // dall'assenza di selezione.
-          categoryChanged: (value) =>
-              setState(() => _category = _category == value ? null : value),
-          gender: _gender,
-          genderChanged: (value) =>
-              setState(() => _gender = _gender == value ? null : value),
-          onReset: _azzera,
-        ),
-        Expanded(
-          child: players.isEmpty
-              // Stato vuoto CONDIVISO, e mai un vicolo cieco: il passo
-              // successivo — togliere i filtri — sta dentro lo stato stesso.
-              ? EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'Nessun atleta con questi filtri.',
-                  message: 'Prova ad allargare la ricerca.',
-                  action: OutlinedButton(
-                    onPressed: _azzera,
-                    child: const Text('Azzera i filtri'),
-                  ),
-                )
-              : _category == null
-              ? _GroupedRoster(
-                  players: players,
-                  onPlayerTap: widget.onPlayerTap,
-                )
-              : _CategoryRoster(
-                  players: players,
-                  now: widget.now(),
-                  onPlayerTap: widget.onPlayerTap,
-                ),
+    // Testata e filtri scorrono via con l'elenco (fyp#138): fissi sopra un
+    // `Expanded`, col testo grande lasciavano all'elenco altezza zero.
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [
+        if (widget.header case final header?) SliverToBoxAdapter(child: header),
+        SliverToBoxAdapter(
+          child: _RosterFilters(
+            query: _query,
+            queryChanged: (value) => setState(() => _query = value),
+            category: _category,
+            // Toggle: ritoccare la categoria attiva la deseleziona. Fa a meno
+            // della chip "Tutte", che ripeteva lo stato di default gia' leggibile
+            // dall'assenza di selezione.
+            categoryChanged: (value) =>
+                setState(() => _category = _category == value ? null : value),
+            gender: _gender,
+            genderChanged: (value) =>
+                setState(() => _gender = _gender == value ? null : value),
+            onReset: _azzera,
+          ),
         ),
       ],
+      body: players.isEmpty
+          // Stato vuoto CONDIVISO, e mai un vicolo cieco: il passo
+          // successivo — togliere i filtri — sta dentro lo stato stesso.
+          // Scorrevole anch'esso: al 200% non sta nell'altezza dello schermo.
+          ? StatoVuotoScorrevole(
+              primary: true,
+              child: EmptyState(
+                icon: Icons.search_off_rounded,
+                title: 'Nessun atleta con questi filtri.',
+                message: 'Prova ad allargare la ricerca.',
+                action: OutlinedButton(
+                  onPressed: _azzera,
+                  child: const Text('Azzera i filtri'),
+                ),
+              ),
+            )
+          : _category == null
+          ? _GroupedRoster(players: players, onPlayerTap: widget.onPlayerTap)
+          : _CategoryRoster(
+              players: players,
+              now: widget.now(),
+              onPlayerTap: widget.onPlayerTap,
+            ),
     );
   }
 }
@@ -233,6 +243,8 @@ class _GroupedRoster extends StatelessWidget {
     final categories =
         players.map((player) => player.categoria).toSet().toList()..sort();
     return ListView(
+      // Controller interno del `NestedScrollView`.
+      primary: true,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
         AppSpacing.sm,
@@ -280,6 +292,7 @@ class _CategoryRoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
+      primary: true,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
         AppSpacing.md,

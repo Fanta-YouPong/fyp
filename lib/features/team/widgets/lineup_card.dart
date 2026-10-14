@@ -51,14 +51,18 @@ class LineupCard extends StatelessWidget {
                 categoria: player.categoria,
               ),
               // La fascia al posto della sigla di categoria: ne porta la
-              // tinta e, come primo numero, la categoria stessa.
-              if (player.fascia != null)
-                FasciaBadge(
-                  fascia: player.fascia!,
-                  size: FasciaBadgeSize.compatta,
-                )
-              else
-                CategoryBadge(categoria: player.categoria),
+              // tinta e, come primo numero, la categoria stessa. Pastiglia
+              // limitata a 1,3x: in una colonna da un terzo di schermo, oltre
+              // quella scala usciva dalla card accanto all'avatar.
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.3,
+                child: player.fascia != null
+                    ? FasciaBadge(
+                        fascia: player.fascia!,
+                        size: FasciaBadgeSize.compatta,
+                      )
+                    : CategoryBadge(categoria: player.categoria),
+              ),
             ],
           ),
           const SizedBox(height: AppSpacing.sm),

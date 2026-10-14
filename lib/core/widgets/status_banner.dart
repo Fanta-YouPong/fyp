@@ -146,19 +146,42 @@ class StatusBanner extends StatelessWidget {
       ],
     );
 
+    // Dal 130% (una delle scale di sistema di Android) il link non sta
+    // accanto al testo: lo stringeva in una colonna di poche lettere e usciva
+    // dal bordo. Va sotto, allineato al testo. Sotto il 130% resta in linea,
+    // come nel design.
+    final azioneSotto =
+        actionLabel != null && MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     final riga = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon ?? t.icona, color: t.tinta, size: 21),
         const SizedBox(width: AppSpacing.md),
-        Expanded(child: corpo),
+        Expanded(
+          child: azioneSotto
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    corpo,
+                    _AzioneInLinea(
+                      label: actionLabel!,
+                      color: t.inchiostro,
+                      onPressed: onAction,
+                    ),
+                  ],
+                )
+              : corpo,
+        ),
         if (actionLabel != null) ...[
-          const SizedBox(width: AppSpacing.md),
-          _AzioneInLinea(
-            label: actionLabel!,
-            color: t.inchiostro,
-            onPressed: onAction,
-          ),
+          if (!azioneSotto) ...[
+            const SizedBox(width: AppSpacing.md),
+            _AzioneInLinea(
+              label: actionLabel!,
+              color: t.inchiostro,
+              onPressed: onAction,
+            ),
+          ],
         ] else if (onTap != null) ...[
           const SizedBox(width: AppSpacing.sm),
           Icon(Icons.chevron_right_rounded, color: t.tinta, size: 20),

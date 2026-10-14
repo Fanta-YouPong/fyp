@@ -104,6 +104,13 @@ class _MarketPageState extends State<MarketPage> {
   /// Descrizione della prossima riapertura, da `config/market`. `null` = non
   /// configurata: i messaggi non devono nominare alcun mese.
   String? _riaperturaSessione;
+
+  /// Avvisi chiusi con la X. Restano chiusi finche' la pagina e' montata:
+  /// al rientro ricompaiono, perche' la situazione che descrivono puo'
+  /// essere ancora vera. Quello che dicono resta comunque leggibile nella
+  /// testata dei crediti.
+  var _ultimaPossibilitaChiusa = false;
+  var _creditiInsufficientiChiuso = false;
   StreamSubscription<MarketInfo>? _apertoSub;
   var _observedInitialLoad = false;
   var _firstMeaningfulRenderScheduled = false;
@@ -541,9 +548,11 @@ class _MarketPageState extends State<MarketPage> {
                       // "MERCATO APERTO": budget e progressione bastano). A
                       // mercato chiuso resta l'avviso "ultima possibilità", che
                       // non blocca il completamento della prima rosa.
-                      if (!isOpen)
+                      if (!isOpen && !_ultimaPossibilitaChiusa)
                         _UltimaPossibilitaBanner(
                           riaperturaSessione: _riaperturaSessione,
+                          onClose: () =>
+                              setState(() => _ultimaPossibilitaChiusa = true),
                         ),
                       _buildTestataMercato(state),
                       _buildQuoteCategorie(state),
@@ -555,7 +564,8 @@ class _MarketPageState extends State<MarketPage> {
 
                       if (state.draft.remainingBudget <
                               state.minRequiredBudget &&
-                          !state.draft.isRosterComplete)
+                          !state.draft.isRosterComplete &&
+                          !_creditiInsufficientiChiuso)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(
                             AppLayout.pagePadding,
@@ -570,6 +580,14 @@ class _MarketPageState extends State<MarketPage> {
                                 'Ti servono almeno ${state.minRequiredBudget} CR '
                                 'per riempire gli slot vuoti con gli atleti più '
                                 'economici.',
+                            // Chiudibile: la cifra che manca resta scritta in
+                            // rosso nella testata dei crediti.
+                            onClose: () => setState(
+                              () => _creditiInsufficientiChiuso = true,
+                            ),
+                            closeKey: const ValueKey(
+                              'avviso-crediti-insufficienti-chiudi',
+                            ),
                           ),
                         ),
                     ],
@@ -993,13 +1011,17 @@ class _MarketPageState extends State<MarketPage> {
 /// Avviso "ultima possibilità" mostrato quando il mercato è chiuso ma la
 /// prima rosa non è ancora stata completata: NON blocca la creazione.
 class _UltimaPossibilitaBanner extends StatelessWidget {
-  const _UltimaPossibilitaBanner({this.riaperturaSessione});
+  const _UltimaPossibilitaBanner({this.riaperturaSessione, this.onClose});
 
   /// Riapertura configurata; `null` = nessuna data da citare.
   final String? riaperturaSessione;
 
+  /// X per chiudere l'avviso: lo stato lo tiene la pagina.
+  final VoidCallback? onClose;
+
   @override
   Widget build(BuildContext context) {
+    const tinta = AppColors.warning;
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -1007,22 +1029,19 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.warningSoft,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: AppColors.warning),
+        border: Border.all(color: tinta),
       ),
       child: Row(
         children: [
-          Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+          const Icon(Icons.warning_amber_rounded, color: tinta),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Ultima possibilità',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.warning,
-                  ),
+                  style: TextStyle(fontWeight: FontWeight.w900, color: tinta),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -1030,11 +1049,17 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
                   'squadra. Puoi crearla ora: dopo la conferma la rosa sarà '
                   'bloccata. '
                   '${_CopyMercatoChiuso(riaperturaSessione).riapertura}',
-                  style: TextStyle(fontSize: 12, color: AppColors.warning),
+                  style: const TextStyle(fontSize: 12, color: tinta),
                 ),
               ],
             ),
           ),
+          if (onClose != null)
+            ChiudiAvvisoButton(
+              key: const ValueKey('avviso-ultima-possibilita-chiudi'),
+              color: tinta,
+              onPressed: onClose,
+            ),
         ],
       ),
     );
@@ -1081,6 +1106,10 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
   /// L'avviso si reclama una volta sola per montaggio, anche se lo stato del
   /// mercato cambia piu' volte.
   bool _noticeRichiesto = false;
+
+  /// Promemoria «Mercato chiuso» chiuso con la X: il titolo «Consultazione
+  /// listino» e l'assenza di «Modifica rosa» dicono gia' la stessa cosa.
+  bool _promemoriaChiuso = false;
 
   @override
   void initState() {
@@ -1150,6 +1179,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
 
   @override
   Widget build(BuildContext context) {
+    const grigio = AppColors.textSecondary;
     var lista = widget.players.where((p) {
       final okCat = _categoria == 0 || p.categoria == _categoria;
       final okSesso = _sesso == 'Tutti' || p.sesso == _sesso;
@@ -1197,7 +1227,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                 // rosa" e' attivo, e un banner "Mercato chiuso · Solo consultazione"
                 // accanto a quel pulsante direbbe il falso. Stessa condizione del
                 // titolo (sopra) e dell'avviso che si reclama in _claimAndShowNotice.
-                if (widget.mercatoAperto == false)
+                if (widget.mercatoAperto == false && !_promemoriaChiuso)
                   Container(
                     width: double.infinity,
                     color: AppColors.border,
@@ -1207,23 +1237,25 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          Icons.lock_rounded,
-                          size: 16,
-                          color: AppColors.textSecondary,
-                        ),
+                        const Icon(Icons.lock_rounded, size: 16, color: grigio),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _CopyMercatoChiuso(
                               widget.riaperturaSessione,
                             ).banner,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12,
-                              color: AppColors.textSecondary,
+                              color: grigio,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ),
+                        ChiudiAvvisoButton(
+                          key: const ValueKey('avviso-mercato-chiuso-chiudi'),
+                          color: grigio,
+                          onPressed: () =>
+                              setState(() => _promemoriaChiuso = true),
                         ),
                       ],
                     ),

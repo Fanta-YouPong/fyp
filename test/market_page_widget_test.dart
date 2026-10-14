@@ -706,7 +706,7 @@ void main() {
         );
         // Si scorre come farebbe il dito: trascinando verso l'alto. A 1,6x
         // la testata da sola supera i 750 pt su 410 di area utile.
-        for (var i = 0; i < 40 && togli.hitTestable().evaluate().isEmpty; i++) {
+        for (var i = 0; i < 60 && togli.hitTestable().evaluate().isEmpty; i++) {
           await tester.drag(
             find.byType(NestedScrollView),
             const Offset(0, -60),
@@ -769,5 +769,98 @@ void main() {
         expect(ultimo.hitTestable(), findsOneWidget);
       });
     }
+  });
+
+  // Richiesta del titolare (14/10/2026): ogni avviso del Mercato ha una X per
+  // chiuderlo. Chiudere l'avviso non cancella l'informazione: i crediti che
+  // mancano restano scritti nella testata.
+  group('avvisi chiudibili', () {
+    PlayerModel atleta(String id, int categoria, int prezzo) => PlayerModel(
+      id: id,
+      nome: 'Atleta $id',
+      categoria: categoria,
+      rank: 1,
+      prezzo: prezzo,
+      punteggioMedio: 6,
+      sesso: 'M',
+      dataNascita: DateTime(2000),
+      avatarUrl: '',
+    );
+
+    testWidgets('la X chiude «Ultima possibilità» e «Crediti insufficienti»', (
+      tester,
+    ) async {
+      final rosa = [atleta('a', 1, 160), atleta('b', 1, 160)];
+      await _showMarket(
+        tester,
+        open: false,
+        completed: false,
+        roster: rosa,
+        catalog: [
+          ...rosa,
+          atleta('c1', 1, 10),
+          for (var c = 2; c <= 4; c++)
+            for (var i = 0; i < 10; i++) atleta('c$c-$i', c, 5),
+        ],
+      );
+      await tester.pump();
+      expect(find.text('Ultima possibilità'), findsOneWidget);
+      expect(find.text('Crediti insufficienti'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('avviso-ultima-possibilita-chiudi')),
+      );
+      await tester.pump();
+      expect(find.text('Ultima possibilità'), findsNothing);
+      // L'altro avviso non si chiude insieme al primo.
+      expect(find.text('Crediti insufficienti'), findsOneWidget);
+
+      await tester.tap(
+        find.byKey(const ValueKey('avviso-crediti-insufficienti-chiudi')),
+      );
+      await tester.pump();
+      expect(find.text('Crediti insufficienti'), findsNothing);
+      // L'informazione resta nella testata dei crediti.
+      expect(find.textContaining('servono almeno'), findsOneWidget);
+    });
+
+    testWidgets('la X ha un\'area di presa da 48 dp e si annuncia', (
+      tester,
+    ) async {
+      await _showMarket(tester, open: false, completed: false);
+      await tester.pump();
+      final x = find.byKey(const ValueKey('avviso-ultima-possibilita-chiudi'));
+      expect(
+        find.descendant(of: x, matching: find.byTooltip('Chiudi avviso')),
+        findsOneWidget,
+      );
+      final area = tester.getSize(x);
+      expect(area.width, greaterThanOrEqualTo(48));
+      expect(area.height, greaterThanOrEqualTo(48));
+    });
+
+    testWidgets('la X chiude il promemoria «Mercato chiuso» del listino', (
+      tester,
+    ) async {
+      final rosa = _completeRoster();
+      await _showMarket(
+        tester,
+        open: false,
+        completed: true,
+        roster: rosa,
+        catalog: rosa,
+      );
+      await tester.pump();
+      final x = find.byKey(const ValueKey('avviso-mercato-chiuso-chiudi'));
+      expect(x, findsOneWidget);
+      expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+
+      await tester.tap(x);
+      await tester.pump();
+      expect(x, findsNothing);
+      expect(find.byIcon(Icons.lock_rounded), findsNothing);
+      // Il titolo dice ancora che e' solo consultazione.
+      expect(find.text('Consultazione listino'), findsOneWidget);
+    });
   });
 }

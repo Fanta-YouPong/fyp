@@ -48,6 +48,15 @@ class StatusBanner extends StatelessWidget {
   /// Chevron a destra: la riga intera è toccabile e porta altrove.
   final VoidCallback? onTap;
 
+  /// X in alto a destra: chi legge l'avviso lo può togliere di mezzo. Lo
+  /// stato «chiuso» lo tiene chi monta il banner. Solo per avvisi il cui
+  /// contenuto resta leggibile altrove: un errore che chiede un'azione non
+  /// si chiude, si risolve.
+  final VoidCallback? onClose;
+
+  /// Chiave della X, per i test.
+  final Key? closeKey;
+
   const StatusBanner({
     super.key,
     required this.kind,
@@ -58,6 +67,8 @@ class StatusBanner extends StatelessWidget {
     this.onAction,
     this.icon,
     this.onTap,
+    this.onClose,
+    this.closeKey,
   }) : assert(
          title != null || message != null,
          'Un avviso senza titolo e senza messaggio non dice nulla.',
@@ -138,6 +149,10 @@ class StatusBanner extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
           Icon(Icons.chevron_right_rounded, color: t.tinta, size: 20),
         ],
+        if (onClose != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          ChiudiAvvisoButton(key: closeKey, color: t.tinta, onPressed: onClose),
+        ],
       ],
     );
 
@@ -207,6 +222,27 @@ class _AzioneInLinea extends StatelessWidget {
         ),
       ),
       child: Text(label),
+    );
+  }
+}
+
+/// La X che chiude un avviso. Piccola nel disegno (icona da 20) ma con
+/// l'area di presa piena da 48dp dell'`IconButton`: il bersaglio non si
+/// restringe insieme all'icona.
+class ChiudiAvvisoButton extends StatelessWidget {
+  const ChiudiAvvisoButton({super.key, required this.color, this.onPressed});
+
+  final Color color;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      icon: const Icon(Icons.close_rounded),
+      iconSize: 20,
+      color: color,
+      tooltip: 'Chiudi avviso',
+      onPressed: onPressed,
     );
   }
 }

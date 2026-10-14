@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import 'bloc/create_league_cubit.dart';
 import 'widgets/league_visuals.dart';
+import '../../core/widgets/avviso_chiudibile.dart';
 
 /// Creazione di una lega privata.
 ///
@@ -246,6 +247,13 @@ class _BannerErrore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return AvvisoChiudibile(
+      contenuto: messaggio,
+      builder: (context, chiudi) => _avviso(context, chiudi),
+    );
+  }
+
+  Widget _avviso(BuildContext context, VoidCallback chiudi) {
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
@@ -269,6 +277,7 @@ class _BannerErrore extends StatelessWidget {
               ).textTheme.bodySmall?.copyWith(color: AppColors.error),
             ),
           ),
+          ChiudiAvvisoButton(color: AppColors.error, onPressed: chiudi),
         ],
       ),
     );

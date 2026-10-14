@@ -25,6 +25,7 @@ import '../../core/widgets/command_surface.dart';
 import '../../core/widgets/player_row_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/slot_tile.dart';
+import '../../core/widgets/avviso_chiudibile.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/services/market_service.dart';

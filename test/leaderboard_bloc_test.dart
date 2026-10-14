@@ -70,8 +70,8 @@ Future<LeaderboardReady> _readyCon(LeaderboardBloc bloc, String tabId) async {
 
 void main() {
   final giornate = [_g('g1', 1), _g('g2', 2)];
-  const generale = ClassificaResult(entries: [_e1, _e2], top50Pieno: false);
-  const giornaliera = ClassificaResult(entries: [_e2, _e1], top50Pieno: false);
+  const generale = ClassificaResult(entries: [_e1, _e2], troncata: false);
+  const giornaliera = ClassificaResult(entries: [_e2, _e1], troncata: false);
 
   test('Load: chip dalle giornate calcolate, generale dalle entries', () async {
     final service = FakeLeaderboardService(

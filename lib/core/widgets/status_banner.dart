@@ -148,13 +148,15 @@ class StatusBanner extends StatelessWidget {
                 )
               : corpo,
         ),
-        if (actionLabel != null && !azioneSotto) ...[
-          const SizedBox(width: AppSpacing.md),
-          _AzioneInLinea(
-            label: actionLabel!,
-            color: t.inchiostro,
-            onPressed: onAction,
-          ),
+        if (actionLabel != null) ...[
+          if (!azioneSotto) ...[
+            const SizedBox(width: AppSpacing.md),
+            _AzioneInLinea(
+              label: actionLabel!,
+              color: t.inchiostro,
+              onPressed: onAction,
+            ),
+          ],
         ] else if (onTap != null) ...[
           const SizedBox(width: AppSpacing.sm),
           Icon(Icons.chevron_right_rounded, color: t.tinta, size: 20),

@@ -2,21 +2,29 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../core/models/classifica_entry.dart';
 import '../../../core/models/fantagiornata_model.dart';
 
+/// Righe lette per ogni pagina della classifica.
+const int kPaginaClassifica = 200;
+
+/// Tetto di righe mostrate. Con la classifica intera una lettura costa una
+/// riga per squadra: il tetto tiene il costo limitato quando gli iscritti
+/// saranno migliaia, e oltre si torna alla riga «tua posizione» in fondo.
+const int kMaxRigheClassifica = 1000;
+
 /// Risultato di una classifica denormalizzata (generale o di giornata).
 class ClassificaResult {
   final List<ClassificaEntry> entries;
 
-  /// Riga dell'utente autenticato quando è fuori dalla Top 50.
+  /// Riga dell'utente autenticato quando è oltre le righe mostrate.
   final ClassificaEntry? mia;
 
-  /// true se la pagina è piena: la lista mostra SOLO la Top 50 e non
-  /// rappresenta tutti gli utenti.
-  final bool top50Pieno;
+  /// true se la lista si ferma al tetto ([kMaxRigheClassifica]) e non
+  /// rappresenta tutte le squadre.
+  final bool troncata;
 
   const ClassificaResult({
     required this.entries,
     this.mia,
-    required this.top50Pieno,
+    required this.troncata,
   });
 }
 
@@ -24,7 +32,10 @@ class ClassificaResult {
 /// fallback su dati mock/utenti senza punteggio: prima del primo calcolo
 /// la Classifica è "chiusa" (v. LeaderboardBloc).
 class LeaderboardService {
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  LeaderboardService({FirebaseFirestore? firestore})
+    : _firestore = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _firestore;
 
   /// Giornate CALCOLATE (pubblicate): alimentano le chip e determinano se
   /// la Classifica è aperta. Vuoto ⇒ Classifica ancora chiusa.
@@ -38,10 +49,15 @@ class LeaderboardService {
   }
 
   /// Classifica denormalizzata `classifiche/{classificaId}/entries`
-  /// (dense ranking precalcolato dalla publish): Top 50 + riga dell'utente
-  /// recuperata a parte se fuori dalla Top 50. Restituisce null se non
-  /// esiste ancora (nessuna pubblicazione). NB: NESSUNA lettura di
+  /// (dense ranking precalcolato dalla publish): TUTTE le righe, a pagine
+  /// di [kPaginaClassifica], fino a [kMaxRigheClassifica]; la riga
+  /// dell'utente si recupera a parte solo se resta oltre. Restituisce null se
+  /// non esiste ancora (nessuna pubblicazione). NB: NESSUNA lettura di
   /// formazioni o dettaglio score.
+  ///
+  /// Fino alla 2.1.0 leggeva solo le prime 50 righe: con il dense ranking 50
+  /// righe non sono 50 posizioni, e il 14/10/2026 le ultime squadre a pari
+  /// merito (54 squadre, ultima posizione la 40ª) non comparivano.
   Future<ClassificaResult?> getClassifica(
     String classificaId,
     String currentUserId,
@@ -51,10 +67,34 @@ class LeaderboardService {
         .doc(classificaId)
         .collection('entries');
 
-    final top = await col.orderBy('rank').limit(50).get();
-    if (top.docs.isEmpty) return null;
+    final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    var troncata = false;
+    while (true) {
+      // Il cursore e' il DOCUMENTO, non il solo rank: Firestore aggiunge da
+      // se' l'id all'ordinamento, cosi' la pagina riprende esattamente dopo
+      // l'ultima riga anche in mezzo a un pari merito.
+      Query<Map<String, dynamic>> q = col.orderBy('rank');
+      if (docs.isNotEmpty) q = q.startAfterDocument(docs.last);
+      final pagina = await q.limit(kPaginaClassifica).get();
+      docs.addAll(pagina.docs);
+      if (pagina.docs.length < kPaginaClassifica) break;
+      if (docs.length >= kMaxRigheClassifica) {
+        // Pagina piena proprio al tetto: c'e' davvero qualcuno oltre?
+        final oltre = await col
+            .orderBy('rank')
+            .startAfterDocument(docs.last)
+            .limit(1)
+            .get();
+        troncata = oltre.docs.isNotEmpty;
+        break;
+      }
+    }
+    if (docs.isEmpty) return null;
 
-    final entries = top.docs.map(ClassificaEntry.fromFirestore).toList();
+    final entries = docs
+        .take(kMaxRigheClassifica)
+        .map(ClassificaEntry.fromFirestore)
+        .toList();
 
     ClassificaEntry? mia;
     if (!entries.any((e) => e.uid == currentUserId)) {
@@ -62,11 +102,7 @@ class LeaderboardService {
       if (mio.exists) mia = ClassificaEntry.fromFirestore(mio);
     }
 
-    return ClassificaResult(
-      entries: entries,
-      mia: mia,
-      top50Pieno: entries.length >= 50,
-    );
+    return ClassificaResult(entries: entries, mia: mia, troncata: troncata);
   }
 
   /// Posizione dell'utente nella GENERALE (dense ranking reale scritto

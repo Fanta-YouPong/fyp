@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fyp/core/models/fantagiornata_model.dart';
+import 'package:fyp/core/models/giornata_score_model.dart';
 import 'package:fyp/core/models/player_model.dart';
+import 'package:fyp/core/models/ultimo_voto_atleta.dart';
+import 'package:fyp/core/theme/app_theme.dart';
+import 'package:fyp/features/scores/pagelle_logic.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/features/team/models/lineup_draft.dart';
 import 'package:fyp/features/team/widgets/lineup_summary_view.dart';
@@ -58,7 +63,7 @@ void main() {
     expect(playerAgeLabel(DateTime(2000, 8, 20), now), '25 anni');
   });
 
-  testWidgets('sheet shows approved public data and hides internal fields', (
+  testWidgets('griglia di sei dati, fascia spiegata, niente campi interni', (
     tester,
   ) async {
     await tester.pumpWidget(_launcher());
@@ -68,28 +73,36 @@ void main() {
 
     expect(find.byKey(const Key('player-detail-sheet')), findsOneWidget);
     expect(find.text(_player.nome), findsOneWidget);
-    expect(find.text('Genere'), findsOneWidget);
-    expect(find.text('F'), findsOneWidget);
-    expect(find.text('Categoria'), findsOneWidget);
-    expect(find.text('2ª'), findsOneWidget);
-    expect(find.text('Rank'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('Prezzo'), findsOneWidget);
-    expect(find.text('21 crediti'), findsOneWidget);
-    expect(find.text('Data di nascita'), findsOneWidget);
-    expect(find.text('20/08/2000'), findsOneWidget);
-    expect(find.text('Età'), findsOneWidget);
-    expect(find.text('25 anni'), findsOneWidget);
-    expect(find.text('Media'), findsOneWidget);
-    expect(find.text('S.V.'), findsOneWidget);
-    expect(find.text('Presenze a voto'), findsOneWidget);
-    expect(find.text('7'), findsOneWidget);
+    final griglia = find.byKey(const Key('player-detail-griglia'));
+    for (final (etichetta, valore) in const [
+      ('Media', 'S.V.'),
+      ('Presenze', '7'),
+      ('Prezzo', '21 CR'),
+      ('Categoria', '2ª'),
+      ('Rank', '3'),
+      ('Genere', 'F'),
+    ]) {
+      expect(
+        find.descendant(of: griglia, matching: find.text(etichetta)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: griglia, matching: find.text(valore)),
+        findsOneWidget,
+      );
+    }
 
-    // La fascia si mostra: pastiglia grande sotto il nome e riga per esteso.
+    // Accanto alla pastiglia, cosa vuol dire la fascia.
     expect(find.byKey(const Key('player-detail-fascia')), findsOneWidget);
-    expect(find.text('2.3'), findsOneWidget);
-    expect(find.text('Fascia'), findsOneWidget);
-    expect(find.textContaining('2.3 · terza fascia della'), findsOneWidget);
+    expect(
+      find.text('terza fascia della 2ª · rank 36–50 donne'),
+      findsOneWidget,
+    );
+
+    // Via le righe vuote e i dati anagrafici: la griglia è di sei dati.
+    expect(find.text('Non disponibile'), findsNothing);
+    expect(find.text('Data di nascita'), findsNothing);
+    expect(find.text('Età'), findsNothing);
     expect(
       find.textContaining('public-player', findRichText: true),
       findsNothing,
@@ -102,12 +115,30 @@ void main() {
     );
   });
 
+  testWidgets('una maniglia sola: quella del tema', (tester) async {
+    await tester.pumpWidget(_launcher());
+    await tester.tap(find.text('Apri'));
+    await tester.pumpAndSettle();
+
+    // La maniglia del foglio arriva da `BottomSheetThemeData.showDragHandle`:
+    // la scheda non ne disegna più una sua.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('player-detail-sheet')),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.constraints?.maxWidth == 44 &&
+              w.constraints?.maxHeight == 4,
+        ),
+      ),
+      findsNothing,
+    );
+  });
+
   testWidgets('la media è scritta con la virgola, come ogni voto', (
     tester,
   ) async {
-    // Una media è un VOTO: la pastiglia, il mercato e la formazione la
-    // scrivono già `7,4`. Qui usciva `7.4`, lo stesso valore in un'altra
-    // lingua a seconda di dove lo si guardava.
     await tester.pumpWidget(_launcher(player: _playerConMedia(7.4)));
     await tester.tap(find.text('Apri'));
     await tester.pumpAndSettle();
@@ -116,49 +147,156 @@ void main() {
     expect(find.text('7.4'), findsNothing);
   });
 
-  testWidgets('sheet marks fallback and future birth dates unavailable', (
-    tester,
-  ) async {
-    final now = DateTime(2026, 7, 18);
-    for (final birthDate in [now, DateTime(2027, 1, 1)]) {
+  group('ultima giornata', () {
+    final giornata = FantagiornataModel(
+      id: 'g1',
+      numero: 1,
+      stato: StatoGiornata.calcolata,
+      dataInizio: DateTime(2026, 10, 10, 15),
+    );
+    final slot = ScoreDetail(
+      playerId: _player.id,
+      votoFinale: 10,
+      breakdown: VotoBreakdown(
+        base: 6,
+        eventi: const [
+          VotoEvento(codice: 'V', label: 'Vittoria', valore: 2),
+          VotoEvento(codice: 'V', label: 'Vittoria', valore: 2),
+          VotoEvento(codice: 'J', label: 'Jolly', valore: 1),
+          VotoEvento(
+            codice: 'COEF',
+            label: 'B1M',
+            valore: 0,
+            moltiplicatore: 0.95,
+          ),
+        ],
+        preArrotondamento: 9.8,
+        delta: 0.2,
+      ),
+    );
+
+    testWidgets('voto, sintesi e varco al dettaglio dalla propria pagella', (
+      tester,
+    ) async {
       await tester.pumpWidget(
-        _launcher(player: _playerWithBirthDate(birthDate), now: now),
+        _launcher(
+          carica: (_) async =>
+              UltimoVotoAtleta(giornata: giornata, voto: 10, dettaglio: slot),
+        ),
       );
       await tester.tap(find.text('Apri'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Non disponibile'), findsNWidgets(2));
-      expect(find.text('0 anni'), findsNothing);
-      expect(find.textContaining('-1 anni'), findsNothing);
+      expect(find.text('Ultima giornata'), findsOneWidget);
+      expect(find.text('Giornata 1 · sab 10 ott'), findsOneWidget);
+      expect(find.text('2 × Vittoria · Jolly · B1M ×0,95'), findsOneWidget);
+      expect(find.text('10,0'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('Chiudi dettaglio giocatore'));
+      final varco = find.byKey(const Key('player-detail-dettaglio-voto'));
+      await tester.ensureVisible(varco);
       await tester.pumpAndSettle();
-    }
+      await tester.tap(varco);
+      await tester.pumpAndSettle();
+      expect(find.text('Dettaglio voto'), findsOneWidget);
+    });
+
+    testWidgets('atleta altrui: il voto pubblico, senza sintesi né varco', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _launcher(
+          carica: (_) async => UltimoVotoAtleta(giornata: giornata, voto: 6.5),
+        ),
+      );
+      await tester.tap(find.text('Apri'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('6,5'), findsOneWidget);
+      expect(
+        find.byKey(const Key('player-detail-dettaglio-voto')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('senza giornate calcolate o con errore la sezione non c\'è', (
+      tester,
+    ) async {
+      for (final carica in <CaricaUltimoVoto>[
+        (_) async => null,
+        (_) async => throw StateError('offline'),
+      ]) {
+        await tester.pumpWidget(_launcher(carica: carica));
+        await tester.tap(find.text('Apri'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ultima giornata'), findsNothing);
+        expect(find.text('Media'), findsOneWidget);
+        await tester.tap(find.byTooltip('Chiudi dettaglio giocatore'));
+        await tester.pumpAndSettle();
+      }
+    });
+
+    test('la sintesi conta le etichette ripetute e porta i coefficienti', () {
+      expect(sintesiVoto(slot.breakdown!), '2 × Vittoria · Jolly · B1M ×0,95');
+      expect(
+        sintesiVoto(
+          VotoBreakdown(
+            base: 6,
+            eventi: const [],
+            preArrotondamento: 6,
+            delta: 0,
+          ),
+        ),
+        '',
+      );
+    });
   });
 
-  testWidgets('sheet scrolls at 320 px and text scale 2 without clipping', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  for (final (larghezza, scala) in const [
+    (390.0, 1.0),
+    (390.0, 2.0),
+    (320.0, 2.0),
+  ]) {
+    testWidgets('a $larghezza px e testo ${scala}x niente tagli né sbordi', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(larghezza, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(_launcher(textScaler: const TextScaler.linear(2)));
-    await tester.tap(find.text('Apri'));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        _launcher(
+          textScaler: TextScaler.linear(scala),
+          carica: (_) async => UltimoVotoAtleta(
+            giornata: FantagiornataModel(
+              id: 'g1',
+              numero: 1,
+              stato: StatoGiornata.calcolata,
+              dataInizio: DateTime(2026, 10, 10),
+            ),
+            voto: 8.5,
+          ),
+        ),
+      );
+      await tester.tap(find.text('Apri'));
+      await tester.pumpAndSettle();
 
-    final name = tester.widget<Text>(find.text(_player.nome));
-    expect(name.overflow, isNot(TextOverflow.ellipsis));
-    expect(
-      find.descendant(
-        of: find.byKey(const Key('player-detail-sheet')),
-        matching: find.byType(Scrollable),
-      ),
-      findsWidgets,
-    );
-    expect(tester.takeException(), isNull);
-  });
+      final name = tester.widget<Text>(find.text(_player.nome));
+      expect(name.overflow, isNot(TextOverflow.ellipsis));
+      final griglia = tester.getRect(
+        find.byKey(const Key('player-detail-griglia')),
+      );
+      expect(griglia.right, lessThanOrEqualTo(larghezza));
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('player-detail-sheet')),
+          matching: find.byType(Scrollable),
+        ),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('current formation forwards player taps', (tester) async {
     PlayerModel? tapped;
@@ -183,27 +321,12 @@ void main() {
   });
 }
 
-PlayerModel _playerWithBirthDate(DateTime birthDate) => PlayerModel(
-  id: _player.id,
-  nome: _player.nome,
-  categoria: _player.categoria,
-  rank: _player.rank,
-  prezzo: _player.prezzo,
-  punteggioMedio: _player.punteggioMedio,
-  sesso: _player.sesso,
-  dataNascita: birthDate,
-  avatarUrl: _player.avatarUrl,
-  fascia: _player.fascia,
-  ordineFascia: _player.ordineFascia,
-  media: _player.media,
-  presenzeAVoto: _player.presenzeAVoto,
-);
-
 Widget _launcher({
   TextScaler textScaler = TextScaler.noScaling,
   PlayerModel? player,
-  DateTime? now,
+  CaricaUltimoVoto? carica,
 }) => MaterialApp(
+  theme: buildAppTheme(),
   builder: (context, child) => MediaQuery(
     data: MediaQuery.of(context).copyWith(textScaler: textScaler),
     child: child!,
@@ -215,7 +338,7 @@ Widget _launcher({
           onPressed: () => showPlayerDetailSheet(
             context,
             player ?? _player,
-            now: now ?? DateTime(2026, 7, 18),
+            caricaUltimoVoto: carica ?? (_) async => null,
           ),
           child: const Text('Apri'),
         ),

@@ -95,3 +95,36 @@ String sintesiUfficio(String? motivo) => switch (motivoUfficioDa(motivo)) {
     'Nessuna scheda di pronostici valida alla deadline.',
   null => 'Punteggio d\'ufficio per questa giornata.',
 };
+
+/// Sintesi di una riga del perché di un voto: «2 × Vittoria · Jolly ·
+/// B1M ×0,95» (audit UI del 15/10/2026, intervento 6).
+///
+/// Gli eventi con la stessa etichetta si contano invece di ripetersi; quelli
+/// con un moltiplicatore lo portano accanto. Le etichette arrivano dal
+/// motore di calcolo così come sono: niente plurali ricostruiti qui, che
+/// sarebbero indovinati. Vuota quando il voto non ha eventi.
+String sintesiVoto(VotoBreakdown breakdown) {
+  final conteggi = <String, int>{};
+  final moltiplicatori = <String>[];
+  for (final e in breakdown.eventi) {
+    final label = e.label.trim();
+    if (label.isEmpty) continue;
+    final m = e.moltiplicatore;
+    if (m != null) {
+      moltiplicatori.add('$label ×${_cifra(m)}');
+    } else {
+      conteggi[label] = (conteggi[label] ?? 0) + 1;
+    }
+  }
+  return [
+    for (final MapEntry(key: label, value: n) in conteggi.entries)
+      n > 1 ? '$n × $label' : label,
+    ...moltiplicatori,
+  ].join(' · ');
+}
+
+/// Cifra all'italiana, senza zeri inutili: `0,95`, `2`.
+String _cifra(double v) => v
+    .toStringAsFixed(2)
+    .replaceFirst(RegExp(r'\.?0+$'), '')
+    .replaceAll('.', ',');

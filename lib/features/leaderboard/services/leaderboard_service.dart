@@ -109,10 +109,15 @@ class LeaderboardService {
   /// dalla publish). `null` se non esiste ancora una classifica pubblicata
   /// o l'utente non vi compare ⇒ la Home mostra "-" (mai una posizione
   /// inventata da utenti senza punteggio).
-  Future<int?> getGeneraleRank(String uid) async {
+  Future<int?> getGeneraleRank(String uid) => getRank('generale', uid);
+
+  /// Posizione dell'utente in una classifica (`generale` o di giornata,
+  /// per id), con le stesse regole di [getGeneraleRank]. La Home la scrive
+  /// accanto al verdetto della giornata («83 punti · 11° in classifica»).
+  Future<int?> getRank(String classificaId, String uid) async {
     final doc = await _firestore
         .collection('classifiche')
-        .doc('generale')
+        .doc(classificaId)
         .collection('entries')
         .doc(uid)
         .get();

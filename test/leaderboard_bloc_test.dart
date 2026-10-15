@@ -48,6 +48,9 @@ class FakeLeaderboardService implements LeaderboardService {
 
   @override
   Future<int?> getGeneraleRank(String uid) async => null;
+
+  @override
+  Future<int?> getRank(String classificaId, String uid) async => null;
 }
 
 Future<void> _settle() async {

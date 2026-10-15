@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
+import 'package:fyp/core/models/stato_beta.dart';
 import 'package:fyp/core/router/app_router.dart';
 import 'package:fyp/core/theme/app_theme.dart';
 import 'package:fyp/features/home/widgets/home_command_area.dart';
@@ -29,6 +30,11 @@ Future<void> _pump(
           loadScore: loadScore,
           onOpenMatchday: aperte.add,
           now: () => DateTime(2026, 7, 17, 12),
+          // Calendario senza giornata aperta: dopo la deadline il comando è
+          // il verdetto.
+          giornateStream: Stream.value(const <FantagiornataModel>[]),
+          statoBetaStream: Stream.value(StatoBeta.assente),
+          lineupStream: Stream.value(null),
           nextMatchday: (p) {
             presentazioni?.add(p);
             return Text('prossima:${p.name}');

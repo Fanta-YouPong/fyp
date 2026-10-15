@@ -170,14 +170,19 @@ class ScadenzaGiornataStrip extends StatelessWidget {
                 ),
                 if (destra != null) ...[
                   const SizedBox(width: AppSpacing.sm),
-                  Text(
-                    destra,
-                    style: aperta
-                        ? AppNumeric.rank.copyWith(color: inchiostro)
-                        : testo.bodySmall?.copyWith(
-                            color: inchiostro,
-                            fontWeight: FontWeight.w700,
-                          ),
+                  // Cifra grande: oltre 1,5x non si legge meglio, stringe
+                  // solo la colonna della scadenza.
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.5,
+                    child: Text(
+                      destra,
+                      style: aperta
+                          ? AppNumeric.rank.copyWith(color: inchiostro)
+                          : testo.bodySmall?.copyWith(
+                              color: inchiostro,
+                              fontWeight: FontWeight.w700,
+                            ),
+                    ),
                   ),
                 ],
                 if (tocco != null) ...[

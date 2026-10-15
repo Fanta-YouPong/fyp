@@ -344,7 +344,7 @@ class _EntriesList extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<ClassificaEntry> entries = result.entries;
     final ClassificaEntry? mia = result.mia;
-    final bool top50Pieno = result.top50Pieno;
+    final bool troncata = result.troncata;
 
     if (entries.isEmpty) {
       return ListView(
@@ -366,7 +366,7 @@ class _EntriesList extends StatelessWidget {
 
     return Column(
       children: [
-        if (top50Pieno)
+        if (troncata)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppLayout.pagePadding,
@@ -374,11 +374,11 @@ class _EntriesList extends StatelessWidget {
               AppLayout.pagePadding,
               0,
             ),
-            child: const StatusBanner(
+            child: StatusBanner(
               kind: StatusKind.info,
               message:
-                  'Vedi le prime 50 squadre. La tua posizione resta in fondo '
-                  'allo schermo anche se sei più giù.',
+                  'Vedi le prime ${entries.length} squadre. La tua posizione '
+                  'resta in fondo allo schermo anche se sei più giù.',
             ),
           ),
         Expanded(
@@ -401,8 +401,8 @@ class _EntriesList extends StatelessWidget {
             },
           ),
         ),
-        // La propria riga resta ancorata in fondo quando si e' fuori dalla
-        // Top 50. E' una delle tre fasce fisse del sistema: bordo superiore,
+        // La propria riga resta ancorata in fondo quando si e' oltre le
+        // righe mostrate. E' una delle tre fasce fisse del sistema: bordo superiore,
         // non un'ombra verso l'alto.
         if (mia != null)
           DecoratedBox(

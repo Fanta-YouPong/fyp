@@ -194,40 +194,45 @@ class _ChipsRow extends StatelessWidget {
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-      child: SizedBox(
-        height: 60,
-        child: ListView(
+      // Almeno 60 come lo scheletro, ma alta quanto le chip: con 60 fissi,
+      // al 200% le chip uscivano tagliate a meta'.
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: SingleChildScrollView(
+          key: const ValueKey('classifica-filtri'),
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(
             horizontal: AppLayout.pagePadding,
             vertical: AppSpacing.sm,
           ),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: AppSpacing.sm),
-              child: AppFilterChip(
-                label: 'Generale',
-                selected: state.selectedTab == 'generale',
-                onTap: () => context.read<LeaderboardBloc>().add(
-                  SelectClassifica('generale'),
-                ),
-              ),
-            ),
-            // Solo giornate CALCOLATE: le altre restano nascoste.
-            for (final g in state.giornate)
+          child: Row(
+            children: [
               Padding(
                 padding: const EdgeInsets.only(right: AppSpacing.sm),
                 child: AppFilterChip(
-                  label: 'Giornata ${g.numero}${data(g)}',
-                  selected: state.selectedTab == g.id,
-                  accent: AppColors.accentGiornata,
-                  accentSoft: AppColors.brandBlueSoft,
+                  label: 'Generale',
+                  selected: state.selectedTab == 'generale',
                   onTap: () => context.read<LeaderboardBloc>().add(
-                    SelectClassifica(g.id),
+                    SelectClassifica('generale'),
                   ),
                 ),
               ),
-          ],
+              // Solo giornate CALCOLATE: le altre restano nascoste.
+              for (final g in state.giornate)
+                Padding(
+                  padding: const EdgeInsets.only(right: AppSpacing.sm),
+                  child: AppFilterChip(
+                    label: 'Giornata ${g.numero}${data(g)}',
+                    selected: state.selectedTab == g.id,
+                    accent: AppColors.accentGiornata,
+                    accentSoft: AppColors.brandBlueSoft,
+                    onTap: () => context.read<LeaderboardBloc>().add(
+                      SelectClassifica(g.id),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -173,3 +173,16 @@ String formatTraIt(Duration d) {
   if (m < 1) return 'tra meno di un minuto';
   return m == 1 ? 'tra 1 minuto' : 'tra $m minuti';
 }
+
+/// Scadenza breve, in coda a una frase: `sab 17/10 alle 12:00`.
+///
+/// Per le note sotto un'azione («Si blocca sab 17/10 alle 12:00»), dove la
+/// forma lunga di [formatDataOraIt] pesa più della frase che accompagna.
+String formatScadenzaBreveIt(DateTime d) {
+  final giorno = _giorniBreviIt[d.weekday - 1].toLowerCase();
+  final gg = d.day.toString().padLeft(2, '0');
+  final mm = d.month.toString().padLeft(2, '0');
+  final hh = d.hour.toString().padLeft(2, '0');
+  final min = d.minute.toString().padLeft(2, '0');
+  return '$giorno $gg/$mm alle $hh:$min';
+}

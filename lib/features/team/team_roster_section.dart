@@ -20,11 +20,18 @@ class TeamRosterSection extends StatefulWidget {
     super.key,
     required this.players,
     this.header,
+    this.vuota,
     this.onPlayerTap,
     this.now = DateTime.now,
   });
 
   final List<PlayerModel> players;
+
+  /// Al posto di testata, ricerca e filtri quando la rosa non ha NESSUN
+  /// atleta: senza atleti non c'e' niente da filtrare, e lo stato vuoto
+  /// della ricerca («Nessun atleta con questi filtri») diceva il falso a chi
+  /// non ne aveva toccato nessuno (audit UI del 15/10/2026, intervento 3).
+  final Widget? vuota;
 
   /// Blocco sopra ricerca e filtri (nella pagina Squadra, la scadenza della
   /// giornata). Scorre via con loro.
@@ -52,6 +59,7 @@ class _TeamRosterSectionState extends State<TeamRosterSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.players.isEmpty && widget.vuota != null) return widget.vuota!;
     final players = filterRoster(widget.players, _filter);
     // Testata e filtri scorrono via con l'elenco (fyp#138): fissi sopra un
     // `Expanded`, col testo grande lasciavano all'elenco altezza zero.

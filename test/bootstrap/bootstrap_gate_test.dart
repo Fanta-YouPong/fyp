@@ -254,6 +254,51 @@ void main() {
     readiness.dispose();
   });
 
+  testWidgets(
+    'il tempo massimo scopre l\'app anche se la notifica di prontezza manca',
+    (tester) async {
+      // Sintomo visto il 15/10/2026 sul web contro gli emulatori: copertura
+      // ferma su «Caricamento di FantaYouPong» con il router gia' su /login,
+      // e nessun tempo massimo. Non si e' riprodotto, ma la rete di
+      // sicurezza aveva un buco: a tempo scaduto, con la prontezza gia'
+      // vera, usciva senza fare nulla. Se la transizione e' andata persa —
+      // una notifica mancata, oggi o in una sorgente futura — nessun altro
+      // passava piu' di qui, e la copertura restava per sempre. Il tempo
+      // massimo deve essere un limite vero: scaduto, la copertura se ne va.
+      final readiness = FakeReadiness();
+      await pumpGate(
+        tester,
+        readiness,
+        durataMinima: FypLoaderSpec.durataMinimaSchermataAvvio,
+      );
+      // Il pavimento scade mentre si aspetta ancora: da qui in poi l'unico a
+      // poter scoprire l'app e' una notifica di prontezza...
+      await tester.pump(
+        FypLoaderSpec.durataMinimaSchermataAvvio +
+            const Duration(milliseconds: 100),
+      );
+      expect(loaderIsMounted(), isTrue);
+
+      // ...che non arriva: pronta SENZA notificare, cioe' la transizione persa.
+      readiness._initialized = true;
+
+      await tester.pump(FypLoaderSpec.hardTimeout);
+      await tester.pump(
+        FypLoaderSpec.handoffFade + const Duration(milliseconds: 100),
+      );
+
+      expect(loaderIsMounted(), isFalse);
+      expect(find.text('APP'), findsOneWidget);
+      expect(
+        find.text('RIPROVA'),
+        findsNothing,
+        reason: "l'avvio e' concluso: non c'e' nulla da riprovare",
+      );
+
+      readiness.dispose();
+    },
+  );
+
   testWidgets('pronto già al mount: si scopre senza attendere nulla', (
     tester,
   ) async {

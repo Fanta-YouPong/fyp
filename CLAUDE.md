@@ -74,9 +74,12 @@ flutter run -d chrome  # solo sviluppo, con gli emulatori (vedi sotto)
 
 Non esiste `flutter build web`: il web non è un canale di rilascio.
 
-Emulatori Firebase (backend nella repo gestfyp):
+Emulatori Firebase (backend nella repo gestfyp, avviati con
+`start-emulators.cmd --project demo-fyp`):
 `flutter run -d web-server --web-port=4444 --dart-define=USE_FIREBASE_EMULATORS=true`
-(host device fisico: `--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`).
+— sul web niente `FYP_ENV`: l'app usa le opzioni fittizie di `demo-fyp`.
+Su Android gli emulatori richiedono `--flavor beta --dart-define=FYP_ENV=beta`
+(dettagli in docs/DEVELOPER_GUIDE.md §4).
 
 ## Build Android: SEMPRE con --flavor
 

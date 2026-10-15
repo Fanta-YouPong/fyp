@@ -156,10 +156,69 @@ void main() {
     );
   });
 
+  group('emulatori fuori da Android', () {
+    // Sul web l'avvio documentato contro gli emulatori si fermava sempre su
+    // «Non è stato possibile avviare l'app»: gli emulatori volevano la beta,
+    // e la beta è Android-only. Ora fuori da Android gli emulatori hanno un
+    // ambiente loro, che non inizializza mai le opzioni di produzione.
+    test('web + emulatori => ambiente emulatore', () {
+      expect(
+        resolveFypEnvironment(
+          packageName: '',
+          declaredEnv: 'prod',
+          isAndroid: false,
+          useEmulators: true,
+        ),
+        kEnvEmulator,
+      );
+    });
+
+    test('web + emulatori + define beta resta rifiutato (REL-04)', () {
+      expect(
+        () => resolveFypEnvironment(
+          packageName: '',
+          declaredEnv: 'beta',
+          isAndroid: false,
+          useEmulators: true,
+        ),
+        throwsA(isA<EnvironmentMismatchError>()),
+      );
+    });
+
+    test('su Android gli emulatori restano legati alla beta', () {
+      expect(
+        () => resolveFypEnvironment(
+          packageName: 'com.mav.fyp',
+          declaredEnv: 'prod',
+          isAndroid: true,
+          useEmulators: true,
+        ),
+        throwsA(isA<EnvironmentMismatchError>()),
+      );
+    });
+
+    test("FYP_ENV non può dichiarare l'ambiente emulatore", () {
+      // L'ambiente emulatore discende SOLO da USE_FIREBASE_EMULATORS: un
+      // define che lo dichiarasse senza emulatori parlerebbe con un progetto
+      // demo- senza redirect, cioè col nulla.
+      expect(
+        () => resolveFypEnvironment(
+          packageName: '',
+          declaredEnv: kEnvEmulator,
+          isAndroid: false,
+          useEmulators: false,
+        ),
+        throwsA(isA<EnvironmentMismatchError>()),
+      );
+    });
+  });
+
   group('projectId atteso', () {
     test('ogni ambiente ammette un solo progetto Firebase', () {
       expect(expectedProjectId('beta'), 'fanta-youpong-beta');
       expect(expectedProjectId('prod'), 'fanta-youpong');
+      // Prefisso demo-: l'SDK non contatta Google per nessun motivo.
+      expect(expectedProjectId(kEnvEmulator), 'demo-fyp');
     });
   });
 }

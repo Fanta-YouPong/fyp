@@ -18,6 +18,16 @@ const String kBetaPackageSuffix = '.beta';
 const String kEnvBeta = 'beta';
 const String kEnvProd = 'prod';
 
+/// Ambiente degli emulatori locali fuori da Android (in pratica: il web di
+/// sviluppo). Non si dichiara con `FYP_ENV`: discende solo da
+/// `USE_FIREBASE_EMULATORS`, vedi [resolveFypEnvironment].
+const String kEnvEmulator = 'emulatore';
+
+/// Progetto degli emulatori: lo stesso con cui gestfyp avvia gli emulatori e
+/// gira i test delle Functions. Il prefisso `demo-` impedisce all'SDK
+/// qualsiasi contatto con Google, e le sue opzioni non hanno chiavi vere.
+const String kEmulatorProjectId = 'demo-fyp';
+
 /// Commit da cui è stata costruita la build, iniettato dalla riga di comando:
 /// `--dart-define=GIT_SHA=$(git rev-parse --short HEAD)`.
 ///
@@ -36,7 +46,11 @@ String get gitShaLabel => kGitSha.isEmpty ? 'non tracciato' : kGitSha;
 const Map<String, String> _projectIdPerEnv = {
   kEnvBeta: 'fanta-youpong-beta',
   kEnvProd: 'fanta-youpong',
+  kEnvEmulator: kEmulatorProjectId,
 };
+
+/// Ambienti che `FYP_ENV` può dichiarare. L'emulatore non c'è di proposito.
+const Set<String> _ambientiDichiarabili = {kEnvBeta, kEnvProd};
 
 /// Sollevata prima di `Firebase.initializeApp` quando la combinazione
 /// flavor/define/piattaforma non è ammessa. Non va catturata: una build
@@ -71,7 +85,7 @@ String resolveFypEnvironment({
   required bool isAndroid,
   required bool useEmulators,
 }) {
-  if (!_projectIdPerEnv.containsKey(declaredEnv)) {
+  if (!_ambientiDichiarabili.contains(declaredEnv)) {
     throw EnvironmentMismatchError(
       'FYP_ENV="$declaredEnv" non è un ambiente valido. '
       'Ammessi: $kEnvBeta, $kEnvProd.',
@@ -117,6 +131,13 @@ String resolveFypEnvironment({
       );
     }
   }
+
+  // Fuori da Android gli emulatori hanno un ambiente loro, con le opzioni
+  // fittizie di `demo-fyp`: le opzioni di produzione non vengono mai
+  // inizializzate, quindi il rischio sotto non si pone. Prima qui si cadeva
+  // nella regola Android e il web contro gli emulatori — l'unico uso
+  // documentato del web — non partiva mai, perché la beta è Android-only.
+  if (useEmulators && !isAndroid) return kEnvEmulator;
 
   // Gli emulatori venivano attivati DOPO aver inizializzato le opzioni
   // dell'ambiente dichiarato: con FYP_ENV=prod si apriva la connessione a

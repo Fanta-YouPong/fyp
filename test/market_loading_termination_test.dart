@@ -26,7 +26,6 @@ import 'package:fyp/features/market/bloc/market_event.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_page.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
-import 'package:fyp/features/market/services/market_closed_notice_service.dart';
 
 /// Tempo finto fatto scorrere prima di dichiarare il caricamento non
 /// terminante. Ampiamente oltre ogni attesa che abbia senso mostrare a un
@@ -129,11 +128,6 @@ class _ServizioSospeso implements MarketService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeNoticeStore implements MarketClosedNoticeStore {
-  @override
-  Future<bool> claim(String uid) async => false;
-}
-
 PlayerModel _giocatore(int i) => PlayerModel(
   id: 'p$i',
   nome: 'Giocatore $i',
@@ -176,10 +170,7 @@ Future<MarketBloc> _montaMercato(
       child: MaterialApp(
         home: BlocProvider.value(
           value: bloc,
-          child: MarketPage(
-            marketInfoStream: Stream.value(_info(true)),
-            closedNoticeStore: _FakeNoticeStore(),
-          ),
+          child: MarketPage(marketInfoStream: Stream.value(_info(true))),
         ),
       ),
     ),

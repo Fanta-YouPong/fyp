@@ -26,7 +26,6 @@ import 'package:fyp/features/market/bloc/market_event.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_page.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
-import 'package:fyp/features/market/services/market_closed_notice_service.dart';
 
 const _tetto = Duration(milliseconds: 300);
 
@@ -86,11 +85,6 @@ class _CatalogoSospeso implements MarketService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeNoticeStore implements MarketClosedNoticeStore {
-  @override
-  Future<bool> claim(String uid) async => false;
 }
 
 PlayerModel _giocatore(int i) => PlayerModel(
@@ -165,7 +159,6 @@ Future<MarketBloc> _montaMercato(
           value: costruito.bloc,
           child: MarketPage(
             marketInfoStream: Stream.value(_info(true)),
-            closedNoticeStore: _FakeNoticeStore(),
             trace: costruito.trace,
           ),
         ),

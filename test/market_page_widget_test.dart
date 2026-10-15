@@ -14,7 +14,6 @@ import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_page.dart';
 import 'package:fyp/features/market/widgets/roster_slot_placeholder.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
-import 'package:fyp/features/market/services/market_closed_notice_service.dart';
 
 class _FakeUser implements User {
   @override
@@ -66,21 +65,6 @@ class _FakeMarketService implements MarketService {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeNoticeStore implements MarketClosedNoticeStore {
-  _FakeNoticeStore({this.error});
-
-  final Object? error;
-  final claimedUids = <String>{};
-  final claimCalls = <String>[];
-
-  @override
-  Future<bool> claim(String uid) async {
-    claimCalls.add(uid);
-    if (error != null) throw error!;
-    return claimedUids.add(uid);
-  }
 }
 
 final _originalPlayer = PlayerModel(
@@ -141,9 +125,7 @@ Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
   List<PlayerModel> catalog = const [],
   Stream<MarketInfo>? marketInfoStream,
   String? riaperturaSessione,
-  MarketClosedNoticeStore? noticeStore,
 }) async {
-  noticeStore ??= _FakeNoticeStore()..claimedUids.add('test-user');
   final service = _FakeMarketService(
     completed: completed,
     roster: roster,
@@ -165,7 +147,6 @@ Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
             marketInfoStream:
                 marketInfoStream ??
                 Stream.value(_info(open, sessione: riaperturaSessione)),
-            closedNoticeStore: noticeStore,
           ),
         ),
       ),
@@ -194,68 +175,49 @@ Future<void> _enterDirtyEdit(WidgetTester tester, MarketBloc bloc) async {
 }
 
 void main() {
-  group('avviso mercato chiuso', () {
-    testWidgets('il primo claim riuscito mostra il dialogo senza checkbox', (
+  group('mercato chiuso: una striscia sola', () {
+    const testo =
+        'Puoi consultare il listino e i voti, ma non cambiare la rosa. '
+        'Ti avvisiamo quando riapre.';
+
+    testWidgets('niente finestra modale: solo la striscia in testa', (
       tester,
     ) async {
-      final noticeStore = _FakeNoticeStore();
-
+      // Audit UI del 15/10/2026, intervento 5: la finestra con «Conferma»
+      // ripeteva la striscia e bloccava lo schermo.
       await _showMarket(
         tester,
         open: false,
         completed: true,
         roster: _completeRoster(),
-        noticeStore: noticeStore,
       );
-      await _pumpUntil(
-        tester,
-        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
-      );
-
-      expect(noticeStore.claimCalls, ['test-user']);
-      expect(find.text('Mercato chiuso'), findsOneWidget);
-      expect(find.byType(Checkbox), findsNothing);
-      expect(find.text('Non mostrarlo più'), findsNothing);
-      expect(find.text('Mercato chiuso · solo consultazione.'), findsOneWidget);
-
-      await tester.tap(find.text('Conferma'));
       await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Conferma'), findsNothing);
+      expect(find.text('Mercato chiuso'), findsOneWidget);
+      expect(find.text(testo), findsOneWidget);
+      expect(find.text('Consultazione listino'), findsOneWidget);
     });
 
-    testWidgets('la riapertura configurata compare in banner e dialogo', (
+    testWidgets('la riapertura configurata entra nella striscia', (
       tester,
     ) async {
-      final noticeStore = _FakeNoticeStore();
-
       await _showMarket(
         tester,
         open: false,
         completed: true,
         roster: _completeRoster(),
-        noticeStore: noticeStore,
         riaperturaSessione: 'la sessione di riparazione di gennaio',
       );
-      await _pumpUntil(
-        tester,
-        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
-      );
-
-      expect(
-        find.text(
-          'Il mercato riaprirà con la sessione di riparazione di gennaio. '
-          'Da qui puoi consultare il listino, ma non modificare la rosa.',
-        ),
-        findsOneWidget,
-        reason: 'il dialogo cita la riapertura configurata',
-      );
-
-      await tester.tap(find.text('Conferma'));
       await tester.pumpAndSettle();
 
       expect(
         find.text(
-          'Mercato chiuso · riapre con la sessione di riparazione di '
-          'gennaio. Solo consultazione.',
+          'Puoi consultare il listino e i voti, ma non cambiare la rosa. '
+          'Il mercato riaprirà con la sessione di riparazione di gennaio. '
+          'Ti avvisiamo quando riapre.',
         ),
         findsOneWidget,
       );
@@ -265,81 +227,58 @@ void main() {
       tester,
     ) async {
       // Difesa contro il campo presente ma valorizzato a stringa vuota: senza
-      // il trim la UI direbbe "riapre con . Solo consultazione."
+      // il trim la UI direbbe "riaprirà con ."
       await _showMarket(
         tester,
         open: false,
         completed: true,
         roster: _completeRoster(),
-        noticeStore: _FakeNoticeStore()..claimedUids.add('test-user'),
         riaperturaSessione: '   ',
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Mercato chiuso · solo consultazione.'), findsOneWidget);
-      expect(find.textContaining('riapre con'), findsNothing);
+      expect(find.text(testo), findsOneWidget);
+      expect(find.textContaining('riaprirà con'), findsNothing);
     });
 
-    testWidgets('un account già registrato non vede il dialogo al rebuild', (
-      tester,
-    ) async {
-      final noticeStore = _FakeNoticeStore();
+    for (final scala in const [1.0, 2.0]) {
+      testWidgets('a 390 px e testo ${scala}x la striscia sta nello schermo '
+          'e le chip non coprono «Ordina»', (tester) async {
+        tester.view.physicalSize = const Size(1170, 2532);
+        tester.view.devicePixelRatio = 3;
+        tester.platformDispatcher.textScaleFactorTestValue = scala;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      final shown = await _showMarket(
-        tester,
-        open: false,
-        completed: true,
-        roster: _completeRoster(),
-        noticeStore: noticeStore,
-      );
-      await _pumpUntil(
-        tester,
-        () => find.text('Mercato chiuso').evaluate().isNotEmpty,
-      );
-      await tester.tap(find.text('Conferma'));
-      await tester.pumpAndSettle();
+        await _showMarket(
+          tester,
+          open: false,
+          completed: true,
+          roster: _completeRoster(),
+          catalog: _completeRoster(),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
 
-      await tester.pumpWidget(
-        AuthServiceScope(
-          service: _FakeAuthService(),
-          child: MaterialApp(
-            home: BlocProvider.value(
-              value: shown.bloc,
-              child: MarketPage(
-                key: const ValueKey('reconstructed-market-page'),
-                marketInfoStream: Stream.value(_info(false)),
-                closedNoticeStore: noticeStore,
-              ),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        final striscia = tester.getRect(
+          find.byKey(const ValueKey('avviso-mercato-chiuso')),
+        );
+        expect(striscia.left, greaterThanOrEqualTo(0));
+        expect(striscia.right, lessThanOrEqualTo(390));
 
-      expect(noticeStore.claimCalls, ['test-user', 'test-user']);
-      expect(find.text('Mercato chiuso'), findsNothing);
-      expect(find.text('Consultazione listino'), findsOneWidget);
-    });
-
-    testWidgets('un errore nel claim lascia il listino consultabile', (
-      tester,
-    ) async {
-      final noticeStore = _FakeNoticeStore(error: StateError('offline'));
-
-      await _showMarket(
-        tester,
-        open: false,
-        completed: true,
-        roster: _completeRoster(),
-        noticeStore: noticeStore,
-      );
-      await tester.pumpAndSettle();
-
-      expect(noticeStore.claimCalls, ['test-user']);
-      expect(find.text('Mercato chiuso'), findsNothing);
-      expect(find.text('Consultazione listino'), findsOneWidget);
-      expect(find.text('Mercato chiuso · solo consultazione.'), findsOneWidget);
-    });
+        // Le chip di categoria finiscono SOPRA la riga M/F e «Ordina»: con
+        // la fascia alta 44 fissi, al 200% ci debordavano sopra.
+        final categorie = tester.getRect(
+          find.byKey(const ValueKey('listino-filtro-categoria')),
+        );
+        final ordina = tester.getRect(find.text('Ordina'));
+        final chipM = tester.getRect(find.text('M').first);
+        expect(categorie.bottom, lessThanOrEqualTo(ordina.top));
+        expect(categorie.bottom, lessThanOrEqualTo(chipM.top));
+        expect(chipM.overlaps(ordina), isFalse);
+        expect(find.text('Ordina').hitTestable(), findsOneWidget);
+      });
+    }
   });
 
   group('matrice mercato', () {
@@ -475,11 +414,7 @@ void main() {
             child: MaterialApp(
               home: BlocProvider.value(
                 value: shown.bloc,
-                child: MarketPage(
-                  marketInfoStream: newMarketOpen.stream,
-                  closedNoticeStore: _FakeNoticeStore()
-                    ..claimedUids.add('test-user'),
-                ),
+                child: MarketPage(marketInfoStream: newMarketOpen.stream),
               ),
             ),
           ),
@@ -537,7 +472,7 @@ void main() {
 
       expect(find.text('Listino'), findsOneWidget);
       expect(find.byKey(const ValueKey('market-edit')), findsOneWidget);
-      expect(find.text('Mercato chiuso · solo consultazione.'), findsNothing);
+      expect(find.text('Mercato chiuso'), findsNothing);
     });
   });
 
@@ -749,7 +684,23 @@ void main() {
           catalog: rosa,
         );
         await tester.pump();
-        expect(find.text('Ordina').hitTestable(), findsOneWidget);
+        // «Ordina» resta nello schermo in larghezza: puo' stare sotto la
+        // piega quando la striscia del mercato chiuso, al 200%, occupa la
+        // prima schermata, ma ci si arriva scorrendo la testata.
+        final ordina = find.text('Ordina');
+        for (
+          var i = 0;
+          i < 20 && ordina.hitTestable().evaluate().isEmpty;
+          i++
+        ) {
+          await tester.drag(
+            find.byType(NestedScrollView),
+            const Offset(0, -60),
+          );
+          await tester.pump();
+        }
+        expect(ordina.hitTestable(), findsOneWidget);
+        expect(tester.getRect(ordina).right, lessThanOrEqualTo(360));
 
         // Ordinamento di default per prezzo decrescente: a prezzi uguali
         // l'ultimo dell'elenco e' comunque uno dei 25, e basta raggiungerne

@@ -27,13 +27,11 @@ import '../../core/widgets/section_header.dart';
 import '../../core/widgets/slot_tile.dart';
 import '../../core/widgets/avviso_chiudibile.dart';
 import '../../core/widgets/status_banner.dart';
-import '../../core/services/auth_service.dart';
 import '../../core/services/market_service.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
 import 'bloc/market_state.dart';
 import 'models/market_draft.dart';
-import 'services/market_closed_notice_service.dart';
 import 'market_players_page.dart';
 import 'market_regulation_page.dart';
 
@@ -59,22 +57,20 @@ extension type const _CopyMercatoChiuso(String? _raw) {
       ? 'Il mercato riaprirà più avanti.'
       : 'Il mercato riaprirà con ${_sessione!}.';
 
-  String get corpoDialog => _sessione == null
-      ? 'Il mercato è chiuso. Da qui puoi consultare il listino, ma non '
-            'modificare la rosa.'
-      : 'Il mercato riaprirà con ${_sessione!}. Da qui puoi consultare il '
-            'listino, ma non modificare la rosa.';
-
-  String get banner => _sessione == null
-      ? 'Mercato chiuso · solo consultazione.'
-      : 'Mercato chiuso · riapre con ${_sessione!}. Solo consultazione.';
+  /// Corpo della striscia del listino a mercato chiuso (audit UI, intervento
+  /// 5): è l'unico avviso, quindi dice tutto. La riapertura configurata, se
+  /// c'è, sta prima della promessa di avvisare.
+  String get striscia => [
+    'Puoi consultare il listino e i voti, ma non cambiare la rosa.',
+    if (_sessione != null) riapertura,
+    'Ti avvisiamo quando riapre.',
+  ].join(' ');
 }
 
 class MarketPage extends StatefulWidget {
   const MarketPage({
     super.key,
     this.marketInfoStream,
-    this.closedNoticeStore,
     this.onExit,
     this.trace = MarketLoadTrace.disabled,
   });
@@ -83,7 +79,6 @@ class MarketPage extends StatefulWidget {
   /// completo, non il solo booleano: i messaggi di chiusura devono citare la
   /// riapertura configurata in `config/market`, mai un mese scritto nel codice.
   final Stream<MarketInfo>? marketInfoStream;
-  final MarketClosedNoticeStore? closedNoticeStore;
 
   /// Uscita dal Mercato verso la Home. Iniettabile per i test, che non
   /// hanno un GoRouter nell'albero: rende osservabile SE l'uscita avviene,
@@ -428,8 +423,6 @@ class _MarketPageState extends State<MarketPage> {
           // Il pulsante di modifica compare solo a mercato aperto.
           return _ConsultazioneListino(
             players: state.allPlayers,
-            uid: AuthServiceScope.of(context).currentUser?.uid,
-            noticeStore: widget.closedNoticeStore,
             mercatoAperto: _aperto,
             riaperturaSessione: _riaperturaSessione,
           );
@@ -1068,14 +1061,17 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
 }
 
 /// Modalità "Consultazione listino" a mercato chiuso con rosa completata:
-/// modal informativo una-tantum per account + reminder + catalogo in
-/// SOLA LETTURA (chip categoria, ricerca, filtri, ordinamento; nessuna
-/// azione di acquisto/rimozione/conferma né contatori).
+/// una sola striscia «Mercato chiuso» + catalogo in SOLA LETTURA (chip
+/// categoria, ricerca, filtri, ordinamento; nessuna azione di
+/// acquisto/rimozione/conferma né contatori).
+///
+/// Fino alla 2.1.1 c'era anche una finestra modale una-tantum con
+/// «Conferma»: ripeteva la striscia parola per parola, bloccava lo schermo
+/// per un'informazione che non c'era da confermare e usava un carattere
+/// diverso dal resto dell'app (audit UI del 15/10/2026, intervento 5).
 class _ConsultazioneListino extends StatefulWidget {
   const _ConsultazioneListino({
     required this.players,
-    required this.uid,
-    required this.noticeStore,
     required this.mercatoAperto,
     this.riaperturaSessione,
   });
@@ -1084,8 +1080,6 @@ class _ConsultazioneListino extends StatefulWidget {
   final String? riaperturaSessione;
 
   final List<PlayerModel> players;
-  final String? uid;
-  final MarketClosedNoticeStore? noticeStore;
 
   /// Tri-stato e non `bool`: `null` significa "non ancora saputo".
   /// Collassarlo a false farebbe dichiarare il mercato chiuso prima che lo
@@ -1104,83 +1098,13 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
   String _query = '';
   PlayerSort _sort = PlayerSort.prezzoDesc;
 
-  /// L'avviso si reclama una volta sola per montaggio, anche se lo stato del
-  /// mercato cambia piu' volte.
-  bool _noticeRichiesto = false;
-
-  /// Promemoria «Mercato chiuso» chiuso con la X: il titolo «Consultazione
-  /// listino» e l'assenza di «Modifica rosa» dicono gia' la stessa cosa.
+  /// Striscia «Mercato chiuso» chiusa con la X (ogni avviso si chiude): il
+  /// titolo «Consultazione listino» e l'assenza di «Modifica rosa» dicono
+  /// gia' la stessa cosa.
   bool _promemoriaChiuso = false;
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _claimAndShowNotice());
-  }
-
-  @override
-  void didUpdateWidget(covariant _ConsultazioneListino oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Al primo frame lo stato del mercato puo' essere ancora sconosciuto:
-    // senza questo, l'avviso non comparirebbe mai perche' il tentativo
-    // iniziale trova `null` e si ferma.
-    if (oldWidget.mercatoAperto != widget.mercatoAperto) {
-      _claimAndShowNotice();
-    }
-  }
-
-  Future<void> _claimAndShowNotice() async {
-    // L'avviso spiega che la rosa non e' piu' modificabile: a mercato
-    // aperto, o prima di saperlo, direbbe il falso.
-    if (widget.mercatoAperto != false) return;
-    if (_noticeRichiesto) return;
-    _noticeRichiesto = true;
-    final uid = widget.uid;
-    if (uid == null) return;
-
-    final bool shouldShow;
-    try {
-      final store = widget.noticeStore ?? FirestoreMarketClosedNoticeStore();
-      shouldShow = await store.claim(uid);
-    } catch (_) {
-      return;
-    }
-    if (!mounted || !shouldShow) return;
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: Row(
-          children: [
-            Icon(Icons.lock_rounded, color: AppColors.textSecondary),
-            const SizedBox(width: 8),
-            const Text(
-              'Mercato chiuso',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-          ],
-        ),
-        content: Text(
-          _CopyMercatoChiuso(widget.riaperturaSessione).corpoDialog,
-        ),
-        actions: [
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.brandBlue,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Conferma'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
-    const grigio = AppColors.textSecondary;
     var lista = widget.players.where((p) {
       final okCat = _categoria == 0 || p.categoria == _categoria;
       final okSesso = _sesso == 'Tutti' || p.sesso == _sesso;
@@ -1222,43 +1146,30 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
           SliverToBoxAdapter(
             child: Column(
               children: [
-                // Reminder mostrato SOLO a mercato chiuso (mercatoAperto == false).
-                // Con `null` (stato ancora sconosciuto) o `true` non compare: a
-                // mercato aperto il titolo dice "Listino" e il pulsante "Modifica
-                // rosa" e' attivo, e un banner "Mercato chiuso · Solo consultazione"
-                // accanto a quel pulsante direbbe il falso. Stessa condizione del
-                // titolo (sopra) e dell'avviso che si reclama in _claimAndShowNotice.
+                // Striscia mostrata SOLO a mercato chiuso (mercatoAperto ==
+                // false). Con `null` (stato ancora sconosciuto) o `true` non
+                // compare: a mercato aperto il titolo dice "Listino" e il
+                // pulsante "Modifica rosa" e' attivo, e un avviso "Mercato
+                // chiuso" accanto a quel pulsante direbbe il falso. Stessa
+                // condizione del titolo, sopra.
                 if (widget.mercatoAperto == false && !_promemoriaChiuso)
-                  Container(
-                    width: double.infinity,
-                    color: AppColors.border,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppLayout.pagePadding,
+                      AppSpacing.md,
+                      AppLayout.pagePadding,
+                      0,
                     ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.lock_rounded, size: 16, color: grigio),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            _CopyMercatoChiuso(
-                              widget.riaperturaSessione,
-                            ).banner,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: grigio,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        ChiudiAvvisoButton(
-                          key: const ValueKey('avviso-mercato-chiuso-chiudi'),
-                          color: grigio,
-                          onPressed: () =>
-                              setState(() => _promemoriaChiuso = true),
-                        ),
-                      ],
+                    child: StatusBanner(
+                      key: const ValueKey('avviso-mercato-chiuso'),
+                      kind: StatusKind.info,
+                      icon: Icons.lock_rounded,
+                      title: 'Mercato chiuso',
+                      message: _CopyMercatoChiuso(
+                        widget.riaperturaSessione,
+                      ).striscia,
+                      closeKey: const ValueKey('avviso-mercato-chiuso-chiudi'),
+                      onClose: () => setState(() => _promemoriaChiuso = true),
                     ),
                   ),
                 const ProssimaScadenzaStrip(),
@@ -1285,11 +1196,14 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     onChanged: (v) => setState(() => _query = v.toLowerCase()),
                   ),
                 ),
-                SizedBox(
-                  height: 44,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                // Altezza dal contenuto, non 44 fissi: col testo al 200% le chip
+                // erano piu' alte della fascia e debordavano sopra la riga
+                // M/F e «Ordina» (audit UI, intervento 8).
+                SingleChildScrollView(
+                  key: const ValueKey('listino-filtro-categoria'),
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, AppSpacing.sm),
+                  child: Row(
                     children: [
                       for (final c in const [0, 1, 2, 3, 4])
                         Padding(
@@ -1309,79 +1223,78 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     ],
                   ),
                 ),
-                Row(
-                  children: [
-                    // I tre filtri scorrono di lato invece di spingere «Ordina»
-                    // fuori dallo schermo: col testo al 130% uscivano di 106 pt.
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.only(left: 12),
-                        child: Row(
-                          children: [
-                            for (final s in const ['Tutti', 'M', 'F'])
-                              Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: AppFilterChip(
-                                  label: s,
-                                  selected: _sesso == s,
-                                  onTap: () => setState(() => _sesso = s),
-                                  accent: switch (s) {
-                                    'M' => AppColors.genderM,
-                                    'F' => AppColors.genderF,
-                                    _ => null,
-                                  },
-                                  accentSoft: switch (s) {
-                                    'M' => AppColors.brandBlueSoft,
-                                    'F' => AppColors.errorSoft,
-                                    _ => null,
-                                  },
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    PopupMenuButton<PlayerSort>(
-                      initialValue: _sort,
-                      onSelected: (v) => setState(() => _sort = v),
-                      itemBuilder: (context) => const [
-                        PopupMenuItem(
-                          value: PlayerSort.prezzoDesc,
-                          child: Text('Prezzo ↓'),
-                        ),
-                        PopupMenuItem(
-                          value: PlayerSort.prezzoAsc,
-                          child: Text('Prezzo ↑'),
-                        ),
-                        PopupMenuItem(
-                          value: PlayerSort.mediaDesc,
-                          child: Text('Media ↓'),
-                        ),
-                        PopupMenuItem(
-                          value: PlayerSort.nomeAsc,
-                          child: Text('Nome A-Z'),
-                        ),
-                        PopupMenuItem(
-                          value: PlayerSort.nomeDesc,
-                          child: Text('Nome Z-A'),
-                        ),
-                      ],
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.sort_rounded,
-                              color: AppColors.textSecondary,
+                // Sotto il 130% filtri e «Ordina» stanno su una riga, come
+                // prima; sopra, «Ordina» scende sotto i filtri: affiancati, al
+                // 200% le chip M/F finivano sotto «Ordina» (audit UI,
+                // intervento 8).
+                _RigaSessoOrdina(
+                  filtri: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Row(
+                      children: [
+                        for (final s in const ['Tutti', 'M', 'F'])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: AppFilterChip(
+                              label: s,
+                              selected: _sesso == s,
+                              onTap: () => setState(() => _sesso = s),
+                              accent: switch (s) {
+                                'M' => AppColors.genderM,
+                                'F' => AppColors.genderF,
+                                _ => null,
+                              },
+                              accentSoft: switch (s) {
+                                'M' => AppColors.brandBlueSoft,
+                                'F' => AppColors.errorSoft,
+                                _ => null,
+                              },
                             ),
-                            const SizedBox(width: 4),
-                            const Text('Ordina'),
-                          ],
-                        ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  ordina: PopupMenuButton<PlayerSort>(
+                    initialValue: _sort,
+                    onSelected: (v) => setState(() => _sort = v),
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: PlayerSort.prezzoDesc,
+                        child: Text('Prezzo ↓'),
+                      ),
+                      PopupMenuItem(
+                        value: PlayerSort.prezzoAsc,
+                        child: Text('Prezzo ↑'),
+                      ),
+                      PopupMenuItem(
+                        value: PlayerSort.mediaDesc,
+                        child: Text('Media ↓'),
+                      ),
+                      PopupMenuItem(
+                        value: PlayerSort.nomeAsc,
+                        child: Text('Nome A-Z'),
+                      ),
+                      PopupMenuItem(
+                        value: PlayerSort.nomeDesc,
+                        child: Text('Nome Z-A'),
+                      ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.sort_rounded,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 4),
+                          const Text('Ordina'),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 4),
               ],
@@ -1434,3 +1347,36 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
 /// Distinguere le tre scelte permette al chiamante di attendere il server
 /// prima di decidere se uscire davvero.
 enum _SceltaUscita { annulla, esciSenzaSalvare, salvaEdEsci }
+
+/// Filtri per genere e «Ordina» del listino.
+///
+/// Fino al 130% di testo stanno affiancati, con i filtri che scorrono di lato
+/// invece di spingere «Ordina» fuori dallo schermo (col testo al 130% uscivano
+/// di 106 pt). Sopra, «Ordina» va su una riga sua, allineato a destra: nella
+/// riga stretta le chip M/F scorrevano sotto di lui e sembravano sovrapposte.
+class _RigaSessoOrdina extends StatelessWidget {
+  const _RigaSessoOrdina({required this.filtri, required this.ordina});
+
+  final Widget filtri;
+  final Widget ordina;
+
+  @override
+  Widget build(BuildContext context) {
+    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    if (!testoGrande) {
+      return Row(
+        children: [
+          Expanded(child: filtri),
+          ordina,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        filtri,
+        Align(alignment: Alignment.centerRight, child: ordina),
+      ],
+    );
+  }
+}

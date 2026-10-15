@@ -52,16 +52,41 @@ Il test sul CSV FITeT reale si auto-salta quando il file non c'è (in CI).
 
 ## 4. Sviluppo con gli emulatori
 
-Il backend gira dal repo **gestfyp**. Da lì si avviano gli emulatori; da qui ci
-si collega:
+Il backend gira dal repo **gestfyp**. Da lì si avviano gli emulatori, sul
+progetto `demo-fyp` (lo stesso dei test delle Functions):
+
+```bash
+# nel repo gestfyp
+start-emulators.cmd --project demo-fyp
+```
+
+Da qui ci si collega:
 
 ```bash
 flutter run -d web-server --web-port=4444 \
   --dart-define=USE_FIREBASE_EMULATORS=true
 ```
 
-Su device fisico serve anche l'host raggiungibile:
-`--dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`.
+e si apre `http://localhost:4444`. Niente `FYP_ENV`: sul web gli emulatori
+hanno un ambiente loro (`emulatore`), con le opzioni Firebase fittizie del
+progetto `demo-fyp`. Le opzioni di produzione non vengono mai inizializzate, e
+il prefisso `demo-` impedisce all'SDK qualsiasi contatto con Google: è la
+stessa soluzione della console gestfyp. Se gli emulatori girano su un altro
+progetto l'app parte lo stesso, ma legge un Firestore vuoto.
+
+La build debug web è lenta: il primo caricamento della pagina può richiedere
+un paio di minuti, e fino ad allora la pagina resta blu senza alcun messaggio.
+
+**Android contro gli emulatori** resta legato alla beta (BLK-02: il flavor è
+la fonte canonica dell'ambiente):
+
+```bash
+flutter run --flavor beta --dart-define=FYP_ENV=beta \
+  --dart-define=USE_FIREBASE_EMULATORS=true \
+  --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2
+```
+
+`10.0.2.2` è il PC visto dall'emulatore Android.
 
 ---
 

@@ -27,6 +27,19 @@ const String firebaseEmulatorHost = String.fromEnvironment(
   defaultValue: 'localhost',
 );
 
+/// Opzioni fittizie degli emulatori fuori da Android: un progetto `demo-`
+/// non richiede chiavi vere, e non ne esistono da far trapelare. Le stesse
+/// della console gestfyp.
+const FirebaseOptions opzioniEmulatore = FirebaseOptions(
+  apiKey: 'demo-api-key',
+  appId: '1:000000000000:web:0000000000000000',
+  messagingSenderId: '000000000000',
+  projectId: kEmulatorProjectId,
+  // Senza bucket `useStorageEmulator` fallisce con `no-bucket` e l'avvio si
+  // ferma: la console non usa Storage e non ne ha bisogno, l'app sì.
+  storageBucket: '$kEmulatorProjectId.appspot.com',
+);
+
 /// Tempo massimo concesso all'attivazione di App Check.
 ///
 /// Generoso di proposito: in condizioni normali si conclude in poche centinaia
@@ -46,8 +59,8 @@ enum BootstrapFailure { network, timeout, initialization }
 /// arrivava mai a `runApp` e l'app restava per sempre sullo splash nativo,
 /// senza messaggio né possibilità di riprovare.
 ///
-/// Restituisce l'ambiente risolto (`kEnvBeta` / `kEnvProd`), che serve al
-/// chiamante per decidere cosa attivare (es. Crashlytics, vedi
+/// Restituisce l'ambiente risolto (`kEnvBeta` / `kEnvProd` / `kEnvEmulator`),
+/// che serve al chiamante per decidere cosa attivare (es. Crashlytics, vedi
 /// `configuraCrashReporting`).
 Future<String> initializeFirebase({
   /// Iniettabile perche' il tempo massimo sia verificabile senza piattaforma:
@@ -77,9 +90,11 @@ Future<String> initializeFirebase({
   );
 
   await Firebase.initializeApp(
-    options: env == kEnvBeta
-        ? beta.DefaultFirebaseOptions.currentPlatform
-        : DefaultFirebaseOptions.currentPlatform,
+    options: switch (env) {
+      kEnvEmulator => opzioniEmulatore,
+      kEnvBeta => beta.DefaultFirebaseOptions.currentPlatform,
+      _ => DefaultFirebaseOptions.currentPlatform,
+    },
   );
 
   // Difesa in profondità: se le FirebaseOptions venissero mai riconfigurate

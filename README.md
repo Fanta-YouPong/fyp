@@ -41,16 +41,19 @@ rules e functions):
 
 ```bash
 # nel repo GestFYP
-start-emulators.cmd
+start-emulators.cmd --project demo-fyp
 ```
 
 Poi l'app si collega agli emulatori con:
 
 ```bash
 flutter run -d chrome --dart-define=USE_FIREBASE_EMULATORS=true
-# su emulatore Android il localhost del PC è 10.0.2.2:
-flutter run --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2
+# su emulatore Android serve la beta (BLK-02); il localhost del PC è 10.0.2.2:
+flutter run --flavor beta --dart-define=FYP_ENV=beta --dart-define=USE_FIREBASE_EMULATORS=true --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2
 ```
+
+Sul web l'app usa le opzioni fittizie del progetto `demo-fyp`: nessuna
+connessione verso la produzione (dettagli in `docs/DEVELOPER_GUIDE.md` §4).
 
 > Nota prestazioni: `flutter run` è una build di DEBUG, sul web molto più
 > lenta del prodotto finale. Per giudicare la velocità reale usare

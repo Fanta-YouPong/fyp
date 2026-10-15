@@ -166,4 +166,66 @@ void main() {
       },
     );
   });
+
+  // Il formato salvato è UNA lista: il riordino per blocco deve arrivare alla
+  // callable con l'intreccio di prima, cambiando solo l'ordine nel blocco.
+  test('SaveLineup dopo riordino e scambio nel blocco: la panchina inviata '
+      'conserva l\'intreccio globale', () async {
+    final rosa = [
+      for (var i = 0; i < 3; i++) _p('a$i', 1),
+      for (var i = 0; i < 7; i++) _p('b$i', 2),
+      for (var i = 0; i < 10; i++) _p('c$i', 3),
+      for (var i = 0; i < 5; i++) _p('d$i', 4),
+    ];
+    final service = _RegistraSalvataggio(
+      rosa,
+      corrente: FormazioneCorrente(
+        titolari: const [
+          'a0', 'a1', 'a2', 'b0', 'b1', //
+          'c0', 'c1', 'c2', 'c3', 'd0', 'd1',
+        ],
+        panchina: const ['c4', 'b2', 'c5', 'b3', 'd2'],
+      ),
+    );
+    final bloc = LineupBloc(service);
+    bloc.add(const LoadLineup('u1'));
+    await bloc.stream.firstWhere((s) => s is LineupActive);
+
+    // Basso: d2 da 3º a 1º. Alto: b4 (fuori) prende il posto di b3.
+    bloc.add(const ReorderPanchinaNelBlocco(BloccoFormazione.basso, 2, 0));
+    await bloc.stream.first;
+    bloc.add(
+      ScambiaPanchinaro(
+        uscente: rosa.firstWhere((p) => p.id == 'b3'),
+        entrante: rosa.firstWhere((p) => p.id == 'b4'),
+      ),
+    );
+    await bloc.stream.first;
+
+    final salvato = bloc.stream.firstWhere(
+      (s) => s is LineupActive && s.saveStatus == LineupSaveStatus.success,
+    );
+    bloc.add(const SaveLineup('u1'));
+    await salvato;
+
+    // Posti bassi (1º, 3º, 5º) → d2, c4, c5; posti alti (2º, 4º) → b2, b4.
+    expect(service.panchinaInviata, ['d2', 'b2', 'c4', 'b4', 'c5']);
+    await bloc.close();
+  });
+}
+
+class _RegistraSalvataggio extends FakeLineupService {
+  _RegistraSalvataggio(super.roster, {super.corrente});
+
+  List<String>? panchinaInviata;
+
+  @override
+  Future<({List<String> titolari, List<String> panchina})> saveLineup(
+    String uid,
+    List<String> titolariIds,
+    List<String> panchinaIds,
+  ) {
+    panchinaInviata = panchinaIds;
+    return super.saveLineup(uid, titolariIds, panchinaIds);
+  }
 }

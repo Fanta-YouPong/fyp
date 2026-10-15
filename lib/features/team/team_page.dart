@@ -39,6 +39,7 @@ import 'widgets/giornata_torneo_view.dart';
 import 'widgets/lineup_selector_page.dart';
 import 'widgets/lineup_summary_view.dart';
 import 'widgets/player_row.dart';
+import 'widgets/rosa_vuota_view.dart';
 import 'widgets/stato_vuoto_scorrevole.dart';
 import '../../core/widgets/player_detail_sheet.dart';
 import 'widgets/swap_sheet.dart';
@@ -575,6 +576,10 @@ class _TeamPageViewState extends State<_TeamPageView>
         // La rosa serve per schierare: sopra l'elenco, entro quando. Scorre
         // via con l'elenco invece di restargli sopra fissa.
         header: ScadenzaGiornataStrip(finestra: finestra),
+        vuota: RosaVuotaView(
+          finestra: finestra,
+          onVaiAlMercato: () => context.go('/market'),
+        ),
         players: state.draft.roster,
         onPlayerTap: (player) => showPlayerDetailSheet(context, player),
       );

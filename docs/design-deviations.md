@@ -212,9 +212,10 @@ delle fasce nel regolamento (fyp-site#44).
   contesto e dice «Fascia 2.3» per intero: un «2.3» da solo accanto al voto si
   leggerebbe come un altro voto. Resta anche sulle righe bloccate, accanto al
   motivo.
-- Nella griglia della formazione (`LineupCard`) prende il posto della sigla di
-  categoria in forma compatta («2.3»): «Fascia 2.3» non entra in una card da
-  tre per riga, e il primo numero È la categoria. Senza fascia resta la sigla.
+- Nel riepilogo della formazione la griglia a tre colonne (`LineupCard`) non
+  c'è più (audit UI del 15/10/2026, intervento 10): i titolari sono righe
+  atleta come quelle della rosa, quindi la fascia è la stessa «Fascia 2.3»
+  della riga.
 - `FasceExplorer` apre il regolamento (`DocumentoPage`): sesso, rank (slider,
   più/meno, tocco sul segmento) e la scheda che spiega l'etichetta. I numeri
   vengono solo da `fasceUfficiali`.

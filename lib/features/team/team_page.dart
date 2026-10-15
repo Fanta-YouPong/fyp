@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -60,6 +61,7 @@ class TeamPage extends StatefulWidget {
     this.giornateStream,
     this.statoBetaStream,
     this.loadGiornate,
+    this.loadVoti,
   });
 
   final String? initialGiornataId;
@@ -70,6 +72,11 @@ class TeamPage extends StatefulWidget {
   final Stream<List<FantagiornataModel>>? giornateStream;
   final Stream<StatoBeta>? statoBetaStream;
   final Future<List<FantagiornataModel>> Function()? loadGiornate;
+
+  /// Voti pubblici di una giornata per un elenco di atleti: nel riepilogo il
+  /// voto accanto a ogni atleta è quello dell'ultima giornata calcolata.
+  final Future<Map<String, double?>> Function(String gid, List<String> ids)?
+  loadVoti;
 
   @override
   State<TeamPage> createState() => _TeamPageState();
@@ -102,6 +109,10 @@ class _TeamPageState extends State<TeamPage> {
         key: ValueKey(widget.initialGiornataId),
         uid: uid,
         loadGiornate: widget.loadGiornate ?? _scoresRepo.giornateCalcolate,
+        // Pigro come il repository: con i caricatori iniettati (test) non va
+        // creato.
+        loadVoti:
+            widget.loadVoti ?? (gid, ids) => _scoresRepo.votiResults(gid, ids),
         initialGiornataId: widget.initialGiornataId,
         giornateStream: widget.giornateStream,
         statoBetaStream: widget.statoBetaStream,
@@ -318,6 +329,8 @@ class _TeamPageShellState extends State<TeamPageShell> {
 class _TeamPageView extends StatefulWidget {
   final String uid;
   final Future<List<FantagiornataModel>> Function() loadGiornate;
+  final Future<Map<String, double?>> Function(String gid, List<String> ids)
+  loadVoti;
   final String? initialGiornataId;
   final Stream<List<FantagiornataModel>>? giornateStream;
   final Stream<StatoBeta>? statoBetaStream;
@@ -326,6 +339,7 @@ class _TeamPageView extends StatefulWidget {
     super.key,
     required this.uid,
     required this.loadGiornate,
+    required this.loadVoti,
     this.initialGiornataId,
     this.giornateStream,
     this.statoBetaStream,
@@ -657,25 +671,63 @@ class _TeamPageViewState extends State<_TeamPageView>
     LineupDraft draft,
   ) {
     return switch (mode) {
-      _TeamViewMode.riepilogo => LineupSummaryView(
-        draft: draft,
-        finestra: finestra,
-        onModifica:
-            finestra.formazioneAperta &&
-                (draft.titolari.isNotEmpty || draft.panchina.isNotEmpty)
-            ? () => setState(() => _mode = _TeamViewMode.modifica)
-            : null,
-        onInserisci:
-            finestra.formazioneAperta &&
-                draft.titolari.isEmpty &&
-                draft.panchina.isEmpty
-            ? () => setState(() => _mode = _TeamViewMode.composizione)
-            : null,
-        onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+      _TeamViewMode.riepilogo => FutureBuilder<VotiGiornata?>(
+        future: _votiPer(draft.roster),
+        builder: (context, voti) =>
+            _riepilogo(context, draft, finestra, voti.data),
       ),
       _TeamViewMode.composizione => _buildGuidedFlow(context, state),
       _TeamViewMode.modifica => _buildTabsFlow(context, state),
     };
+  }
+
+  /// Voti dell'ultima giornata calcolata per la rosa, letti UNA volta per
+  /// rosa (non a ogni build): una sola lettura raggruppata, 25 atleti
+  /// stanno in un `whereIn`. Le giornate a pronostici non hanno voti atleta.
+  /// Un errore non nasconde la formazione: le righe restano senza voto.
+  Future<VotiGiornata?>? _votiFuture;
+  List<String>? _votiIds;
+
+  Future<VotiGiornata?> _votiPer(List<PlayerModel> roster) {
+    final ids = [for (final p in roster) p.id];
+    if (_votiFuture != null && listEquals(_votiIds, ids)) return _votiFuture!;
+    _votiIds = ids;
+    return _votiFuture = () async {
+      try {
+        final giornate = await widget.loadGiornate();
+        final conVoti = giornate.where((g) => !giornataAPronostici(g.tipo));
+        if (conVoti.isEmpty || ids.isEmpty) return null;
+        final g = conVoti.last;
+        return (numero: g.numero, voti: await widget.loadVoti(g.id, ids));
+      } catch (_) {
+        return null;
+      }
+    }();
+  }
+
+  Widget _riepilogo(
+    BuildContext context,
+    LineupDraft draft,
+    FinestraSchieramento finestra,
+    VotiGiornata? voti,
+  ) {
+    return LineupSummaryView(
+      votiUltimaGiornata: voti,
+      draft: draft,
+      finestra: finestra,
+      onModifica:
+          finestra.formazioneAperta &&
+              (draft.titolari.isNotEmpty || draft.panchina.isNotEmpty)
+          ? () => setState(() => _mode = _TeamViewMode.modifica)
+          : null,
+      onInserisci:
+          finestra.formazioneAperta &&
+              draft.titolari.isEmpty &&
+              draft.panchina.isEmpty
+          ? () => setState(() => _mode = _TeamViewMode.composizione)
+          : null,
+      onPlayerTap: (player) => showPlayerDetailSheet(context, player),
+    );
   }
 
   // ---------------------------------------------------------------------

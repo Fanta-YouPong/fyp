@@ -65,17 +65,29 @@ class PlayerAvatarCircle extends StatelessWidget {
       width: radius * 2,
       height: radius * 2,
       alignment: Alignment.center,
+      // Margine interno: rimpicciolite, le iniziali restano dentro il
+      // cerchio e non sul suo bordo. Al 100% non tocca nulla.
+      padding: EdgeInsets.all(radius * 0.18),
       decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
-      child: Text(
-        _initials,
-        style: TextStyle(
-          color: inchiostro,
-          fontWeight: FontWeight.w800,
-          // 34% del DIAMETRO, come nel design system. Era il 40%, e su due
-          // iniziali larghe la coppia sfiorava il bordo del cerchio.
-          fontSize: radius * 0.68,
-          letterSpacing: radius * 0.04,
-          height: 1,
+      // Le iniziali stanno in un cerchio di misura fissa: col testo grande
+      // non devono andare a capo («S» sopra «C», audit UI del 15/10/2026,
+      // intervento 8). Una riga sola, rimpicciolita se serve: sono un segno
+      // d'identita', non testo da leggere.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          _initials,
+          maxLines: 1,
+          softWrap: false,
+          style: TextStyle(
+            color: inchiostro,
+            fontWeight: FontWeight.w800,
+            // 34% del DIAMETRO, come nel design system. Era il 40%, e su due
+            // iniziali larghe la coppia sfiorava il bordo del cerchio.
+            fontSize: radius * 0.68,
+            letterSpacing: radius * 0.04,
+            height: 1,
+          ),
         ),
       ),
     );

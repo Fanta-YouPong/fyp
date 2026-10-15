@@ -126,7 +126,7 @@ void main() {
     // diceva nulla.
     expect(find.text('Punteggi in calcolo'), findsOneWidget);
     expect(find.text('Inserisci la formazione'), findsNothing);
-    expect(find.text('Modifica'), findsNothing);
+    expect(find.text('Modifica formazione'), findsNothing);
   });
 
   testWidgets('a finestra aperta la formazione vuota invita a comporla', (

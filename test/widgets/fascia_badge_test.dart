@@ -3,10 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/theme/app_colors.dart';
 import 'package:fyp/core/theme/fascia_colors.dart';
-import 'package:fyp/core/widgets/category_badge.dart';
 import 'package:fyp/core/widgets/fascia_badge.dart';
 import 'package:fyp/core/widgets/player_row_card.dart';
-import 'package:fyp/features/team/widgets/lineup_card.dart';
+import 'package:fyp/features/team/widgets/player_row.dart';
 
 Widget _app(Widget child) => MaterialApp(
   home: Scaffold(body: Center(child: child)),
@@ -122,29 +121,19 @@ void main() {
     });
   });
 
-  group('griglia della formazione', () {
-    testWidgets('la card mostra la fascia compatta al posto della categoria', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        _app(
-          SizedBox(
-            width: 110,
-            child: LineupCard(player: _atleta(fascia: '2.3')),
-          ),
-        ),
-      );
-      expect(find.text('2.3'), findsOneWidget);
-      expect(find.byType(CategoryBadge), findsNothing);
+  // Il riepilogo della formazione usa le righe della Squadra, non più la
+  // griglia a tre colonne (audit UI del 15/10/2026, intervento 10): la fascia
+  // si legge per intero, come nella rosa.
+  group('righe della formazione', () {
+    testWidgets('la riga mostra «Fascia 2.3» per intero', (tester) async {
+      await tester.pumpWidget(_app(PlayerRow(player: _atleta(fascia: '2.3'))));
+      expect(find.text('Fascia 2.3'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('senza fascia resta la sigla di categoria', (tester) async {
-      await tester.pumpWidget(
-        _app(SizedBox(width: 110, child: LineupCard(player: _atleta()))),
-      );
+    testWidgets('senza fascia nessuna pastiglia', (tester) async {
+      await tester.pumpWidget(_app(PlayerRow(player: _atleta())));
       expect(find.byType(FasciaBadge), findsNothing);
-      expect(find.byType(CategoryBadge), findsOneWidget);
     });
   });
 }

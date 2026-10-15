@@ -172,10 +172,14 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
-      testWidgets('Formazione (riepilogo): la panchina si raggiunge e '
-          '«Modifica» resta toccabile', (tester) async {
+      testWidgets('Formazione (riepilogo): «Modifica formazione» si tocca '
+          'subito e la panchina si raggiunge', (tester) async {
         await _monta(tester, scala: scala);
         expect(find.text('La tua squadra'), findsOneWidget);
+
+        // Il comando sta in testa, sotto la fascia di stato: niente barra
+        // fissa in fondo (audit UI, intervento 8).
+        expect(find.text('Modifica formazione').hitTestable(), findsOneWidget);
 
         // L'ultimo cambio del blocco basso, in fondo alla pagina.
         await _scorriFino(
@@ -183,14 +187,13 @@ void main() {
           find.text('c5 Atleta'),
           area: find.byType(NestedScrollView),
         );
-        expect(find.text('Modifica').hitTestable(), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
 
       testWidgets('Modifica: ogni scheda si scorre fino in fondo e «Salva» '
           'resta toccabile', (tester) async {
         await _monta(tester, scala: scala);
-        await tester.tap(find.text('Modifica'));
+        await tester.tap(find.text('Modifica formazione'));
         await _posa(tester);
         expect(find.text('Modifica la formazione'), findsOneWidget);
 

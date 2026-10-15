@@ -231,7 +231,7 @@ void main() {
         testWidgets('modifica: scheda Formazione divisa per blocco, i cambi '
             'si riordinano nel blocco', (tester) async {
           await _monta(tester, larghezza: larghezza, scala: scala);
-          await tester.tap(find.text('Modifica'));
+          await tester.tap(find.text('Modifica formazione'));
           await _posa(tester);
           expect(find.text('Modifica la formazione'), findsOneWidget);
           expect(find.widgetWithText(Tab, 'Formazione'), findsOneWidget);

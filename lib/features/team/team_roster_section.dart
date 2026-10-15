@@ -365,6 +365,7 @@ class _RosterCard extends StatelessWidget {
         fascia: player.fascia,
         avatarUrl: player.avatarUrl,
         onTap: onTap,
+        nomeIntero: true,
         trailing: [
           VoteBadge(
             key: Key('roster-average-${player.id}'),

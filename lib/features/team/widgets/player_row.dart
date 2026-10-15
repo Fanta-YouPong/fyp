@@ -75,6 +75,8 @@ class PlayerRow extends StatelessWidget {
             : PlayerRowState.normale,
         onTap: bloccato ? null : onTap,
         onLongPress: onLongPress,
+        // Nelle liste della Squadra il nome e' il soggetto: per intero.
+        nomeIntero: true,
         trailing: [
           if (showMedia)
             VoteBadge(value: player.media, variant: VoteBadgeVariant.riga),

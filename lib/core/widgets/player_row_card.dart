@@ -48,6 +48,7 @@ class PlayerRowCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.trailing = const [],
+    this.nomeIntero = false,
   });
 
   final String name;
@@ -82,6 +83,55 @@ class PlayerRowCard extends StatelessWidget {
   final VoidCallback? onLongPress;
   final List<Widget> trailing;
 
+  /// Il nome per intero, su più righe se serve, anche al 100%: nelle liste
+  /// della Squadra il nome è il soggetto della riga (audit UI del
+  /// 15/10/2026, intervento 10). Altrove resta su una riga con l'ellissi.
+  final bool nomeIntero;
+
+  /// Riga di contesto: pastiglia della fascia, poi metadati o motivo.
+  ///
+  /// Col testo grande va a capo invece di stare su una riga: accanto al voto,
+  /// al 200% la pastiglia e i metadati non ci stavano e la riga debordava.
+  Widget _contesto(
+    TextTheme testo, {
+    required bool scelto,
+    required bool aCapo,
+  }) {
+    final parole = (reason != null || meta != null)
+        ? Text(
+            reason ?? meta!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: testo.bodySmall?.copyWith(
+              fontWeight: reason != null ? FontWeight.w700 : FontWeight.w500,
+              color: reason != null
+                  ? AppColors.warningInk
+                  : scelto
+                  ? AppColors.successInk
+                  : AppColors.textTertiary,
+            ),
+          )
+        : null;
+    final pastiglia = fascia == null ? null : FasciaBadge(fascia: fascia!);
+    if (aCapo) {
+      return Wrap(
+        spacing: AppSpacing.sm,
+        runSpacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [?pastiglia, ?parole],
+      );
+    }
+    return Row(
+      children: [
+        if (pastiglia != null) ...[
+          pastiglia,
+          const SizedBox(width: AppSpacing.sm),
+        ],
+        if (parole != null) Flexible(child: parole),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final testo = Theme.of(context).textTheme;
@@ -92,9 +142,12 @@ class PlayerRowCard extends StatelessWidget {
     // ai corpi normali i nomi ci stanno, e righe di altezza uguale sono ciò che
     // rende leggibile un elenco lungo. A corpo ingrandito però l'ellissi
     // *cancella* il nome, e perdere contenuto quando si ingrandisce il testo è
-    // esattamente ciò che l'accessibilità vieta. Sopra il 130% la riga concede
-    // una seconda riga invece di tagliare.
-    final righeNome = MediaQuery.textScalerOf(context).scale(1) > 1.3 ? 2 : 1;
+    // esattamente ciò che l'accessibilità vieta. Sopra il 130% il nome va a
+    // capo quanto serve invece di tagliare: con due righe soltanto, al 200%
+    // «STOYANOV NIAGOL IVANOV» diventava «STOYANOV NIAGOL IVA…» (audit UI del
+    // 15/10/2026, intervento 8).
+    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final int? righeNome = (nomeIntero || testoGrande) ? null : 1;
     final scelto = state == PlayerRowState.scelto;
     final bloccato = state == PlayerRowState.bloccato;
 
@@ -147,7 +200,9 @@ class PlayerRowCard extends StatelessWidget {
               Text(
                 name,
                 maxLines: righeNome,
-                overflow: TextOverflow.ellipsis,
+                overflow: righeNome == null
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
                 style: testo.titleMedium?.copyWith(
                   color: bloccato
                       ? AppColors.textTertiary
@@ -159,32 +214,7 @@ class PlayerRowCard extends StatelessWidget {
                   padding: EdgeInsets.only(
                     top: fascia != null ? AppSpacing.xs : 0,
                   ),
-                  child: Row(
-                    children: [
-                      if (fascia != null) ...[
-                        FasciaBadge(fascia: fascia!),
-                        const SizedBox(width: AppSpacing.sm),
-                      ],
-                      if (reason != null || meta != null)
-                        Flexible(
-                          child: Text(
-                            reason ?? meta!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: testo.bodySmall?.copyWith(
-                              fontWeight: reason != null
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              color: reason != null
-                                  ? AppColors.warningInk
-                                  : scelto
-                                  ? AppColors.successInk
-                                  : AppColors.textTertiary,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  child: _contesto(testo, scelto: scelto, aCapo: testoGrande),
                 ),
             ],
           ),

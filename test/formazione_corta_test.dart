@@ -82,7 +82,9 @@ void main() {
     ];
     // Schermo alto: il corpo è una ListView pigra, e la panchina deve essere
     // costruita per poterla guardare.
-    await tester.binding.setSurfaceSize(const Size(420, 2000));
+    // Righe a tutta larghezza (audit UI, intervento 10): servono più punti
+    // della griglia a tre colonne.
+    await tester.binding.setSurfaceSize(const Size(420, 3200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MaterialApp(
@@ -119,6 +121,6 @@ void main() {
     expect(find.text('5 / 6'), findsOneWidget); // blocco basso
     // La panchina è divisa per blocco: il totale è scritto sotto i blocchi.
     expect(find.text('Panchina: 4 su 5'), findsOneWidget);
-    expect(find.text('Modifica'), findsOneWidget);
+    expect(find.text('Modifica formazione'), findsOneWidget);
   });
 }

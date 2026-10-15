@@ -8,10 +8,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/vote_badge.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../models/lineup_draft.dart';
 import 'blocchi_formazione.dart';
-import 'lineup_card.dart';
 import 'player_row.dart';
 import 'stato_vuoto_scorrevole.dart';
 
@@ -23,19 +23,28 @@ const String kTestoFormazioneNonInviata =
     "valida che hai salvato. Se non ne hai mai salvata una, la giornata vale "
     "44 punti d'ufficio.";
 
+/// Voti dell'ultima giornata calcolata, con il suo numero: il voto mostrato
+/// accanto a un atleta porta sempre l'etichetta della sua giornata («G1»).
+typedef VotiGiornata = ({int numero, Map<String, double?> voti});
+
 /// Vista di riepilogo della formazione.
 ///
-/// **La formazione si guarda come una formazione, non come una lista.** Erano
-/// sedici righe a piena larghezza, una sotto l'altra, con undici titolari
-/// indistinti: per sapere se il blocco alto era completo bisognava contare. Ora
-/// è una griglia divisa nei due blocchi del regolamento — 1ª/2ª e 3ª/4ª — con
-/// la quota di ciascuno scritta accanto al titolo, e sotto i titolari di ogni
-/// blocco i SUOI cambi in ordine di subentro (impilati su telefono, affiancati
-/// da 600 px in su).
+/// La formazione è divisa nei due blocchi del regolamento — 1ª/2ª e 3ª/4ª —
+/// con la quota di ciascuno scritta accanto al titolo, e sotto i titolari di
+/// ogni blocco i SUOI cambi in ordine di subentro (impilati su telefono,
+/// affiancati da 600 px in su).
 ///
-/// Tre fasce, come vuole il design system: la **fascia di stato** in alto
-/// (sempre, anche a finestra chiusa), il corpo scorrevole, la **barra
-/// d'azione** in fondo che porta lo stato insieme al comando.
+/// **Righe a tutta larghezza, non card a tre colonne** (audit UI del
+/// 15/10/2026, intervento 10): nella griglia i cognomi si spezzavano a metà
+/// parola («MASTROBER/TI») e poi si troncavano, e sotto il nome c'era un
+/// numero colorato senza etichetta — il voto della giornata 1 mentre la
+/// testata parlava della 2, che sembrava una previsione. Ora il nome è intero
+/// e il voto porta la sua giornata («G1»).
+///
+/// In alto la **fascia di stato** (sempre, anche a finestra chiusa) e, a
+/// finestra aperta, «Modifica formazione». Non c'è più una barra fissa in
+/// fondo: diceva «nessuna modifica da salvare» in una vista che non ne ha
+/// mai, e col testo grande occupava mezzo schermo (intervento 8).
 ///
 /// **A finestra chiusa la pagina ora parla.** Prima non mostrava nulla: né il
 /// motivo del blocco né il termine. `LineupLockBadge` esisteva per quello e non
@@ -55,6 +64,10 @@ class LineupSummaryView extends StatefulWidget {
   /// Sorgente dei tick, iniettabile nei test al posto del timer al secondo.
   final Stream<void>? tickerStream;
 
+  /// Voti dell'ultima giornata calcolata. `null` = nessuna giornata ancora
+  /// calcolata (o voti non ancora arrivati): le righe non mostrano voti.
+  final VotiGiornata? votiUltimaGiornata;
+
   const LineupSummaryView({
     super.key,
     required this.draft,
@@ -64,6 +77,7 @@ class LineupSummaryView extends StatefulWidget {
     this.onPlayerTap,
     this.now = DateTime.now,
     this.tickerStream,
+    this.votiUltimaGiornata,
   });
 
   @override
@@ -122,27 +136,53 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
     // La fascia scorre via con la formazione (fyp#138): fissa sopra un
     // `Expanded`, insieme alla barra d'azione, col testo grande lasciava alla
     // formazione altezza zero.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: NestedScrollView(
-            headerSliverBuilder: (context, _) => [
-              SliverToBoxAdapter(
-                child: _FasciaStato(
-                  finestra: widget.finestra,
-                  draft: _draft,
-                  now: widget.now,
-                ),
+    return NestedScrollView(
+      headerSliverBuilder: (context, _) => [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _FasciaStato(
+                finestra: widget.finestra,
+                draft: _draft,
+                now: widget.now,
               ),
+              if (!_vuota && widget.onModifica != null) _modifica(context),
             ],
-            body: _vuota ? _statoVuoto(context) : _corpo(context),
           ),
         ),
-        if (!_vuota && widget.onModifica != null) _barraAzione(context),
       ],
+      body: _vuota ? _statoVuoto(context) : _corpo(context),
     );
   }
+
+  /// «Modifica formazione», subito sotto la fascia di stato: la vista non ha
+  /// modifiche da salvare, quindi non serve una barra d'azione fissa.
+  Widget _modifica(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      AppLayout.pagePadding,
+      AppSpacing.md,
+      AppLayout.pagePadding,
+      0,
+    ),
+    // Col testo grande a tutta larghezza: allineato a destra, l'etichetta
+    // andava a capo in una colonna stretta.
+    child: Align(
+      alignment: Alignment.centerRight,
+      widthFactor: MediaQuery.textScalerOf(context).scale(1) > 1.3 ? null : 1,
+      child: OutlinedButton.icon(
+        key: const Key('lineup-summary-modifica'),
+        onPressed: widget.onModifica,
+        style: MediaQuery.textScalerOf(context).scale(1) > 1.3
+            ? OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(AppLayout.minTouchTarget),
+              )
+            : null,
+        icon: const Icon(Icons.edit_rounded, size: 18),
+        label: const Text('Modifica formazione'),
+      ),
+    ),
+  );
 
   /// Scorrevole e `primary`: al 200% non entra nell'altezza che resta sotto
   /// la fascia.
@@ -184,7 +224,7 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
           builder: (context, blocco) => SezioneBlocco(
             blocco: blocco,
             draft: _draft,
-            titolari: _griglia(_draft.titolariDi(blocco)),
+            titolari: _titolari(_draft.titolariDi(blocco)),
             cambi: _cambi(_draft.panchinaDi(blocco)),
           ),
         ),
@@ -201,8 +241,8 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
     );
   }
 
-  /// Griglia a tre colonne: si vede *quanti sono* senza contare le righe.
-  Widget _griglia(List<PlayerModel> players) {
+  /// I titolari del blocco, uno per riga, con il nome intero.
+  Widget _titolari(List<PlayerModel> players) {
     if (players.isEmpty) {
       return Text(
         'Nessuno schierato in questo blocco.',
@@ -211,27 +251,9 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
         ),
       );
     }
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = AppSpacing.sm;
-        final larghezza = (constraints.maxWidth - gap * 2) / 3;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final p in players)
-              SizedBox(
-                width: larghezza,
-                child: LineupCard(
-                  player: p,
-                  onTap: widget.onPlayerTap == null
-                      ? null
-                      : () => widget.onPlayerTap!(p),
-                ),
-              ),
-          ],
-        );
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [for (final p in players) _riga(p)],
     );
   }
 
@@ -239,67 +261,54 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
   Widget _cambi(List<PlayerModel> cambi) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (var i = 0; i < cambi.length; i++)
-        PlayerRow(
-          player: cambi[i],
-          orderIndex: i + 1,
-          onTap: widget.onPlayerTap == null
-              ? null
-              : () => widget.onPlayerTap!(cambi[i]),
-        ),
+      for (var i = 0; i < cambi.length; i++) _riga(cambi[i], ordine: i + 1),
     ],
   );
 
-  /// Barra d'azione in fondo: **porta sempre lo stato**, non solo il comando.
-  Widget _barraAzione(BuildContext context) {
-    final validazione = _draft.validazione;
-    final riepilogo = validazione.riepilogo(_draft.conteggi);
-    final testo = Theme.of(context).textTheme;
-    final stato = Text(
-      riepilogo ?? 'Formazione valida · nessuna modifica da salvare',
-      style: testo.bodySmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: riepilogo == null ? AppColors.successInk : AppColors.warningInk,
-      ),
+  Widget _riga(PlayerModel p, {int? ordine}) {
+    final voti = widget.votiUltimaGiornata;
+    return PlayerRow(
+      player: p,
+      orderIndex: ordine,
+      onTap: widget.onPlayerTap == null ? null : () => widget.onPlayerTap!(p),
+      actions: [
+        if (voti != null && voti.voti.containsKey(p.id))
+          VotoDiGiornata(numero: voti.numero, voto: voti.voti[p.id]),
+      ],
     );
-    final modifica = OutlinedButton(
-      onPressed: widget.onModifica,
-      child: const Text('Modifica'),
-    );
-    // Sopra il 130% stato e bottone non stanno su una riga: il bottone va
-    // sotto, invece di stringere la frase in una colonna di poche lettere
-    // che alzava la barra fino a coprire la formazione.
-    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppLayout.pagePadding,
-            vertical: AppSpacing.md,
+  }
+}
+
+/// Il voto di un atleta con l'etichetta della sua giornata: «G1» e la
+/// pastiglia della scala ufficiale.
+///
+/// Senza l'etichetta, un numero colorato sotto il nome in una pagina che
+/// parla della giornata successiva si leggeva come una previsione.
+class VotoDiGiornata extends StatelessWidget {
+  const VotoDiGiornata({super.key, required this.numero, required this.voto});
+
+  final int numero;
+
+  /// `null` = S.V.
+  final double? voto;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Semantics(
+      label: 'Giornata $numero',
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'G$numero',
+            style: tema.textTheme.labelSmall?.copyWith(
+              color: tema.colorScheme.onSurfaceVariant,
+            ),
           ),
-          child: testoGrande
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    stato,
-                    const SizedBox(height: AppSpacing.sm),
-                    Align(alignment: Alignment.centerRight, child: modifica),
-                  ],
-                )
-              : Row(
-                  children: [
-                    Expanded(child: stato),
-                    const SizedBox(width: AppSpacing.md),
-                    modifica,
-                  ],
-                ),
-        ),
+          const SizedBox(width: AppSpacing.xs),
+          VoteBadge(value: voto, variant: VoteBadgeVariant.riga),
+        ],
       ),
     );
   }
@@ -310,7 +319,12 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
 /// Dice se la formazione è valida, quanto manca al blocco, oppure — a finestra
 /// chiusa — perché non si può modificare. Il colore non è l'unico segnale:
 /// accanto c'è sempre l'icona e la frase.
-class _FasciaStato extends StatelessWidget {
+///
+/// **Col testo grande sta su una riga** («Valida · 2g 10h»), e un tocco apre
+/// il resto: al 200% la fascia completa occupava da sola più di mezzo
+/// schermo, e sotto restava visibile una sola fila di atleti (audit UI del
+/// 15/10/2026, intervento 8). Fino al 130% resta com'era.
+class _FasciaStato extends StatefulWidget {
   const _FasciaStato({
     required this.finestra,
     required this.draft,
@@ -322,7 +336,18 @@ class _FasciaStato extends StatelessWidget {
   final DateTime Function() now;
 
   @override
+  State<_FasciaStato> createState() => _FasciaStatoState();
+}
+
+class _FasciaStatoState extends State<_FasciaStato> {
+  /// Col testo grande: dettagli aperti dall'utente.
+  bool _dettagli = false;
+
+  @override
   Widget build(BuildContext context) {
+    final finestra = widget.finestra;
+    final draft = widget.draft;
+    final now = widget.now;
     final testo = Theme.of(context).textTheme;
     final valida = draft.validazione.isValida;
     final termine = finestra.termine;
@@ -385,7 +410,32 @@ class _FasciaStato extends StatelessWidget {
         ? termine.difference(now())
         : null;
 
-    return DecoratedBox(
+    // La forma breve, per la riga sola del testo grande.
+    final breve = !finestra.aperta
+        ? (attesa
+              ? 'Punteggi in calcolo'
+              : nonAperta
+              ? 'Non ancora aperte'
+              : 'Bloccata')
+        : valida
+        ? 'Valida'
+        : 'Da completare';
+
+    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final conto = resto == null
+        ? null
+        // Cifra grande: oltre 1,5x non si legge meglio, stringe solo la
+        // colonna delle frasi.
+        : MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.5,
+            child: Text(
+              formatRestoCompatto(resto),
+              key: const Key('fascia-stato-conto'),
+              style: AppNumeric.rank.copyWith(color: inchiostro),
+            ),
+          );
+    Widget fascia(Widget contenuto) => DecoratedBox(
+      key: const Key('fascia-stato'),
       decoration: BoxDecoration(
         color: fondo,
         border: Border(bottom: BorderSide(color: bordo)),
@@ -395,85 +445,128 @@ class _FasciaStato extends StatelessWidget {
           horizontal: AppLayout.pagePadding,
           vertical: 11,
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icona, size: 21, color: inchiostro),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    frase,
+        child: contenuto,
+      ),
+    );
+    final apriChiudi = Icon(
+      _dettagli ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+      color: inchiostro,
+    );
+
+    if (testoGrande && !_dettagli) {
+      return Semantics(
+        button: true,
+        expanded: false,
+        hint: 'Tocca per i dettagli',
+        child: InkWell(
+          onTap: () => setState(() => _dettagli = true),
+          child: fascia(
+            Row(
+              children: [
+                Icon(icona, size: 21, color: inchiostro),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    breve,
+                    key: const Key('fascia-stato-breve'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: testo.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: inchiostro,
                     ),
                   ),
-                  // Quale giornata e quando si chiude, con la DATA: il conto
-                  // a destra dice quanto manca, questa riga dice a cosa. Poi,
-                  // più piccolo, che cosa si gioca.
-                  if (giornata != null && termine != null)
-                    Text(
-                      '${etichettaScadenza(giornata.tipo)}: '
-                      '${formatDataOraIt(termine)}',
-                      style: testo.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: inchiostro,
-                      ),
-                    ),
-                  if (giornata != null)
-                    Text(
-                      [
-                        '${giornata.numero}ª giornata',
-                        ?giornata.titoloEvento,
-                      ].join(' · '),
-                      style: testo.bodySmall?.copyWith(color: inchiostro),
-                    ),
-                  // La nota su una riga sua: in coda all'evento lo spezzava.
-                  if (giornata?.notaEvento case final nota?)
-                    Text(
-                      nota,
-                      style: testo.bodySmall?.copyWith(
-                        color: inchiostro,
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  // A finestra chiusa la fascia porta anche il MOTIVO per
-                  // esteso: dire soltanto «bloccata» lascia l'utente senza
-                  // sapere se è colpa sua, di un orario o di un guasto.
-                  if (!finestra.aperta && finestra.messaggio.isNotEmpty)
-                    Text(
-                      finestra.messaggio,
-                      style: testo.bodySmall?.copyWith(color: inchiostro),
-                    ),
-                  // A scadenza aperta e formazione da completare si dice cosa
-                  // succede se non la si invia: e' il momento in cui la regola
-                  // serve, e l'app non lo diceva da nessuna parte (#37).
-                  if (finestra.aperta && !valida)
-                    Text(
-                      kTestoFormazioneNonInviata,
-                      style: testo.bodySmall?.copyWith(color: inchiostro),
-                    ),
-                ],
-              ),
-            ),
-            if (resto != null) ...[
-              const SizedBox(width: AppSpacing.sm),
-              // Cifra grande: oltre 1,5x non si legge meglio, stringe solo
-              // la colonna delle frasi.
-              MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.5,
-                child: Text(
-                  formatRestoCompatto(resto),
-                  style: AppNumeric.rank.copyWith(color: inchiostro),
                 ),
-              ),
-            ],
-          ],
+                if (conto != null) ...[
+                  const SizedBox(width: AppSpacing.sm),
+                  conto,
+                ],
+                apriChiudi,
+              ],
+            ),
+          ),
         ),
+      );
+    }
+
+    final completa = fascia(
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icona, size: 21, color: inchiostro),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  frase,
+                  style: testo.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: inchiostro,
+                  ),
+                ),
+                // Quale giornata e quando si chiude, con la DATA: il conto
+                // a destra dice quanto manca, questa riga dice a cosa. Poi,
+                // più piccolo, che cosa si gioca.
+                if (giornata != null && termine != null)
+                  Text(
+                    '${etichettaScadenza(giornata.tipo)}: '
+                    '${formatDataOraIt(termine)}',
+                    style: testo.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: inchiostro,
+                    ),
+                  ),
+                if (giornata != null)
+                  Text(
+                    [
+                      '${giornata.numero}ª giornata',
+                      ?giornata.titoloEvento,
+                    ].join(' · '),
+                    style: testo.bodySmall?.copyWith(color: inchiostro),
+                  ),
+                // La nota su una riga sua: in coda all'evento lo spezzava.
+                if (giornata?.notaEvento case final nota?)
+                  Text(
+                    nota,
+                    style: testo.bodySmall?.copyWith(
+                      color: inchiostro,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                // A finestra chiusa la fascia porta anche il MOTIVO per
+                // esteso: dire soltanto «bloccata» lascia l'utente senza
+                // sapere se è colpa sua, di un orario o di un guasto.
+                if (!finestra.aperta && finestra.messaggio.isNotEmpty)
+                  Text(
+                    finestra.messaggio,
+                    style: testo.bodySmall?.copyWith(color: inchiostro),
+                  ),
+                // A scadenza aperta e formazione da completare si dice cosa
+                // succede se non la si invia: e' il momento in cui la regola
+                // serve, e l'app non lo diceva da nessuna parte (#37).
+                if (finestra.aperta && !valida)
+                  Text(
+                    kTestoFormazioneNonInviata,
+                    style: testo.bodySmall?.copyWith(color: inchiostro),
+                  ),
+              ],
+            ),
+          ),
+          if (conto != null) ...[const SizedBox(width: AppSpacing.sm), conto],
+          if (testoGrande) apriChiudi,
+        ],
+      ),
+    );
+    if (!testoGrande) return completa;
+    return Semantics(
+      button: true,
+      expanded: true,
+      child: InkWell(
+        onTap: () => setState(() => _dettagli = false),
+        child: completa,
       ),
     );
   }

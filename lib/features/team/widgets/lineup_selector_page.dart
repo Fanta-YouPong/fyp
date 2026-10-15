@@ -197,7 +197,9 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         : [
             (
               'Panchina',
-              'in ordine di subentro',
+              // Ogni cambio entra solo nel suo blocco: quanti per blocco.
+              'alto ${draft.panchinaDi(BloccoFormazione.alto).length} · '
+                  'basso ${draft.panchinaDi(BloccoFormazione.basso).length}',
               draft.panchina.length,
               FypRules.maxPanchina,
             ),
@@ -365,9 +367,50 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         AppSpacing.xl,
       ),
       children: [
-        for (var cat = 1; cat <= 4; cat++)
-          ..._buildCategorySection(context, draft, cat, candidati),
+        // Le categorie raggruppate per blocco: in panchina ogni scelta copre
+        // solo i titolari del suo blocco.
+        for (final blocco in BloccoFormazione.values)
+          if (candidati.any(
+            (p) => BloccoFormazione.di(p.categoria) == blocco,
+          )) ...[
+            _buildBloccoHeader(context, draft, blocco),
+            for (final cat
+                in blocco == BloccoFormazione.alto
+                    ? const [1, 2]
+                    : const [3, 4])
+              ..._buildCategorySection(context, draft, cat, candidati),
+            const SizedBox(height: AppSpacing.md),
+          ],
       ],
+    );
+  }
+
+  Widget _buildBloccoHeader(
+    BuildContext context,
+    LineupDraft draft,
+    BloccoFormazione blocco,
+  ) {
+    final tema = Theme.of(context);
+    final nCambi = draft.panchinaDi(blocco).length;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Text.rich(
+        TextSpan(
+          text: _isTitolari ? blocco.titolo : 'Cambi del blocco ${blocco.nome}',
+          children: [
+            TextSpan(
+              text: _isTitolari
+                  ? '  · ${blocco.categorie}'
+                  : '  · ${blocco.categorie} · '
+                        '${nCambi == 1 ? '1 scelto' : '$nCambi scelti'}',
+              style: tema.textTheme.bodySmall?.copyWith(
+                color: tema.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        style: tema.textTheme.titleMedium,
+      ),
     );
   }
 
@@ -443,8 +486,18 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
         : 'Panchina già completa · ${FypRules.maxPanchina} su '
               '${FypRules.maxPanchina}';
 
+    // In panchina il selezionato porta il suo posto nella catena del blocco:
+    // 1º entra per primo, nell'ordine in cui si sceglie.
+    final posto = _isTitolari || !selezionato
+        ? null
+        : draft
+                  .panchinaDi(BloccoFormazione.di(player.categoria))
+                  .indexWhere((p) => p.id == player.id) +
+              1;
+
     return PlayerRow(
       player: player,
+      orderIndex: posto,
       selected: selezionato,
       showMedia: true,
       disabledReason: motivo,

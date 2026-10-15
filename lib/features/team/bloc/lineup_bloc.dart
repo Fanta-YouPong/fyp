@@ -18,6 +18,8 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
     on<MovePlayerToPanchina>(_onMoveToPanchina);
     on<MovePlayerToRiserve>(_onMoveToRiserve);
     on<ReorderPanchina>(_onReorderPanchina);
+    on<ReorderPanchinaNelBlocco>(_onReorderPanchinaNelBlocco);
+    on<ScambiaPanchinaro>(_onScambiaPanchinaro);
     on<SaveLineup>(_onSaveLineup);
   }
 
@@ -139,6 +141,51 @@ class LineupBloc extends Bloc<LineupEvent, LineupState> {
     newPanchina.insert(event.newIndex, player);
 
     emit(LineupActive(draft: s.draft.copyWith(panchina: newPanchina)));
+  }
+
+  void _onReorderPanchinaNelBlocco(
+    ReorderPanchinaNelBlocco event,
+    Emitter<LineupState> emit,
+  ) {
+    // BLK-07: durante il salvataggio il draft e' congelato.
+    if (_saveInCorso) return;
+
+    final s = state;
+    if (s is! LineupActive) return;
+    emit(
+      LineupActive(
+        draft: s.draft.riordinaPanchinaNelBlocco(
+          event.blocco,
+          event.oldIndex,
+          event.newIndex,
+        ),
+      ),
+    );
+  }
+
+  /// L'entrante occupa il posto dell'uscente nella panchina globale: se sono
+  /// dello stesso blocco eredita anche la sua posizione nella catena di
+  /// subentro, che è ciò che l'utente si aspetta da uno «scambio».
+  void _onScambiaPanchinaro(
+    ScambiaPanchinaro event,
+    Emitter<LineupState> emit,
+  ) {
+    // BLK-07: durante il salvataggio il draft e' congelato.
+    if (_saveInCorso) return;
+
+    final s = state;
+    if (s is! LineupActive) return;
+    final posto = s.draft.panchina.indexOf(event.uscente);
+    if (posto < 0 || s.draft.panchina.contains(event.entrante)) return;
+    final panchina = List<PlayerModel>.from(s.draft.panchina)
+      ..[posto] = event.entrante;
+    final titolari = List<PlayerModel>.from(s.draft.titolari)
+      ..remove(event.entrante);
+    emit(
+      LineupActive(
+        draft: s.draft.copyWith(titolari: titolari, panchina: panchina),
+      ),
+    );
   }
 
   Future<void> _onSaveLineup(

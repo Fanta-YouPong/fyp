@@ -1,7 +1,10 @@
 import 'package:equatable/equatable.dart';
 import '../../../core/constants/fyp_rules.dart';
 import '../../../core/models/player_model.dart';
+import 'blocco_formazione.dart';
 import 'lineup_validation.dart';
+
+export 'blocco_formazione.dart';
 
 /// Modello della formazione a 3 "bucket":
 /// - [titolari]  : esattamente 11 (5 di 1ª/2ª + 6 di 3ª/4ª)
@@ -52,6 +55,94 @@ class LineupDraft extends Equatable {
   /// Slot titolari ancora liberi per la 3ª/4ª categoria (mai negativo).
   int get slotLiberiCat34 =>
       (FypRules.titolariCat34 - titolariCat34).clamp(0, FypRules.titolariCat34);
+
+  // --- Vista per blocco (alto = 1ª/2ª, basso = 3ª/4ª) ---
+
+  /// Titolari del [blocco], nell'ordine in cui sono schierati.
+  List<PlayerModel> titolariDi(BloccoFormazione blocco) => titolari
+      .where((p) => BloccoFormazione.di(p.categoria) == blocco)
+      .toList();
+
+  /// Panchinari del [blocco] **nell'ordine di subentro**: il primo di questa
+  /// lista è chi entra per primo al posto di un titolare S.V. dello stesso
+  /// blocco. È la panchina globale filtrata, quindi l'ordine relativo è quello
+  /// salvato.
+  List<PlayerModel> panchinaDi(BloccoFormazione blocco) => panchina
+      .where((p) => BloccoFormazione.di(p.categoria) == blocco)
+      .toList();
+
+  /// Il caso da segnalare: la panchina ha qualcuno, ma tutto in un blocco.
+  /// Un titolare S.V. dell'altro blocco non avrebbe nessuno che lo sostituisce.
+  /// Restituisce il blocco SENZA cambi, o null se il caso non c'è.
+  BloccoFormazione? get bloccoSenzaCambi {
+    if (panchina.isEmpty) return null;
+    for (final b in BloccoFormazione.values) {
+      if (panchinaDi(b).isEmpty) return b;
+    }
+    return null;
+  }
+
+  /// Divide una panchina globale nelle due catene di subentro, (alta, bassa),
+  /// conservando l'ordine relativo di ciascuna.
+  static (List<PlayerModel>, List<PlayerModel>) dividiPanchina(
+    List<PlayerModel> panchina,
+  ) => (
+    [
+      for (final p in panchina)
+        if (BloccoFormazione.di(p.categoria) == BloccoFormazione.alto) p,
+    ],
+    [
+      for (final p in panchina)
+        if (BloccoFormazione.di(p.categoria) == BloccoFormazione.basso) p,
+    ],
+  );
+
+  /// Ricostruisce la panchina globale (il formato salvato) dalle due catene.
+  ///
+  /// Ai fini del subentro conta solo l'ordine DENTRO ciascun blocco, quindi
+  /// qualunque intreccio delle due liste è equivalente. Per non cambiare il
+  /// dato più del necessario si conserva l'intreccio di [modello] (di norma la
+  /// panchina attuale): ogni posto che era di un panchinaro alto va al
+  /// prossimo di [alta], ogni posto basso al prossimo di [bassa]. Chi avanza
+  /// (catena più lunga di prima) va in coda, prima gli alti poi i bassi.
+  static List<PlayerModel> ricomponiPanchina(
+    List<PlayerModel> alta,
+    List<PlayerModel> bassa, {
+    List<PlayerModel> modello = const [],
+  }) {
+    final restoAlta = List.of(alta);
+    final restoBassa = List.of(bassa);
+    final risultato = <PlayerModel>[];
+    for (final p in modello) {
+      final coda = BloccoFormazione.di(p.categoria) == BloccoFormazione.alto
+          ? restoAlta
+          : restoBassa;
+      if (coda.isNotEmpty) risultato.add(coda.removeAt(0));
+    }
+    return [...risultato, ...restoAlta, ...restoBassa];
+  }
+
+  /// Sposta un panchinaro DENTRO la catena del suo [blocco]: [oldIndex] e
+  /// [newIndex] sono posizioni nella catena del blocco (già corrette come
+  /// quelle di `onReorderItem`). L'altra catena non si muove.
+  LineupDraft riordinaPanchinaNelBlocco(
+    BloccoFormazione blocco,
+    int oldIndex,
+    int newIndex,
+  ) {
+    final (alta, bassa) = dividiPanchina(panchina);
+    final catena = blocco == BloccoFormazione.alto ? alta : bassa;
+    if (oldIndex < 0 ||
+        oldIndex >= catena.length ||
+        newIndex < 0 ||
+        newIndex >= catena.length) {
+      return this;
+    }
+    catena.insert(newIndex, catena.removeAt(oldIndex));
+    return copyWith(
+      panchina: ricomponiPanchina(alta, bassa, modello: panchina),
+    );
+  }
 
   bool get isTitolariCompleti => titolari.length == FypRules.totalTitolari;
 

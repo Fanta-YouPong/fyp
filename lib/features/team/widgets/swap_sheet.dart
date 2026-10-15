@@ -5,14 +5,20 @@ import '../../../core/theme/app_tokens.dart';
 import '../bloc/lineup_bloc.dart';
 import '../bloc/lineup_event.dart';
 import '../bloc/lineup_state.dart';
+import '../models/lineup_draft.dart';
 import 'player_row.dart';
 
 /// Bottom-sheet di scambio quando il reparto di destinazione è pieno:
 /// tap su chi esce = scambio immediato con [entrante].
 ///
 /// Per i titolari i candidati all'uscita sono SOLO quelli dello stesso
-/// gruppo di categoria (1ª/2ª o 3ª/4ª) dell'entrante: togliere dall'altro
-/// gruppo lascerebbe la formazione invalida per i vincoli di categoria.
+/// blocco (1ª/2ª o 3ª/4ª) dell'entrante: togliere dall'altro blocco
+/// lascerebbe la formazione invalida per i vincoli di categoria.
+///
+/// Per la panchina vengono PRIMA i cambi dello stesso blocco dell'entrante:
+/// è lo scambio che lascia invariato chi copre chi. L'entrante prende il
+/// posto dell'uscente nell'ordine di subentro. I cambi dell'altro blocco
+/// restano scambiabili, sotto, con il loro titolo.
 Future<void> showSwapSheet({
   required BuildContext context,
   required LineupBloc bloc,
@@ -23,16 +29,20 @@ Future<void> showSwapSheet({
   if (s is! LineupActive) return Future.value();
   final draft = s.draft;
 
-  final List<PlayerModel> uscenti;
+  final blocco = BloccoFormazione.di(entrante.categoria);
+  // Gruppi di candidati all'uscita, ciascuno col suo titolo (null = nessun
+  // titolo: c'è un gruppo solo).
+  final List<(String?, List<PlayerModel>)> gruppi;
   final String titolo;
   if (versoTitolari) {
-    final gruppo12 = entrante.categoria <= 2;
-    uscenti = draft.titolari
-        .where((p) => (p.categoria <= 2) == gruppo12)
-        .toList();
+    gruppi = [(null, draft.titolariDi(blocco))];
     titolo = 'Titolari al completo: chi esce?';
   } else {
-    uscenti = List.of(draft.panchina);
+    gruppi = [
+      for (final b in [blocco, blocco.altro])
+        if (draft.panchinaDi(b).isNotEmpty)
+          ('Cambi del blocco ${b.nome}', draft.panchinaDi(b)),
+    ];
     titolo = 'Panchina piena: chi esce?';
   }
 
@@ -58,7 +68,8 @@ Future<void> showSwapSheet({
               Text(titolo, style: Theme.of(sheetContext).textTheme.titleMedium),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Entra ${entrante.nome} · ${entrante.categoria}ª categoria',
+                'Entra ${entrante.nome} · ${entrante.categoria}ª categoria · '
+                '${blocco.titolo.toLowerCase()}',
                 style: Theme.of(
                   sheetContext,
                 ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
@@ -68,33 +79,55 @@ Future<void> showSwapSheet({
                 child: ListView(
                   shrinkWrap: true,
                   children: [
-                    for (final uscente in uscenti)
-                      PlayerRow(
-                        player: uscente,
-                        actions: [
-                          IconButton(
-                            // Gradino d'icona di riga (21), non un 28 fuori
-                            // scala. Il target resta 48 per costruzione.
-                            icon: const Icon(
-                              Icons.swap_horiz_rounded,
-                              color: AppColors.brandBlue,
-                              size: 21,
-                            ),
-                            tooltip: 'Scambia',
-                            onPressed: () {
-                              // FIFO: prima l'uscita, poi l'ingresso — la
-                              // guardia del bloc trova lo slot già libero.
-                              bloc.add(MovePlayerToRiserve(uscente));
-                              bloc.add(
-                                versoTitolari
-                                    ? MovePlayerToTitolari(entrante)
-                                    : MovePlayerToPanchina(entrante),
-                              );
-                              Navigator.pop(sheetContext);
-                            },
+                    for (final (titoloGruppo, uscenti) in gruppi) ...[
+                      if (titoloGruppo != null)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: AppSpacing.xs,
+                            bottom: AppSpacing.sm,
                           ),
-                        ],
-                      ),
+                          child: Text(
+                            titoloGruppo,
+                            style: Theme.of(sheetContext).textTheme.titleSmall,
+                          ),
+                        ),
+                      for (final (i, uscente) in uscenti.indexed)
+                        PlayerRow(
+                          player: uscente,
+                          // In panchina conta l'ordine di subentro.
+                          orderIndex: versoTitolari ? null : i + 1,
+                          actions: [
+                            IconButton(
+                              // Gradino d'icona di riga (21), non un 28 fuori
+                              // scala. Il target resta 48 per costruzione.
+                              icon: const Icon(
+                                Icons.swap_horiz_rounded,
+                                color: AppColors.brandBlue,
+                                size: 21,
+                              ),
+                              tooltip: 'Scambia',
+                              onPressed: () {
+                                if (versoTitolari) {
+                                  // FIFO: prima l'uscita, poi l'ingresso — la
+                                  // guardia del bloc trova lo slot già libero.
+                                  bloc.add(MovePlayerToRiserve(uscente));
+                                  bloc.add(MovePlayerToTitolari(entrante));
+                                } else {
+                                  // In panchina l'entrante eredita il posto
+                                  // dell'uscente nell'ordine di subentro.
+                                  bloc.add(
+                                    ScambiaPanchinaro(
+                                      uscente: uscente,
+                                      entrante: entrante,
+                                    ),
+                                  );
+                                }
+                                Navigator.pop(sheetContext);
+                              },
+                            ),
+                          ],
+                        ),
+                    ],
                   ],
                 ),
               ),

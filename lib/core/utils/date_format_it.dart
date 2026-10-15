@@ -118,6 +118,29 @@ String formatDataBreveIt(DateTime d) {
   return '$gg/$mm/$aa';
 }
 
+const List<String> _mesiBreviIt = [
+  'gen',
+  'feb',
+  'mar',
+  'apr',
+  'mag',
+  'giu',
+  'lug',
+  'ago',
+  'set',
+  'ott',
+  'nov',
+  'dic',
+];
+
+/// Giorno per esteso in forma breve: `sab 10 ott`.
+///
+/// Per le etichette accanto a un numero che NON è un punteggio: «Giornata 1 ·
+/// 10/10» si leggeva come un voto su dieci (audit UI del 15/10/2026).
+String formatGiornoMeseIt(DateTime d) =>
+    '${_giorniBreviIt[d.weekday - 1].toLowerCase()} ${d.day} '
+    '${_mesiBreviIt[d.month - 1]}';
+
 /// Scadenza con il GIORNO: `Sab 10/10/26 · ore 12:00`.
 ///
 /// Diversa da [formatScadenzaIt], che dice solo il giorno della settimana e

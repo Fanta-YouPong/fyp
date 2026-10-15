@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../models/fantagiornata_model.dart';
 import '../models/giornata_score_model.dart';
+import '../models/schieramento_window.dart';
+import '../models/ultimo_voto_atleta.dart';
 
 /// Letture degli SCORE propri dell'utente (`users/{uid}/scores/{gid}`,
 /// leggibili solo dal proprietario/admin) e delle giornate `calcolata`.
@@ -82,5 +84,34 @@ class ScoresRepository {
       }
     }
     return out;
+  }
+
+  /// Voto di un atleta nell'ultima giornata CALCOLATA con voti atleta (le
+  /// Fantagiornate Torneo non ne producono, TP-001 §1), per la scheda
+  /// atleta. `null` se non c'e' ancora nessuna giornata calcolata.
+  ///
+  /// Con [uid] si legge anche la propria pagella di quella giornata: se
+  /// l'atleta era uno dei propri slot, la sua scomposizione del voto e' li'.
+  Future<UltimoVotoAtleta?> ultimoVotoAtleta(
+    String playerId, {
+    String? uid,
+  }) async {
+    final giornate = await giornateCalcolate();
+    final conVoti = giornate.where((g) => !giornataAPronostici(g.tipo));
+    if (conVoti.isEmpty) return null;
+    final giornata = conVoti.last;
+    final voti = await votiResults(giornata.id, [playerId]);
+    ScoreDetail? dettaglio;
+    if (uid != null) {
+      final score = await scoreFor(uid, giornata.id);
+      dettaglio = score?.dettaglio
+          .where((d) => d.playerId == playerId)
+          .firstOrNull;
+    }
+    return UltimoVotoAtleta(
+      giornata: giornata,
+      voto: voti[playerId],
+      dettaglio: dettaglio,
+    );
   }
 }

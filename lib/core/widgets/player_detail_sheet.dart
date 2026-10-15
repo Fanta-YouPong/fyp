@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../features/scores/pagelle_logic.dart';
+import '../../features/scores/widgets/voto_breakdown_widgets.dart';
 import '../models/player_model.dart';
+import '../models/ultimo_voto_atleta.dart';
+import '../services/auth_service.dart';
 import '../services/fascia_config.dart';
-import '../theme/app_colors.dart';
-import '../theme/score_colors.dart';
+import '../services/scores_repository.dart';
+import '../theme/app_tokens.dart';
+import '../utils/date_format_it.dart';
 import 'fascia_badge.dart';
 import 'player_avatar_circle.dart';
+import 'vote_badge.dart';
 
 int playerAge(DateTime birthDate, DateTime now) {
   var age = now.year - birthDate.year;
@@ -31,134 +37,279 @@ String playerAgeLabel(DateTime birthDate, DateTime now) =>
     ? '${playerAge(birthDate, now)} anni'
     : 'Non disponibile';
 
+String _formatDate(DateTime date) =>
+    '${date.day.toString().padLeft(2, '0')}/'
+    '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+/// Carica il voto dell'atleta nell'ultima giornata calcolata.
+typedef CaricaUltimoVoto = Future<UltimoVotoAtleta?> Function(PlayerModel);
+
 Future<void> showPlayerDetailSheet(
   BuildContext context,
   PlayerModel player, {
-  DateTime? now,
-}) => showModalBottomSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (_) => PlayerDetailSheet(player: player, now: now),
-);
+  CaricaUltimoVoto? caricaUltimoVoto,
+}) {
+  // Si legge PRIMA di aprire il foglio: il suo contesto non sta sotto lo
+  // scope dell'autenticazione in ogni punto da cui la scheda si apre.
+  final uid = context
+      .getInheritedWidgetOfExactType<AuthServiceScope>()
+      ?.service
+      .currentUser
+      ?.uid;
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => PlayerDetailSheet(
+      player: player,
+      caricaUltimoVoto:
+          caricaUltimoVoto ??
+          // `async`: un Firebase non inizializzato (test, avvio fallito)
+          // diventa un futuro fallito, che nasconde la sezione, e non
+          // un'eccezione durante l'apertura della scheda.
+          (p) async => ScoresRepository().ultimoVotoAtleta(p.id, uid: uid),
+    ),
+  );
+}
 
-class PlayerDetailSheet extends StatelessWidget {
-  const PlayerDetailSheet({super.key, required this.player, this.now});
+/// **Scheda atleta**: si apre toccando un atleta in pagella, rosa e mercato.
+///
+/// Com'era fino alla 2.1.1, e perché è cambiata (audit UI del 15/10/2026,
+/// intervento 6): era un elenco verticale di coppie etichetta/valore, con i
+/// dati utili — media, presenze, prezzo — in fondo, due righe «Non
+/// disponibile» per data di nascita ed età, e due maniglie in cima (quella del
+/// tema e una disegnata a mano). Ora:
+///
+/// - **una maniglia sola**, quella del tema del foglio;
+/// - in testa nome, fascia e, accanto alla pastiglia, **cosa vuol dire** la
+///   fascia («terza fascia della 2ª · rank 41–70 uomini»);
+/// - **una griglia di sei dati** leggibile a colpo d'occhio: Media, Presenze,
+///   Prezzo, Categoria, Rank, Genere;
+/// - **l'ultima giornata**: il voto e, quando la propria pagella la porta, la
+///   sintesi di come è nato, con il varco al dettaglio del voto.
+class PlayerDetailSheet extends StatefulWidget {
+  const PlayerDetailSheet({
+    super.key,
+    required this.player,
+    this.caricaUltimoVoto,
+  });
 
   final PlayerModel player;
-  final DateTime? now;
+
+  /// `null` ⇒ nessuna sezione «Ultima giornata» (e nessuna lettura).
+  final CaricaUltimoVoto? caricaUltimoVoto;
+
+  @override
+  State<PlayerDetailSheet> createState() => _PlayerDetailSheetState();
+}
+
+class _PlayerDetailSheetState extends State<PlayerDetailSheet> {
+  Future<UltimoVotoAtleta?>? _ultimo;
+
+  @override
+  void initState() {
+    super.initState();
+    // Una lettura sola, all'apertura: mai in `build`.
+    _ultimo = widget.caricaUltimoVoto?.call(widget.player);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final referenceDate = now ?? DateTime.now();
-    final birthDate = player.dataNascita;
-    final media = player.media;
-    final fascia = player.fascia;
-    final def = fascia == null
-        ? null
-        : fasceUfficiali
-              .tabellaFor(player.sesso)
-              .where((f) => f.label == fascia)
-              .firstOrNull;
+    final player = widget.player;
     return DraggableScrollableSheet(
       key: const Key('player-detail-sheet'),
       expand: false,
-      initialChildSize: .86,
-      minChildSize: .5,
+      initialChildSize: .72,
+      minChildSize: .4,
       maxChildSize: .96,
       builder: (context, controller) => SingleChildScrollView(
         controller: controller,
         padding: EdgeInsets.fromLTRB(
-          20,
-          12,
-          20,
-          24 + MediaQuery.viewInsetsOf(context).bottom,
+          AppLayout.pagePadding,
+          0,
+          AppSpacing.sm,
+          AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(right: AppSpacing.sm),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Testata(player: player),
+              const SizedBox(height: AppSpacing.lg),
+              _GrigliaDati(player: player),
+              if (_ultimo != null) _UltimaGiornata(futuro: _ultimo!),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Avatar, nome per intero, fascia con la sua spiegazione, e la X.
+class _Testata extends StatelessWidget {
+  const _Testata({required this.player});
+
+  final PlayerModel player;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final fascia = player.fascia;
+    final spiegazione = fascia == null ? null : spiegaFascia(player);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // `PlayerAvatarCircle` e non `CircleAvatar` + `NetworkImage`: senza un
+        // gestore d'errore, un avatar che non carica (429 di DiceBear,
+        // telefono offline) arrivava a `FlutterError.onError` e Crashlytics lo
+        // contava come arresto anomalo.
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          child: PlayerAvatarCircle(
+            avatarUrl: player.avatarUrl.trim(),
+            name: player.nome,
+            categoria: player.categoria,
+            radius: 32,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Il nome per intero, su più righe se serve: è l'unico dato
+              // che identifica l'atleta.
+              Text(
+                player.nome,
+                softWrap: true,
+                style: tema.textTheme.headlineSmall,
+              ),
+              if (fascia != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FasciaBadge(
+                      key: const Key('player-detail-fascia'),
+                      fascia: fascia,
+                    ),
+                    Text(
+                      spiegazione!,
+                      key: const Key('player-detail-fascia-spiegazione'),
+                      style: tema.textTheme.bodySmall?.copyWith(
+                        color: tema.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        IconButton(
+          tooltip: 'Chiudi dettaglio giocatore',
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.close_rounded),
+        ),
+      ],
+    );
+  }
+}
+
+/// «terza fascia della 2ª · rank 41–70 uomini»: cosa vuol dire la pastiglia,
+/// in una riga.
+String spiegaFascia(PlayerModel player) {
+  final fascia = player.fascia!;
+  final esteso = fasciaPerEsteso(fascia).replaceFirst(' categoria', '');
+  final def = fasceUfficiali
+      .tabellaFor(player.sesso)
+      .where((f) => f.label == fascia)
+      .firstOrNull;
+  if (def == null) return esteso;
+  final chi = player.sesso.toUpperCase() == 'F' ? 'donne' : 'uomini';
+  return '$esteso · rank ${def.rankMin}–${def.rankMax} $chi';
+}
+
+/// Sei dati in una griglia: due righe da tre su telefono. Col testo grande le
+/// colonne scendono a due, poi a una, invece di stringere le cifre.
+class _GrigliaDati extends StatelessWidget {
+  const _GrigliaDati({required this.player});
+
+  final PlayerModel player;
+
+  @override
+  Widget build(BuildContext context) {
+    final celle = <Widget>[
+      _Cella(
+        etichetta: 'Media',
+        // Una media è un VOTO: la pastiglia della scala ufficiale, con la
+        // virgola e S.V. per chi non è mai sceso in campo a voto.
+        valore: VoteBadge(value: player.media, variant: VoteBadgeVariant.riga),
+      ),
+      _Cella.testo(etichetta: 'Presenze', testo: '${player.presenzeAVoto}'),
+      _Cella.testo(etichetta: 'Prezzo', testo: '${player.prezzo} CR'),
+      _Cella.testo(etichetta: 'Categoria', testo: '${player.categoria}ª'),
+      _Cella.testo(etichetta: 'Rank', testo: '${player.rank}'),
+      _Cella.testo(etichetta: 'Genere', testo: player.sesso),
+    ];
+    final scala = MediaQuery.textScalerOf(context).scale(1);
+    final colonne = scala > 1.6
+        ? 1
+        : scala > 1.3
+        ? 2
+        : 3;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = AppSpacing.sm;
+        final larghezza =
+            (constraints.maxWidth - gap * (colonne - 1)) / colonne;
+        return Wrap(
+          key: const Key('player-detail-griglia'),
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final c in celle) SizedBox(width: larghezza, child: c),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _Cella extends StatelessWidget {
+  const _Cella({required this.etichetta, required this.valore});
+
+  _Cella.testo({required String etichetta, required String testo})
+    : this(etichetta: etichetta, valore: _Valore(testo));
+
+  final String etichetta;
+  final Widget valore;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: tema.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.md,
+          AppSpacing.sm,
+          AppSpacing.md,
+          AppSpacing.sm,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Align(
-              alignment: Alignment.center,
-              child: Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: IconButton(
-                tooltip: 'Chiudi dettaglio giocatore',
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
-              ),
-            ),
-            _PlayerAvatar(player: player),
-            const SizedBox(height: 16),
-            Text(
-              player.nome,
-              textAlign: TextAlign.center,
-              softWrap: true,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w900,
-                color: AppColors.textPrimary,
-              ),
-            ),
-            // La fascia ufficiale, grande e nella tinta della categoria,
-            // subito sotto il nome: è la prima cosa che il listone dice
-            // dell'atleta.
-            if (fascia != null) ...[
-              const SizedBox(height: 12),
-              Center(
-                child: FasciaBadge(
-                  key: const Key('player-detail-fascia'),
-                  fascia: fascia,
-                  size: FasciaBadgeSize.grande,
-                ),
-              ),
-            ],
-            const SizedBox(height: 24),
-            _DetailValue(label: 'Genere', value: player.sesso),
-            _DetailValue(label: 'Categoria', value: '${player.categoria}ª'),
-            if (fascia != null)
-              _DetailValue(
-                label: 'Fascia',
-                // Il range su una riga sua: spezzato a metà («41–» / «70»)
-                // non si legge più come un intervallo.
-                value: [
-                  '$fascia · ${fasciaPerEsteso(fascia)}',
-                  if (def != null)
-                    'Rank ${def.rankMin}–${def.rankMax} '
-                        '${player.sesso.toUpperCase() == 'F' ? 'fra le donne' : 'fra gli uomini'}',
-                ].join('\n'),
-              ),
-            _DetailValue(label: 'Rank', value: '${player.rank}'),
-            _DetailValue(label: 'Prezzo', value: '${player.prezzo} crediti'),
-            _DetailValue(
-              label: 'Data di nascita',
-              value: playerBirthDateLabel(birthDate, referenceDate),
-            ),
-            _DetailValue(
-              label: 'Età',
-              value: playerAgeLabel(birthDate, referenceDate),
-            ),
-            _DetailValue(
-              label: 'Media',
-              // Una media è un VOTO: sempre un decimale, come la pastiglia e
-              // come le medie del mercato e della formazione. Quello che
-              // mancava era la virgola.
-              value: media == null
-                  ? 'S.V.'
-                  : media.toStringAsFixed(1).replaceAll('.', ','),
-              valueColor: scoreColor(media),
-            ),
-            _DetailValue(
-              label: 'Presenze a voto',
-              value: '${player.presenzeAVoto}',
-            ),
+            Text(etichetta, style: tema.textTheme.labelSmall),
+            const SizedBox(height: AppSpacing.xs),
+            valore,
           ],
         ),
       ),
@@ -166,60 +317,110 @@ class PlayerDetailSheet extends StatelessWidget {
   }
 }
 
-class _PlayerAvatar extends StatelessWidget {
-  const _PlayerAvatar({required this.player});
+class _Valore extends StatelessWidget {
+  const _Valore(this.testo);
 
-  final PlayerModel player;
+  final String testo;
 
   @override
   Widget build(BuildContext context) {
-    // `PlayerAvatarCircle` e non `CircleAvatar` + `NetworkImage`: senza un
-    // gestore d'errore, un avatar che non carica (429 di DiceBear, telefono
-    // offline) arrivava a `FlutterError.onError` e Crashlytics lo contava
-    // come arresto anomalo.
-    return Center(
-      child: PlayerAvatarCircle(
-        avatarUrl: player.avatarUrl.trim(),
-        name: player.nome,
-        categoria: player.categoria,
-        radius: 48,
+    final tema = Theme.of(context);
+    return Text(
+      testo,
+      style: tema.textTheme.titleLarge?.copyWith(
+        color: tema.colorScheme.onSurface,
       ),
     );
   }
 }
 
-class _DetailValue extends StatelessWidget {
-  const _DetailValue({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+/// «Ultima giornata»: il voto, la sintesi di come è nato quando la si
+/// conosce, e il varco al dettaglio.
+///
+/// Durante il caricamento e in caso d'errore la sezione non compare: è un
+/// complemento della scheda, e un errore qui non deve coprire i dati sopra.
+class _UltimaGiornata extends StatelessWidget {
+  const _UltimaGiornata({required this.futuro});
 
-  final String label;
-  final String value;
-  final Color? valueColor;
+  final Future<UltimoVotoAtleta?> futuro;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          softWrap: true,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: valueColor ?? AppColors.textPrimary,
-            fontWeight: FontWeight.w800,
+  Widget build(BuildContext context) {
+    return FutureBuilder<UltimoVotoAtleta?>(
+      future: futuro,
+      builder: (context, snap) {
+        final ultimo = snap.data;
+        if (ultimo == null) return const SizedBox.shrink();
+        final tema = Theme.of(context);
+        final g = ultimo.giornata;
+        final data = g.dataInizio;
+        final slot = ultimo.dettaglio;
+        final breakdown = slot?.breakdown;
+        final sintesi = breakdown == null ? '' : sintesiVoto(breakdown);
+        // La propria pagella è la fonte del voto dello slot (override
+        // compresi); altrimenti il voto pubblico.
+        final voto = slot?.votoFinale ?? ultimo.voto;
+        return Padding(
+          key: const Key('player-detail-ultima-giornata'),
+          padding: const EdgeInsets.only(top: AppSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Ultima giornata', style: tema.textTheme.labelSmall),
+              const SizedBox(height: AppSpacing.sm),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tema.colorScheme.surface,
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  border: Border.all(color: tema.colorScheme.outline),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              [
+                                'Giornata ${g.numero}',
+                                if (data != null) formatGiornoMeseIt(data),
+                              ].join(' · '),
+                              style: tema.textTheme.titleMedium,
+                            ),
+                            if (sintesi.isNotEmpty)
+                              Text(
+                                sintesi,
+                                style: tema.textTheme.bodySmall?.copyWith(
+                                  color: tema.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      VoteBadge(
+                        value: voto,
+                        variant: VoteBadgeVariant.pagella,
+                        votoPolitico: slot?.votoPolitico ?? false,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (slot != null)
+                Center(
+                  child: TextButton(
+                    key: const Key('player-detail-dettaglio-voto'),
+                    onPressed: () => showVotoBreakdownSheet(context, slot),
+                    child: const Text('Vedi il dettaglio del voto ›'),
+                  ),
+                ),
+            ],
           ),
-        ),
-      ],
-    ),
-  );
+        );
+      },
+    );
+  }
 }
-
-String _formatDate(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/'
-    '${date.month.toString().padLeft(2, '0')}/${date.year}';

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +11,7 @@ import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/utils/date_format_it.dart';
 import '../../core/utils/score_format.dart';
 import '../../core/widgets/profile_avatar_button.dart';
 import '../../core/widgets/skeletons.dart';
@@ -26,16 +28,21 @@ import 'services/leaderboard_service.dart';
 import 'user_detail_sheet.dart';
 
 class LeaderboardPage extends StatelessWidget {
-  const LeaderboardPage({super.key});
+  const LeaderboardPage({super.key, this.service, this.currentUserId});
+
+  /// Iniettabili nei test, come in MarketPage: senza, la pagina legge da
+  /// Firebase.
+  final LeaderboardService? service;
+  final String? currentUserId;
 
   @override
   Widget build(BuildContext context) {
-    final currentUserId = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid = currentUserId ?? FirebaseAuth.instance.currentUser?.uid ?? '';
 
     return BlocProvider(
       create: (context) =>
-          LeaderboardBloc(LeaderboardService())
-            ..add(LoadLeaderboard(currentUserId)),
+          LeaderboardBloc(service ?? LeaderboardService())
+            ..add(LoadLeaderboard(uid)),
       child: const _LeaderboardView(),
     );
   }
@@ -126,22 +133,25 @@ class _ClassificaSkeleton extends StatelessWidget {
             color: colori.surface,
             border: Border(bottom: BorderSide(color: colori.outline)),
           ),
-          child: const SizedBox(
+          // Elenco orizzontale fermo, come la fascia vera, e non una `Row`:
+          // le tre sagome sono larghe 392 pt e su un telefono da 390 la
+          // `Row` debordava di 38.
+          child: SizedBox(
             height: 60,
-            child: Padding(
-              padding: EdgeInsets.symmetric(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(
                 horizontal: AppLayout.pagePadding,
                 vertical: AppSpacing.sm,
               ),
-              child: Row(
-                children: [
-                  SkeletonBox(width: 96, height: 36, radius: AppRadius.xl),
-                  SizedBox(width: AppSpacing.sm),
-                  SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
-                  SizedBox(width: AppSpacing.sm),
-                  SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
-                ],
-              ),
+              children: const [
+                SkeletonBox(width: 96, height: 36, radius: AppRadius.xl),
+                SizedBox(width: AppSpacing.sm),
+                SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+                SizedBox(width: AppSpacing.sm),
+                SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+              ],
             ),
           ),
         ),
@@ -167,11 +177,12 @@ class _ChipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // La data per esteso, «sab 10 ott»: «Giornata 1 · 10/10» si leggeva
+    // come un punteggio su dieci (audit UI del 15/10/2026, intervento 7).
     String data(FantagiornataModel g) {
       final d = g.dataInizio;
       if (d == null) return '';
-      return ' · ${d.day.toString().padLeft(2, '0')}/'
-          '${d.month.toString().padLeft(2, '0')}';
+      return ' · ${formatGiornoMeseIt(d)}';
     }
 
     // `AppFilterChip`, la chip condivisa dell'app: erano `ChoiceChip` grezze
@@ -329,22 +340,125 @@ class _ClassificaChiusa extends StatelessWidget {
 }
 
 /// Lista dalle entries denormalizzate (dense ranking precalcolato).
-class _EntriesList extends StatelessWidget {
+///
+/// **La propria riga resta fissata in basso finché non la si raggiunge
+/// scorrendo** (audit UI del 15/10/2026, intervento 7): con sessanta squadre
+/// la riga evidenziata c'era, ma bisognava cercarla. Un tocco sulla riga
+/// fissata porta alla riga vera; quando questa è interamente nello schermo la
+/// copia in fondo sparisce, per non mostrare due volte la stessa squadra.
+///
+/// Se la propria squadra è oltre le righe lette ([ClassificaResult.mia]) la
+/// riga in fondo resta sempre: non c'è una riga vera da raggiungere.
+class _EntriesList extends StatefulWidget {
   const _EntriesList({
     required this.result,
     required this.currentUserId,
     required this.isGenerale,
   });
 
-  final dynamic result; // ClassificaResult
+  final ClassificaResult result;
   final String currentUserId;
   final bool isGenerale;
 
   @override
+  State<_EntriesList> createState() => _EntriesListState();
+}
+
+class _EntriesListState extends State<_EntriesList> {
+  final _scroll = ScrollController();
+
+  /// Chiave della propria riga NELL'ELENCO: dice se è costruita e dove sta.
+  final _chiaveMia = GlobalKey(debugLabel: 'classifica-riga-mia');
+
+  /// La propria riga è interamente visibile nell'elenco. Parte da `false`:
+  /// finché il primo layout non lo smentisce, la riga fissata c'è.
+  bool _miaVisibile = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ricontrollaDopoIlLayout();
+  }
+
+  @override
+  void didUpdateWidget(covariant _EntriesList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.result, widget.result)) {
+      _ricontrollaDopoIlLayout();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  int get _indiceMio =>
+      widget.result.entries.indexWhere((e) => e.uid == widget.currentUserId);
+
+  void _ricontrollaDopoIlLayout() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _aggiornaVisibilita();
+    });
+  }
+
+  /// Vera se la riga è costruita e sta tutta fra il bordo alto e il bordo
+  /// basso dell'elenco. Un `ListView.builder` non costruisce le righe lontane:
+  /// senza contesto la riga non è visibile per definizione.
+  bool _calcolaVisibilita() {
+    final box = _chiaveMia.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !_scroll.hasClients) {
+      return false;
+    }
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return false;
+    final pos = _scroll.position.pixels;
+    // Offset che la porterebbe in cima e in fondo: è tutta visibile quando la
+    // posizione attuale sta fra i due.
+    final inCima = viewport.getOffsetToReveal(box, 0).offset;
+    final inFondo = viewport.getOffsetToReveal(box, 1).offset;
+    const tolleranza = 0.5;
+    return pos <= inCima + tolleranza && pos >= inFondo - tolleranza;
+  }
+
+  void _aggiornaVisibilita() {
+    final visibile = _calcolaVisibilita();
+    if (visibile != _miaVisibile) setState(() => _miaVisibile = visibile);
+  }
+
+  /// Porta la riga vera al centro dell'elenco. Se non è ancora costruita, si
+  /// salta prima a una stima proporzionale e poi si rifinisce: le righe
+  /// hanno altezze simili, e la stima basta a farla costruire.
+  Future<void> _raggiungi() async {
+    final indice = _indiceMio;
+    if (indice < 0 || !_scroll.hasClients) return;
+    if (_chiaveMia.currentContext == null) {
+      final pos = _scroll.position;
+      final totale = pos.maxScrollExtent + pos.viewportDimension;
+      final stima = totale * indice / widget.result.entries.length;
+      _scroll.jumpTo(stima.clamp(0.0, pos.maxScrollExtent));
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    final contesto = _chiaveMia.currentContext;
+    if (contesto == null || !mounted || !contesto.mounted) return;
+    await Scrollable.ensureVisible(
+      contesto,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeOutCubic,
+    );
+    if (mounted) _aggiornaVisibilita();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final List<ClassificaEntry> entries = result.entries;
-    final ClassificaEntry? mia = result.mia;
-    final bool troncata = result.troncata;
+    final entries = widget.result.entries;
+    final indiceMio = _indiceMio;
+    final ClassificaEntry? fissata = indiceMio >= 0
+        ? (_miaVisibile ? null : entries[indiceMio])
+        : widget.result.mia;
+    final raggiungibile = indiceMio >= 0;
 
     if (entries.isEmpty) {
       return ListView(
@@ -364,9 +478,11 @@ class _EntriesList extends StatelessWidget {
       );
     }
 
+    final testo = Theme.of(context).textTheme;
+    final colori = Theme.of(context).colorScheme;
     return Column(
       children: [
-        if (troncata)
+        if (widget.result.troncata)
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppLayout.pagePadding,
@@ -382,46 +498,86 @@ class _EntriesList extends StatelessWidget {
             ),
           ),
         Expanded(
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-              AppLayout.pagePadding,
-              AppSpacing.md,
-              AppLayout.pagePadding,
-              AppSpacing.xl,
-            ),
-            itemCount: entries.length,
-            itemBuilder: (context, index) {
-              final e = entries[index];
-              return _EntryCard(
-                entry: e,
-                isCurrentUser: e.uid == currentUserId,
-                isGenerale: isGenerale,
-              );
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (_) {
+              _aggiornaVisibilita();
+              return false;
             },
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (_) {
+                _aggiornaVisibilita();
+                return false;
+              },
+              child: ListView.builder(
+                key: const ValueKey('classifica-elenco'),
+                controller: _scroll,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppLayout.pagePadding,
+                  AppSpacing.md,
+                  AppLayout.pagePadding,
+                  AppSpacing.xl,
+                ),
+                itemCount: entries.length,
+                itemBuilder: (context, index) {
+                  final e = entries[index];
+                  final mia = index == indiceMio;
+                  return _EntryCard(
+                    key: mia ? _chiaveMia : null,
+                    entry: e,
+                    isCurrentUser: e.uid == widget.currentUserId,
+                    isGenerale: widget.isGenerale,
+                  );
+                },
+              ),
+            ),
           ),
         ),
-        // La propria riga resta ancorata in fondo quando si e' oltre le
-        // righe mostrate. E' una delle tre fasce fisse del sistema: bordo superiore,
-        // non un'ombra verso l'alto.
-        if (mia != null)
+        // La propria riga resta ancorata in fondo finche' non la si vede
+        // nell'elenco. E' una delle tre fasce fisse del sistema: bordo
+        // superiore, non un'ombra verso l'alto.
+        if (fissata != null)
           DecoratedBox(
-            decoration: const BoxDecoration(
-              color: AppColors.surface,
-              border: Border(top: BorderSide(color: AppColors.border)),
+            key: const ValueKey('classifica-riga-fissata'),
+            decoration: BoxDecoration(
+              color: colori.surface,
+              border: Border(top: BorderSide(color: colori.outline)),
             ),
             child: SafeArea(
               top: false,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppLayout.pagePadding,
-                  vertical: AppSpacing.md,
+                padding: const EdgeInsets.fromLTRB(
+                  AppLayout.pagePadding,
+                  AppSpacing.sm,
+                  AppLayout.pagePadding,
+                  AppSpacing.md,
                 ),
-                child: _EntryCard(
-                  entry: mia,
-                  isCurrentUser: true,
-                  isGenerale: isGenerale,
-                  isSticky: true,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                      child: Text(
+                        raggiungibile
+                            ? 'La tua posizione · tocca per raggiungerla'
+                            : 'La tua posizione',
+                        textAlign: TextAlign.center,
+                        style: testo.bodySmall?.copyWith(
+                          color: colori.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    _EntryCard(
+                      entry: fissata,
+                      isCurrentUser: true,
+                      isGenerale: widget.isGenerale,
+                      isSticky: true,
+                      // Nell'elenco il tocco apre il dettaglio; qui porta
+                      // alla riga vera, che il dettaglio lo apre a sua volta.
+                      onTapOverride: raggiungibile ? _raggiungi : null,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -449,16 +605,21 @@ class _EntriesList extends StatelessWidget {
 ///   atleta nei token.
 class _EntryCard extends StatelessWidget {
   const _EntryCard({
+    super.key,
     required this.entry,
     required this.isCurrentUser,
     required this.isGenerale,
     this.isSticky = false,
+    this.onTapOverride,
   });
 
   final ClassificaEntry entry;
   final bool isCurrentUser;
   final bool isGenerale;
   final bool isSticky;
+
+  /// Tocco al posto del dettaglio: la riga fissata porta alla riga vera.
+  final VoidCallback? onTapOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -489,19 +650,21 @@ class _EntryCard extends StatelessWidget {
         accent: isGenerale ? AppColors.brandBlue : AppColors.accentGiornata,
         // Solo la GENERALE apre il dettaglio (rosa e formazione): le
         // classifiche di giornata non caricano ne' mostrano formazioni.
-        onTap: isGenerale
-            ? () => showUserDetailSheet(
-                context,
-                UserModel(
-                  id: entry.uid,
-                  email: '',
-                  username: entry.username,
-                  teamName: entry.teamName,
-                  punteggioTotale: entry.punti,
-                  profileImageUrl: entry.profileImageUrl,
-                ),
-              )
-            : null,
+        onTap:
+            onTapOverride ??
+            (isGenerale
+                ? () => showUserDetailSheet(
+                    context,
+                    UserModel(
+                      id: entry.uid,
+                      email: '',
+                      username: entry.username,
+                      teamName: entry.teamName,
+                      punteggioTotale: entry.punti,
+                      profileImageUrl: entry.profileImageUrl,
+                    ),
+                  )
+                : null),
       ),
     );
   }

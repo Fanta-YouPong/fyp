@@ -8,6 +8,7 @@ import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/app_snackbar.dart';
+import '../../core/widgets/player_avatar_circle.dart';
 import '../../core/widgets/report_sheet.dart';
 import '../scores/pagelle_logic.dart';
 import '../scores/widgets/pagella_widgets.dart';
@@ -302,10 +303,17 @@ class _SheetHeader extends StatelessWidget {
       padding: const EdgeInsets.all(16.0),
       child: Row(
         children: [
-          const Icon(
-            Icons.account_circle_rounded,
-            size: 48,
-            color: AppColors.brandBlue,
+          // La foto della squadra, come nella riga di classifica da cui si e'
+          // aperta la scheda: qui c'era un'icona fissa, e la foto non
+          // compariva mai. Utente bloccato: iniziali, come nella riga.
+          PlayerAvatarCircle(
+            avatarUrl: urlMascherato(
+              context,
+              user.id,
+              user.profileImageUrl ?? '',
+            ),
+            name: nomeMascherato(context, user.id, user.teamName),
+            radius: 24,
           ),
           const SizedBox(width: 12),
           Expanded(

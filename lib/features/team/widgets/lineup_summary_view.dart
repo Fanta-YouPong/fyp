@@ -7,12 +7,12 @@ import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../../core/widgets/dashed_border.dart';
 import '../../../core/widgets/empty_state.dart';
-import '../../../core/widgets/section_header.dart';
 import '../../../core/utils/date_format_it.dart';
 import '../models/lineup_draft.dart';
+import 'blocchi_formazione.dart';
 import 'lineup_card.dart';
+import 'player_row.dart';
 import 'stato_vuoto_scorrevole.dart';
 
 /// Cosa succede a chi non invia la formazione (FYP-CONTRACT-LS-001 §4,
@@ -29,8 +29,9 @@ const String kTestoFormazioneNonInviata =
 /// sedici righe a piena larghezza, una sotto l'altra, con undici titolari
 /// indistinti: per sapere se il blocco alto era completo bisognava contare. Ora
 /// è una griglia divisa nei due blocchi del regolamento — 1ª/2ª e 3ª/4ª — con
-/// la quota di ciascuno scritta accanto al titolo, e la panchina come catena
-/// ordinata di subentro.
+/// la quota di ciascuno scritta accanto al titolo, e sotto i titolari di ogni
+/// blocco i SUOI cambi in ordine di subentro (impilati su telefono, affiancati
+/// da 600 px in su).
 ///
 /// Tre fasce, come vuole il design system: la **fascia di stato** in alto
 /// (sempre, anche a finestra chiusa), il corpo scorrevole, la **barra
@@ -113,12 +114,6 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
 
   bool get _vuota => _draft.titolari.isEmpty && _draft.panchina.isEmpty;
 
-  List<PlayerModel> get _bloccoAlto =>
-      _draft.titolari.where((p) => p.categoria <= 2).toList();
-
-  List<PlayerModel> get _bloccoBasso =>
-      _draft.titolari.where((p) => p.categoria >= 3).toList();
-
   @override
   Widget build(BuildContext context) {
     // La fascia di stato c'è SEMPRE, anche a formazione vuota: era proprio il
@@ -182,29 +177,26 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
         AppSpacing.xl,
       ),
       children: [
-        SectionHeader(
-          title: 'Blocco alto',
-          meta: '1ª e 2ª',
-          count: '${_bloccoAlto.length} / ${FypRules.titolariCat12}',
-          complete: _bloccoAlto.length == FypRules.titolariCat12,
+        // Ogni blocco con i SUOI cambi: un titolare S.V. lo sostituisce solo
+        // il primo panchinaro del suo blocco, e con la panchina in una catena
+        // a parte non si capiva chi entra per chi.
+        BlocchiFormazione(
+          builder: (context, blocco) => SezioneBlocco(
+            blocco: blocco,
+            draft: _draft,
+            titolari: _griglia(_draft.titolariDi(blocco)),
+            cambi: _cambi(_draft.panchinaDi(blocco)),
+          ),
         ),
-        _griglia(_bloccoAlto),
-        const SizedBox(height: AppSpacing.lg),
-        SectionHeader(
-          title: 'Blocco basso',
-          meta: '3ª e 4ª',
-          count: '${_bloccoBasso.length} / ${FypRules.titolariCat34}',
-          complete: _bloccoBasso.length == FypRules.titolariCat34,
-        ),
-        _griglia(_bloccoBasso),
-        const SizedBox(height: AppSpacing.lg),
-        SectionHeader(
-          title: 'Panchina',
-          meta: 'in ordine di subentro',
-          count: '${_draft.panchina.length} / ${FypRules.maxPanchina}',
-          complete: _draft.isPanchinaCompleta,
-        ),
-        _catenaPanchina(context),
+        if (!_draft.isPanchinaCompleta) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Panchina: ${_draft.panchina.length} su ${FypRules.maxPanchina}',
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -214,9 +206,9 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
     if (players.isEmpty) {
       return Text(
         'Nessuno schierato in questo blocco.',
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       );
     }
     return LayoutBuilder(
@@ -243,94 +235,20 @@ class _LineupSummaryViewState extends State<LineupSummaryView> {
     );
   }
 
-  /// Prima parola del nome: gli atleti sono anagrafati «COGNOME Nome».
-  static String _cognome(String nome) {
-    final parti = nome.trim().split(RegExp(r'\s+'));
-    return parti.isEmpty ? nome : parti.first;
-  }
-
-  /// La panchina è una CATENA, non un elenco: il chevron fra una casella e
-  /// l'altra dice che l'ordine è l'ordine di subentro, e non una lista in cui
-  /// la posizione non conta.
-  Widget _catenaPanchina(BuildContext context) {
-    final testo = Theme.of(context).textTheme;
-    final caselle = <Widget>[];
-    for (var i = 0; i < FypRules.maxPanchina; i++) {
-      if (i > 0) {
-        caselle.add(
-          const Icon(
-            Icons.chevron_right_rounded,
-            size: 18,
-            color: AppColors.textDisabled,
-          ),
-        );
-      }
-      final p = i < _draft.panchina.length ? _draft.panchina[i] : null;
-      final contenuto = Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.sm,
-          horizontal: AppSpacing.xs,
+  /// I cambi del blocco come catena numerata: 1º entra per primo.
+  Widget _cambi(List<PlayerModel> cambi) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < cambi.length; i++)
+        PlayerRow(
+          player: cambi[i],
+          orderIndex: i + 1,
+          onTap: widget.onPlayerTap == null
+              ? null
+              : () => widget.onPlayerTap!(cambi[i]),
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '${i + 1}',
-              style: AppNumeric.rank.copyWith(
-                color: p == null
-                    ? AppColors.textDisabled
-                    : AppColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              // SOLO IL COGNOME. Cinque caselle in fila su un telefono danno
-              // una settantina di pixel l'una: «RAGNI LORENZO» diventava
-              // «RAGNI …», cioe' il cognome piu' tre puntini inutili. Gli
-              // atleti sono anagrafati con il cognome per primo, quindi la
-              // prima parola e' esattamente cio' che serve a riconoscerli.
-              p == null ? 'libero' : _cognome(p.nome),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: testo.bodySmall?.copyWith(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: AppColors.textTertiary,
-              ),
-            ),
-          ],
-        ),
-      );
-      caselle.add(
-        Expanded(
-          child: p == null
-              // Slot vuoto: contorno tratteggiato. È l'unico significato che il
-              // design system dà al tratteggio — «qui manca qualcuno», non
-              // «qui non ci va nessuno».
-              ? DashedBorder(child: contenuto)
-              : DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: contenuto,
-                ),
-        ),
-      );
-    }
-    // `IntrinsicHeight` e non il solo `stretch`: dentro una lista l'altezza e'
-    // illimitata, e `stretch` la trasformerebbe in un vincolo infinito. Le
-    // caselle sono cinque, il costo del doppio layout e' trascurabile e in
-    // cambio la catena resta allineata anche quando un nome va a capo.
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: caselle,
-      ),
-    );
-  }
+    ],
+  );
 
   /// Barra d'azione in fondo: **porta sempre lo stato**, non solo il comando.
   Widget _barraAzione(BuildContext context) {

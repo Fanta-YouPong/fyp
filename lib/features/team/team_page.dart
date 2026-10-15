@@ -22,7 +22,6 @@ import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/finestra_builder.dart';
-import '../../core/widgets/section_header.dart';
 import '../calendar/widgets/scadenza_giornata_strip.dart';
 import 'pagelle_squadra_view.dart';
 import 'bloc/lineup_bloc.dart';
@@ -34,6 +33,7 @@ import 'services/lineup_service.dart';
 import 'team_roster_section.dart';
 import 'widgets/add_cta.dart';
 import 'widgets/avviso_rimossi_dialog.dart';
+import 'widgets/blocchi_formazione.dart';
 import 'widgets/formation_content_selector.dart';
 import 'widgets/giornata_torneo_view.dart';
 import 'widgets/lineup_selector_page.dart';
@@ -357,7 +357,7 @@ class _TeamPageViewState extends State<_TeamPageView>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 2, vsync: this);
   }
 
   @override
@@ -450,8 +450,9 @@ class _TeamPageViewState extends State<_TeamPageView>
                     ? TabBar(
                         controller: _tabController,
                         tabs: const [
-                          Tab(text: 'Titolari'),
-                          Tab(text: 'Panchina'),
+                          // Titolari e panchina in una scheda sola, divisa
+                          // per blocco: chi entra per chi si legge lì.
+                          Tab(text: 'Formazione'),
                           Tab(text: 'Disponibili'),
                         ],
                       )
@@ -694,28 +695,12 @@ class _TeamPageViewState extends State<_TeamPageView>
               primary: true,
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
-                SectionHeader(
-                  title: 'Titolari',
-                  meta:
-                      '${FypRules.titolariCat12} di 1ª/2ª + '
-                      '${FypRules.titolariCat34} di 3ª/4ª',
-                  count: '${draft.titolari.length} / ${FypRules.totalTitolari}',
-                  complete: draft.isTitolariCompleti,
+                const SizedBox(height: AppSpacing.md),
+                BlocchiFormazione(
+                  builder: (context, blocco) =>
+                      _sezioneBloccoEditabile(context, draft, blocco),
                 ),
-                for (final player in draft.titolari)
-                  PlayerRow(
-                    player: player,
-                    actions: [
-                      _actionButton(
-                        Icons.close_rounded,
-                        AppColors.error,
-                        'Rimuovi',
-                        () => context.read<LineupBloc>().add(
-                          MovePlayerToRiserve(player),
-                        ),
-                      ),
-                    ],
-                  ),
+                const SizedBox(height: AppSpacing.md),
                 if (!draft.isTitolariCompleti)
                   AddCta(
                     label: 'Aggiungi titolari',
@@ -723,58 +708,12 @@ class _TeamPageViewState extends State<_TeamPageView>
                         '${FypRules.titolariCat12} di 1ª/2ª + ${FypRules.titolariCat34} di 3ª/4ª',
                     onTap: () => _openSelector(context, SelectorMode.titolari),
                   ),
-                const SizedBox(height: 8),
-                SectionHeader(
-                  title: 'Panchina',
-                  meta: 'in ordine di subentro',
-                  count: '${draft.panchina.length} / ${FypRules.maxPanchina}',
-                  complete: draft.isPanchinaCompleta,
-                ),
-                if (draft.panchina.isNotEmpty)
-                  ReorderableListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: draft.panchina.length,
-                    onReorderItem: (oldIndex, newIndex) => context
-                        .read<LineupBloc>()
-                        .add(ReorderPanchina(oldIndex, newIndex)),
-                    itemBuilder: (context, index) {
-                      final player = draft.panchina[index];
-                      return PlayerRow(
-                        key: ValueKey(player.id),
-                        player: player,
-                        orderIndex: index + 1,
-                        actions: [
-                          _actionButton(
-                            Icons.close_rounded,
-                            AppColors.error,
-                            'Rimuovi',
-                            () => context.read<LineupBloc>().add(
-                              MovePlayerToRiserve(player),
-                            ),
-                          ),
-                          ReorderableDragStartListener(
-                            index: index,
-                            // Il disegno resta l'icona; l'area di presa sale a
-                            // 48dp. Nuda era un bersaglio da 24.
-                            child: const SizedBox(
-                              width: AppLayout.minTouchTarget,
-                              height: AppLayout.minTouchTarget,
-                              child: Icon(
-                                Icons.drag_handle_rounded,
-                                color: AppColors.textDisabled,
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                  ),
                 if (!draft.isPanchinaCompleta)
                   AddCta(
                     label: 'Aggiungi panchinari',
                     sublabel:
-                        'Fino a ${FypRules.maxPanchina} sostituti in ordine di subentro',
+                        'Fino a ${FypRules.maxPanchina} sostituti: ognuno '
+                        'entra solo nel suo blocco',
                     onTap: () => _openSelector(context, SelectorMode.panchina),
                   ),
                 const SizedBox(height: 8),
@@ -839,12 +778,11 @@ class _TeamPageViewState extends State<_TeamPageView>
             context,
             draft,
             // Ogni scheda ha il suo elenco `primary`: il controller interno
-            // del `NestedScrollView` li regge tutti e tre.
+            // del `NestedScrollView` li regge entrambi.
             TabBarView(
               controller: _tabController,
               children: [
-                _buildTitolariList(context, draft),
-                _buildPanchinaList(context, draft),
+                _buildFormazioneList(context, draft),
                 _buildRiserveList(context, draft),
               ],
             ),
@@ -975,15 +913,18 @@ class _TeamPageViewState extends State<_TeamPageView>
     );
   }
 
-  Widget _buildTitolariList(BuildContext context, LineupDraft draft) {
-    if (draft.titolari.isEmpty) {
+  /// Scheda «Formazione» della modifica: i due blocchi, ciascuno con i suoi
+  /// titolari e sotto i suoi cambi in ordine di subentro.
+  Widget _buildFormazioneList(BuildContext context, LineupDraft draft) {
+    if (draft.titolari.isEmpty && draft.panchina.isEmpty) {
       return _emptyHint(
         Icons.groups_rounded,
-        'Nessun titolare.',
-        'Promuovi i tuoi ${FypRules.totalTitolari} dalla scheda Disponibili.',
+        'Nessuno schierato.',
+        'Scegli i tuoi ${FypRules.totalTitolari} titolari e '
+            '${FypRules.maxPanchina} sostituti dalla scheda Disponibili.',
       );
     }
-    return ListView.builder(
+    return ListView(
       primary: true,
       padding: const EdgeInsets.fromLTRB(
         AppLayout.pagePadding,
@@ -991,83 +932,100 @@ class _TeamPageViewState extends State<_TeamPageView>
         AppLayout.pagePadding,
         AppSpacing.lg,
       ),
-      itemCount: draft.titolari.length,
-      itemBuilder: (context, index) {
-        final player = draft.titolari[index];
-        return PlayerRow(
-          player: player,
-          actions: [
-            _actionButton(
-              Icons.event_seat_rounded,
-              AppColors.brandBlue,
-              'In panchina',
-              () => _spostaInPanchina(context, player),
-            ),
-            _actionButton(
-              Icons.close_rounded,
-              AppColors.error,
-              'Tra i disponibili',
-              () => context.read<LineupBloc>().add(MovePlayerToRiserve(player)),
-            ),
-          ],
-        );
-      },
+      children: [
+        BlocchiFormazione(
+          builder: (context, blocco) =>
+              _sezioneBloccoEditabile(context, draft, blocco, completa: true),
+        ),
+      ],
     );
   }
 
-  Widget _buildPanchinaList(BuildContext context, LineupDraft draft) {
-    if (draft.panchina.isEmpty) {
-      return _emptyHint(
-        Icons.event_seat_rounded,
-        'Panchina vuota.',
-        'Aggiungi ${FypRules.maxPanchina} sostituti dalla scheda Disponibili: '
-            'l\'ordine e\' l\'ordine di subentro.',
-      );
-    }
-    return ReorderableListView.builder(
-      primary: true,
-      padding: const EdgeInsets.fromLTRB(
-        AppLayout.pagePadding,
-        AppSpacing.md,
-        AppLayout.pagePadding,
-        AppSpacing.lg,
+  /// Sezione di un blocco con le azioni. [completa] = modifica (sposta in
+  /// panchina, promuovi, togli); altrimenti composizione guidata (solo
+  /// togli), dove si aggiunge dal selettore.
+  Widget _sezioneBloccoEditabile(
+    BuildContext context,
+    LineupDraft draft,
+    BloccoFormazione blocco, {
+    bool completa = false,
+  }) {
+    final titolari = draft.titolariDi(blocco);
+    final cambi = draft.panchinaDi(blocco);
+    void togli(PlayerModel p) =>
+        context.read<LineupBloc>().add(MovePlayerToRiserve(p));
+    return SezioneBlocco(
+      blocco: blocco,
+      draft: draft,
+      titolari: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final player in titolari)
+            PlayerRow(
+              player: player,
+              actions: [
+                if (completa)
+                  _actionButton(
+                    Icons.event_seat_rounded,
+                    AppColors.brandBlue,
+                    'In panchina',
+                    () => _spostaInPanchina(context, player),
+                  ),
+                _actionButton(
+                  Icons.close_rounded,
+                  AppColors.error,
+                  completa ? 'Tra i disponibili' : 'Rimuovi',
+                  () => togli(player),
+                ),
+              ],
+            ),
+        ],
       ),
-      itemCount: draft.panchina.length,
-      onReorderItem: (oldIndex, newIndex) =>
-          context.read<LineupBloc>().add(ReorderPanchina(oldIndex, newIndex)),
-      itemBuilder: (context, index) {
-        final player = draft.panchina[index];
-        return PlayerRow(
-          key: ValueKey(player.id),
-          player: player,
-          orderIndex: index + 1,
-          actions: [
-            _actionButton(
-              Icons.arrow_upward_rounded,
-              AppColors.selectedInk,
-              'Titolare',
-              () => _promuoviATitolare(context, player),
-            ),
-            _actionButton(
-              Icons.close_rounded,
-              AppColors.error,
-              'Tra i disponibili',
-              () => context.read<LineupBloc>().add(MovePlayerToRiserve(player)),
-            ),
-            ReorderableDragStartListener(
-              index: index,
-              child: const SizedBox(
-                width: AppLayout.minTouchTarget,
-                height: AppLayout.minTouchTarget,
-                child: Icon(
-                  Icons.drag_handle_rounded,
-                  color: AppColors.textDisabled,
+      // Il riordino resta DENTRO il blocco: è l'unico ordine che conta per
+      // il subentro.
+      cambi: ReorderableListView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: cambi.length,
+        onReorderItem: (oldIndex, newIndex) => context.read<LineupBloc>().add(
+          ReorderPanchinaNelBlocco(blocco, oldIndex, newIndex),
+        ),
+        itemBuilder: (context, index) {
+          final player = cambi[index];
+          return PlayerRow(
+            key: ValueKey(player.id),
+            player: player,
+            orderIndex: index + 1,
+            actions: [
+              if (completa)
+                _actionButton(
+                  Icons.arrow_upward_rounded,
+                  AppColors.selectedInk,
+                  'Titolare',
+                  () => _promuoviATitolare(context, player),
+                ),
+              _actionButton(
+                Icons.close_rounded,
+                AppColors.error,
+                completa ? 'Tra i disponibili' : 'Rimuovi',
+                () => togli(player),
+              ),
+              ReorderableDragStartListener(
+                index: index,
+                // Il disegno resta l'icona; l'area di presa sale a 48dp.
+                child: const SizedBox(
+                  width: AppLayout.minTouchTarget,
+                  height: AppLayout.minTouchTarget,
+                  child: Icon(
+                    Icons.drag_handle_rounded,
+                    color: AppColors.textDisabled,
+                  ),
                 ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 

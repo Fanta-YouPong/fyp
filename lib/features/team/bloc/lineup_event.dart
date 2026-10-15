@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import '../../../core/models/player_model.dart';
+import '../models/blocco_formazione.dart';
 
 sealed class LineupEvent extends Equatable {
   const LineupEvent();
@@ -52,6 +53,29 @@ class ReorderPanchina extends LineupEvent {
 
   @override
   List<Object?> get props => [oldIndex, newIndex];
+}
+
+/// Riordina la catena di subentro di un solo blocco: gli indici sono
+/// posizioni DENTRO la catena del [blocco], non nella panchina globale.
+class ReorderPanchinaNelBlocco extends LineupEvent {
+  final BloccoFormazione blocco;
+  final int oldIndex;
+  final int newIndex;
+  const ReorderPanchinaNelBlocco(this.blocco, this.oldIndex, this.newIndex);
+
+  @override
+  List<Object?> get props => [blocco, oldIndex, newIndex];
+}
+
+/// Panchina piena: [entrante] prende il POSTO di [uscente] nell'ordine di
+/// subentro, e [uscente] torna fra i disponibili.
+class ScambiaPanchinaro extends LineupEvent {
+  final PlayerModel uscente;
+  final PlayerModel entrante;
+  const ScambiaPanchinaro({required this.uscente, required this.entrante});
+
+  @override
+  List<Object?> get props => [uscente, entrante];
 }
 
 /// Salva la formazione corrente.

@@ -13,7 +13,6 @@ import 'package:fyp/features/market/bloc/market_event.dart';
 import 'package:fyp/features/market/bloc/market_state.dart';
 import 'package:fyp/features/market/market_page.dart';
 import 'package:fyp/features/market/models/market_draft.dart';
-import 'package:fyp/features/market/services/market_closed_notice_service.dart';
 
 /// FUN-02 — "Salva ed esci" navigava senza attendere l'esito della callable.
 ///
@@ -246,11 +245,6 @@ class _FakeMarketService implements MarketService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-class _FakeNoticeStore implements MarketClosedNoticeStore {
-  @override
-  Future<bool> claim(String uid) async => false;
-}
-
 final _giocatore = PlayerModel(
   id: 'cat-1-0',
   nome: 'Giocatore Uno',
@@ -303,7 +297,6 @@ Future<_HarnessBox> _mostraMercatoSporco(
               riaperturaTesto: null,
               riaperturaSessione: null,
             )),
-            closedNoticeStore: _FakeNoticeStore(),
             // Il test non ha un GoRouter: iniettare l'uscita rende
             // osservabile CHE si esce, che e' il punto del difetto.
             onExit: () => box.uscito = true,

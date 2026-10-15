@@ -158,7 +158,17 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
     _timeout?.cancel();
     _timeout = Timer(FypLoaderSpec.hardTimeout, () {
       if (!mounted || _phase != _GatePhase.loading) return;
-      if (widget.readiness.initialized) return;
+      if (widget.readiness.initialized) {
+        // Pronti, ma ancora coperti a tempo scaduto: la transizione è
+        // andata persa (una notifica mancata). Prima qui si usciva senza
+        // fare nulla, e nessun altro ripassava: la copertura restava per
+        // sempre sopra un'app già pronta. Il pavimento è trascorso da un
+        // pezzo (2,5 s contro 12), quindi si scopre e basta.
+        logBootstrap('Tempo massimo: pronti ma ancora coperti, scopro l\'app');
+        _minimoTrascorso = true;
+        _applica(_avviaDissolvenza);
+        return;
+      }
       logBootstrap('Tempo massimo superato in attesa dello stato di auth');
       setState(() => _phase = _GatePhase.failed);
     });

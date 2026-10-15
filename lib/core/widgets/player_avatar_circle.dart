@@ -61,28 +61,30 @@ class PlayerAvatarCircle extends StatelessWidget {
         foreground ??
         (c == null ? AppColors.brandDark : AppColors.categoriaInk(c));
 
-    final fallback = Container(
-      width: radius * 2,
-      height: radius * 2,
-      alignment: Alignment.center,
+    // Le iniziali stanno in un cerchio di misura fissa: col testo grande
+    // andavano a capo («S» sopra «C», audit UI del 15/10/2026, intervento 8).
+    // La loro misura è il 34% del diametro, quindi non seguono la scala del
+    // testo: sono un segno d'identità, non testo da leggere.
+    final fallback = DecoratedBox(
       decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
-      // Le iniziali stanno in un cerchio di misura fissa: col testo grande
-      // andavano a capo («S» sopra «C», audit UI del 15/10/2026, intervento
-      // 8). La loro misura è il 34% del diametro, quindi non seguono la
-      // scala del testo: sono un segno d'identità, non testo da leggere.
-      child: MediaQuery.withNoTextScaling(
-        child: Text(
-          _initials,
-          maxLines: 1,
-          softWrap: false,
-          style: TextStyle(
-            color: inchiostro,
-            fontWeight: FontWeight.w800,
-            // 34% del DIAMETRO, come nel design system. Era il 40%, e su due
-            // iniziali larghe la coppia sfiorava il bordo del cerchio.
-            fontSize: radius * 0.68,
-            letterSpacing: radius * 0.04,
-            height: 1,
+      child: SizedBox.square(
+        dimension: radius * 2,
+        child: Center(
+          child: MediaQuery.withNoTextScaling(
+            child: Text(
+              _initials,
+              maxLines: 1,
+              softWrap: false,
+              style: TextStyle(
+                color: inchiostro,
+                fontWeight: FontWeight.w800,
+                // 34% del DIAMETRO, come nel design system. Era il 40%, e su due
+                // iniziali larghe la coppia sfiorava il bordo del cerchio.
+                fontSize: radius * 0.68,
+                letterSpacing: radius * 0.04,
+                height: 1,
+              ),
+            ),
           ),
         ),
       ),

@@ -129,5 +129,7 @@ workflows:
         # solo ai tester ESTERNI. I gruppi interni ricevono la build appena
         # Apple finisce di elaborarla, senza revisione.
         submit_to_testflight: false
-        beta_groups:
-          - gab
+        # Niente `beta_groups`: «gab» e' un gruppo interno con distribuzione
+        # automatica, e Apple rifiuta di assegnargli la build a mano («Cannot
+        # add internal group to a build», 2.1.1 build 225, 15/10/2026). La
+        # build ci arriva da sola appena elaborata.

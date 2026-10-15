@@ -200,7 +200,9 @@ void main() {
 
       expect(find.text('Schiera formazione'), findsOneWidget);
       expect(find.text('Compila i pronostici'), findsNothing);
-      expect(find.textContaining('Chiusura formazioni'), findsOneWidget);
+      // Audit UI del 15/10/2026, intervento 9: la scadenza della formazione
+      // si legge «Si blocca sab 17/10 alle 12:00».
+      expect(find.textContaining('Si blocca'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('next-matchday-open-pronostici')),
         findsNothing,

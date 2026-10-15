@@ -202,8 +202,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   Widget _corpo(BuildContext context, UserModel user) {
-    final mancanti = FypRules.totalRosterSize - user.roster.length;
-
     return RefreshIndicator(
       onRefresh: _onRefresh,
       child: SingleChildScrollView(
@@ -230,19 +228,29 @@ class _HomeDashboardState extends State<HomeDashboard> {
               // rosa, il secondo invito portava su /team perché una schermata
               // dicesse di tornare al Mercato. Ora a decidere è una funzione
               // pura, e ne esce uno solo.
+              // L'invito a completare la rosa, quando serve, È la superficie
+              // di comando: la prossima giornata scende a striscia sotto di
+              // lui (audit UI del 15/10/2026, intervento 4).
               HomeReminder(
-                uid: user.id,
                 onboardingVisto: user.hasSeenOnboarding,
                 rosaCompletata: user.rosterCompletato,
-                mancantiRosa: mancanti,
+                acquistati: user.roster.length,
+                // Il residuo lo scrive il server; a rosa vuota è il budget.
+                crediti:
+                    user.budgetResiduo ??
+                    (user.roster.isEmpty ? FypRules.maxBudget : null),
                 mercatoAperto: _mercatoAperto,
-                lineupStream: widget.lineupStream,
               ),
 
               HomeCommandArea(
                 key: ValueKey('command-$_refreshTick'),
                 uid: user.id,
                 rosaCompleta: user.rosterCompletato,
+                comandoOccupato: HomeReminder.mostraRosa(
+                  onboardingVisto: user.hasSeenOnboarding,
+                  rosaCompletata: user.rosterCompletato,
+                ),
+                lineupStream: widget.lineupStream,
                 onOpenMatchday: (gid) => context.go(
                   '/team?giornata=${Uri.encodeQueryComponent(gid)}',
                 ),

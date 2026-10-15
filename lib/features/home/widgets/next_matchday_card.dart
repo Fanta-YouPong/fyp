@@ -42,6 +42,7 @@ class NextMatchdayCard extends StatelessWidget {
     this.onViewLineup,
     this.presentation = NextMatchdayPresentation.command,
     this.rosaCompleta = true,
+    this.formazioneCompleta,
   });
 
   final FinestraSchieramento? finestra;
@@ -67,6 +68,12 @@ class NextMatchdayCard extends StatelessWidget {
   /// calendario) non cambi comportamento.
   final bool rosaCompleta;
 
+  /// Stato della formazione salvata per la giornata aperta: `true` pronta,
+  /// `false` incompleta, `null` non ancora saputo (e allora non si dice
+  /// nulla). Audit UI del 15/10/2026, intervento 9: lo stato si vedeva solo
+  /// entrando in Squadra.
+  final bool? formazioneCompleta;
+
   @override
   Widget build(BuildContext context) {
     final injectedWindow = finestra;
@@ -86,6 +93,7 @@ class NextMatchdayCard extends StatelessWidget {
         onViewLineup: onViewLineup,
         presentation: presentation,
         rosaCompleta: rosaCompleta,
+        formazioneCompleta: formazioneCompleta,
       ),
     );
   }
@@ -155,10 +163,12 @@ class _MatchdayCard extends StatefulWidget {
     required this.now,
     required this.presentation,
     required this.rosaCompleta,
+    this.formazioneCompleta,
     this.tickerStream,
     this.onViewLineup,
   });
 
+  final bool? formazioneCompleta;
   final FinestraSchieramento finestra;
   final DateTime Function() now;
   final Stream<void>? tickerStream;
@@ -384,6 +394,19 @@ class _MatchdayCardState extends State<_MatchdayCard> {
     final s = _stato();
     final tema = _tema(s.urgenza);
     final isOpen = s.aperta;
+    final termine = widget.finestra.termine;
+    final colori = Theme.of(context).colorScheme;
+    // Stato della formazione: solo a giornata aperta, con la rosa, e se lo si
+    // sa. Nelle giornate a pronostici la formazione non conta niente.
+    final pronta = (isOpen && !s.pronostici && widget.rosaCompleta)
+        ? widget.formazioneCompleta
+        : null;
+    // «Si blocca sab 17/10 alle 12:00»: la data, oltre al conto alla rovescia,
+    // e il motivo per tornare (audit UI, intervento 9).
+    final sottotitolo = (isOpen && !s.pronostici && termine != null)
+        ? 'Si blocca ${formatScadenzaBreveIt(termine)}. '
+              'Fino ad allora puoi cambiarla.'
+        : s.sottotitolo;
 
     return CommandSurface(
       onTap: () => context.push('/calendar'),
@@ -401,8 +424,11 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                       children: [
                         Flexible(
                           child: Text(
-                            '${s.giornata.numero}ª Giornata',
-                            maxLines: 1,
+                            [
+                              'Giornata ${s.giornata.numero}',
+                              ?s.giornata.titoloEvento,
+                            ].join(' · '),
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(color: Colors.white),
@@ -418,11 +444,41 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
-                  _statoPill(tema, compact: compact),
+                  // La pastiglia di stato è un marcatore, non testo da
+                  // leggere: al 200% e a 390 px debordava dalla testata di 9
+                  // pt. Oltre 1,3x non cresce più, e il titolo resta.
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: _statoPill(tema, compact: compact),
+                  ),
                 ],
               );
             },
           ),
+          if (pronta != null) ...[
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              key: const ValueKey('next-matchday-stato-formazione'),
+              children: [
+                Icon(
+                  pronta ? Icons.check_circle_rounded : Icons.pending_rounded,
+                  color: pronta
+                      ? colori.onInverseSurface
+                      : colori.inversePrimary,
+                  size: 22,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    pronta ? 'Formazione pronta' : 'Formazione incompleta',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: colori.onInverseSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           // COUNTDOWN protagonista.
           if (s.urgenza == _Urgenza.attesaCalcolo)
@@ -440,7 +496,8 @@ class _MatchdayCardState extends State<_MatchdayCard> {
             _countdown(s.resto),
           const SizedBox(height: AppSpacing.lg),
           Text(
-            s.sottotitolo,
+            sottotitolo,
+            key: const ValueKey('next-matchday-sottotitolo'),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: AppColors.onBrandMuted),
@@ -486,7 +543,9 @@ class _MatchdayCardState extends State<_MatchdayCard> {
                             ? 'Compila i pronostici'
                             : 'Vedi i tuoi pronostici')
                       : isOpen
-                      ? 'Schiera formazione'
+                      ? (pronta == true
+                            ? 'Rivedi la formazione'
+                            : 'Schiera formazione')
                       : 'Vedi la tua formazione',
                   style: Theme.of(context).textTheme.labelLarge,
                 ),

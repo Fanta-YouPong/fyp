@@ -5,7 +5,7 @@ import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
 import 'package:fyp/core/models/stato_beta.dart';
 import 'package:fyp/core/theme/app_theme.dart';
-import 'package:fyp/features/home/widgets/home_reminder.dart';
+import 'package:fyp/features/home/widgets/home_command_area.dart';
 import 'package:fyp/features/team/models/lineup_draft.dart';
 import 'package:fyp/features/team/widgets/lineup_summary_view.dart';
 
@@ -33,31 +33,38 @@ final _titolari = [
 final _panchina = [for (var i = 0; i < 4; i++) _p('p$i', 4)];
 
 void main() {
-  testWidgets('Home: formazione con 10 titolari ⇒ invito a schierare, '
-      'nessun errore', (tester) async {
+  testWidgets('Home: formazione con 10 titolari ⇒ «Formazione incompleta» '
+      'nella card della giornata, nessun errore', (tester) async {
+    // Dall'audit UI del 15/10/2026 (intervento 9) lo stato della formazione
+    // sta nella superficie di comando, non in un avviso a parte.
     await tester.pumpWidget(
       MaterialApp(
+        theme: buildAppTheme(),
         home: Scaffold(
-          body: HomeReminder(
-            uid: 'u1',
-            onboardingVisto: true,
-            rosaCompletata: true,
-            mancantiRosa: 0,
-            mercatoAperto: true,
-            lineupStream: Stream.value((
-              titolari: _titolari.map((p) => p.id).toList(),
-              panchina: _panchina.map((p) => p.id).toList(),
-            )),
-            giornateStream: Stream.value([
-              FantagiornataModel(
-                id: 'g8',
-                numero: 8,
-                stato: StatoGiornata.programmata,
-                dataInizio: DateTime.now().add(const Duration(days: 3)),
-                dataFine: DateTime.now().add(const Duration(days: 3, hours: 6)),
-              ),
-            ]),
-            statoBetaStream: Stream.value(StatoBeta.assente),
+          body: SingleChildScrollView(
+            child: HomeCommandArea(
+              uid: 'u1',
+              rosaCompleta: true,
+              loadScore: () async => null,
+              onOpenMatchday: (_) {},
+              lineupStream: Stream.value((
+                titolari: _titolari.map((p) => p.id).toList(),
+                panchina: _panchina.map((p) => p.id).toList(),
+              )),
+              giornateStream: Stream.value([
+                FantagiornataModel(
+                  id: 'g8',
+                  numero: 8,
+                  stato: StatoGiornata.programmata,
+                  dataInizio: DateTime.now().add(const Duration(days: 3)),
+                  dataFine: DateTime.now().add(
+                    const Duration(days: 3, hours: 6),
+                  ),
+                ),
+              ]),
+              statoBetaStream: Stream.value(StatoBeta.assente),
+              tickerStream: const Stream<void>.empty(),
+            ),
           ),
         ),
       ),
@@ -67,10 +74,8 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
-    expect(
-      find.byKey(const ValueKey('home-lineup-incomplete')),
-      findsOneWidget,
-    );
+    expect(find.text('Formazione incompleta'), findsOneWidget);
+    expect(find.text('Schiera formazione'), findsOneWidget);
   });
 
   testWidgets('Squadra: riepilogo con 10 titolari e 4 panchinari ⇒ buchi '

@@ -26,6 +26,10 @@ class UserModel extends Equatable {
   /// documento. Vuoto ⇒ tutte attive di default (vedi NotificationPreferences).
   final Map<String, bool> notificationPrefs;
 
+  /// Crediti residui, scritti dal server con la rosa (`350 − costo`). `null`
+  /// sui documenti che non lo portano: chi lo mostra non lo inventa.
+  final int? budgetResiduo;
+
   const UserModel({
     required this.id,
     required this.email,
@@ -39,6 +43,7 @@ class UserModel extends Equatable {
     this.profileImageUrl,
     this.notificationsEnabled = false,
     this.notificationPrefs = const {},
+    this.budgetResiduo,
   });
 
   UserModel copyWith({
@@ -54,6 +59,7 @@ class UserModel extends Equatable {
     String? profileImageUrl,
     bool? notificationsEnabled,
     Map<String, bool>? notificationPrefs,
+    int? budgetResiduo,
   }) {
     return UserModel(
       id: id ?? this.id,
@@ -68,6 +74,7 @@ class UserModel extends Equatable {
       profileImageUrl: profileImageUrl ?? this.profileImageUrl,
       notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
       notificationPrefs: notificationPrefs ?? this.notificationPrefs,
+      budgetResiduo: budgetResiduo ?? this.budgetResiduo,
     );
   }
 
@@ -89,6 +96,9 @@ class UserModel extends Equatable {
       profileImageUrl: map['profileImageUrl']?.toString(),
       notificationsEnabled: map['notificationsEnabled'] == true,
       notificationPrefs: _boolMap(map['notificationPrefs']),
+      budgetResiduo: map['budgetResiduo'] is num
+          ? (map['budgetResiduo'] as num).toInt()
+          : null,
     );
   }
 
@@ -135,5 +145,6 @@ class UserModel extends Equatable {
     profileImageUrl,
     notificationsEnabled,
     notificationPrefs,
+    budgetResiduo,
   ];
 }

@@ -325,9 +325,12 @@ void main() {
     // ACCESSIBILITA' SOPRA IL DESIGN: il design tronca il nome con l'ellissi
     // su una riga sola, ma a corpo ingrandito l'ellissi *cancella* il nome, e
     // perdere contenuto quando si ingrandisce il testo e' ciò che
-    // l'accessibilita' vieta. Sopra il 130% la riga concede una seconda riga.
+    // l'accessibilita' vieta. Sopra il 130% il nome va a capo quanto serve
+    // (audit UI del 15/10/2026, intervento 8: con due righe soltanto il nome
+    // lungo finiva comunque con «…»).
     final name = tester.widget<Text>(find.text(longName));
-    expect(name.maxLines, 2);
+    expect(name.maxLines, isNull);
+    expect(name.overflow, isNot(TextOverflow.ellipsis));
     expect(tester.takeException(), isNull);
     expect(find.byType(Scrollable), findsWidgets);
   });

@@ -65,16 +65,12 @@ class PlayerAvatarCircle extends StatelessWidget {
       width: radius * 2,
       height: radius * 2,
       alignment: Alignment.center,
-      // Margine interno: rimpicciolite, le iniziali restano dentro il
-      // cerchio e non sul suo bordo. Al 100% non tocca nulla.
-      padding: EdgeInsets.all(radius * 0.18),
       decoration: BoxDecoration(color: fondo, shape: BoxShape.circle),
       // Le iniziali stanno in un cerchio di misura fissa: col testo grande
-      // non devono andare a capo («S» sopra «C», audit UI del 15/10/2026,
-      // intervento 8). Una riga sola, rimpicciolita se serve: sono un segno
-      // d'identita', non testo da leggere.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
+      // andavano a capo («S» sopra «C», audit UI del 15/10/2026, intervento
+      // 8). La loro misura è il 34% del diametro, quindi non seguono la
+      // scala del testo: sono un segno d'identità, non testo da leggere.
+      child: MediaQuery.withNoTextScaling(
         child: Text(
           _initials,
           maxLines: 1,

@@ -1,0 +1,30 @@
+FantaYouPong è il fantasy del tennistavolo italiano: scegli atleti veri del ranking nazionale, schierali a ogni giornata e fai punti con i loro risultati reali.
+
+COME SI GIOCA
+• Componi la rosa: 25 atleti con 350 crediti, divisi per categoria (3 di 1ª, 7 di 2ª, 10 di 3ª e 5 di 4ª). Ogni atleta ha la sua fascia e il suo prezzo.
+• Schiera la formazione: 11 titolari, 5 nel blocco alto (1ª e 2ª categoria) e 6 nel blocco basso (3ª e 4ª), più 5 cambi. Ogni cambio entra solo nel suo blocco, nell'ordine che scegli tu.
+• Rispetta la scadenza: la formazione si blocca alla deadline della giornata, e l'app ti mostra quanto manca.
+
+VOTI E PAGELLE
+• Dopo ogni giornata trovi la pagella di ogni titolare, con il voto e il dettaglio di come è nato: vittorie, sconfitte, bonus, malus e Jolly.
+• Se un titolare non gioca, entra il primo cambio del suo blocco.
+• La scheda di ogni atleta mostra media, presenze, prezzo e l'ultimo voto.
+
+CLASSIFICHE
+• Classifica generale e classifica di ogni giornata, aggiornate dopo il calcolo dei punteggi.
+• La tua posizione è sempre a portata di tocco.
+
+LEGHE PRIVATE
+• Crea una lega con i tuoi compagni di squadra o con gli amici e invitali con un link.
+• Sfidatevi negli scontri diretti, giornata dopo giornata.
+
+GIORNATE TORNEO
+• Nelle giornate dedicate ai tornei nazionali si compila una scheda di pronostici.
+
+E IN PIÙ
+• Calendario completo della stagione con le scadenze.
+• Migliori giocatori per voto, media e scelte degli utenti.
+• Notifiche prima della scadenza, per non perdere una giornata.
+• Testo grande supportato: l'app resta leggibile anche con i caratteri ingranditi.
+
+Per giocare serve un account FantaYouPong attivo.

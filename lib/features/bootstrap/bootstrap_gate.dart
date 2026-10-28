@@ -259,7 +259,9 @@ class _FypBootstrapGateState extends State<FypBootstrapGate> {
             ignoring: _phase == _GatePhase.fading,
             child: AnimatedOpacity(
               opacity: _phase == _GatePhase.fading ? 0 : 1,
-              duration: FypLoaderSpec.handoffFade,
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : FypLoaderSpec.handoffFade,
               onEnd: () {
                 if (mounted && _phase == _GatePhase.fading) {
                   _applica(() => _phase = _GatePhase.done);

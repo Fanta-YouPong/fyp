@@ -10,6 +10,7 @@ void showAppSnack(
   BuildContext context,
   String message, {
   SnackKind kind = SnackKind.info,
+  VoidCallback? onUndo,
 }) {
   final (color, icon) = switch (kind) {
     SnackKind.success => (AppColors.successInk, Icons.check_circle_rounded),
@@ -22,6 +23,10 @@ void showAppSnack(
     ..showSnackBar(
       SnackBar(
         backgroundColor: color,
+        duration: Duration(seconds: onUndo == null ? 4 : 8),
+        action: onUndo == null
+            ? null
+            : SnackBarAction(label: 'Annulla', onPressed: onUndo),
         content: Row(
           children: [
             Icon(icon, color: Colors.white, size: 20),

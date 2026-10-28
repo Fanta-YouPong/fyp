@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/diagnostics/crash_reporting.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/skeletons.dart';
@@ -523,9 +524,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   // NUOVO: BottomSheet per le scelte
   void _showImageOptions(bool hasExistingImage) {
-    showModalBottomSheet(
+    showAppBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
+      shape: const RoundedSuperellipseBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.sheet),
         ),

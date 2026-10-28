@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import '../../core/widgets/local_block_action.dart';
 import '../../core/widgets/app_snackbar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -1114,9 +1115,13 @@ class _MenuMembro extends StatelessWidget {
               ),
             );
           case 'blocca':
-            await store?.blocca(membro.uid);
+            if (store != null) {
+              setLocalBlockWithUndo(context, store, membro.uid, blocked: true);
+            }
           case 'sblocca':
-            await store?.sblocca(membro.uid);
+            if (store != null) {
+              setLocalBlockWithUndo(context, store, membro.uid, blocked: false);
+            }
         }
       },
       itemBuilder: (context) => [

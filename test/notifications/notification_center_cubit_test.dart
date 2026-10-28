@@ -28,6 +28,7 @@ class _FakeRepo extends NotificationRepository {
   final List<NotificationPage> _prossime = [];
   final List<String> letteSingole = [];
   int segnaTutteChiamate = 0;
+  Completer<void>? writeResult;
 
   void emettiPrimaPagina(NotificationPage p) => _controller.add(p);
   void accodaPagina(NotificationPage p) => _prossime.add(p);
@@ -44,10 +45,16 @@ class _FakeRepo extends NotificationRepository {
   }
 
   @override
-  Future<void> segnaLetta(String uid, String id) async => letteSingole.add(id);
+  Future<void> segnaLetta(String uid, String id) async {
+    letteSingole.add(id);
+    await writeResult?.future;
+  }
 
   @override
-  Future<void> segnaTutteLette(String uid) async => segnaTutteChiamate++;
+  Future<void> segnaTutteLette(String uid) async {
+    segnaTutteChiamate++;
+    await writeResult?.future;
+  }
 
   Future<void> chiudi() => _controller.close();
 }
@@ -62,6 +69,33 @@ NotificationPage _page(List<AppNotification> items, {bool hasMore = false}) =>
     );
 
 void main() {
+  for (final all in [false, true]) {
+    test(
+      'failed optimistic read rolls back without losing a new notification ($all)',
+      () async {
+        final repo = _FakeRepo()..writeResult = Completer<void>();
+        final cubit = NotificationCenterCubit(uid: 'u', repository: repo)
+          ..avvia();
+        repo.emettiPrimaPagina(_page([_n('a', 1000)]));
+        await Future<void>.delayed(Duration.zero);
+        final write = all
+            ? cubit.segnaTutteLette()
+            : cubit.segnaLetta(cubit.state.items.first);
+        expect(cubit.state.items.first.isRead, isTrue);
+        repo.emettiPrimaPagina(_page([_n('new', 2000), _n('a', 1000)]));
+        await Future<void>.delayed(Duration.zero);
+        expect(cubit.state.items.last.isRead, isTrue);
+        repo.writeResult!.completeError(StateError('offline'));
+        await write;
+        expect(cubit.state.items.map((n) => n.id), ['new', 'a']);
+        expect(cubit.state.items.last.isRead, isFalse);
+        expect(cubit.state.errorMessage, isNotNull);
+        await cubit.close();
+        await repo.chiudi();
+      },
+    );
+  }
+
   test(
     'parte in loading e passa a ready con gli item della prima pagina',
     () async {

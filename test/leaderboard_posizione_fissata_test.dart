@@ -39,6 +39,7 @@ Future<void> _monta(
   WidgetTester tester,
   FakeFirebaseFirestore db, {
   double scala = 1.0,
+  bool reduced = false,
 }) async {
   tester.view.physicalSize = const Size(1170, 2532); // 390×844 a 3x
   tester.view.devicePixelRatio = 3;
@@ -48,6 +49,10 @@ Future<void> _monta(
   await tester.pumpWidget(
     MaterialApp(
       theme: buildAppTheme(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+        child: child!,
+      ),
       home: LeaderboardPage(
         service: LeaderboardService(firestore: db),
         currentUserId: _mio,
@@ -62,6 +67,22 @@ Future<void> _monta(
 final _fissata = find.byKey(const ValueKey('classifica-riga-fissata'));
 
 void main() {
+  testWidgets('reduced motion reaches own row without a scroll animation', (
+    tester,
+  ) async {
+    await _monta(tester, await _db(), reduced: true);
+    await tester.tap(
+      find.descendant(of: _fissata, matching: find.text('Smash Club')),
+    );
+    await tester.pump();
+    await tester.pump();
+    final list = tester.widget<ListView>(
+      find.byKey(const ValueKey('classifica-elenco')),
+    );
+    expect(list.controller!.position.isScrollingNotifier.value, isFalse);
+    expect(_fissata, findsNothing);
+  });
+
   test('la data del filtro si scrive per esteso', () {
     expect(formatGiornoMeseIt(DateTime(2026, 10, 10)), 'sab 10 ott');
     expect(formatGiornoMeseIt(DateTime(2026, 1, 5)), 'lun 5 gen');

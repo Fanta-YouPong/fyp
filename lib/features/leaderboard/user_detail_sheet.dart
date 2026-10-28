@@ -1,3 +1,5 @@
+import '../../core/widgets/app_bottom_sheet.dart';
+import '../../core/widgets/local_block_action.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -7,7 +9,6 @@ import '../../core/utils/score_format.dart';
 import '../../core/models/user_model.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/player_avatar_circle.dart';
 import '../../core/widgets/report_sheet.dart';
 import '../scores/pagelle_logic.dart';
@@ -23,12 +24,11 @@ import 'services/user_giornata_repository.dart';
 /// sanificata — subentri/politico per slot. Il caso d'ufficio mostra la
 /// card 44 senza giocatori.
 Future<void> showUserDetailSheet(BuildContext context, UserModel user) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => BlocProvider(
       create: (_) =>
           UserDetailBloc(UserGiornataRepository(), user.id)
@@ -60,15 +60,6 @@ class UserDetailSheet extends StatelessWidget {
           ),
           child: Column(
             children: [
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
               _SheetHeader(user: user),
               Expanded(
                 child: BlocBuilder<UserDetailBloc, UserDetailState>(
@@ -407,17 +398,13 @@ class _MenuModerazione extends StatelessWidget {
               ),
             );
           case 'blocca':
-            await store?.blocca(user.id);
-            if (context.mounted) {
-              showAppSnack(
-                context,
-                'Nome e immagine di questo utente non ti verranno più '
-                'mostrati su questo dispositivo.',
-                kind: SnackKind.success,
-              );
+            if (store != null) {
+              setLocalBlockWithUndo(context, store, user.id, blocked: true);
             }
           case 'sblocca':
-            await store?.sblocca(user.id);
+            if (store != null) {
+              setLocalBlockWithUndo(context, store, user.id, blocked: false);
+            }
         }
       },
       itemBuilder: (context) => [

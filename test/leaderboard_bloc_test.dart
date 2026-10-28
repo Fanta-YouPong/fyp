@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/classifica_entry.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
@@ -32,6 +33,8 @@ class FakeLeaderboardService implements LeaderboardService {
   /// (getClassifica restituisce null, come le entries vuote).
   final Map<String, ClassificaResult> classifiche;
 
+  Completer<ClassificaResult?>? response;
+
   final chiamate = <String, int>{};
 
   @override
@@ -43,7 +46,9 @@ class FakeLeaderboardService implements LeaderboardService {
     String currentUserId,
   ) async {
     chiamate[classificaId] = (chiamate[classificaId] ?? 0) + 1;
-    return classifiche[classificaId];
+    return response == null
+        ? classifiche[classificaId]
+        : await response!.future;
   }
 
   @override
@@ -75,6 +80,43 @@ void main() {
   final giornate = [_g('g1', 1), _g('g2', 2)];
   const generale = ClassificaResult(entries: [_e1, _e2], troncata: false);
   const giornaliera = ClassificaResult(entries: [_e2, _e1], troncata: false);
+
+  test('refresh keeps cached rankings during loading and failure', () async {
+    final service = FakeLeaderboardService(
+      giornate: giornate,
+      classifiche: const {'generale': generale},
+    );
+    final bloc = LeaderboardBloc(service)..add(LoadLeaderboard('u1'));
+    await _readyCon(bloc, 'generale');
+    service.response = Completer<ClassificaResult?>();
+    bloc.add(RefreshClassifica());
+    await _settle();
+    final pending = bloc.state as LeaderboardReady;
+    expect(pending.loadingTabs, contains('generale'));
+    expect(pending.cache['generale']!.classifica, same(generale));
+    service.response!.completeError(Exception('offline'));
+    await _settle();
+    final failed = bloc.state as LeaderboardReady;
+    expect(failed.cache['generale']!.classifica, same(generale));
+    expect(failed.errori, contains('generale'));
+    await bloc.close();
+  });
+
+  test(
+    'refresh discovers rankings published while the page was closed',
+    () async {
+      final service = FakeLeaderboardService(
+        classifiche: const {'generale': generale},
+      );
+      final bloc = LeaderboardBloc(service)..add(LoadLeaderboard('u1'));
+      await bloc.stream.firstWhere((s) => s is LeaderboardChiusa);
+      service.giornate = giornate;
+      final ready = _readyCon(bloc, 'generale');
+      bloc.add(RefreshClassifica());
+      expect((await ready).cache['generale']!.classifica, same(generale));
+      await bloc.close();
+    },
+  );
 
   test('Load: chip dalle giornate calcolate, generale dalle entries', () async {
     final service = FakeLeaderboardService(
@@ -154,7 +196,7 @@ void main() {
     await bloc.close();
   });
 
-  test('Refresh: svuota la cache della chip corrente e ricarica', () async {
+  test('Refresh: ricarica la chip corrente conservando la cache', () async {
     final service = FakeLeaderboardService(
       giornate: giornate,
       classifiche: const {'generale': generale},

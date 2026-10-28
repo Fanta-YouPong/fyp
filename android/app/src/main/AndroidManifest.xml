@@ -6,7 +6,8 @@
     <application
         android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="true">
         <!-- android:screenOrientation="portrait" blocca il verticale gia' a
              livello nativo: SystemChrome in main.dart agisce solo dopo che il
              motore Flutter e' partito, quindi da solo lascerebbe ruotare

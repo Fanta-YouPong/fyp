@@ -82,7 +82,7 @@ Widget _host(Widget child) => testApp(child, theme: buildAppTheme());
         .descendant(of: find.byType(PlayerRow), matching: find.byType(Material))
         .first,
   );
-  final forma = material.shape! as RoundedRectangleBorder;
+  final forma = material.shape! as RoundedSuperellipseBorder;
   return (fondo: material.color!, bordo: forma.side.color);
 }
 

@@ -68,7 +68,9 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
       Scrollable.ensureVisible(
         ctx,
         alignment: 0.0,
-        duration: const Duration(milliseconds: 400),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 400),
         curve: Curves.easeInOut,
       );
     });
@@ -80,6 +82,10 @@ class _LineupSelectorPageState extends State<LineupSelectorPage> {
   void _scrollInizioNuovaLista() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _scroll.jumpTo(0);
+        return;
+      }
       _scroll.animateTo(
         0,
         duration: const Duration(milliseconds: 400),

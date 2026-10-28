@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/models/giornata_score_model.dart';
 import '../../core/models/player_model.dart';
 import '../../core/services/players_query.dart';
@@ -97,7 +98,7 @@ class _LastMatchdayPageState extends State<LastMatchdayPage> {
   Future<void> _apriStorico() async {
     final storico = await _repo.allScores(widget.uid);
     if (!mounted) return;
-    await showModalBottomSheet<void>(
+    await showAppBottomSheet<void>(
       context: context,
       showDragHandle: true,
       builder: (context) => ListView(

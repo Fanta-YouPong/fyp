@@ -413,7 +413,7 @@ ThemeData buildAppTheme() {
       color: AppColors.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         side: const BorderSide(color: AppColors.border),
       ),
@@ -450,7 +450,7 @@ ThemeData buildAppTheme() {
 
     dialogTheme: DialogThemeData(
       backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       titleTextStyle: textTheme.headlineSmall,
@@ -461,7 +461,7 @@ ThemeData buildAppTheme() {
       backgroundColor: AppColors.surface,
       showDragHandle: true,
       dragHandleColor: AppColors.border,
-      shape: RoundedRectangleBorder(
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.sheet),
         ),

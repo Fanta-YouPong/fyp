@@ -1,0 +1,6 @@
+Novità di FantaYouPong 2.1.3
+
+- Formazione successiva modificabile dopo la fine della giornata, anche mentre attendi i risultati.
+- Calendario con la data dei risultati entro il mercoledì successivo.
+- Gestione degli stranieri e degli omonimi aggiornata dalla giornata 3.
+- Miglioramenti a caricamenti, notifiche, accessibilità e navigazione.

@@ -19,6 +19,38 @@ String _risultato(WidgetTester tester) =>
     tester.widget<FasciaBadge>(find.byType(FasciaBadge)).fascia;
 
 void main() {
+  testWidgets('every fascia has a separate 48dp tap target', (tester) async {
+    await _apri(tester);
+    for (final f in fasceUfficiali.maschili) {
+      final size = tester.getSize(find.byKey(Key('fasce-seg-${f.label}')));
+      expect(size.width, greaterThanOrEqualTo(48));
+      expect(size.height, greaterThanOrEqualTo(48));
+    }
+  });
+
+  testWidgets('reduced motion makes interactive fascia changes immediate', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: Scaffold(body: SingleChildScrollView(child: FasceExplorer())),
+        ),
+      ),
+    );
+    for (final animation in tester.widgetList<AnimatedContainer>(
+      find.byType(AnimatedContainer),
+    )) {
+      expect(animation.duration, Duration.zero);
+    }
+    await tester.ensureVisible(find.byKey(const Key('fasce-seg-4.1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('fasce-seg-4.1')));
+    await tester.pump();
+    expect(_risultato(tester), '4.1');
+  });
+
   testWidgets('parte dal rank 57 maschile: fascia 2.3, spiegata', (
     tester,
   ) async {
@@ -59,6 +91,8 @@ void main() {
 
   testWidgets('toccare un segmento porta al suo primo rank', (tester) async {
     await _apri(tester);
+    await tester.ensureVisible(find.byKey(const Key('fasce-seg-4.1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('fasce-seg-4.1')));
     await tester.pumpAndSettle();
     expect(_risultato(tester), '4.1');
@@ -67,6 +101,8 @@ void main() {
 
   testWidgets("una fascia che manca all'altro sesso lo dice", (tester) async {
     await _apri(tester);
+    await tester.ensureVisible(find.byKey(const Key('fasce-seg-3.4')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('fasce-seg-3.4')));
     await tester.pumpAndSettle();
     expect(
@@ -79,6 +115,8 @@ void main() {
     tester,
   ) async {
     await _apri(tester);
+    await tester.ensureVisible(find.byKey(const Key('fasce-seg-2.3')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('fasce-seg-2.3')));
     await tester.pumpAndSettle();
     expect(_risultato(tester), '2.3');

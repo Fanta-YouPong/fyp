@@ -176,4 +176,44 @@ void main() {
     expect(find.text('chiusa'), findsOneWidget);
     expect(find.text('aperta'), findsNothing);
   });
+  testWidgets('avanza dopo dataFine senza attendere un tick al minuto', (
+    tester,
+  ) async {
+    var now = DateTime.utc(2026, 10, 18, 21, 58, 59);
+    final fine = now.add(const Duration(seconds: 1));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FinestraBuilder(
+          now: () => now,
+          giornateStream: Stream.value([
+            FantagiornataModel(
+              id: 'g02',
+              numero: 2,
+              stato: StatoGiornata.chiusa,
+              dataInizio: now.subtract(const Duration(days: 1)),
+              deadline: now.subtract(const Duration(days: 1)),
+              dataFine: fine,
+            ),
+            FantagiornataModel(
+              id: 'g03',
+              numero: 3,
+              aperturaAt: fine,
+              dataInizio: now.add(const Duration(days: 10)),
+              deadline: now.add(const Duration(days: 10)),
+            ),
+          ]),
+          statoBetaStream: const Stream<StatoBeta>.empty(),
+          builder: (context, f) => Text('${f.giornataTarget?.id}:${f.aperta}'),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('g02:false'), findsOneWidget);
+    now = fine;
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('g02:false'), findsOneWidget);
+    now = fine.add(const Duration(milliseconds: 1));
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(find.text('g03:true'), findsOneWidget);
+  });
 }

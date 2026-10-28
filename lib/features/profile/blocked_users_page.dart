@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/widgets/local_block_action.dart';
 import '../../core/layout/responsive.dart';
 import '../../core/moderation/blocked_users_store.dart';
 import '../../core/theme/app_tokens.dart';
@@ -73,7 +74,16 @@ class BlockedUsersPage extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                         trailing: TextButton(
-                          onPressed: () => store?.sblocca(u),
+                          onPressed: () {
+                            if (store != null) {
+                              setLocalBlockWithUndo(
+                                context,
+                                store,
+                                u,
+                                blocked: false,
+                              );
+                            }
+                          },
                           child: const Text('Sblocca'),
                         ),
                       ),

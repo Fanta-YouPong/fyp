@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
+import 'app_bottom_sheet.dart';
 import '../constants/backend.dart';
 import '../constants/environment.dart';
 import '../moderation/blocked_users_store.dart';
@@ -70,7 +71,7 @@ Future<void> showReportSheet(
   required ReportTarget target,
   DocumentiService? documenti,
 }) async {
-  final scelta = await showModalBottomSheet<ReportReason>(
+  final scelta = await showAppBottomSheet<ReportReason>(
     context: context,
     isScrollControlled: true,
     builder: (context) => _FoglioMotivi(target: target),
@@ -89,6 +90,8 @@ Future<void> showReportSheet(
       store != null &&
       !store.bloccato(target.id);
 
+  var haBloccato = false;
+  var haCopiato = false;
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
@@ -116,7 +119,14 @@ Future<void> showReportSheet(
         if (puoBloccare)
           TextButton(
             onPressed: () async {
+              await Clipboard.setData(
+                ClipboardData(
+                  text: email.isEmpty ? testo : '$testo\n\nA: $email',
+                ),
+              );
+              haCopiato = true;
               await store.blocca(target.id);
+              haBloccato = true;
               if (!dialogContext.mounted) return;
               Navigator.of(dialogContext).pop();
             },
@@ -124,6 +134,7 @@ Future<void> showReportSheet(
           ),
         TextButton(
           onPressed: () {
+            haCopiato = true;
             Clipboard.setData(
               ClipboardData(
                 text: email.isEmpty ? testo : '$testo\n\nA: $email',
@@ -141,11 +152,12 @@ Future<void> showReportSheet(
     ),
   );
 
-  if (!context.mounted) return;
+  if (!context.mounted || !haCopiato) return;
   showAppSnack(
     context,
     'Segnalazione pronta negli appunti.',
     kind: SnackKind.success,
+    onUndo: haBloccato ? () => store!.sblocca(target.id) : null,
   );
 }
 

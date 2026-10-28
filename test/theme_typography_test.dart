@@ -15,6 +15,13 @@ import 'package:fyp/core/theme/app_theme.dart';
 /// Non verifica la FORMA dei glifi: la suite non carica i .ttf reali (vedi il
 /// gruppo «bundle»), quindi qui si misura la dichiarazione, non il disegno.
 void main() {
+  test('shared surfaces use continuous corners with the existing radii', () {
+    final theme = buildAppTheme();
+    expect(theme.cardTheme.shape, isA<RoundedSuperellipseBorder>());
+    expect(theme.dialogTheme.shape, isA<RoundedSuperellipseBorder>());
+    expect(theme.bottomSheetTheme.shape, isA<RoundedSuperellipseBorder>());
+  });
+
   final theme = buildAppTheme();
 
   group('famiglie', () {

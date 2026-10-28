@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/models/giornata_score_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
@@ -107,11 +108,11 @@ class VotoBreakdownSummary extends StatelessWidget {
 }
 
 Future<void> showVotoBreakdownSheet(BuildContext context, ScoreDetail slot) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    includeCloseButton: false,
     useSafeArea: true,
-    backgroundColor: Colors.transparent,
     builder: (context) => _VotoBreakdownSheet(slot: slot),
   );
 }

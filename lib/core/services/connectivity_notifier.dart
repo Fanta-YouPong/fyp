@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import 'internet_probe_stub.dart' if (dart.library.io) 'internet_probe_io.dart';
 
@@ -102,4 +102,16 @@ class ConnectivityNotifier extends ChangeNotifier {
     _sub?.cancel();
     super.dispose();
   }
+}
+
+/// Permette alle pagine di aggiornare i dati quando torna la connessione.
+class ConnectivityScope extends InheritedNotifier<ConnectivityNotifier> {
+  const ConnectivityScope({
+    super.key,
+    required ConnectivityNotifier notifier,
+    required super.child,
+  }) : super(notifier: notifier);
+
+  static ConnectivityNotifier? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ConnectivityScope>()?.notifier;
 }

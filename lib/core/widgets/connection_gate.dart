@@ -39,25 +39,29 @@ class ConnectionGate extends StatefulWidget {
 class _ConnectionGateState extends State<ConnectionGate> {
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: widget.notifier,
-      builder: (context, _) {
-        return Stack(
-          children: [
-            widget.child,
-            if (widget.notifier.deveBloccare)
-              // Opaco e a schermo intero: sotto resta tutto montato, ma nulla
-              // è raggiungibile né leggibile.
-              Positioned.fill(
-                child: _SchermataOffline(
-                  verificaInCorso:
-                      widget.notifier.stato == StatoConnessione.verificaInCorso,
-                  onRiprova: widget.notifier.verifica,
+    return ConnectivityScope(
+      notifier: widget.notifier,
+      child: AnimatedBuilder(
+        animation: widget.notifier,
+        builder: (context, _) {
+          return Stack(
+            children: [
+              widget.child,
+              if (widget.notifier.deveBloccare)
+                // Opaco e a schermo intero: sotto resta tutto montato, ma nulla
+                // è raggiungibile né leggibile.
+                Positioned.fill(
+                  child: _SchermataOffline(
+                    verificaInCorso:
+                        widget.notifier.stato ==
+                        StatoConnessione.verificaInCorso,
+                    onRiprova: widget.notifier.verifica,
+                  ),
                 ),
-              ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }

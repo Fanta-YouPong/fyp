@@ -359,7 +359,9 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                         slivers: [
                           SliverToBoxAdapter(
                             child: AnimatedSize(
-                              duration: const Duration(milliseconds: 300),
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 300),
                               curve: Curves.easeInOut,
                               child: _showFilters
                                   ? _buildFiltersPanel(
@@ -526,6 +528,10 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
   void _scrollToTop() {
     final elenco = _nestedKey.currentState?.innerController;
     if (elenco != null && elenco.hasClients) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        elenco.jumpTo(0);
+        return;
+      }
       elenco.animateTo(
         0.0,
         duration: const Duration(milliseconds: 300),
@@ -823,7 +829,9 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
         _scrollToTop();
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected ? baseColor : baseColor.withValues(alpha: 0.1),

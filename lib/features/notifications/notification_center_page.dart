@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/empty_state.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/error_state.dart';
 import 'bloc/notification_center_cubit.dart';
@@ -64,12 +65,11 @@ class _CenterViewState extends State<_CenterView> {
     super.dispose();
   }
 
-  Future<void> _apri(AppNotification n) async {
+  void _apri(AppNotification n) {
     final cubit = context.read<NotificationCenterCubit>();
     final nav = NotificationNavigationScope.of(context);
-    // Prima marca come letta (stato + persistenza), poi naviga con la stessa
-    // logica del tap sulle push (un solo punto di verità).
-    await cubit.segnaLetta(n);
+    // Lo stato cambia subito; la persistenza non ritarda la destinazione.
+    cubit.segnaLetta(n);
     nav.handleTapNotification(n);
   }
 
@@ -95,7 +95,12 @@ class _CenterViewState extends State<_CenterView> {
           ),
         ],
       ),
-      body: BlocBuilder<NotificationCenterCubit, NotificationCenterState>(
+      body: BlocConsumer<NotificationCenterCubit, NotificationCenterState>(
+        listenWhen: (previous, current) =>
+            current.errorMessage != null &&
+            previous.errorMessage != current.errorMessage,
+        listener: (context, state) =>
+            showAppSnack(context, state.errorMessage!, kind: SnackKind.error),
         builder: (context, state) {
           switch (state.status) {
             case CenterStatus.loading:

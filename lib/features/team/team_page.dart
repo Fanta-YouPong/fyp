@@ -905,7 +905,9 @@ class _TeamPageViewState extends State<_TeamPageView>
           ? AppColors.errorSoft
           : (completo ? AppColors.successSoft : AppColors.brandBlueSoft);
       return AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 250),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: 6,

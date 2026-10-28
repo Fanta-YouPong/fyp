@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../core/services/fascia_config.dart';
@@ -212,35 +213,39 @@ class _FasceExplorerState extends State<FasceExplorer> {
             ),
             LayoutBuilder(
               builder: (context, c) {
-                final w = c.maxWidth;
-                return SizedBox(
-                  height: 58,
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      for (final s in segmenti)
+                final w = math.max(c.maxWidth, 48 / _minW);
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: w,
+                    height: 66,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        for (final s in segmenti)
+                          Positioned(
+                            left: s.x * w,
+                            width: s.w * w,
+                            top: 0,
+                            height: 48,
+                            child: _SegmentoBarra(
+                              segmento: s,
+                              attivo: identical(s, corrente),
+                              larghezza: s.w * w,
+                              onTap: () => _vaiA(s.fascia.rankMin),
+                            ),
+                          ),
                         Positioned(
-                          left: s.x * w,
-                          width: s.w * w,
-                          top: 0,
-                          height: 40,
-                          child: _SegmentoBarra(
-                            segmento: s,
-                            attivo: identical(s, corrente),
-                            larghezza: s.w * w,
-                            onTap: () => _vaiA(s.fascia.rankMin),
+                          left: posizione * w - 12,
+                          top: 46,
+                          child: Icon(
+                            Icons.arrow_drop_up,
+                            size: 24,
+                            color: colori.onSurface,
                           ),
                         ),
-                      Positioned(
-                        left: posizione * w - 12,
-                        top: 38,
-                        child: Icon(
-                          Icons.arrow_drop_up,
-                          size: 24,
-                          color: colori.onSurface,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 );
               },
@@ -334,7 +339,9 @@ class _SegmentoBarra extends StatelessWidget {
           // Il filo fra un segmento e l'altro.
           padding: const EdgeInsets.only(right: 2),
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 150),
             decoration: BoxDecoration(
               color: tinta.withValues(alpha: attivo ? 1 : 0.72),
               borderRadius: BorderRadius.circular(AppRadius.xs),

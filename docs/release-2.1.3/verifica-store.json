@@ -1,0 +1,19 @@
+{
+  "checkedAtLocal": "2026-10-28",
+  "timezone": "Europe/Rome",
+  "android": {
+    "package": "com.mav.fyp",
+    "currentVersion": "2.1.2",
+    "highestUploadedVersionCode": 10,
+    "uploadedVersionsSeen": [10, 9, 8, 6, 5, 4],
+    "candidateVersion": "2.1.3",
+    "candidateVersionCode": 11,
+    "source": "https://play.google.com/console/u/5/developers/5376933879711925926/app/4972398134385315663/bundle-explorer-selector"
+  },
+  "ios": {
+    "bundle": "com.fantayoupong.ios",
+    "candidateVersion": "2.1.3",
+    "buildNumberPolicy": "latest App Store Connect build plus 1, queried by existing Codemagic workflow"
+  },
+  "submitted": false
+}

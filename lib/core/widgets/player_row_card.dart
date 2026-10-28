@@ -5,6 +5,7 @@ import '../theme/app_theme.dart';
 import '../theme/app_tokens.dart';
 import 'fascia_badge.dart';
 import 'player_avatar_circle.dart';
+import 'skeleton_box.dart';
 
 /// Stato di una riga atleta.
 enum PlayerRowState {
@@ -49,9 +50,11 @@ class PlayerRowCard extends StatelessWidget {
     this.onLongPress,
     this.trailing = const [],
     this.nomeIntero = false,
+    this.loading = false,
   });
 
   final String name;
+  final bool loading;
 
   /// Riga di contesto sotto il nome: «3ª · 12 presenze a voto».
   final String? meta;
@@ -184,12 +187,14 @@ class PlayerRowCard extends StatelessWidget {
           // leggibile. Attenuare anche la spiegazione renderebbe il divieto
           // meno comprensibile proprio quando serve di più.
           opacity: bloccato ? 0.55 : 1,
-          child: PlayerAvatarCircle(
-            avatarUrl: avatarUrl,
-            name: name,
-            radius: 21,
-            categoria: cat,
-          ),
+          child: loading
+              ? const SkeletonBox(width: 42, height: 42, radius: 21)
+              : PlayerAvatarCircle(
+                  avatarUrl: avatarUrl,
+                  name: name,
+                  radius: 21,
+                  categoria: cat,
+                ),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(
@@ -197,24 +202,29 @@ class PlayerRowCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                name,
-                maxLines: righeNome,
-                overflow: righeNome == null
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
-                style: testo.titleMedium?.copyWith(
-                  color: bloccato
-                      ? AppColors.textTertiary
-                      : AppColors.textPrimary,
+              if (loading)
+                const SkeletonBox(width: 140, height: 18)
+              else
+                Text(
+                  name,
+                  maxLines: righeNome,
+                  overflow: righeNome == null
+                      ? TextOverflow.visible
+                      : TextOverflow.ellipsis,
+                  style: testo.titleMedium?.copyWith(
+                    color: bloccato
+                        ? AppColors.textTertiary
+                        : AppColors.textPrimary,
+                  ),
                 ),
-              ),
               if (reason != null || meta != null || fascia != null)
                 Padding(
                   padding: EdgeInsets.only(
                     top: fascia != null ? AppSpacing.xs : 0,
                   ),
-                  child: _contesto(testo, scelto: scelto, aCapo: testoGrande),
+                  child: loading
+                      ? const SkeletonBox(width: 90, height: 14)
+                      : _contesto(testo, scelto: scelto, aCapo: testoGrande),
                 ),
             ],
           ),
@@ -244,7 +254,7 @@ class PlayerRowCard extends StatelessWidget {
     // `Stack` l'altezza la decide il contenuto e la striscia ci si adatta,
     // senza `IntrinsicHeight` (che rifa' il layout dei figli due volte, in una
     // lista di venticinque righe).
-    final corpo = ClipRRect(
+    final corpo = ClipRSuperellipse(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       child: Stack(
         children: [
@@ -285,7 +295,7 @@ class PlayerRowCard extends StatelessWidget {
     final corpoInterattivo = Material(
       color: fondo,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
+      shape: RoundedSuperellipseBorder(
         borderRadius: BorderRadius.circular(AppRadius.lg),
         side: BorderSide(color: bordo),
       ),
@@ -294,7 +304,7 @@ class PlayerRowCard extends StatelessWidget {
           : InkWell(onTap: tap, onLongPress: onLongPress, child: corpo),
     );
 
-    return Semantics(
+    final result = Semantics(
       button: tap != null,
       selected: scelto,
       enabled: !bloccato,
@@ -317,5 +327,6 @@ class PlayerRowCard extends StatelessWidget {
         child: corpoInterattivo,
       ),
     );
+    return loading ? ExcludeSemantics(child: result) : result;
   }
 }

@@ -67,25 +67,23 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
     Emitter<LeaderboardState> emit,
   ) async {
     final s = state;
-    if (s is! LeaderboardReady) return;
+    if (s is LeaderboardChiusa || s is LeaderboardError) {
+      await _onLoad(LoadLeaderboard(_currentUserId), emit);
+      return;
+    }
+    if (s is! LeaderboardReady || s.loadingTabs.contains(s.selectedTab)) return;
     final tab = s.selectedTab;
-    final cache = Map<String, ClassificaTab>.from(s.cache)..remove(tab);
-
-    // Anche l'ELENCO delle giornate va riletto, non solo le voci della chip
-    // corrente: una giornata pubblicata mentre l'app era aperta altrimenti non
-    // comparirebbe mai fra le chip, e l'utente vedrebbe una Classifica ferma
-    // senza capire perché. Se la rilettura fallisce si tengono le giornate
-    // già note: un errore di rete non deve svuotare la pagina.
-    var ripulito = s.copyWith(cache: cache);
+    emit(s.copyWith(loadingTabs: {...s.loadingTabs, tab}));
     try {
       final giornate = await _service.getGiornateCalcolate();
-      if (giornate.isNotEmpty) ripulito = ripulito.copyWith(giornate: giornate);
+      final current = state;
+      if (current is! LeaderboardReady) return;
+      if (giornate.isNotEmpty) emit(current.copyWith(giornate: giornate));
     } catch (_) {
-      // Silenzioso: il caricamento della chip qui sotto riporterà l'errore.
+      // La cache resta leggibile anche se la rete non risponde.
     }
-
-    emit(ripulito);
-    await _caricaTab(ripulito, tab, emit);
+    final current = state;
+    if (current is LeaderboardReady) await _caricaTab(current, tab, emit);
   }
 
   Future<void> _caricaTab(

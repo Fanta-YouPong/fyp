@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -50,7 +51,7 @@ Future<void> showSwapSheet({
   // raggio 20 che non appartiene alla scala — il token del foglietto e'
   // `AppRadius.sheet` (22), e tenerlo inline faceva di questo l'unico
   // foglietto dell'app con una curvatura sua.
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     builder: (sheetContext) {
       return SafeArea(

@@ -8,8 +8,9 @@ import 'stato_beta.dart';
 const Duration kAnticipoBlocco = Duration(minutes: 15);
 
 const String kLineupWaitingCalcMessage =
-    'La giornata è chiusa e i punteggi sono in calcolo. Potrai schierare la '
-    'formazione della prossima giornata appena saranno pubblicati.';
+    'La formazione di questa giornata è chiusa. Potrai schierare per la '
+    'successiva dopo la conclusione delle gare, quando si aprirà la sua '
+    'finestra.';
 
 const String kLineupClosedByAdminMessage =
     'La formazione è stata chiusa dall\'organizzazione. Riaprirà a breve.';
@@ -48,8 +49,8 @@ enum MotivoFinestraSchieramento {
   /// Formazione modificabile.
   disponibile,
 
-  /// Deadline superata: si attende il calcolo della giornata. Solo dopo il
-  /// calcolo si apre la giornata successiva.
+  /// Deadline superata: formazione bloccata fino alla conclusione sportiva.
+  /// Con dataFine assente o incoerente resta bloccata fino al calcolo.
   attesaCalcolo,
 
   /// La giornata è a calendario ma l'apertura (`aperturaAt`) non è ancora
@@ -172,7 +173,7 @@ DateTime _chiaveOrdine(FantagiornataModel g) => g.dataInizio ?? _termineDi(g)!;
 /// LA REGOLA — identica al server (`gestfyp/functions/lineup_window.js`):
 ///
 ///   target  = la PRIMA giornata utile in ordine di `dataInizio`, dove
-///             "utile" significa non ancora calcolata;
+///             "utile" significa non ancora calcolata né conclusa sportivamente;
 ///   aperta ⇔ esiste un target ∧ aperturaAt ≤ now < termine ∧ nessuna
 ///            chiusura forzata.
 ///
@@ -197,11 +198,9 @@ DateTime _chiaveOrdine(FantagiornataModel g) => g.dataInizio ?? _termineDi(g)!;
 /// sola protegge già la giornata in corso. Ora `stato` descrive il ciclo di
 /// vita della giornata e non è più il permesso di scrivere.
 ///
-/// Superata la deadline il target NON avanza finché la giornata non è
-/// `calcolata`: accettare formazioni per la successiva mentre la precedente è
-/// in lavorazione rischierebbe di far modificare ciò che sta per essere
-/// valutato. Da qui [MotivoFinestraSchieramento.attesaCalcolo], che la UI usa
-/// per dirlo esplicitamente invece di un generico "chiusa".
+/// Dopo la deadline il target resta chiuso durante il periodo sportivo.
+/// Avanza solo DOPO una dataFine coerente, anche senza risultati pubblicati.
+/// DataFine mancante o precedente a inizio/deadline blocca l'avanzamento.
 ///
 /// Funzione PURA: [now] arriva da fuori e non viene letto alcun orologio.
 /// Resta comunque una comodità per l'interfaccia — l'ora del telefono non è
@@ -235,7 +234,17 @@ FinestraSchieramento finestraSchieramento(
 
   FantagiornataModel? target;
   for (final g in giornate) {
-    if (g.stato == StatoGiornata.calcolata) continue;
+    final fine = g.dataFine;
+    final inizio = g.dataInizio;
+    final termine = _termineDi(g);
+    final fineCoerente =
+        fine != null &&
+        inizio != null &&
+        termine != null &&
+        !fine.isBefore(inizio) &&
+        !fine.isBefore(termine);
+    if (g.stato == StatoGiornata.calcolata && !fineCoerente) continue;
+    if (fineCoerente && now.isAfter(fine)) continue;
     // Senza alcun riferimento temporale la giornata non è ordinabile né
     // verificabile: ignorarla è meglio che lasciarle fare da tappo.
     if (g.dataInizio == null && g.deadline == null) continue;
@@ -287,7 +296,7 @@ FinestraSchieramento finestraSchieramento(
   // Il termine prima dell'apertura: una deadline già scaduta descrive una
   // giornata da calcolare, e va detto anche se l'apertura fosse ancora avanti
   // (dato incoerente). L'attesa del calcolo vince sull'attesa dell'apertura.
-  if (!now.isBefore(termine)) {
+  if (!now.isBefore(termine) || target.stato == StatoGiornata.calcolata) {
     return FinestraSchieramento(
       aperta: false,
       motivo: MotivoFinestraSchieramento.attesaCalcolo,

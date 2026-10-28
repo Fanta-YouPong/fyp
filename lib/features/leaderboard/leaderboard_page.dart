@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/services/connectivity_notifier.dart';
 import '../../core/moderation/blocked_users_store.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/models/classifica_entry.dart';
@@ -48,8 +49,47 @@ class LeaderboardPage extends StatelessWidget {
   }
 }
 
-class _LeaderboardView extends StatelessWidget {
+class _LeaderboardView extends StatefulWidget {
   const _LeaderboardView();
+
+  @override
+  State<_LeaderboardView> createState() => _LeaderboardViewState();
+}
+
+class _LeaderboardViewState extends State<_LeaderboardView>
+    with WidgetsBindingObserver {
+  StatoConnessione? _connection;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final next = ConnectivityScope.maybeOf(context)?.stato;
+    if ((_connection == StatoConnessione.offline ||
+            _connection == StatoConnessione.verificaInCorso) &&
+        next == StatoConnessione.online) {
+      _refresh();
+    }
+    _connection = next;
+  }
+
+  void _refresh() => context.read<LeaderboardBloc>().add(RefreshClassifica());
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +177,7 @@ class _ClassificaSkeleton extends StatelessWidget {
           // le tre sagome sono larghe 392 pt e su un telefono da 390 la
           // `Row` debordava di 38.
           child: SizedBox(
-            height: 60,
+            height: 64,
             child: ListView(
               scrollDirection: Axis.horizontal,
               physics: const NeverScrollableScrollPhysics(),
@@ -146,11 +186,11 @@ class _ClassificaSkeleton extends StatelessWidget {
                 vertical: AppSpacing.sm,
               ),
               children: const [
-                SkeletonBox(width: 96, height: 36, radius: AppRadius.xl),
+                SkeletonBox(width: 96, height: 48, radius: AppRadius.xl),
                 SizedBox(width: AppSpacing.sm),
-                SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+                SkeletonBox(width: 140, height: 48, radius: AppRadius.xl),
                 SizedBox(width: AppSpacing.sm),
-                SkeletonBox(width: 140, height: 36, radius: AppRadius.xl),
+                SkeletonBox(width: 140, height: 48, radius: AppRadius.xl),
               ],
             ),
           ),
@@ -197,7 +237,7 @@ class _ChipsRow extends StatelessWidget {
       // Almeno 60 come lo scheletro, ma alta quanto le chip: con 60 fissi,
       // al 200% le chip uscivano tagliate a meta'.
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
+        constraints: const BoxConstraints(minHeight: 64),
         child: SingleChildScrollView(
           key: const ValueKey('classifica-filtri'),
           scrollDirection: Axis.horizontal,
@@ -264,15 +304,33 @@ class _TabBody extends StatelessWidget {
     if (tab == null) return const SizedBox.shrink();
 
     final isGenerale = tabId == 'generale';
-    return RefreshIndicator(
-      color: AppColors.brandBlue,
-      onRefresh: () async =>
-          context.read<LeaderboardBloc>().add(RefreshClassifica()),
-      child: _EntriesList(
-        result: tab.classifica,
-        currentUserId: state.currentUserId,
-        isGenerale: isGenerale,
-      ),
+    return Column(
+      children: [
+        if (errore != null)
+          const StatusBanner(
+            kind: StatusKind.info,
+            message:
+                'Aggiornamento non riuscito. Stai vedendo l’ultima classifica caricata.',
+          ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async {
+              final bloc = context.read<LeaderboardBloc>();
+              final done = bloc.stream.firstWhere(
+                (s) => s is LeaderboardReady && !s.loadingTabs.contains(tabId),
+                orElse: () => bloc.state,
+              );
+              bloc.add(RefreshClassifica());
+              await done;
+            },
+            child: _EntriesList(
+              result: tab.classifica,
+              currentUserId: state.currentUserId,
+              isGenerale: isGenerale,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -450,7 +508,9 @@ class _EntriesListState extends State<_EntriesList> {
     await Scrollable.ensureVisible(
       contesto,
       alignment: 0.5,
-      duration: const Duration(milliseconds: 300),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
     );
     if (mounted) _aggiornaVisibilita();

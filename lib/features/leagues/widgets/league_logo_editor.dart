@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/widgets/app_bottom_sheet.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import 'league_visuals.dart';
@@ -118,7 +119,7 @@ class LeagueLogoEditor extends StatelessWidget {
   }
 
   Future<void> _apriMenu(BuildContext context) async {
-    final azione = await showModalBottomSheet<_AzioneLogo>(
+    final azione = await showAppBottomSheet<_AzioneLogo>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Column(

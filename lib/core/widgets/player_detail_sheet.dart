@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_bottom_sheet.dart';
 import '../../features/scores/pagelle_logic.dart';
 import '../../features/scores/widgets/voto_breakdown_widgets.dart';
 import '../models/player_model.dart';
@@ -56,9 +57,10 @@ Future<void> showPlayerDetailSheet(
       ?.service
       .currentUser
       ?.uid;
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    includeCloseButton: false,
     useSafeArea: true,
     builder: (_) => PlayerDetailSheet(
       player: player,

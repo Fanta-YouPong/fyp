@@ -67,15 +67,13 @@ class _ProfileAvatarButtonState extends State<ProfileAvatarButton> {
     return Semantics(
       button: true,
       label: 'Profilo',
-      child: Padding(
-        // 48dp di bersaglio attorno a un avatar da 36: il minimo tattile non
-        // si ottiene ingrandendo il disegno, si ottiene allargando l'area.
-        padding: const EdgeInsets.all(6),
-        child: InkWell(
-          key: const ValueKey('profile-avatar-button'),
-          onTap: () => context.push('/profile'),
-          customBorder: const CircleBorder(),
-          child: _avatar(),
+      child: InkWell(
+        key: const ValueKey('profile-avatar-button'),
+        onTap: () => context.push('/profile'),
+        customBorder: const CircleBorder(),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          child: Padding(padding: const EdgeInsets.all(6), child: _avatar()),
         ),
       ),
     );

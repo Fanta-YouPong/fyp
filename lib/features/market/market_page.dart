@@ -355,11 +355,15 @@ class _MarketPageState extends State<MarketPage> {
         if (_pageController.hasClients &&
             (state.status == MarketStatus.initial ||
                 _pageController.page?.round() != state.currentCategoryIndex)) {
-          _pageController.animateToPage(
-            state.currentCategoryIndex,
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-          );
+          if (MediaQuery.disableAnimationsOf(context)) {
+            _pageController.jumpToPage(state.currentCategoryIndex);
+          } else {
+            _pageController.animateToPage(
+              state.currentCategoryIndex,
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOut,
+            );
+          }
         }
 
         if (state.status == MarketStatus.saved) {

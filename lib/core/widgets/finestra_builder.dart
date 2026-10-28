@@ -159,6 +159,10 @@ class _FinestraBuilderState extends State<FinestraBuilder> {
         ? finestra.termine
         : finestra.motivo == MotivoFinestraSchieramento.nonAncoraAperta
         ? finestra.apertura
+        : finestra.motivo == MotivoFinestraSchieramento.attesaCalcolo
+        ? finestra.giornataTarget?.dataFine?.add(
+            const Duration(milliseconds: 1),
+          )
         : null;
     if (soglia == null) return;
 

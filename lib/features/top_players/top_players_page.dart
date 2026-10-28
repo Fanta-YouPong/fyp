@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../core/widgets/app_bottom_sheet.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/utils/score_format.dart';
 import '../../core/models/fantagiornata_model.dart';
@@ -314,11 +315,11 @@ class _TopPlayersViewState extends State<_TopPlayersView> {
 
   void _apriFogliettoFiltri(BuildContext context) {
     final bloc = context.read<TopPlayersBloc>();
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(
+      shape: const RoundedSuperellipseBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       // Il foglietto è un'altra rotta: il provider del bloc della pagina non

@@ -9,10 +9,10 @@ import '../../core/utils/date_format_it.dart';
 import '../../core/widgets/command_surface.dart';
 import '../../core/widgets/skeletons.dart';
 import '../../core/services/season_service.dart';
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_tokens.dart';
 import 'formazione_giornata_view.dart';
+import 'calendar_presentation.dart';
 
 /// Calendario completo delle fantagiornate (sola lettura). Raggiungibile
 /// toccando la card "prossima giornata" in Home.
@@ -99,13 +99,10 @@ class _CalendarPageState extends State<CalendarPage> {
   }
 
   Widget _elenco(BuildContext context, List<FantagiornataModel> giornate) {
-    // La prossima giornata utile è la prima non ancora calcolata, nello
-    // stesso ordine (per `dataInizio`) in cui la sceglie la finestra di
-    // schieramento.
-    final prossima = giornate
-        .where((g) => g.stato != StatoGiornata.calcolata)
-        .firstOrNull;
     final now = _now();
+    // Stesso target della formazione: una giornata terminata può ancora
+    // attendere i risultati senza trattenere qui quella successiva.
+    final prossima = finestraSchieramento(giornate, now).giornataTarget;
 
     final righe = <Widget>[
       if (prossima != null) ...[
@@ -129,6 +126,7 @@ class _CalendarPageState extends State<CalendarPage> {
       righe.add(
         _GiornataCard(
           g: g,
+          now: now,
           evidenziata: identical(g, prossima),
           onTap: () => _apri(context, g),
         ),
@@ -333,10 +331,12 @@ class _GiornataCard extends StatelessWidget {
   const _GiornataCard({
     required this.g,
     required this.evidenziata,
+    required this.now,
     required this.onTap,
   });
 
   final FantagiornataModel g;
+  final DateTime now;
 
   /// La prossima giornata utile: bordo in evidenza anche nell'elenco, così
   /// scorrendo si ritrova il punto in cui si è.
@@ -347,7 +347,8 @@ class _GiornataCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final schema = Theme.of(context).colorScheme;
     final testo = Theme.of(context).textTheme;
-    final (etichetta, colore) = _stato(g.stato);
+    final (etichetta, colore) = _stato(schema);
+    final avviso = avvisoRisultati(g, now);
     final conclusa = g.stato == StatoGiornata.calcolata;
     final pronostici = giornataAPronostici(g.tipo);
     final evento = g.titoloEvento;
@@ -359,6 +360,7 @@ class _GiornataCard extends StatelessWidget {
     final scadenza = g.deadline ?? g.dataInizio;
 
     final card = Container(
+      key: ValueKey('calendario-giornata-${g.id}'),
       margin: const EdgeInsets.only(bottom: AppSpacing.md),
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: BoxDecoration(
@@ -457,6 +459,16 @@ class _GiornataCard extends StatelessWidget {
                 // periodo.
                 const SizedBox(height: AppSpacing.sm),
                 _Pastiglia(etichetta: etichetta, colore: colore),
+                if (avviso != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    avviso,
+                    style: testo.bodyMedium?.copyWith(
+                      color: schema.onSurface,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
@@ -476,12 +488,21 @@ class _GiornataCard extends StatelessWidget {
     );
   }
 
-  (String, Color) _stato(StatoGiornata s) => switch (s) {
-    StatoGiornata.programmata => ('In programma', AppColors.textSecondary),
-    StatoGiornata.aperta => ('Schierabile', AppColors.successInk),
-    StatoGiornata.chiusa => ('In attesa voti', AppColors.warning),
-    StatoGiornata.calcolata => ('Conclusa', AppColors.brandBlue),
-  };
+  (String, Color) _stato(ColorScheme schema) {
+    if (g.stato == StatoGiornata.calcolata) return ('Conclusa', schema.primary);
+    if (giornataTerminata(g, now)) {
+      return ('In attesa risultati', schema.onSurfaceVariant);
+    }
+    if (g.dataInizio != null && !now.isBefore(g.dataInizio!)) {
+      return ('In corso', schema.primary);
+    }
+    return switch (g.stato) {
+      StatoGiornata.programmata => ('In programma', schema.onSurfaceVariant),
+      StatoGiornata.aperta => ('Schierabile', schema.primary),
+      StatoGiornata.chiusa => ('Formazioni chiuse', schema.onSurfaceVariant),
+      StatoGiornata.calcolata => ('Conclusa', schema.primary),
+    };
+  }
 }
 
 /// Casella del numero: dice anche se la giornata si gioca a formazione o a

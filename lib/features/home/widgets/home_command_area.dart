@@ -210,6 +210,7 @@ class _HomeCommandAreaState extends State<HomeCommandArea> {
     return FinestraBuilder(
       giornateStream: widget.giornateStream,
       statoBetaStream: widget.statoBetaStream,
+      now: widget.now ?? DateTime.now,
       builder: (context, finestra) => FutureBuilder<GiornataScoreModel?>(
         future: _scoreFuture,
         builder: (context, snapshot) =>

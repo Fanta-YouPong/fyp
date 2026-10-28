@@ -401,7 +401,7 @@ class _FypLoaderAnimationState extends State<FypLoaderAnimation>
     if (_reduceMotion) {
       return AnimatedOpacity(
         opacity: _fallbackVisible ? 1 : 0,
-        duration: const Duration(milliseconds: 120),
+        duration: Duration.zero,
         child: SizedBox(
           width: scene,
           height: scene,

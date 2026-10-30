@@ -5,10 +5,8 @@ import '../../../core/models/fantagiornata_model.dart';
 /// Righe lette per ogni pagina della classifica.
 const int kPaginaClassifica = 200;
 
-/// Tetto di righe mostrate. Con la classifica intera una lettura costa una
-/// riga per squadra: il tetto tiene il costo limitato quando gli iscritti
-/// saranno migliaia, e oltre si torna alla riga «tua posizione» in fondo.
-const int kMaxRigheClassifica = 1000;
+/// La lista pubblica si ferma alla 50ª posizione (dense ranking).
+const int kUltimaPosizioneVisibile = 50;
 
 /// Risultato di una classifica denormalizzata (generale o di giornata).
 class ClassificaResult {
@@ -17,8 +15,7 @@ class ClassificaResult {
   /// Riga dell'utente autenticato quando è oltre le righe mostrate.
   final ClassificaEntry? mia;
 
-  /// true se la lista si ferma al tetto ([kMaxRigheClassifica]) e non
-  /// rappresenta tutte le squadre.
+  /// true se esistono posizioni oltre [kUltimaPosizioneVisibile].
   final bool troncata;
 
   const ClassificaResult({
@@ -49,15 +46,12 @@ class LeaderboardService {
   }
 
   /// Classifica denormalizzata `classifiche/{classificaId}/entries`
-  /// (dense ranking precalcolato dalla publish): TUTTE le righe, a pagine
-  /// di [kPaginaClassifica], fino a [kMaxRigheClassifica]; la riga
-  /// dell'utente si recupera a parte solo se resta oltre. Restituisce null se
+  /// (dense ranking precalcolato dalla publish): righe fino alla posizione
+  /// [kUltimaPosizioneVisibile], a pagine. I pari merito al 50° posto restano
+  /// inclusi. La riga dell'utente oltre si recupera a parte. Restituisce null se
   /// non esiste ancora (nessuna pubblicazione). NB: NESSUNA lettura di
   /// formazioni o dettaglio score.
   ///
-  /// Fino alla 2.1.0 leggeva solo le prime 50 righe: con il dense ranking 50
-  /// righe non sono 50 posizioni, e il 14/10/2026 le ultime squadre a pari
-  /// merito (54 squadre, ultima posizione la 40ª) non comparivano.
   Future<ClassificaResult?> getClassifica(
     String classificaId,
     String currentUserId,
@@ -73,28 +67,24 @@ class LeaderboardService {
       // Il cursore e' il DOCUMENTO, non il solo rank: Firestore aggiunge da
       // se' l'id all'ordinamento, cosi' la pagina riprende esattamente dopo
       // l'ultima riga anche in mezzo a un pari merito.
-      Query<Map<String, dynamic>> q = col.orderBy('rank');
+      Query<Map<String, dynamic>> q = col
+          .where('rank', isLessThanOrEqualTo: kUltimaPosizioneVisibile)
+          .orderBy('rank');
       if (docs.isNotEmpty) q = q.startAfterDocument(docs.last);
       final pagina = await q.limit(kPaginaClassifica).get();
       docs.addAll(pagina.docs);
       if (pagina.docs.length < kPaginaClassifica) break;
-      if (docs.length >= kMaxRigheClassifica) {
-        // Pagina piena proprio al tetto: c'e' davvero qualcuno oltre?
-        final oltre = await col
-            .orderBy('rank')
-            .startAfterDocument(docs.last)
-            .limit(1)
-            .get();
-        troncata = oltre.docs.isNotEmpty;
-        break;
-      }
     }
     if (docs.isEmpty) return null;
 
-    final entries = docs
-        .take(kMaxRigheClassifica)
-        .map(ClassificaEntry.fromFirestore)
-        .toList();
+    final entries = docs.map(ClassificaEntry.fromFirestore).toList();
+
+    final oltre = await col
+        .where('rank', isGreaterThan: kUltimaPosizioneVisibile)
+        .orderBy('rank')
+        .limit(1)
+        .get();
+    troncata = oltre.docs.isNotEmpty;
 
     ClassificaEntry? mia;
     if (!entries.any((e) => e.uid == currentUserId)) {

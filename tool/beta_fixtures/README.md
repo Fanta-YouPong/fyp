@@ -15,7 +15,7 @@ All accounts use password `tester`.
 | `test3@test.it` | `beta-test-user-3` | Incomplete five-player roster |
 | `test4@test.it` | `beta-test-user-4` | Valid 25-player roster; no lineup |
 | `test5@test.it` | `beta-test-user-5` | Valid roster and current lineup |
-| `test6@test.it` | `beta-test-user-6` | Valid roster, current and historical lineups, calculated score and ranks |
+| `test6@test.it` | `beta-test-user-6` | Active beta entitlement; valid roster, current and historical lineups, calculated score and ranks |
 | `test7@test.it` | `beta-test-user-7` | Valid roster and office score, without a lineup snapshot |
 | `test8@test.it` | `beta-test-user-8` | Valid roster and current lineup, without score or leaderboard entry |
 

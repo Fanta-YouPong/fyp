@@ -77,9 +77,9 @@ void main() {
     expect(find.text('+ 8,5'), findsNothing);
     expect(find.text('2 ore fa'), findsOneWidget);
 
-    // La prossima giornata scende ad avviso: un solo blocco navy per schermata.
-    expect(presentazioni.last, NextMatchdayPresentation.banner);
-    expect(find.text('prossima:banner'), findsOneWidget);
+    // La prossima giornata resta raggiungibile con una riga compatta.
+    expect(presentazioni.last, NextMatchdayPresentation.compact);
+    expect(find.text('prossima:compact'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('verdict-open')));
     await tester.pumpAndSettle();

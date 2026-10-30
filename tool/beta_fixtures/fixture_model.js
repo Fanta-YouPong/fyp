@@ -174,6 +174,7 @@ function buildAccountDocuments({uids, roster, lineup}) {
     username: `Tester ${index + 1}`,
     teamName: `Beta Team ${index + 1}`,
     role: 'user',
+    ...(index === 5 ? {entitlement: {status: 'active'}} : {}),
     punteggioTotale: index === 5 ? calculatedFixtureTotal : index === 6 ? 44 : 0,
     hasSeenOnboarding: index !== 0,
     roster: index < 2

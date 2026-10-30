@@ -145,9 +145,7 @@ class _BannerViewState extends State<_BannerView> {
           icona: Icons.notifications_active_rounded,
           colore: AppColors.brandBlue,
           titolo: 'Non perdere la deadline',
-          testo:
-              'Attiva le notifiche per sapere quando apre il mercato e quando '
-              'sta per scadere il tempo per schierare la formazione.',
+          testo: 'Scadenze e aperture del mercato, al momento giusto.',
           azione: state.busy
               ? const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
@@ -174,12 +172,12 @@ class _BannerViewState extends State<_BannerView> {
     required Widget azione,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
       decoration: BoxDecoration(
-        color: colore.withValues(alpha: 0.08),
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colore.withValues(alpha: 0.25)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,9 +193,9 @@ class _BannerViewState extends State<_BannerView> {
                     Expanded(
                       child: Text(
                         titolo,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: colore,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
@@ -213,7 +211,7 @@ class _BannerViewState extends State<_BannerView> {
                 Text(
                   testo,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 12,
                     color: AppColors.textSecondary,
                   ),
                 ),

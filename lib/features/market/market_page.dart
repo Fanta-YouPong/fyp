@@ -25,7 +25,6 @@ import '../../core/widgets/command_surface.dart';
 import '../../core/widgets/player_row_card.dart';
 import '../../core/widgets/section_header.dart';
 import '../../core/widgets/slot_tile.dart';
-import '../../core/widgets/avviso_chiudibile.dart';
 import '../../core/widgets/status_banner.dart';
 import '../../core/services/market_service.dart';
 import 'bloc/market_bloc.dart';
@@ -108,6 +107,8 @@ class _MarketPageState extends State<MarketPage> {
   var _ultimaPossibilitaChiusa = false;
   var _creditiInsufficientiChiuso = false;
   StreamSubscription<MarketInfo>? _apertoSub;
+  Timer? _skeletonTimer;
+  var _skeletonVisibile = false;
   var _observedInitialLoad = false;
   var _firstMeaningfulRenderScheduled = false;
   var _firstMeaningfulRenderRecorded = false;
@@ -120,7 +121,22 @@ class _MarketPageState extends State<MarketPage> {
       MarketTraceOperation.pageEntry,
     );
     _pageController = PageController();
+    _avviaTimerScheletro();
     _subscribeMarketOpen();
+  }
+
+  void _avviaTimerScheletro() {
+    if (_skeletonTimer?.isActive == true) return;
+    _skeletonVisibile = false;
+    _skeletonTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() => _skeletonVisibile = true);
+    });
+  }
+
+  void _concludiCaricamentoIniziale() {
+    _skeletonTimer?.cancel();
+    _skeletonTimer = null;
+    _skeletonVisibile = false;
   }
 
   /// Primo frame utile: il frame che segue il PRIMO stato terminale del
@@ -207,6 +223,7 @@ class _MarketPageState extends State<MarketPage> {
   @override
   void dispose() {
     _apertoSub?.cancel();
+    _skeletonTimer?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -345,6 +362,11 @@ class _MarketPageState extends State<MarketPage> {
           prev.status != current.status,
       listener: (context, state) {
         _recordFirstMeaningfulRender(state);
+        if (state.status == MarketStatus.loading && state.allPlayers.isEmpty) {
+          _avviaTimerScheletro();
+        } else if (state.status != MarketStatus.loading) {
+          _concludiCaricamentoIniziale();
+        }
         // `hasClients` PRIMA di leggere `page`, non dopo: il getter asserisce
         // `positions.isNotEmpty`. Lo schermo di `loadError` non contiene la
         // PageView, quindi al retry riuscito lo stato torna a `initial` un
@@ -392,6 +414,11 @@ class _MarketPageState extends State<MarketPage> {
         }
       },
       builder: (context, state) {
+        if (state.allPlayers.isEmpty &&
+            (state.status == MarketStatus.notLoaded ||
+                state.status == MarketStatus.loading)) {
+          return _MercatoInCaricamento(scheletro: _skeletonVisibile);
+        }
         // Caricamento fallito: non c'è rosa né listino da mostrare, quindi lo
         // schermo lo dice e offre il rimedio, invece di fingere un mercato
         // vuoto sotto uno snackbar che intanto è già sparito.
@@ -405,6 +432,7 @@ class _MarketPageState extends State<MarketPage> {
               ),
               onRetry: () {
                 _resetFirstMeaningfulRender();
+                _avviaTimerScheletro();
                 context.read<MarketBloc>().add(LoadMarketDraft());
               },
             ),
@@ -1015,46 +1043,17 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const tinta = AppColors.warning;
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.warningSoft,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: tinta),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.warning_amber_rounded, color: tinta),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Ultima possibilità',
-                  style: TextStyle(fontWeight: FontWeight.w900, color: tinta),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Il mercato è chiuso ma non hai ancora completato la '
-                  'squadra. Puoi crearla ora: dopo la conferma la rosa sarà '
-                  'bloccata. '
-                  '${_CopyMercatoChiuso(riaperturaSessione).riapertura}',
-                  style: const TextStyle(fontSize: 12, color: tinta),
-                ),
-              ],
-            ),
-          ),
-          if (onClose != null)
-            ChiudiAvvisoButton(
-              key: const ValueKey('avviso-ultima-possibilita-chiudi'),
-              color: tinta,
-              onPressed: onClose,
-            ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: StatusBanner(
+        kind: StatusKind.warning,
+        title: 'Ultima possibilità',
+        message:
+            'Il mercato è chiuso ma non hai ancora completato la squadra. '
+            'Puoi crearla ora: dopo la conferma la rosa sarà bloccata. '
+            '${_CopyMercatoChiuso(riaperturaSessione).riapertura}',
+        closeKey: const ValueKey('avviso-ultima-possibilita-chiudi'),
+        onClose: onClose,
       ),
     );
   }
@@ -1379,4 +1378,67 @@ class _RigaSessoOrdina extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Stato del listino mentre profilo, rosa e catalogo vengono letti. La forma
+/// segue la schermata reale e non anticipa il falso stato `0 / 25`.
+class _MercatoInCaricamento extends StatelessWidget {
+  const _MercatoInCaricamento({required this.scheletro});
+
+  final bool scheletro;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(scheletro ? 'Mercato' : 'Caricamento del mercato'),
+      ),
+      body: SafeArea(
+        child: scheletro
+            ? Semantics(
+                container: true,
+                label: 'Caricamento del mercato',
+                child: ExcludeSemantics(
+                  child: ListView(
+                    key: const ValueKey('market-loading-skeleton'),
+                    padding: const EdgeInsets.all(AppLayout.pagePadding),
+                    children: [
+                      _blocco(140, 24),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: List.generate(
+                          4,
+                          (index) => Expanded(
+                            child: Padding(
+                              padding: EdgeInsets.only(
+                                right: index == 3 ? 0 : AppSpacing.sm,
+                              ),
+                              child: _blocco(40, AppRadius.md),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      _blocco(74, AppRadius.lg),
+                      const SizedBox(height: AppSpacing.md),
+                      for (var i = 0; i < 5; i++) ...[
+                        _blocco(76, AppRadius.lg),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                    ],
+                  ),
+                ),
+              )
+            : const Center(child: Text('Caricamento del mercato…')),
+      ),
+    );
+  }
+
+  Widget _blocco(double altezza, double raggio) => Container(
+    height: altezza,
+    decoration: BoxDecoration(
+      color: AppColors.border.withValues(alpha: 0.42),
+      borderRadius: BorderRadius.circular(raggio),
+    ),
+  );
 }

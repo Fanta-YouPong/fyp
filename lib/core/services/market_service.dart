@@ -187,16 +187,30 @@ class MarketService {
       MarketTracePhase.query,
       MarketTraceOperation.firestoreCatalog,
     );
-    late final QuerySnapshot<Map<String, dynamic>> playersSnap;
+    final playerDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    var source = MarketTraceSource.cache;
     try {
-      playersSnap = await _firestore
-          .collection('players')
-          .where('isActive', isEqualTo: true)
-          .get();
+      // The full query can stall on mobile networks when Firestore returns
+      // the whole ~1,400-player catalog in one response. Categories are
+      // indexed independently, so load them concurrently in bounded pages.
+      // This keeps responses small without a new backend index or dependency.
+      const pageSize = 200;
+      final categoryPages = await Future.wait([
+        for (var category = 1; category <= 4; category++)
+          _readPlayersInCategory(category, pageSize),
+      ]);
+      for (final pages in categoryPages) {
+        playerDocs.addAll(pages.docs);
+        if (pages.source == MarketTraceSource.server) {
+          source = MarketTraceSource.server;
+        }
+      }
+      // Preserve the old query's exact active-player semantics.
+      playerDocs.removeWhere((doc) => doc.data()['isActive'] != true);
       querySpan.end(
-        documentCount: playersSnap.docs.length,
+        documentCount: playerDocs.length,
         temperature: MarketTraceTemperature.cold,
-        source: _snapshotSource(playersSnap.metadata),
+        source: source,
       );
     } catch (_) {
       querySpan.error(MarketTraceErrorCategory.unknown);
@@ -213,7 +227,7 @@ class MarketService {
     );
     late final List<PlayerModel> players;
     try {
-      players = playersSnap.docs.map(PlayerModel.fromFirestore).toList();
+      players = playerDocs.map(PlayerModel.fromFirestore).toList();
       mappingSpan.end(
         athleteCount: players.length,
         temperature: MarketTraceTemperature.cold,
@@ -225,6 +239,43 @@ class MarketService {
     _catalogCache = players;
     _catalogCacheAt = DateTime.now();
     return players;
+  }
+
+  Future<
+    ({
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+      MarketTraceSource source,
+    })
+  >
+  _readPlayersInCategory(int category, int pageSize) async {
+    final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    var source = MarketTraceSource.cache;
+    DocumentSnapshot<Map<String, dynamic>>? cursor;
+    while (true) {
+      Query<Map<String, dynamic>> query = _firestore
+          .collection('players')
+          .where('categoria', isEqualTo: category)
+          .orderBy(FieldPath.documentId)
+          .limit(pageSize);
+      if (cursor != null) query = query.startAfterDocument(cursor);
+
+      final page = await query.get();
+      docs.addAll(page.docs);
+      final pageSource = _snapshotSource(page.metadata);
+      if (pageSource == MarketTraceSource.server) {
+        source = MarketTraceSource.server;
+      }
+      _trace.snapshot(
+        MarketTracePhase.query,
+        MarketTraceOperation.firestoreCatalog,
+        documentCount: page.docs.length,
+        temperature: MarketTraceTemperature.cold,
+        source: pageSource,
+      );
+      if (page.docs.length < pageSize) break;
+      cursor = page.docs.last;
+    }
+    return (docs: docs, source: source);
   }
 
   // STREAM PER STATO MERCATO

@@ -6,12 +6,16 @@ import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/player_model.dart';
 import '../../../core/services/players_query.dart';
 import '../../../core/services/scores_repository.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/player_avatar_circle.dart';
 import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/vote_badge.dart';
 import '../../scores/pagelle_logic.dart';
-import '../../scores/widgets/pagella_widgets.dart';
+import '../../scores/widgets/voto_breakdown_widgets.dart';
 
-/// Sezione Home "I tuoi Top Players": i migliori giocatori della propria
+/// Sezione Home "I tuoi migliori": i migliori giocatori della propria
 /// formazione nell'ultima giornata calcolata (voto > 6; se sono 3 o meno,
 /// si mostrano comunque i primi 3 per voto). Si NASCONDE completamente
 /// (header incluso) quando non c'è una giornata calcolata, l'utente ha
@@ -67,7 +71,7 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
         if (dati == null) return const SizedBox.shrink();
 
         return Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -81,24 +85,117 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
                 title: 'I tuoi migliori',
                 meta: etichettaGiornata(dati.giornata.id),
               ),
-              SizedBox(
-                height: 152,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: dati.slots.length,
-                  itemBuilder: (context, i) {
-                    final slot = dati.slots[i];
-                    return PagellaCompactCard(
-                      slot: slot,
-                      player: dati.players[slot.playerId],
-                    );
-                  },
+              Material(
+                color: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.lg),
+                  side: const BorderSide(color: AppColors.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    for (var i = 0; i < dati.slots.length; i++)
+                      _MiglioreRiga(
+                        posizione: i + 1,
+                        slot: dati.slots[i],
+                        player: dati.players[dati.slots[i].playerId],
+                        ultimo: i == dati.slots.length - 1,
+                      ),
+                  ],
                 ),
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _MiglioreRiga extends StatelessWidget {
+  const _MiglioreRiga({
+    required this.posizione,
+    required this.slot,
+    required this.player,
+    required this.ultimo,
+  });
+
+  final int posizione;
+  final ScoreDetail slot;
+  final PlayerModel? player;
+  final bool ultimo;
+
+  @override
+  Widget build(BuildContext context) {
+    final nome = player?.nome ?? slot.playerId;
+    return Semantics(
+      button: true,
+      label: 'Posizione $posizione, $nome, voto ${slot.votoFinale}',
+      child: InkWell(
+        key: ValueKey('home-best-player-${slot.playerId}'),
+        onTap: () => showVotoBreakdownSheet(context, slot),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            border: ultimo
+                ? null
+                : const Border(bottom: BorderSide(color: AppColors.border)),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                child: Text(
+                  '$posizione',
+                  textAlign: TextAlign.center,
+                  style: AppNumeric.delta.copyWith(
+                    color: AppColors.textTertiary,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              PlayerAvatarCircle(
+                avatarUrl: player?.avatarUrl ?? '',
+                name: nome,
+                radius: 18,
+                categoria: player?.categoria,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nome,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      player == null
+                          ? 'Giocatore'
+                          : '${player!.categoria}ª categoria',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              VoteBadge(value: slot.votoFinale, variant: VoteBadgeVariant.riga),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

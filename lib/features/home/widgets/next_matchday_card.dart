@@ -28,6 +28,9 @@ enum NextMatchdayPresentation {
 
   /// Avviso contestuale nel flusso, sotto la superficie di comando.
   banner,
+
+  /// Riga compatta per il riepilogo stabile della Home.
+  compact,
 }
 
 /// Card della prossima giornata con COUNTDOWN protagonista. La finestra di
@@ -303,9 +306,107 @@ class _MatchdayCardState extends State<_MatchdayCard> {
 
   @override
   Widget build(BuildContext context) {
-    return widget.presentation == NextMatchdayPresentation.command
-        ? _buildCommand(context)
-        : _buildBanner(context);
+    return switch (widget.presentation) {
+      NextMatchdayPresentation.command => _buildCommand(context),
+      NextMatchdayPresentation.banner => _buildBanner(context),
+      NextMatchdayPresentation.compact => _buildCompact(context),
+    };
+  }
+
+  Widget _buildCompact(BuildContext context) {
+    final s = _stato();
+    final tema = _tema(s.urgenza);
+    final statoFormazione = (s.aperta && !s.pronostici && widget.rosaCompleta)
+        ? widget.formazioneCompleta
+        : null;
+    final termine = widget.finestra.termine;
+    final sottotitoloCompatto = s.aperta
+        ? [
+            s.pronostici
+                ? 'Pronostici'
+                : statoFormazione == true
+                ? 'Pronta'
+                : statoFormazione == false
+                ? 'Da completare'
+                : 'Formazione',
+            if (termine != null) 'Entro ${formatScadenzaBreveIt(termine)}',
+          ].join(' · ')
+        : switch (s.urgenza) {
+            _Urgenza.attesaCalcolo => 'Punteggi in calcolo',
+            _Urgenza.nonAperta =>
+              widget.finestra.apertura == null
+                  ? 'Non ancora aperta'
+                  : 'Si apre ${formatScadenzaBreveIt(widget.finestra.apertura!)}',
+            _Urgenza.bloccata =>
+              s.pronostici ? 'Pronostici bloccati' : 'Formazione bloccata',
+            _ => s.sottotitolo,
+          };
+    final onTap = s.pronostici
+        ? () => context.push(kPronosticiPath)
+        : (s.aperta && widget.rosaCompleta)
+        ? () => context.go('/team')
+        : s.aperta
+        ? null
+        : () => _viewLineup(context, s.giornata);
+    return Material(
+      color: AppColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('next-matchday-compact'),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Icon(tema.icona, color: AppColors.brandBlue, size: 20),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _titoloBanner(
+                        s.giornata,
+                        s.urgenza,
+                        s.resto,
+                        s.pronostici,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      sottotitoloCompatto,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textTertiary,
+                  size: 20,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   // --- Presentazione BANNER -------------------------------------------------

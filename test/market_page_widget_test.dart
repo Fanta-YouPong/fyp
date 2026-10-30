@@ -215,7 +215,10 @@ void main() {
     expect(find.text('0 / 25'), findsNothing);
     expect(find.text('Caricamento del mercato'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.byKey(const ValueKey('market-loading-skeleton')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('market-loading-skeleton')),
+      findsOneWidget,
+    );
     expect(find.text('Componi la rosa'), findsNothing);
     await tester.pump(const Duration(milliseconds: 200));
     expect(tester.takeException(), isNull);

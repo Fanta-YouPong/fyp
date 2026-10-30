@@ -77,9 +77,7 @@ class LeaderboardService {
     }
     if (docs.isEmpty) return null;
 
-    final entries = docs
-        .map(ClassificaEntry.fromFirestore)
-        .toList();
+    final entries = docs.map(ClassificaEntry.fromFirestore).toList();
 
     final oltre = await col
         .where('rank', isGreaterThan: kUltimaPosizioneVisibile)

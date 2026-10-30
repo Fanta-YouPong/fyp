@@ -497,7 +497,8 @@ class _EntriesListState extends State<_EntriesList> {
             ),
             child: StatusBanner(
               kind: StatusKind.info,
-              message: 'Classifica limitata alle prime '
+              message:
+                  'Classifica limitata alle prime '
                   '$kUltimaPosizioneVisibile squadre.',
             ),
           ),

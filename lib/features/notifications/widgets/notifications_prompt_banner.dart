@@ -145,8 +145,7 @@ class _BannerViewState extends State<_BannerView> {
           icona: Icons.notifications_active_rounded,
           colore: AppColors.brandBlue,
           titolo: 'Non perdere la deadline',
-          testo:
-              'Scadenze e aperture del mercato, al momento giusto.',
+          testo: 'Scadenze e aperture del mercato, al momento giusto.',
           azione: state.busy
               ? const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),

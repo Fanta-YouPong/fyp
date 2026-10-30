@@ -22,32 +22,41 @@ Future<FakeFirebaseFirestore> _classifica(int n, {bool pari = true}) async {
 }
 
 void main() {
-  test('mostra solo le posizioni fino alla 50ª e conserva la posizione utente', () async {
-    final db = FakeFirebaseFirestore();
-    final col = db.collection('classifiche').doc('generale').collection('entries');
-    for (var i = 1; i <= 54; i++) {
-      await col.doc('u$i').set({
-        'rank': i,
-        'punti': 1000 - i,
-        'teamName': 'Squadra $i',
-        'username': 'mister$i',
+  test(
+    'mostra solo le posizioni fino alla 50ª e conserva la posizione utente',
+    () async {
+      final db = FakeFirebaseFirestore();
+      final col = db
+          .collection('classifiche')
+          .doc('generale')
+          .collection('entries');
+      for (var i = 1; i <= 54; i++) {
+        await col.doc('u$i').set({
+          'rank': i,
+          'punti': 1000 - i,
+          'teamName': 'Squadra $i',
+          'username': 'mister$i',
+        });
+      }
+      // Il 50° posto a pari merito include tutte le squadre con rank 50.
+      await col.doc('pari50').set({
+        'rank': 50,
+        'punti': 950,
+        'teamName': 'Pari 50',
+        'username': 'pari50',
       });
-    }
-    // Il 50° posto a pari merito include tutte le squadre con rank 50.
-    await col.doc('pari50').set({
-      'rank': 50, 'punti': 950, 'teamName': 'Pari 50', 'username': 'pari50',
-    });
-    final r = await LeaderboardService(
-      firestore: db,
-    ).getClassifica('generale', 'u54');
+      final r = await LeaderboardService(
+        firestore: db,
+      ).getClassifica('generale', 'u54');
 
-    expect(r, isNotNull);
-    expect(r!.entries.every((e) => e.rank <= 50), isTrue);
-    expect(r.entries.any((e) => e.uid == 'pari50'), isTrue);
-    expect(r.entries.any((e) => e.uid == 'u51'), isFalse);
-    expect(r.troncata, isTrue);
-    expect(r.mia?.uid, 'u54');
-  });
+      expect(r, isNotNull);
+      expect(r!.entries.every((e) => e.rank <= 50), isTrue);
+      expect(r.entries.any((e) => e.uid == 'pari50'), isTrue);
+      expect(r.entries.any((e) => e.uid == 'u51'), isFalse);
+      expect(r.troncata, isTrue);
+      expect(r.mia?.uid, 'u54');
+    },
+  );
 
   test(
     'pagine successive si fermano al rank 50 senza spezzare i pari merito',

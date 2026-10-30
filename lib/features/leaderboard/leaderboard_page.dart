@@ -497,9 +497,8 @@ class _EntriesListState extends State<_EntriesList> {
             ),
             child: StatusBanner(
               kind: StatusKind.info,
-              message:
-                  'Vedi le prime ${entries.length} squadre. La tua posizione '
-                  'resta in fondo allo schermo anche se sei più giù.',
+              message: 'Classifica limitata alle prime '
+                  '$kUltimaPosizioneVisibile squadre.',
             ),
           ),
         Expanded(

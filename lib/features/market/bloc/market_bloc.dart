@@ -49,7 +49,13 @@ class MarketBloc extends Bloc<MarketEvent, MarketState> {
     this.loadTimeout = kLoadTimeout,
     MarketLoadTrace? trace,
   }) : trace = trace ?? MarketLoadTrace.disabled,
-       super(MarketState(draft: const MarketDraft(), currentCategoryIndex: 0)) {
+       super(
+         MarketState(
+           draft: const MarketDraft(),
+           currentCategoryIndex: 0,
+           status: MarketStatus.notLoaded,
+         ),
+       ) {
     on<LoadMarketDraft>(_onLoadMarketDraft);
     on<AddPlayer>(_onAddPlayer);
     on<RemovePlayer>(_onRemovePlayer);

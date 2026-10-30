@@ -3,6 +3,7 @@ import '../models/market_draft.dart';
 import '../../../core/models/player_model.dart';
 
 enum MarketStatus {
+  notLoaded,
   initial,
   loading,
   saved,

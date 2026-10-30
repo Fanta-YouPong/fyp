@@ -12,8 +12,10 @@ import 'package:fyp/features/home/widgets/home_reminder.dart';
 /// testa a Oggi è la prossima giornata, con lo stato della formazione e il
 /// conto alla rovescia; il verdetto precedente scende a una riga. Dopo la
 /// deadline, fino alla pubblicazione, il verdetto torna in testa.
-final _adesso = DateTime(2026, 10, 15, 1, 23);
-final _scadenza = DateTime(2026, 10, 17, 12);
+// Relative to the test run: a fixed October 2026 deadline makes the open
+// matchday silently become closed as soon as the season progresses.
+final _adesso = DateTime.now();
+final _scadenza = _adesso.add(const Duration(days: 2));
 
 List<FantagiornataModel> _aperta() => [
   FantagiornataModel(
@@ -42,6 +44,17 @@ List<FantagiornataModel> _inCalcolo() => [
     dataInizio: _adesso.subtract(const Duration(hours: 2)),
     dataFine: _adesso.add(const Duration(hours: 4)),
     deadline: _adesso.subtract(const Duration(hours: 3)),
+  ),
+];
+
+List<FantagiornataModel> _scadenzaImminente() => [
+  FantagiornataModel(
+    id: 'g2',
+    numero: 2,
+    stato: StatoGiornata.aperta,
+    dataInizio: _adesso.add(const Duration(hours: 25)),
+    deadline: _adesso.add(const Duration(hours: 23)),
+    evento: 'Campionati a squadre',
   ),
 ];
 
@@ -115,8 +128,9 @@ Future<List<String>> _monta(
 
 void main() {
   for (final scala in const [1.0, 2.0]) {
-    testWidgets('a 390 px e testo ${scala}x: in testa la prossima giornata, '
-        'sotto il verdetto in una riga', (tester) async {
+    testWidgets('a 390 px e testo ${scala}x: riepilogo stabile compatto', (
+      tester,
+    ) async {
       final aperte = await _monta(
         tester,
         calendario: _aperta(),
@@ -124,27 +138,25 @@ void main() {
         scala: scala,
       );
 
-      expect(find.text('Giornata 2 · Campionati a squadre'), findsOneWidget);
-      expect(find.text('Formazione pronta'), findsOneWidget);
-      // Conto alla rovescia in giorni, ore e minuti.
-      expect(find.text('GIORNI'), findsOneWidget);
-      expect(find.text('ORE'), findsOneWidget);
-      expect(find.text('MIN'), findsOneWidget);
+      expect(find.textContaining('Giornata 2'), findsOneWidget);
+      expect(find.textContaining('Pronta'), findsOneWidget);
       expect(
-        find.text(
-          'Si blocca ${formatScadenzaBreveIt(_scadenza)}. '
-          'Fino ad allora puoi cambiarla.',
-        ),
+        find.byKey(const ValueKey('next-matchday-compact')),
         findsOneWidget,
       );
-      expect(find.text('Rivedi la formazione'), findsOneWidget);
+      // Nel riepilogo stabile la scadenza è una riga, senza countdown grande.
+      expect(find.text('GIORNI'), findsNothing);
+      expect(
+        find.textContaining(formatScadenzaBreveIt(_scadenza)),
+        findsOneWidget,
+      );
 
-      // Il verdetto non è più la card navy: è una riga.
+      // Il risultato resta compatto e la posizione generale compare una volta.
       expect(find.byKey(const ValueKey('verdict-open')), findsNothing);
       final riga = find.byKey(const ValueKey('home-verdetto-riga'));
       expect(riga, findsOneWidget);
       expect(find.text('GIORNATA 1 · CALCOLATA'), findsOneWidget);
-      expect(find.text('83 punti · 11° in classifica'), findsOneWidget);
+      expect(find.text('83 punti'), findsOneWidget);
       expect(find.text('Verdetto ›'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
@@ -154,7 +166,25 @@ void main() {
     });
   }
 
-  testWidgets('formazione incompleta: lo dice, e invita a schierarla', (
+  testWidgets('la scadenza entro 24 ore prevale sui risultati recenti', (
+    tester,
+  ) async {
+    await _monta(
+      tester,
+      calendario: _scadenzaImminente(),
+      score: GiornataScoreModel(
+        giornataId: 'g1',
+        punti: 83,
+        calcolatoAt: _adesso.subtract(const Duration(hours: 1)),
+      ),
+    );
+
+    expect(find.text('Rivedi la formazione'), findsOneWidget);
+    expect(find.byKey(const ValueKey('verdict-open')), findsNothing);
+    expect(find.byKey(const ValueKey('home-verdetto-riga')), findsOneWidget);
+  });
+
+  testWidgets('riepilogo stabile: indica la formazione incompleta', (
     tester,
   ) async {
     await _monta(
@@ -163,8 +193,8 @@ void main() {
       score: _score,
       formazione: _parziale,
     );
-    expect(find.text('Formazione incompleta'), findsOneWidget);
-    expect(find.text('Schiera formazione'), findsOneWidget);
+    expect(find.textContaining('Da completare'), findsOneWidget);
+    expect(find.text('Schiera formazione'), findsNothing);
   });
 
   testWidgets('formazione mai salvata: incompleta', (tester) async {

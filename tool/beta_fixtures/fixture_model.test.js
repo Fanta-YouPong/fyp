@@ -182,6 +182,8 @@ test('buildAccountDocuments encodes the permanent eight-account matrix', () => {
     [false, false, false, true, true, true, true, true]);
   assert.deepEqual(accounts.map(({currentLineup}) => currentLineup !== null),
     [false, false, false, false, true, true, false, true]);
+  assert.deepEqual(accounts.map(({entitlement}) => entitlement?.status ?? null),
+    [null, null, null, null, null, 'active', null, null]);
   assert.equal(accounts[2].rosterCompletato, false);
   assert.deepEqual(accounts[2].roster, roster.slice(0, 5).map(({id}) => id));
 });

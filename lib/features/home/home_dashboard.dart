@@ -256,12 +256,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 ),
               ),
 
-              // Sotto il promemoria d'azione, non sopra: non blocca nulla nel
-              // gioco, non costa punti, e la sua chiusura è già ricordata sul
-              // dispositivo. Stava per primo, cioè davanti alla sola cosa che
-              // costa punti. Si nasconde da sé quando le notifiche sono attive.
-              NotificationsPromptBanner(user: user),
-
+              // Prima i dati di gioco; l'invito alle notifiche resta visibile
+              // subito dopo, senza spingere punteggio e posizione sotto la
+              // prima schermata.
               Row(
                 spacing: AppSpacing.md,
                 children: [
@@ -282,18 +279,19 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 ],
               ),
 
+              NotificationsPromptBanner(user: user),
+
+              // I risultati personali precedono l'accesso al catalogo pubblico.
+              PagelleHomeSection(
+                key: ValueKey('pagelle-$_refreshTick'),
+                uid: user.id,
+              ),
+
               NavRowCard(
                 icon: Icons.stars_rounded,
                 title: 'Migliori giocatori',
                 subtitle: 'Voti di giornata, media, più acquistati e schierati',
                 onTap: () => context.push('/top-players'),
-              ),
-
-              // "I tuoi Top Players": sezione autonoma che si nasconde da sé
-              // (header incluso) senza formazione/voti o nel caso 44.
-              PagelleHomeSection(
-                key: ValueKey('pagelle-$_refreshTick'),
-                uid: user.id,
               ),
             ],
           ),

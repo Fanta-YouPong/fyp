@@ -38,21 +38,32 @@ class _FakeMarketService implements MarketService {
     required this.completed,
     this.roster = const [],
     this.catalog = const [],
+    this.latency = Duration.zero,
   });
 
   final bool completed;
   final List<PlayerModel> roster;
   final List<PlayerModel> catalog;
+  final Duration latency;
   final savedDrafts = <({MarketDraft draft, bool complete})>[];
 
   @override
-  Future<List<PlayerModel>> getUserRoster(String uid) async => roster;
+  Future<List<PlayerModel>> getUserRoster(String uid) async {
+    await Future<void>.delayed(latency);
+    return roster;
+  }
 
   @override
-  Future<List<PlayerModel>> getAllActivePlayers() async => catalog;
+  Future<List<PlayerModel>> getAllActivePlayers() async {
+    await Future<void>.delayed(latency);
+    return catalog;
+  }
 
   @override
-  Future<bool> isRosterCompleted(String uid) async => completed;
+  Future<bool> isRosterCompleted(String uid) async {
+    await Future<void>.delayed(latency);
+    return completed;
+  }
 
   @override
   Future<void> saveUserDraft(
@@ -154,7 +165,9 @@ Future<({MarketBloc bloc, _FakeMarketService service})> _showMarket(
   );
   await _pumpUntil(
     tester,
-    () => bloc.state.status != MarketStatus.loading,
+    () =>
+        bloc.state.status != MarketStatus.loading &&
+        bloc.state.status != MarketStatus.notLoaded,
     reason: 'il caricamento del MarketBloc non è terminato',
   );
   await tester.pump();
@@ -175,6 +188,39 @@ Future<void> _enterDirtyEdit(WidgetTester tester, MarketBloc bloc) async {
 }
 
 void main() {
+  testWidgets('il primo frame non mostra una rosa vuota mentre carica', (
+    tester,
+  ) async {
+    final service = _FakeMarketService(
+      completed: false,
+      latency: const Duration(milliseconds: 140),
+    );
+    final auth = _FakeAuthService();
+    final bloc = MarketBloc(marketService: service, authService: auth)
+      ..add(LoadMarketDraft());
+    addTearDown(bloc.close);
+
+    await tester.pumpWidget(
+      AuthServiceScope(
+        service: auth,
+        child: MaterialApp(
+          home: BlocProvider.value(
+            value: bloc,
+            child: MarketPage(marketInfoStream: Stream.value(_info(true))),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('0 / 25'), findsNothing);
+    expect(find.text('Caricamento del mercato'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byKey(const ValueKey('market-loading-skeleton')), findsOneWidget);
+    expect(find.text('Componi la rosa'), findsNothing);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+  });
+
   group('mercato chiuso: una striscia sola', () {
     const testo =
         'Puoi consultare il listino e i voti, ma non cambiare la rosa. '

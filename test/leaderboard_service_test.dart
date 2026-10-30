@@ -4,7 +4,7 @@ import 'package:fyp/features/leaderboard/services/leaderboard_service.dart';
 
 /// Scrive [n] righe in `classifiche/generale/entries`, con pari merito a
 /// coppie come fa il dense ranking (1,1,2,2,3,3...).
-Future<FakeFirebaseFirestore> _classifica(int n) async {
+Future<FakeFirebaseFirestore> _classifica(int n, {bool pari = true}) async {
   final db = FakeFirebaseFirestore();
   final col = db
       .collection('classifiche')
@@ -12,8 +12,8 @@ Future<FakeFirebaseFirestore> _classifica(int n) async {
       .collection('entries');
   for (var i = 0; i < n; i++) {
     await col.doc('u${i.toString().padLeft(4, '0')}').set({
-      'rank': i ~/ 2 + 1,
-      'punti': 1000 - (i ~/ 2),
+      'rank': pari ? i ~/ 2 + 1 : i + 1,
+      'punti': 1000 - (pari ? i ~/ 2 : i + 1),
       'teamName': 'Squadra $i',
       'username': 'mister$i',
     });
@@ -22,24 +22,35 @@ Future<FakeFirebaseFirestore> _classifica(int n) async {
 }
 
 void main() {
-  // Il 14/10/2026 la classifica aveva 54 squadre e l'ultima posizione era la
-  // 40ª: l'app ne leggeva 50 righe, e le ultime squadre a pari merito non
-  // comparivano.
-  test('legge tutte le righe, oltre le prime 50', () async {
-    final db = await _classifica(54);
+  test('mostra solo le posizioni fino alla 50ª e conserva la posizione utente', () async {
+    final db = FakeFirebaseFirestore();
+    final col = db.collection('classifiche').doc('generale').collection('entries');
+    for (var i = 1; i <= 54; i++) {
+      await col.doc('u$i').set({
+        'rank': i,
+        'punti': 1000 - i,
+        'teamName': 'Squadra $i',
+        'username': 'mister$i',
+      });
+    }
+    // Il 50° posto a pari merito include tutte le squadre con rank 50.
+    await col.doc('pari50').set({
+      'rank': 50, 'punti': 950, 'teamName': 'Pari 50', 'username': 'pari50',
+    });
     final r = await LeaderboardService(
       firestore: db,
-    ).getClassifica('generale', 'u0053');
+    ).getClassifica('generale', 'u54');
 
     expect(r, isNotNull);
-    expect(r!.entries, hasLength(54));
-    expect(r.troncata, isFalse);
-    expect(r.mia, isNull, reason: 'la propria riga e\' gia\' in lista');
-    expect(r.entries.last.rank, 27);
+    expect(r!.entries.every((e) => e.rank <= 50), isTrue);
+    expect(r.entries.any((e) => e.uid == 'pari50'), isTrue);
+    expect(r.entries.any((e) => e.uid == 'u51'), isFalse);
+    expect(r.troncata, isTrue);
+    expect(r.mia?.uid, 'u54');
   });
 
   test(
-    'pagine successive senza buchi ne\' doppioni fra i pari merito',
+    'pagine successive si fermano al rank 50 senza spezzare i pari merito',
     () async {
       final db = await _classifica(kPaginaClassifica * 2 + 7);
       final r = await LeaderboardService(
@@ -47,30 +58,22 @@ void main() {
       ).getClassifica('generale', 'nessuno');
 
       final uids = r!.entries.map((e) => e.uid).toList();
-      expect(uids, hasLength(kPaginaClassifica * 2 + 7));
+      expect(uids, hasLength(100));
       expect(uids.toSet(), hasLength(uids.length));
       final ranks = r.entries.map((e) => e.rank).toList();
       expect(ranks, orderedEquals([...ranks]..sort()));
+      expect(ranks.last, 50);
+      expect(r.troncata, isTrue);
     },
   );
 
-  test('oltre il tetto si ferma e la propria riga resta in fondo', () async {
-    final db = await _classifica(kMaxRigheClassifica + 3);
-    final r = await LeaderboardService(
-      firestore: db,
-    ).getClassifica('generale', 'u${kMaxRigheClassifica + 2}');
-
-    expect(r!.entries, hasLength(kMaxRigheClassifica));
-    expect(r.troncata, isTrue);
-    expect(r.mia?.uid, 'u${kMaxRigheClassifica + 2}');
-  });
-
-  test('esattamente al tetto: non troncata', () async {
-    final db = await _classifica(kMaxRigheClassifica);
+  test('tutte le posizioni entro 50 non sono troncate', () async {
+    final db = await _classifica(49, pari: false);
     final r = await LeaderboardService(
       firestore: db,
     ).getClassifica('generale', 'nessuno');
-    expect(r!.entries, hasLength(kMaxRigheClassifica));
+
+    expect(r!.entries, hasLength(49));
     expect(r.troncata, isFalse);
   });
 

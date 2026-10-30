@@ -17,6 +17,10 @@ import 'next_matchday_card.dart';
 import 'verdetto_riga.dart';
 import 'verdict_command_card.dart';
 
+/// Gerarchia Home determinata dai dati della giornata. La scadenza imminente
+/// prevale sempre sulla finestra dei risultati appena pubblicati.
+enum _HomeMoment { scadenza, risultati, riepilogo }
+
 /// La testa della Home: **la superficie di comando e ciò che la accompagna**.
 ///
 /// Esiste come un widget solo perché la regola che governa questa zona è una
@@ -96,6 +100,10 @@ class _HomeCommandAreaState extends State<HomeCommandArea> {
   late Future<GiornataScoreModel?> _scoreFuture;
   Future<int?>? _posizioneFuture;
   String? _posizioneGid;
+  Timer? _layoutTimer;
+  DateTime? _layoutRefreshAt;
+  bool _haOsservatoTarget = false;
+  String? _ultimoTargetGiornata;
 
   StreamSubscription<FormazioneSalvata?>? _lineupSub;
   FormazioneSalvata? _formazione;
@@ -166,6 +174,7 @@ class _HomeCommandAreaState extends State<HomeCommandArea> {
   @override
   void dispose() {
     _lineupSub?.cancel();
+    _layoutTimer?.cancel();
     super.dispose();
   }
 
@@ -205,31 +214,129 @@ class _HomeCommandAreaState extends State<HomeCommandArea> {
         tickerStream: widget.tickerStream,
       );
 
+  void _aggiornaScoreQuandoAvanza(FinestraSchieramento finestra) {
+    final target = finestra.giornataTarget?.id;
+    if (!_haOsservatoTarget) {
+      _haOsservatoTarget = true;
+      _ultimoTargetGiornata = target;
+      return;
+    }
+    if (target == _ultimoTargetGiornata) return;
+    _ultimoTargetGiornata = target;
+    // La pubblicazione chiude la giornata corrente e fa avanzare il target.
+    // Rileggiamo una sola volta il punteggio appena scritto, senza un listener
+    // o polling aggiuntivo. I widget con loader iniettato restano deterministici.
+    if (widget.loadScore != null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() {
+        _scoreFuture = _loadScore();
+        _posizioneFuture = null;
+      });
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return FinestraBuilder(
       giornateStream: widget.giornateStream,
       statoBetaStream: widget.statoBetaStream,
-      builder: (context, finestra) => FutureBuilder<GiornataScoreModel?>(
-        future: _scoreFuture,
-        builder: (context, snapshot) =>
-            _componi(context, finestra, snapshot.data),
-      ),
+      builder: (context, finestra) {
+        _aggiornaScoreQuandoAvanza(finestra);
+        return FutureBuilder<GiornataScoreModel?>(
+          future: _scoreFuture,
+          builder: (context, snapshot) => _componi(
+            context,
+            finestra,
+            snapshot.data,
+            scoreConosciuto:
+                snapshot.connectionState != ConnectionState.waiting,
+          ),
+        );
+      },
     );
+  }
+
+  void _programmaAggiornamento(
+    FinestraSchieramento finestra,
+    GiornataScoreModel? score,
+    DateTime now,
+  ) {
+    final soglie = <DateTime>[];
+    final termine = finestra.termine;
+    if (termine != null && termine.isAfter(now)) {
+      final soglia = termine.difference(now) > const Duration(hours: 24)
+          ? termine.subtract(const Duration(hours: 24))
+          : termine;
+      if (soglia.isAfter(now)) soglie.add(soglia);
+    }
+    final calcolatoAt = score?.calcolatoAt;
+    if (calcolatoAt != null) {
+      final fineRisultati = calcolatoAt.add(const Duration(hours: 36));
+      if (fineRisultati.isAfter(now)) soglie.add(fineRisultati);
+    }
+    soglie.sort();
+    final prossima = soglie.isEmpty ? null : soglie.first;
+    if (prossima == _layoutRefreshAt) return;
+    _layoutTimer?.cancel();
+    _layoutTimer = null;
+    _layoutRefreshAt = prossima;
+    if (prossima == null) return;
+    _layoutTimer = Timer(prossima.difference(now), () {
+      _layoutTimer = null;
+      _layoutRefreshAt = null;
+      if (mounted) setState(() {});
+    });
+  }
+
+  _HomeMoment _momento(
+    FinestraSchieramento finestra,
+    GiornataScoreModel? score,
+    DateTime now, {
+    required bool scoreConosciuto,
+  }) {
+    final termine = finestra.termine;
+    // Priorità esplicita: la scadenza entro 24 ore vince sui risultati.
+    if (termine != null &&
+        termine.isAfter(now) &&
+        termine.difference(now) <= const Duration(hours: 24)) {
+      return _HomeMoment.scadenza;
+    }
+    // Durante il caricamento iniziale non fingiamo che non esistano
+    // giornate precedenti; la scelta diventa definitiva alla prima risposta.
+    if (!scoreConosciuto) return _HomeMoment.riepilogo;
+    // Nessuna giornata precedente calcolata: la prossima è il dato utile.
+    if (score == null) return _HomeMoment.scadenza;
+    if (finestra.motivo == MotivoFinestraSchieramento.attesaCalcolo) {
+      return _HomeMoment.risultati;
+    }
+    final calcolatoAt = score.calcolatoAt;
+    if (calcolatoAt != null &&
+        !now.isBefore(calcolatoAt) &&
+        now.difference(calcolatoAt) <= const Duration(hours: 36)) {
+      return _HomeMoment.risultati;
+    }
+    return _HomeMoment.riepilogo;
   }
 
   Widget _componi(
     BuildContext context,
     FinestraSchieramento finestra,
-    GiornataScoreModel? score,
-  ) {
+    GiornataScoreModel? score, {
+    required bool scoreConosciuto,
+  }) {
+    final now = widget.now?.call() ?? DateTime.now();
+    _programmaAggiornamento(finestra, score, now);
+    final momento = _momento(
+      finestra,
+      score,
+      now,
+      scoreConosciuto: scoreConosciuto,
+    );
     if (widget.comandoOccupato) {
       return _next(finestra, NextMatchdayPresentation.banner);
     }
-    final daPreparare = finestra.giornataTarget != null && finestra.aperta;
-    if (daPreparare || score == null) {
-      // Include l'attesa del punteggio: finché non si sa se un verdetto
-      // esiste, il comando è la prossima giornata.
+    if (momento == _HomeMoment.scadenza) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
@@ -249,17 +356,37 @@ class _HomeCommandAreaState extends State<HomeCommandArea> {
         ],
       );
     }
+    if (momento == _HomeMoment.risultati && score != null) {
+      // Finestra di calcolo o risultati pubblicati da meno di 36 ore:
+      // il punteggio guida, la prossima giornata resta sotto.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          VerdictCommandCard(
+            score: score,
+            now: widget.now,
+            onOpen: () => widget.onOpenMatchday(score.giornataId),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _next(finestra, NextMatchdayPresentation.compact),
+        ],
+      );
+    }
+    // Riepilogo stabile: prossima scadenza in una riga, poi il punteggio
+    // recente in forma compatta. Rank e totale restano nelle metriche comuni.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        VerdictCommandCard(
-          score: score,
-          now: widget.now,
-          onOpen: () => widget.onOpenMatchday(score.giornataId),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        _next(finestra, NextMatchdayPresentation.banner),
+        _next(finestra, NextMatchdayPresentation.compact),
+        if (score != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          VerdettoRiga(
+            score: score,
+            onOpen: () => widget.onOpenMatchday(score.giornataId),
+          ),
+        ],
       ],
     );
   }

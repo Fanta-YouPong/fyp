@@ -29,17 +29,13 @@ bool isPlausiblePlayerBirthDate(DateTime birthDate, DateTime now) {
 
 String playerBirthDateLabel(DateTime birthDate, DateTime now) =>
     isPlausiblePlayerBirthDate(birthDate, now)
-    ? _formatDate(birthDate)
+    ? formatDataCompletaIt(birthDate)
     : 'Non disponibile';
 
 String playerAgeLabel(DateTime birthDate, DateTime now) =>
     isPlausiblePlayerBirthDate(birthDate, now)
     ? '${playerAge(birthDate, now)} anni'
     : 'Non disponibile';
-
-String _formatDate(DateTime date) =>
-    '${date.day.toString().padLeft(2, '0')}/'
-    '${date.month.toString().padLeft(2, '0')}/${date.year}';
 
 /// Carica il voto dell'atleta nell'ultima giornata calcolata.
 typedef CaricaUltimoVoto = Future<UltimoVotoAtleta?> Function(PlayerModel);

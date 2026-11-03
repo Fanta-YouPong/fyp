@@ -133,6 +133,13 @@ const List<String> _mesiBreviIt = [
   'dic',
 ];
 
+/// Data completa numerica `gg/mm/aaaa`, senza conversione di fuso orario.
+String formatDataCompletaIt(DateTime d) {
+  final gg = d.day.toString().padLeft(2, '0');
+  final mm = d.month.toString().padLeft(2, '0');
+  return '$gg/$mm/${d.year}';
+}
+
 /// Giorno per esteso in forma breve: `sab 10 ott`.
 ///
 /// Per le etichette accanto a un numero che NON è un punteggio: «Giornata 1 ·

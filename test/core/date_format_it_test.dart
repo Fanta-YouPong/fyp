@@ -25,4 +25,10 @@ void main() {
   test('scadenza con minuti a due cifre', () {
     expect(formatScadenzaIt(DateTime(2026, 9, 14, 9, 5)), 'Lunedì, ore 09:05');
   });
+
+  test('data completa conserva campi locali e anno intero', () {
+    expect(formatDataCompletaIt(DateTime(2026, 11, 3)), '03/11/2026');
+    expect(formatDataCompletaIt(DateTime(7, 2, 3)), '03/02/7');
+    expect(formatDataCompletaIt(DateTime.utc(2026, 11, 3)), '03/11/2026');
+  });
 }

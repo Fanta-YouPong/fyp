@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/account_status/account_status_notifier.dart';
 import '../../core/services/auth_service.dart';
+import '../../core/utils/date_format_it.dart';
 
 /// Schermata mostrata al giocatore sospeso o bannato (Fase 9c). Minimale:
 /// l'estetica verrà allineata al design-system in un passo successivo (redesign
@@ -47,7 +48,7 @@ class BlockedAccountPage extends StatelessWidget {
                 if (!bannato && fine != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Fino al ${_dataBreve(fine)}.',
+                    'Fino al ${_scadenzaLocale(fine)}.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.grey.shade600),
                   ),
@@ -75,10 +76,10 @@ class BlockedAccountPage extends StatelessWidget {
     );
   }
 
-  static String _dataBreve(DateTime d) {
-    final l = d.toLocal();
-    String due(int n) => n.toString().padLeft(2, '0');
-    return '${due(l.day)}/${due(l.month)}/${l.year} ${due(l.hour)}:'
-        '${due(l.minute)}';
+  static String _scadenzaLocale(DateTime d) {
+    final locale = d.toLocal();
+    final hh = locale.hour.toString().padLeft(2, '0');
+    final mm = locale.minute.toString().padLeft(2, '0');
+    return '${formatDataCompletaIt(locale)} $hh:$mm';
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/documenti_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/utils/date_format_it.dart';
 import '../../core/utils/error_messages.dart';
 import '../../core/constants/legal_urls.dart';
 import '../../core/widgets/legal_links.dart';
@@ -137,10 +138,7 @@ class _DocumentoPageState extends State<DocumentoPage> {
     if (doc.versione != null) parti.add('Versione ${doc.versione}');
     if (doc.aggiornatoAl != null) {
       final d = doc.aggiornatoAl!;
-      parti.add(
-        'aggiornato al ${d.day.toString().padLeft(2, '0')}/'
-        '${d.month.toString().padLeft(2, '0')}/${d.year}',
-      );
+      parti.add('aggiornato al ${formatDataCompletaIt(d)}');
     }
     return parti.join(' · ');
   }

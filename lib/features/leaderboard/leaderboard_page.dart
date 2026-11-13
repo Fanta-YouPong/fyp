@@ -21,6 +21,8 @@ import '../../core/widgets/error_state.dart';
 import '../../core/widgets/rank_row.dart';
 import '../../core/widgets/status_banner.dart';
 import '../notifications/widgets/notification_bell.dart';
+import '../cups/cup_badge.dart';
+import '../cups/cup_catalog.dart';
 import 'bloc/leaderboard_bloc.dart';
 import 'bloc/leaderboard_event.dart';
 import 'bloc/leaderboard_state.dart';
@@ -43,13 +45,24 @@ class LeaderboardPage extends StatelessWidget {
       create: (context) =>
           LeaderboardBloc(service ?? LeaderboardService())
             ..add(LoadLeaderboard(uid)),
-      child: const _LeaderboardView(),
+      child: _LeaderboardView(enableCups: service == null),
     );
   }
 }
 
-class _LeaderboardView extends StatelessWidget {
-  const _LeaderboardView();
+class _LeaderboardView extends StatefulWidget {
+  const _LeaderboardView({required this.enableCups});
+
+  final bool enableCups;
+
+  @override
+  State<_LeaderboardView> createState() => _LeaderboardViewState();
+}
+
+class _LeaderboardViewState extends State<_LeaderboardView> {
+  late final Stream<Map<String, CupAward>>? _awards = widget.enableCups
+      ? watchClosedCups().asyncMap(loadLatestAwards)
+      : null;
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +72,11 @@ class _LeaderboardView extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Classifica'),
         actions: [
+          IconButton(
+            tooltip: 'Coppe',
+            icon: const Icon(Icons.emoji_events_outlined),
+            onPressed: () => context.push('/leaderboard/coppe'),
+          ),
           IconButton(
             tooltip: 'Migliori giocatori',
             // `stars_rounded` e' una stella PIENA dentro un cerchio pieno:
@@ -100,7 +118,15 @@ class _LeaderboardView extends StatelessWidget {
             return Column(
               children: [
                 _ChipsRow(state: state),
-                Expanded(child: _TabBody(state: state)),
+                Expanded(
+                  child: StreamBuilder<Map<String, CupAward>>(
+                    stream: _awards,
+                    builder: (context, snapshot) => _TabBody(
+                      state: state,
+                      awards: snapshot.data ?? const {},
+                    ),
+                  ),
+                ),
               ],
             );
           }
@@ -240,9 +266,10 @@ class _ChipsRow extends StatelessWidget {
 }
 
 class _TabBody extends StatelessWidget {
-  const _TabBody({required this.state});
+  const _TabBody({required this.state, required this.awards});
 
   final LeaderboardReady state;
+  final Map<String, CupAward> awards;
 
   @override
   Widget build(BuildContext context) {
@@ -272,6 +299,7 @@ class _TabBody extends StatelessWidget {
         result: tab.classifica,
         currentUserId: state.currentUserId,
         isGenerale: isGenerale,
+        awards: awards,
       ),
     );
   }
@@ -359,11 +387,13 @@ class _EntriesList extends StatefulWidget {
     required this.result,
     required this.currentUserId,
     required this.isGenerale,
+    required this.awards,
   });
 
   final ClassificaResult result;
   final String currentUserId;
   final bool isGenerale;
+  final Map<String, CupAward> awards;
 
   @override
   State<_EntriesList> createState() => _EntriesListState();
@@ -532,6 +562,7 @@ class _EntriesListState extends State<_EntriesList> {
                     entry: e,
                     isCurrentUser: e.uid == widget.currentUserId,
                     isGenerale: widget.isGenerale,
+                    award: widget.awards[e.uid],
                   );
                 },
               ),
@@ -578,6 +609,7 @@ class _EntriesListState extends State<_EntriesList> {
                       isCurrentUser: true,
                       isGenerale: widget.isGenerale,
                       isSticky: true,
+                      award: widget.awards[fissata.uid],
                       // Nell'elenco il tocco apre il dettaglio; qui porta
                       // alla riga vera, che il dettaglio lo apre a sua volta.
                       onTapOverride: raggiungibile ? _raggiungi : null,
@@ -615,6 +647,7 @@ class _EntryCard extends StatelessWidget {
     required this.isCurrentUser,
     required this.isGenerale,
     this.isSticky = false,
+    this.award,
     this.onTapOverride,
   });
 
@@ -622,6 +655,7 @@ class _EntryCard extends StatelessWidget {
   final bool isCurrentUser;
   final bool isGenerale;
   final bool isSticky;
+  final CupAward? award;
 
   /// Tocco al posto del dettaglio: la riga fissata porta alla riga vera.
   final VoidCallback? onTapOverride;
@@ -639,6 +673,10 @@ class _EntryCard extends StatelessWidget {
         // classifica che non esiste. Si nasconde ciò che è stato scelto da
         // una persona, cioè l'unica parte che si può abusare.
         name: nomeMascherato(context, entry.uid, entry.teamName),
+        nameBadge:
+            award == null || BlockedUsersScope.isBloccato(context, entry.uid)
+            ? null
+            : CupBadge(award: award!),
         meta: BlockedUsersScope.isBloccato(context, entry.uid)
             ? 'Nascosto su questo dispositivo'
             : 'Mister ${entry.username}',

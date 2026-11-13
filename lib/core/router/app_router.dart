@@ -24,6 +24,9 @@ import '../../features/onboarding/onboarding_page.dart';
 import '../../features/home/home_dashboard.dart';
 import '../../features/team/team_page.dart';
 import '../../features/leaderboard/leaderboard_page.dart';
+import '../../features/cups/cup_page.dart';
+import '../../features/cups/cup_index_page.dart';
+import '../../features/cups/cup_result.dart';
 import '../../features/profile/profile_page.dart';
 import '../../features/market/market_page.dart';
 import '../../features/market/bloc/market_bloc.dart';
@@ -462,6 +465,23 @@ GoRouter _createRouter(
               GoRoute(
                 path: '/leaderboard',
                 builder: (context, state) => const LeaderboardPage(),
+                routes: [
+                  GoRoute(
+                    path: 'coppe',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => const CupIndexPage(),
+                  ),
+                  GoRoute(
+                    path: 'coppe/:cupId',
+                    parentNavigatorKey: rootNavigatorKey,
+                    redirect: (context, state) =>
+                        cupNames.containsKey(state.pathParameters['cupId'])
+                        ? null
+                        : '/leaderboard',
+                    builder: (context, state) =>
+                        CupPage(id: state.pathParameters['cupId']!),
+                  ),
+                ],
               ),
             ],
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../cups/cup_badge.dart';
 import '../../core/diagnostics/crash_reporting.dart';
 import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/skeletons.dart';
@@ -703,6 +704,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ],
                 ),
+                CupAwardHistory(uid: user.id),
                 const SizedBox(height: AppSpacing.lg),
               ],
 

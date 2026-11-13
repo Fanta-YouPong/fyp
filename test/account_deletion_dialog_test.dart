@@ -222,7 +222,7 @@ Future<({_AuthFinta auth, _CancellazioneFinta cancellazione})> _montaProfilo(
 Future<void> _apriDialogo(WidgetTester t) async {
   final voce = find.text('Elimina account');
   await t.scrollUntilVisible(
-    voce,
+    voce.hitTestable(),
     300,
     scrollable: find.byType(Scrollable).first,
   );

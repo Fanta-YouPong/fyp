@@ -26,6 +26,7 @@ class RankRow extends StatelessWidget {
     required this.name,
     required this.score,
     this.meta,
+    this.nameBadge,
     this.metaTone = RankMetaTone.neutro,
     this.scoreSub,
     this.avatarUrl = '',
@@ -43,6 +44,7 @@ class RankRow extends StatelessWidget {
   final String score;
 
   final String? meta;
+  final Widget? nameBadge;
   final RankMetaTone metaTone;
 
   /// Seconda riga sotto il punteggio (il distacco, la variazione).
@@ -135,11 +137,23 @@ class RankRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: testo.titleMedium?.copyWith(color: inchiostroTesto),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: testo.titleMedium?.copyWith(
+                          color: inchiostroTesto,
+                        ),
+                      ),
+                    ),
+                    if (nameBadge != null) ...[
+                      const SizedBox(width: 4),
+                      nameBadge!,
+                    ],
+                  ],
                 ),
                 if (meta != null)
                   Text(

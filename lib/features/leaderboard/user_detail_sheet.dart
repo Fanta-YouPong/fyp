@@ -11,6 +11,7 @@ import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/player_avatar_circle.dart';
 import '../../core/widgets/report_sheet.dart';
 import '../scores/pagelle_logic.dart';
+import '../cups/cup_badge.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import 'bloc/user_detail_bloc.dart';
 import 'bloc/user_detail_event.dart';
@@ -70,6 +71,8 @@ class UserDetailSheet extends StatelessWidget {
                 ),
               ),
               _SheetHeader(user: user),
+              if (!BlockedUsersScope.isBloccato(context, user.id))
+                CupAwardHistory(uid: user.id),
               Expanded(
                 child: BlocBuilder<UserDetailBloc, UserDetailState>(
                   builder: (context, state) {

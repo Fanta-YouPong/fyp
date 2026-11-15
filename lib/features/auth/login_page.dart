@@ -58,11 +58,11 @@ class _LoginPageState extends State<LoginPage> {
     try {
       await _authService.signInWithEmailAndPassword(
         _emailController.text.trim(),
-        _passwordController.text.trim(),
+        _passwordController.text,
       );
       await _annullaCancellazionePendente();
     } catch (e) {
-      setState(() => _errorMessage = friendlyError(e));
+      if (mounted) setState(() => _errorMessage = friendlyError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -122,6 +122,7 @@ class _LoginPageState extends State<LoginPage> {
     final colori = tema.colorScheme;
     return AuthScaffold(
       title: 'Bentornato',
+      showPublicSupport: true,
       subtitle: 'Accedi a FantaYouPong e gestisci la tua squadra.',
       formChildren: [
         if (_errorMessage != null) AuthErrorBanner(message: _errorMessage!),

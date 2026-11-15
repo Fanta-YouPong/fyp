@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/features/notifications/bloc/notification_center_cubit.dart';
 import 'package:fyp/features/notifications/models/app_notification.dart';
@@ -28,6 +29,11 @@ class _FakeRepo extends NotificationRepository {
   final List<NotificationPage> _prossime = [];
   final List<String> letteSingole = [];
   int segnaTutteChiamate = 0;
+  int pagineRichieste = 0;
+  bool rifiutaLettura = false;
+  bool rifiutaTutte = false;
+  bool rifiutaPagina = false;
+  Completer<NotificationPage>? paginaInAttesa;
 
   void emettiPrimaPagina(NotificationPage p) => _controller.add(p);
   void accodaPagina(NotificationPage p) => _prossime.add(p);
@@ -37,6 +43,9 @@ class _FakeRepo extends NotificationRepository {
 
   @override
   Future<NotificationPage> caricaPaginaSuccessiva(String uid, dopo) async {
+    pagineRichieste++;
+    if (rifiutaPagina) throw StateError('pagina non disponibile');
+    if (paginaInAttesa != null) return paginaInAttesa!.future;
     if (_prossime.isEmpty) {
       return const NotificationPage(items: [], lastDoc: null, hasMore: false);
     }
@@ -44,10 +53,16 @@ class _FakeRepo extends NotificationRepository {
   }
 
   @override
-  Future<void> segnaLetta(String uid, String id) async => letteSingole.add(id);
+  Future<void> segnaLetta(String uid, String id) async {
+    if (rifiutaLettura) throw StateError('scrittura rifiutata');
+    letteSingole.add(id);
+  }
 
   @override
-  Future<void> segnaTutteLette(String uid) async => segnaTutteChiamate++;
+  Future<void> segnaTutteLette(String uid) async {
+    segnaTutteChiamate++;
+    if (rifiutaTutte) throw StateError('scrittura rifiutata');
+  }
 
   Future<void> chiudi() => _controller.close();
 }
@@ -62,6 +77,105 @@ NotificationPage _page(List<AppNotification> items, {bool hasMore = false}) =>
     );
 
 void main() {
+  test('segna tutte oltre il primo lotto Firestore', () async {
+    final firestore = FakeFirebaseFirestore();
+    final notifications = firestore.collection('users/u/notifications');
+    for (var id = 0; id < 501; id++) {
+      await notifications.doc('$id').set({'isRead': false});
+    }
+    await NotificationRepository(firestore: firestore).segnaTutteLette('u');
+    expect(
+      (await notifications.where('isRead', isEqualTo: false).get()).docs,
+      isEmpty,
+    );
+  });
+
+  test(
+    'una lettura fallita resta non letta anche fuori prima pagina',
+    () async {
+      final repo = _FakeRepo()..rifiutaLettura = true;
+      final cubit = NotificationCenterCubit(uid: 'u', repository: repo)
+        ..avvia();
+      addTearDown(repo.chiudi);
+      addTearDown(cubit.close);
+      repo.emettiPrimaPagina(_page([_n('a', 2000)], hasMore: true));
+      await Future<void>.delayed(Duration.zero);
+      repo.accodaPagina(_page([_n('b', 1000)]));
+      await cubit.caricaAltre();
+
+      await cubit.segnaLetta(cubit.state.items.last);
+
+      expect(cubit.state.items.last.isRead, isFalse);
+    },
+  );
+
+  test('un errore di aggiornamento multiplo lascia riprovare', () async {
+    final repo = _FakeRepo()..rifiutaTutte = true;
+    final cubit = NotificationCenterCubit(uid: 'u', repository: repo)..avvia();
+    addTearDown(repo.chiudi);
+    addTearDown(cubit.close);
+    repo.emettiPrimaPagina(_page([_n('a', 2000)]));
+    await Future<void>.delayed(Duration.zero);
+
+    await cubit.segnaTutteLette();
+    expect(cubit.state.items.single.isRead, isFalse);
+    repo.rifiutaTutte = false;
+    await cubit.segnaTutteLette();
+    expect(cubit.state.items.single.isRead, isTrue);
+  });
+
+  test('una emissione realtime non sblocca una paginazione in corso', () async {
+    final repo = _FakeRepo()..paginaInAttesa = Completer<NotificationPage>();
+    final cubit = NotificationCenterCubit(uid: 'u', repository: repo)..avvia();
+    addTearDown(repo.chiudi);
+    addTearDown(cubit.close);
+    repo.emettiPrimaPagina(_page([_n('a', 2000)], hasMore: true));
+    await Future<void>.delayed(Duration.zero);
+    final paging = cubit.caricaAltre();
+    repo.emettiPrimaPagina(_page([_n('a', 2000, read: true)], hasMore: true));
+    await Future<void>.delayed(Duration.zero);
+
+    final retry = cubit.caricaAltre();
+    repo.paginaInAttesa!.complete(_page([_n('b', 1000)]));
+    await Future.wait([paging, retry]);
+    expect(repo.pagineRichieste, 1);
+    expect(cubit.state.items.first.isRead, isTrue);
+  });
+
+  test('una pagina successiva vuota rimuove il caricamento', () async {
+    final repo = _FakeRepo();
+    final cubit = NotificationCenterCubit(uid: 'u', repository: repo)..avvia();
+    addTearDown(repo.chiudi);
+    addTearDown(cubit.close);
+    repo.emettiPrimaPagina(_page([_n('a', 2000)], hasMore: true));
+    await Future<void>.delayed(Duration.zero);
+
+    await cubit.caricaAltre();
+
+    expect(cubit.state.hasMore, isFalse);
+  });
+
+  test('dopo un errore di paginazione serve un retry esplicito', () async {
+    final repo = _FakeRepo()..rifiutaPagina = true;
+    final cubit = NotificationCenterCubit(uid: 'u', repository: repo)..avvia();
+    addTearDown(repo.chiudi);
+    addTearDown(cubit.close);
+    repo.emettiPrimaPagina(_page([_n('a', 2000)], hasMore: true));
+    await Future<void>.delayed(Duration.zero);
+
+    await cubit.caricaAltre();
+    expect(cubit.state.paginationFailed, isTrue);
+    expect(cubit.state.items.single.id, 'a');
+    await cubit.caricaAltre();
+    expect(repo.pagineRichieste, 1);
+
+    repo.rifiutaPagina = false;
+    repo.accodaPagina(_page([_n('b', 1000)]));
+    await cubit.caricaAltre(riprova: true);
+    expect(cubit.state.paginationFailed, isFalse);
+    expect(cubit.state.items.map((item) => item.id), ['a', 'b']);
+  });
+
   test(
     'parte in loading e passa a ready con gli item della prima pagina',
     () async {

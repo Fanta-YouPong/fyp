@@ -462,7 +462,12 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _updateImage(ImageSource source) async {
     Navigator.pop(context); // Chiude il BottomSheet
     try {
-      final pickedFile = await _picker.pickImage(source: source);
+      final pickedFile = await _picker.pickImage(
+        source: source,
+        maxWidth: 2048,
+        maxHeight: 2048,
+        requestFullMetadata: false,
+      );
 
       if (pickedFile != null) {
         // Controllo asincrono
@@ -472,6 +477,10 @@ class _ProfilePageState extends State<ProfilePage> {
         final CroppedFile? croppedFile = await ImageCropper().cropImage(
           sourcePath: pickedFile.path,
           aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+          maxWidth: 512,
+          maxHeight: 512,
+          compressFormat: ImageCompressFormat.jpg,
+          compressQuality: 82,
           uiSettings: [
             AndroidUiSettings(
               toolbarTitle: 'Ritaglia Profilo',
@@ -493,6 +502,7 @@ class _ProfilePageState extends State<ProfilePage> {
           if (!mounted) return;
           setState(() => _isUploadingImage = true);
           final bytes = await croppedFile.readAsBytes();
+          if (!mounted) return;
 
           // Chiama il servizio Auth usando i byte ritagliati
           await _authService.updateProfileImage(bytes);

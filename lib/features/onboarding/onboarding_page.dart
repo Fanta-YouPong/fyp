@@ -120,7 +120,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                 children: [
                                   _buildRule(
                                     Icons.account_balance_wallet_rounded,
-                                    'Hai ${FypRules.maxBudget} crediti',
+                                    'Hai ${FypRules.maxBudget} Fantapalline',
                                     'Gestisci il budget con attenzione.',
                                   ),
                                   const SizedBox(height: AppSpacing.md),

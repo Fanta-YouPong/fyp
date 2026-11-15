@@ -4,6 +4,7 @@ import '../../../core/layout/responsive.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/status_banner.dart';
+import '../../../core/widgets/support_dialog.dart';
 
 /// Impalcatura condivisa delle pagine di autenticazione: logo, titolo,
 /// sottotitolo, card del form (max width da form) ed eventuale footer.
@@ -14,6 +15,7 @@ class AuthScaffold extends StatelessWidget {
   final List<Widget> formChildren;
   final Widget? footer;
   final bool showBack;
+  final bool showPublicSupport;
 
   const AuthScaffold({
     super.key,
@@ -22,6 +24,7 @@ class AuthScaffold extends StatelessWidget {
     required this.formChildren,
     this.footer,
     this.showBack = false,
+    this.showPublicSupport = false,
   });
 
   @override
@@ -86,6 +89,15 @@ class AuthScaffold extends StatelessWidget {
                     const SizedBox(height: AppSpacing.xl),
                     footer!,
                   ],
+                  if (showPublicSupport)
+                    Align(
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            showSupportDialog(context, emailPubblica: true),
+                        icon: const Icon(Icons.help_outline),
+                        label: const Text('Assistenza'),
+                      ),
+                    ),
                 ],
               ),
             ),

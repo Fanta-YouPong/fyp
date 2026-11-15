@@ -77,7 +77,10 @@ class LeaderboardService {
     }
     if (docs.isEmpty) return null;
 
-    final entries = docs.map(ClassificaEntry.fromFirestore).toList();
+    final generale = classificaId == 'generale';
+    final entries = docs
+        .map((doc) => ClassificaEntry.fromFirestore(doc, generale: generale))
+        .toList();
 
     final oltre = await col
         .where('rank', isGreaterThan: kUltimaPosizioneVisibile)
@@ -89,7 +92,9 @@ class LeaderboardService {
     ClassificaEntry? mia;
     if (!entries.any((e) => e.uid == currentUserId)) {
       final mio = await col.doc(currentUserId).get();
-      if (mio.exists) mia = ClassificaEntry.fromFirestore(mio);
+      if (mio.exists) {
+        mia = ClassificaEntry.fromFirestore(mio, generale: generale);
+      }
     }
 
     return ClassificaResult(entries: entries, mia: mia, troncata: troncata);

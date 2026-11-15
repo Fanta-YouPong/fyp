@@ -597,9 +597,9 @@ class _MarketPageState extends State<MarketPage> {
                           ),
                           child: StatusBanner(
                             kind: StatusKind.error,
-                            title: 'Crediti insufficienti',
+                            title: 'Fantapalline insufficienti',
                             message:
-                                'Ti servono almeno ${state.minRequiredBudget} CR '
+                                'Ti servono almeno ${state.minRequiredBudget} FP '
                                 'per riempire gli slot vuoti con gli atleti più '
                                 'economici.',
                             // Chiudibile: la cifra che manca resta scritta in
@@ -792,7 +792,9 @@ class _MarketPageState extends State<MarketPage> {
                     crossAxisAlignment: CrossAxisAlignment.baseline,
                     textBaseline: TextBaseline.alphabetic,
                     children: [
-                      const Expanded(child: CommandLabel('Crediti residui')),
+                      const Expanded(
+                        child: CommandLabel('Fantapalline residue'),
+                      ),
                       // I crediti sono il vincolo che decide ogni scelta del
                       // mercato: la cifra piu' grande della testata, con
                       // l'unita' accanto perche' non si confonda con gli
@@ -813,7 +815,7 @@ class _MarketPageState extends State<MarketPage> {
                       ),
                       const SizedBox(width: AppSpacing.xs),
                       Text(
-                        'CR',
+                        'FP',
                         style: Theme.of(context).textTheme.labelLarge?.copyWith(
                           color: Theme.of(context).colorScheme.onInverseSurface,
                         ),
@@ -841,7 +843,7 @@ class _MarketPageState extends State<MarketPage> {
                     draft.isRosterComplete
                         ? '$spesi spesi su ${FypRules.maxBudget} · rosa completa'
                         : '$spesi spesi su ${FypRules.maxBudget} · '
-                              'servono almeno $serve CR per gli slot mancanti',
+                              'servono almeno $serve FP per gli slot mancanti',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: insufficiente
                           ? AppColors.errorSoft
@@ -1002,7 +1004,7 @@ class _MarketPageState extends State<MarketPage> {
             name: player.nome,
             meta:
                 '${player.categoria}ª · ${player.sesso} · '
-                '${player.prezzo} CR',
+                '${player.prezzo} FP',
             categoria: player.categoria,
             fascia: player.fascia,
             avatarUrl: player.avatarUrl,
@@ -1324,7 +1326,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: PlayerRowCard(
                       name: p.nome,
-                      meta: '${p.categoria}ª · ${p.sesso} · ${p.prezzo} CR',
+                      meta: '${p.categoria}ª · ${p.sesso} · ${p.prezzo} FP',
                       categoria: p.categoria,
                       fascia: p.fascia,
                       avatarUrl: p.avatarUrl,

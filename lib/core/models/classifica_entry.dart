@@ -23,12 +23,20 @@ class ClassificaEntry extends Equatable {
     this.profileImageUrl,
   });
 
-  factory ClassificaEntry.fromFirestore(DocumentSnapshot doc) {
+  factory ClassificaEntry.fromFirestore(
+    DocumentSnapshot doc, {
+    bool generale = false,
+  }) {
     final map = doc.data() as Map<String, dynamic>? ?? {};
+    // Il totale ufficiale comprende i macrobonus. Le proiezioni di stagioni
+    // precedenti possono contenere soltanto il campo storico `punti`.
+    final totale = generale ? map['generalTotal'] : null;
     return ClassificaEntry(
       uid: doc.id,
       rank: int.tryParse(map['rank']?.toString() ?? '') ?? 0,
-      punti: numeroRemoto(map['punti'], 'classifica.punti'),
+      punti: totale is num && totale.isFinite
+          ? totale.toDouble()
+          : numeroRemoto(map['punti'], 'classifica.punti'),
       username: map['username']?.toString() ?? '',
       teamName: map['teamName']?.toString() ?? '',
       profileImageUrl: map['profileImageUrl']?.toString(),

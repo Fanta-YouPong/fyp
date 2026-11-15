@@ -8,6 +8,7 @@
 // indirizzo esiste. Un esito che cambia a seconda dell'account trasforma
 // questa pagina in un elenco interrogabile di chi è iscritto.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -22,14 +23,16 @@ String _sorgente(String path) => File(path).readAsStringSync();
 /// distingue un indirizzo esistente da uno che non lo è: è il comportamento
 /// che `AuthService` garantisce assorbendo `user-not-found`.
 class _FakeReset implements PasswordResetSender {
-  _FakeReset({this.errore});
+  _FakeReset({this.errore, this.pending});
 
   final String? errore;
+  final Future<void>? pending;
   final List<String> richieste = [];
 
   @override
   Future<void> sendPasswordResetEmail(String email) async {
     richieste.add(email);
+    await pending;
     if (errore != null) throw errore!;
   }
 }
@@ -144,6 +147,31 @@ void main() {
             home: ForgotPasswordPage(service: fake ?? _FakeReset()),
           ),
         );
+
+    testWidgets('si può chiedere assistenza senza una sessione', (
+      tester,
+    ) async {
+      await monta(tester);
+      await tester.ensureVisible(find.text('Assistenza'));
+      await tester.tap(find.text('Assistenza'));
+      await tester.pumpAndSettle();
+      expect(find.text('support@fantayoupong.it'), findsOneWidget);
+    });
+
+    testWidgets('la risposta tardiva rispetta la chiusura della pagina', (
+      tester,
+    ) async {
+      final pending = Completer<void>();
+      await monta(tester, fake: _FakeReset(pending: pending.future));
+      await tester.enterText(find.byType(TextField), 'chi@esempio.it');
+      await tester.ensureVisible(find.text('Invia il link'));
+      await tester.tap(find.text('Invia il link'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox.shrink());
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('un indirizzo valido produce l\'esito generico', (
       tester,

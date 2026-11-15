@@ -142,6 +142,19 @@ di tre giorni prima, che non conteneva nessuna delle modifiche in esame.
 
 ---
 
+Prima di usare un Android App Bundle per collaudo o revisione, verifica
+package, versione, firma, commit incorporato e allineamento nativo con
+`scripts/verify-release-aab.py`. Il workflow Release Android esegue
+gli stessi controlli sul bundle da distribuire. Confronta inoltre l'impronta
+del certificato di upload con Play Console e prova un'installazione tramite
+il canale di test su Android con pagine da 16 KiB.
+
+Per la migrazione ad AGP 9 e Kotlin integrato, aggiorna prima Flutter
+almeno alla 3.47 e verifica la compatibilità dei plugin Firebase, notifiche
+e condivisione. Prova le due varianti firmabili e l'avvio su Android minimo
+e recente prima di aggiornare la toolchain di release.
+[Guida Flutter](https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin).
+
 ## 7. Scrivere un test che prova qualcosa
 
 Due criteri, imparati sul campo:

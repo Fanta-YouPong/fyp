@@ -31,7 +31,7 @@ class RosaVuotaView extends StatelessWidget {
 
   static String get composizione {
     final l = FypRules.rosterCategoryLimits;
-    return 'Hai ${FypRules.maxBudget} crediti per '
+    return 'Hai ${FypRules.maxBudget} Fantapalline per '
         '${FypRules.totalRosterSize} atleti: ${l[1]} di 1ª categoria, '
         '${l[2]} di 2ª, ${l[3]} di 3ª e ${l[4]} di 4ª.';
   }

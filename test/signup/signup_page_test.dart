@@ -73,6 +73,21 @@ void main() {
   });
 
   group('schermata Iscriviti', () {
+    testWidgets('l’assistenza è raggiungibile da email e codice', (
+      tester,
+    ) async {
+      await _monta(tester, api, tracker);
+      for (final titolo in ['Iscriviti', 'Codice di verifica']) {
+        expect(find.text(titolo), findsOneWidget);
+        await _tocca(tester, 'Assistenza');
+        await tester.pumpAndSettle();
+        expect(find.text('support@fantayoupong.it'), findsOneWidget);
+        await tester.tap(find.text('Chiudi'));
+        await tester.pumpAndSettle();
+        if (titolo == 'Iscriviti') await _alCodice(tester);
+      }
+    });
+
     testWidgets('chiede l\'email e promette un codice a 6 cifre', (
       tester,
     ) async {

@@ -16,6 +16,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/diagnostics/crash_reporting.dart';
 import 'package:fyp/core/models/account_deletion_errors.dart';
@@ -30,6 +31,31 @@ import 'package:fyp/features/notifications/services/notifications_coordinator.da
 import 'package:fyp/features/profile/profile_page.dart';
 
 void main() {
+  testWidgets('la galleria limita la foto e rispetta l’annullamento', (
+    t,
+  ) async {
+    const picker = MethodChannel('plugins.flutter.io/image_picker');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    MethodCall? richiesta;
+    messenger.setMockMethodCallHandler(picker, (call) async {
+      richiesta = call;
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
+    await _montaProfilo(t);
+    await t.tap(find.byIcon(Icons.photo_camera_rounded));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Scegli da Galleria'));
+    await t.pumpAndSettle();
+    expect(richiesta?.method, 'pickImage');
+    expect(richiesta?.arguments, containsPair('maxWidth', 2048.0));
+    expect(richiesta?.arguments, containsPair('maxHeight', 2048.0));
+    expect(richiesta?.arguments, containsPair('requestFullMetadata', false));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+
   group('il dialogo dal Profilo', () {
     testWidgets('promette i giorni e la via d\'uscita, non «irreversibile»', (
       t,

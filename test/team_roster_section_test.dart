@@ -121,7 +121,7 @@ void main() {
     expect(find.text('Anna Maria Rossi'), findsOneWidget);
     // La riga di contesto e' una sola stringa unita dal puntino medio, il
     // separatore di casa del sistema.
-    expect(find.text('2ª · F · 21 CR'), findsOneWidget);
+    expect(find.text('2ª · F · 21 FP'), findsOneWidget);
     // La media passa dalla PASTIGLIA DEL VOTO condivisa: numeri all'italiana e
     // scala colori unica, invece di un Text colorato a mano con `7.4`.
     expect(find.text('7,4'), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
     }
   });
 
-  testWidgets('selected category adds larger avatar, rank and correct age', (
+  testWidgets('selected category shows rank and hides legacy age', (
     tester,
   ) async {
     final dated = player(
@@ -158,19 +158,13 @@ void main() {
       gender: 'F',
       birthDate: DateTime(2000, 8, 20),
     );
-    await tester.pumpWidget(
-      app(
-        TeamRosterSection(players: [dated], now: () => DateTime(2026, 7, 18)),
-      ),
-    );
+    await tester.pumpWidget(app(TeamRosterSection(players: [dated])));
 
     await tester.tap(find.byKey(const Key('roster-category-2')));
     await tester.pump();
 
-    // Rank ed eta' entrano nella stessa riga di contesto, dopo categoria,
-    // sesso e prezzo. Erano tre `Text` nudi dentro un `Wrap`, senza alcun
-    // ruolo tipografico dichiarato.
-    expect(find.text('2ª · F · 24 CR · rank 7 · 25 anni'), findsOneWidget);
+    expect(find.text('2ª · F · 24 FP · rank 7'), findsOneWidget);
+    expect(find.textContaining('25 anni'), findsNothing);
     // L'avatar NON cambia piu' misura fra vista compatta e dettagliata: nel
     // design la riga atleta ha un solo diametro, e due misure per lo stesso
     // componente facevano sembrare due elenchi diversi la stessa rosa.
@@ -200,7 +194,6 @@ void main() {
               birthDate: DateTime(2027, 1, 1),
             ),
           ],
-          now: () => referenceDate,
         ),
       ),
     );
@@ -213,8 +206,8 @@ void main() {
     // l'utente non puo' comunque fornire.
     expect(find.textContaining('Non disponibile'), findsNothing);
     expect(find.textContaining('anni'), findsNothing);
-    expect(find.text('2ª · F · 18 CR · rank 1'), findsOneWidget);
-    expect(find.text('2ª · F · 19 CR · rank 2'), findsOneWidget);
+    expect(find.text('2ª · F · 18 FP · rank 1'), findsOneWidget);
+    expect(find.text('2ª · F · 19 FP · rank 2'), findsOneWidget);
   });
 
   testWidgets(

@@ -22,6 +22,23 @@ import 'package:fyp/core/widgets/player_avatar_circle.dart';
 const _url = 'https://api.dicebear.com/9.x/avataaars/png?seed=Prova';
 
 void main() {
+  testWidgets('decodifica l’avatar alla risoluzione effettiva del display', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(devicePixelRatio: 3),
+          child: PlayerAvatarCircle(avatarUrl: _url, name: 'Mario Rossi'),
+        ),
+      ),
+    );
+
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.image, isA<ResizeImage>());
+    expect((image.image as ResizeImage).width, 120);
+  });
+
   testWidgets('avatar che non carica: iniziali, e nessun errore segnalato', (
     tester,
   ) async {

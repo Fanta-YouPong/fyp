@@ -4,9 +4,10 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_tokens.dart';
+import '../../core/widgets/app_snackbar.dart';
 import '../../core/widgets/empty_state.dart';
-import '../../core/widgets/skeletons.dart';
 import '../../core/widgets/error_state.dart';
+import '../../core/widgets/skeletons.dart';
 import 'bloc/notification_center_cubit.dart';
 import 'models/app_notification.dart';
 import 'services/notification_navigation_service.dart';
@@ -67,10 +68,26 @@ class _CenterViewState extends State<_CenterView> {
   Future<void> _apri(AppNotification n) async {
     final cubit = context.read<NotificationCenterCubit>();
     final nav = NotificationNavigationScope.of(context);
-    // Prima marca come letta (stato + persistenza), poi naviga con la stessa
-    // logica del tap sulle push (un solo punto di verità).
-    await cubit.segnaLetta(n);
+    final lettura = cubit.segnaLetta(n);
     nav.handleTapNotification(n);
+    if (!await lettura && mounted) {
+      showAppSnack(
+        context,
+        'Impossibile segnare la notifica come letta.',
+        kind: SnackKind.error,
+      );
+    }
+  }
+
+  Future<void> _segnaTutte() async {
+    final cubit = context.read<NotificationCenterCubit>();
+    if (!await cubit.segnaTutteLette() && mounted) {
+      showAppSnack(
+        context,
+        'Impossibile aggiornare tutte le notifiche. Riprova.',
+        kind: SnackKind.error,
+      );
+    }
   }
 
   @override
@@ -85,11 +102,14 @@ class _CenterViewState extends State<_CenterView> {
           BlocBuilder<NotificationCenterCubit, NotificationCenterState>(
             builder: (context, state) {
               final ciSonoNonLette = state.items.any((n) => !n.isRead);
-              if (!ciSonoNonLette) return const SizedBox.shrink();
+              if (!ciSonoNonLette && !state.hasMore && !state.markingAllRead) {
+                return const SizedBox.shrink();
+              }
               return TextButton(
-                onPressed: () =>
-                    context.read<NotificationCenterCubit>().segnaTutteLette(),
-                child: const Text('Segna tutte'),
+                onPressed: state.markingAllRead ? null : _segnaTutte,
+                child: Text(
+                  state.markingAllRead ? 'Aggiornamento…' : 'Segna tutte',
+                ),
               );
             },
           ),
@@ -130,9 +150,23 @@ class _CenterViewState extends State<_CenterView> {
                 ),
                 itemBuilder: (context, i) {
                   if (i >= state.items.length) {
-                    return const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Center(child: CircularProgressIndicator()),
+                    if (state.loadingMore) {
+                      return const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    return Center(
+                      child: TextButton(
+                        onPressed: () => context
+                            .read<NotificationCenterCubit>()
+                            .caricaAltre(riprova: true),
+                        child: Text(
+                          state.paginationFailed
+                              ? 'Riprova a caricare altre notifiche'
+                              : 'Carica altre notifiche',
+                        ),
+                      ),
                     );
                   }
                   final n = state.items[i];

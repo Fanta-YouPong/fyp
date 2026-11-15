@@ -80,7 +80,7 @@ class CompletaRosaCard extends StatelessWidget {
           Semantics(
             label:
                 '$fatti atleti su $totale'
-                '${crediti == null ? '' : ', $crediti crediti'}',
+                '${crediti == null ? '' : ', $crediti Fantapalline'}',
             excludeSemantics: true,
             child: Wrap(
               crossAxisAlignment: WrapCrossAlignment.end,
@@ -96,7 +96,7 @@ class CompletaRosaCard extends StatelessWidget {
                   child: Text(
                     [
                       '/ $totale atleti',
-                      if (crediti != null) '$crediti crediti',
+                      if (crediti != null) '$crediti Fantapalline',
                     ].join(' · '),
                     style: testo.titleMedium?.copyWith(color: tenue),
                   ),

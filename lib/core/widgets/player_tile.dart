@@ -44,7 +44,7 @@ class PlayerTile extends StatelessWidget {
     final subtitleParts = <String>[
       '${player.categoria}ª cat.',
       player.sesso,
-      if (showPrice) '${player.prezzo} CR',
+      if (showPrice) '${player.prezzo} FP',
     ];
 
     final tile = Container(

@@ -14,29 +14,44 @@ class NotificationCenterState extends Equatable {
     this.items = const [],
     this.hasMore = false,
     this.loadingMore = false,
+    this.paginationFailed = false,
+    this.markingAllRead = false,
   });
 
   final CenterStatus status;
   final List<AppNotification> items;
   final bool hasMore;
   final bool loadingMore;
+  final bool paginationFailed;
+  final bool markingAllRead;
 
   NotificationCenterState copyWith({
     CenterStatus? status,
     List<AppNotification>? items,
     bool? hasMore,
     bool? loadingMore,
+    bool? paginationFailed,
+    bool? markingAllRead,
   }) {
     return NotificationCenterState(
       status: status ?? this.status,
       items: items ?? this.items,
       hasMore: hasMore ?? this.hasMore,
       loadingMore: loadingMore ?? this.loadingMore,
+      paginationFailed: paginationFailed ?? this.paginationFailed,
+      markingAllRead: markingAllRead ?? this.markingAllRead,
     );
   }
 
   @override
-  List<Object?> get props => [status, items, hasMore, loadingMore];
+  List<Object?> get props => [
+    status,
+    items,
+    hasMore,
+    loadingMore,
+    paginationFailed,
+    markingAllRead,
+  ];
 }
 
 /// Stato del centro notifiche.
@@ -65,7 +80,8 @@ class NotificationCenterCubit extends Cubit<NotificationCenterState> {
   Object? _firstPageLast;
   Object? _moreLast;
   bool _firstHasMore = false;
-  bool _moreHasMore = false;
+  bool? _moreHasMore;
+  final Set<String> _pendingReads = {};
 
   void avvia() {
     _sub?.cancel();
@@ -76,7 +92,7 @@ class NotificationCenterCubit extends Cubit<NotificationCenterState> {
             _firstPage = page.items;
             _firstPageLast = page.lastDoc;
             _firstHasMore = page.hasMore;
-            _emettiUnione();
+            _emettiUnione(primaPagina: true);
           },
           onError: (Object e) {
             if (!isClosed) emit(state.copyWith(status: CenterStatus.error));
@@ -84,54 +100,71 @@ class NotificationCenterCubit extends Cubit<NotificationCenterState> {
         );
   }
 
-  Future<void> caricaAltre() async {
-    if (state.loadingMore || !state.hasMore) return;
+  Future<void> caricaAltre({bool riprova = false}) async {
+    if (state.loadingMore ||
+        !state.hasMore ||
+        (state.paginationFailed && !riprova)) {
+      return;
+    }
     final cursore = _moreLast ?? _firstPageLast;
     if (cursore == null) return;
-    emit(state.copyWith(loadingMore: true));
+    emit(state.copyWith(loadingMore: true, paginationFailed: false));
     try {
       final page = await _repo.caricaPaginaSuccessiva(_uid, cursore);
       _more = [..._more, ...page.items];
       _moreLast = page.lastDoc;
       _moreHasMore = page.hasMore;
-      _emettiUnione();
+      _emettiUnione(loadingMore: false);
     } catch (e) {
-      if (!isClosed) emit(state.copyWith(loadingMore: false));
+      if (!isClosed) {
+        emit(state.copyWith(loadingMore: false, paginationFailed: true));
+      }
     }
   }
 
-  Future<void> segnaLetta(AppNotification n) async {
-    if (n.isRead) return;
-    // Aggiornamento immediato: la prima pagina si aggiorna comunque dallo
-    // stream, ma gli elementi delle pagine successive no.
-    _more = _more
-        .map((x) => x.id == n.id ? x.copyWith(isRead: true) : x)
-        .toList();
-    _firstPage = _firstPage
-        .map((x) => x.id == n.id ? x.copyWith(isRead: true) : x)
-        .toList();
+  Future<bool> segnaLetta(AppNotification n) async {
+    if (n.isRead || !_pendingReads.add(n.id)) return true;
     _emettiUnione();
     try {
       await _repo.segnaLetta(_uid, n.id);
+      _confermaLette({n.id});
+      return true;
     } catch (_) {
-      // Lo stream realtime correggerà eventualmente lo stato reale.
+      return false;
+    } finally {
+      _pendingReads.remove(n.id);
+      _emettiUnione();
     }
   }
 
-  Future<void> segnaTutteLette() async {
-    _more = _more.map((x) => x.copyWith(isRead: true)).toList();
-    _firstPage = _firstPage.map((x) => x.copyWith(isRead: true)).toList();
-    _emettiUnione();
+  Future<bool> segnaTutteLette() async {
+    if (state.markingAllRead) return true;
+    final presenti = state.items.map((item) => item.id).toSet();
+    emit(state.copyWith(markingAllRead: true));
     try {
       await _repo.segnaTutteLette(_uid);
-    } catch (_) {}
+      _confermaLette(presenti);
+      _emettiUnione();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (!isClosed) emit(state.copyWith(markingAllRead: false));
+    }
   }
 
-  void _emettiUnione() {
+  void _confermaLette(Set<String> ids) {
+    AppNotification conferma(AppNotification item) =>
+        ids.contains(item.id) ? item.copyWith(isRead: true) : item;
+    _firstPage = _firstPage.map(conferma).toList();
+    _more = _more.map(conferma).toList();
+  }
+
+  void _emettiUnione({bool primaPagina = false, bool? loadingMore}) {
     if (isClosed) return;
     final perId = <String, AppNotification>{};
-    for (final n in [..._firstPage, ..._more]) {
-      perId[n.id] = n;
+    for (final n in [..._more, ..._firstPage]) {
+      perId[n.id] = _pendingReads.contains(n.id) ? n.copyWith(isRead: true) : n;
     }
     final lista = perId.values.toList()
       ..sort((a, b) {
@@ -140,13 +173,13 @@ class NotificationCenterCubit extends Cubit<NotificationCenterState> {
       });
     // Se abbiamo caricato pagine oltre la prima, il "ci sono altre" dipende
     // dall'ultima pagina caricata; altrimenti dalla prima pagina realtime.
-    final hasMore = _more.isEmpty ? _firstHasMore : _moreHasMore;
+    final hasMore = _moreHasMore ?? _firstHasMore;
     emit(
       state.copyWith(
-        status: CenterStatus.ready,
+        status: primaPagina ? CenterStatus.ready : state.status,
         items: lista,
         hasMore: hasMore,
-        loadingMore: false,
+        loadingMore: loadingMore,
       ),
     );
   }

@@ -247,7 +247,7 @@ class _GrigliaDati extends StatelessWidget {
         valore: VoteBadge(value: player.media, variant: VoteBadgeVariant.riga),
       ),
       _Cella.testo(etichetta: 'Presenze', testo: '${player.presenzeAVoto}'),
-      _Cella.testo(etichetta: 'Prezzo', testo: '${player.prezzo} CR'),
+      _Cella.testo(etichetta: 'Prezzo', testo: '${player.prezzo} FP'),
       _Cella.testo(etichetta: 'Categoria', testo: '${player.categoria}ª'),
       _Cella.testo(etichetta: 'Rank', testo: '${player.rank}'),
       _Cella.testo(etichetta: 'Genere', testo: player.sesso),

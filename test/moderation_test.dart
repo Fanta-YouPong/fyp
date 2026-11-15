@@ -1,10 +1,80 @@
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/moderation/blocked_users_store.dart';
+import 'package:fyp/core/services/documenti_service.dart';
 import 'package:fyp/core/widgets/report_sheet.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  group('conferma segnalazione', () {
+    for (final azione in ['Chiudi', 'Copia e blocca']) {
+      testWidgets(azione, (tester) async {
+        String? appunti;
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(SystemChannels.platform, (
+          call,
+        ) async {
+          if (call.method == 'Clipboard.setData') {
+            appunti = (call.arguments as Map)['text'] as String?;
+          }
+          return null;
+        });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        SharedPreferences.setMockInitialValues({});
+        final store = BlockedUsersStore();
+        addTearDown(store.dispose);
+        final documenti = DocumentiService(firestore: FakeFirebaseFirestore());
+        await tester.pumpWidget(
+          BlockedUsersScope(
+            store: store,
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showReportSheet(
+                      context,
+                      target: const ReportTarget(
+                        tipo: ReportTargetType.utente,
+                        id: 'u1',
+                        nomeVisibile: 'Squadra Rossa',
+                      ),
+                      documenti: documenti,
+                    ),
+                    child: const Text('Apri segnalazione'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Apri segnalazione'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Nome o squadra offensivi'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(azione));
+        await tester.pumpAndSettle();
+        if (azione == 'Chiudi') {
+          expect(appunti, isNull);
+          expect(store.bloccato('u1'), isFalse);
+          expect(find.text('Segnalazione pronta negli appunti.'), findsNothing);
+        } else {
+          expect(appunti, contains('Identificativo: u1'));
+          expect(store.bloccato('u1'), isTrue);
+          expect(
+            find.text('Segnalazione pronta negli appunti.'),
+            findsOneWidget,
+          );
+        }
+      });
+    }
+  });
+
   group('elenco locale degli utenti bloccati', () {
     setUp(() => SharedPreferences.setMockInitialValues({}));
 

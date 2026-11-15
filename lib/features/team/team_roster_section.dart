@@ -13,7 +13,6 @@ import '../../core/widgets/section_header.dart';
 import '../../core/widgets/vote_badge.dart';
 import 'models/roster_filter.dart';
 import 'widgets/stato_vuoto_scorrevole.dart';
-import '../../core/widgets/player_detail_sheet.dart';
 
 class TeamRosterSection extends StatefulWidget {
   const TeamRosterSection({
@@ -22,7 +21,6 @@ class TeamRosterSection extends StatefulWidget {
     this.header,
     this.vuota,
     this.onPlayerTap,
-    this.now = DateTime.now,
   });
 
   final List<PlayerModel> players;
@@ -37,7 +35,6 @@ class TeamRosterSection extends StatefulWidget {
   /// giornata). Scorre via con loro.
   final Widget? header;
   final ValueChanged<PlayerModel>? onPlayerTap;
-  final DateTime Function() now;
 
   @override
   State<TeamRosterSection> createState() => _TeamRosterSectionState();
@@ -101,11 +98,7 @@ class _TeamRosterSectionState extends State<TeamRosterSection> {
             )
           : _category == null
           ? _GroupedRoster(players: players, onPlayerTap: widget.onPlayerTap)
-          : _CategoryRoster(
-              players: players,
-              now: widget.now(),
-              onPlayerTap: widget.onPlayerTap,
-            ),
+          : _CategoryRoster(players: players, onPlayerTap: widget.onPlayerTap),
     );
   }
 }
@@ -287,14 +280,9 @@ class _GroupedRoster extends StatelessWidget {
 }
 
 class _CategoryRoster extends StatelessWidget {
-  const _CategoryRoster({
-    required this.players,
-    required this.now,
-    this.onPlayerTap,
-  });
+  const _CategoryRoster({required this.players, this.onPlayerTap});
 
   final List<PlayerModel> players;
-  final DateTime now;
   final ValueChanged<PlayerModel>? onPlayerTap;
 
   @override
@@ -310,17 +298,9 @@ class _CategoryRoster extends StatelessWidget {
       itemCount: players.length,
       itemBuilder: (context, index) {
         final player = players[index];
-        // Un'eta' non plausibile (data mancante o futura) NON si annuncia
-        // come «Non disponibile» dentro la riga di contesto: in una riga fitta
-        // sarebbe l'unica parola lunga, e direbbe che manca un dato che
-        // l'utente non puo' comunque fornire. Semplicemente non compare.
-        final eta = isPlausiblePlayerBirthDate(player.dataNascita, now)
-            ? playerAgeLabel(player.dataNascita, now)
-            : null;
         return _RosterCard(
           player: player,
           detailed: true,
-          ageLabel: eta,
           onTap: onPlayerTap == null ? null : () => onPlayerTap!(player),
         );
       },
@@ -329,16 +309,10 @@ class _CategoryRoster extends StatelessWidget {
 }
 
 class _RosterCard extends StatelessWidget {
-  const _RosterCard({
-    required this.player,
-    required this.detailed,
-    this.ageLabel,
-    this.onTap,
-  });
+  const _RosterCard({required this.player, required this.detailed, this.onTap});
 
   final PlayerModel player;
   final bool detailed;
-  final String? ageLabel;
   final VoidCallback? onTap;
 
   @override
@@ -350,9 +324,8 @@ class _RosterCard extends StatelessWidget {
     final meta = <String>[
       '${player.categoria}ª',
       player.sesso,
-      '${player.prezzo} CR',
+      '${player.prezzo} FP',
       if (detailed) 'rank ${player.rank}',
-      if (detailed && ageLabel != null) ageLabel!,
     ].join(' · ');
 
     return Padding(

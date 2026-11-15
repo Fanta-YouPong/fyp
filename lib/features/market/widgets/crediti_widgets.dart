@@ -48,7 +48,7 @@ class CreditiResidui extends StatelessWidget {
 
     return Semantics(
       container: true,
-      label: 'Crediti residui: $residui su ${FypRules.maxBudget}. $riga',
+      label: 'Fantapalline residue: $residui su ${FypRules.maxBudget}. $riga',
       excludeSemantics: true,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -67,7 +67,7 @@ class CreditiResidui extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'CREDITI RESIDUI',
+                  'FANTAPALLINE RESIDUE',
                   style: testo.labelSmall?.copyWith(color: attenuato),
                 ),
                 const SizedBox(height: 2),
@@ -91,7 +91,7 @@ class CreditiResidui extends StatelessWidget {
                     const SizedBox(width: AppSpacing.xs),
                     Flexible(
                       child: Text(
-                        'CR su ${FypRules.maxBudget}',
+                        'FP su ${FypRules.maxBudget}',
                         style: testo.bodyMedium?.copyWith(
                           color: attenuato,
                           fontWeight: FontWeight.w700,
@@ -163,7 +163,7 @@ class PrezzoCrediti extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
       child: Text(
-        '$prezzo CR',
+        '$prezzo FP',
         textAlign: TextAlign.center,
         style: AppNumeric.rank.copyWith(
           color: inchiostro,

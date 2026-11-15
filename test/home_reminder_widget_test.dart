@@ -77,7 +77,7 @@ void main() {
       expect(_rosa, findsOneWidget);
       expect(find.text('Completa la tua rosa'), findsOneWidget);
       expect(find.text('0'), findsOneWidget);
-      expect(find.text('/ 25 atleti · 350 crediti'), findsOneWidget);
+      expect(find.text('/ 25 atleti · 350 Fantapalline'), findsOneWidget);
       expect(
         find.text(
           'Entro ${formatScadenzaBreveIt(_scadenza)} per prendere punti '
@@ -105,7 +105,7 @@ void main() {
   testWidgets('avanzamento: X/25 e crediti residui', (tester) async {
     await monta(tester, acquistati: 10, crediti: 182);
     expect(find.text('10'), findsOneWidget);
-    expect(find.text('/ 25 atleti · 182 crediti'), findsOneWidget);
+    expect(find.text('/ 25 atleti · 182 Fantapalline'), findsOneWidget);
     final progresso = tester.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('completa-rosa-avanzamento')),
     );
@@ -115,7 +115,7 @@ void main() {
   testWidgets('crediti ignoti: non si inventano', (tester) async {
     await monta(tester, acquistati: 3, crediti: null);
     expect(find.text('/ 25 atleti'), findsOneWidget);
-    expect(find.textContaining('crediti'), findsNothing);
+    expect(find.textContaining('Fantapalline'), findsNothing);
   });
 
   testWidgets('mercato chiuso: niente allarme, la prima rosa si crea', (

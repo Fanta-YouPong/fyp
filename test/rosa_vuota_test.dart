@@ -120,7 +120,7 @@ void main() {
   test('la composizione arriva dalle regole di gioco', () {
     expect(
       RosaVuotaView.composizione,
-      'Hai 350 crediti per 25 atleti: 3 di 1ª categoria, 7 di 2ª, 10 di 3ª '
+      'Hai 350 Fantapalline per 25 atleti: 3 di 1ª categoria, 7 di 2ª, 10 di 3ª '
       'e 5 di 4ª.',
     );
   });

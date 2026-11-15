@@ -153,7 +153,7 @@ void main() {
     expect(find.text('Media Presente'), findsOneWidget);
     // Categoria, genere e prezzo stanno in UNA riga di contesto unita dal
     // puntino medio: erano tre `Text` impilati dentro il sottotitolo.
-    expect(find.textContaining('10 CR'), findsOneWidget);
+    expect(find.textContaining('10 FP'), findsOneWidget);
     expect(find.textContaining('media'), findsNothing);
     expect(find.textContaining('pres.'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -236,8 +236,8 @@ void main() {
       final cifra = find.byKey(const ValueKey('crediti-residui-cifra'));
       expect(cifra, findsOneWidget);
       expect(tester.widget<Text>(cifra).data, '350');
-      expect(find.text('CREDITI RESIDUI'), findsOneWidget);
-      expect(find.text('CR su 350'), findsOneWidget);
+      expect(find.text('FANTAPALLINE RESIDUE'), findsOneWidget);
+      expect(find.text('FP su 350'), findsOneWidget);
 
       // Le altre due quote restano, ma più piccole.
       final dimCrediti = tester.widget<Text>(cifra).style!.fontSize!;
@@ -264,9 +264,9 @@ void main() {
       expect(perPrezzo[400], PrezzoStato.fuoriPortata);
       expect(perPrezzo[12], PrezzoStato.allaPortata);
 
-      final testoCaro = tester.widget<Text>(find.text('400 CR'));
+      final testoCaro = tester.widget<Text>(find.text('400 FP'));
       expect(testoCaro.style!.decoration, TextDecoration.lineThrough);
-      expect(find.text('Ti mancano 50 CR per prenderlo'), findsOneWidget);
+      expect(find.text('Ti mancano 50 FP per prenderlo'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

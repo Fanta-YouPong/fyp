@@ -645,8 +645,8 @@ void main() {
       avatarUrl: '',
     );
 
-    // Due di 1ª a 160 CR: restano 30 CR, ma per i 23 posti liberi ne servono
-    // almeno 10 + 22×5 = 120. Compare quindi «Crediti insufficienti».
+    // Due di 1ª a 160 FP: restano 30 FP, ma per i 23 posti liberi ne servono
+    // almeno 10 + 22×5 = 120. Compare quindi «Fantapalline insufficienti».
     final rosa = [atleta('a', 1, 160), atleta('b', 1, 160)];
     final listino = [
       ...rosa,
@@ -676,7 +676,7 @@ void main() {
 
         // Le due condizioni del caso reale, insieme.
         expect(find.text('Ultima possibilità'), findsOneWidget);
-        expect(find.text('Crediti insufficienti'), findsOneWidget);
+        expect(find.text('Fantapalline insufficienti'), findsOneWidget);
 
         // L'atleta si raggiunge scorrendo, e il «−» della sua riga si può
         // premere. Prima l'elenco era alto zero: nessuna riga da trovare.
@@ -787,42 +787,43 @@ void main() {
       avatarUrl: '',
     );
 
-    testWidgets('la X chiude «Ultima possibilità» e «Crediti insufficienti»', (
-      tester,
-    ) async {
-      final rosa = [atleta('a', 1, 160), atleta('b', 1, 160)];
-      await _showMarket(
-        tester,
-        open: false,
-        completed: false,
-        roster: rosa,
-        catalog: [
-          ...rosa,
-          atleta('c1', 1, 10),
-          for (var c = 2; c <= 4; c++)
-            for (var i = 0; i < 10; i++) atleta('c$c-$i', c, 5),
-        ],
-      );
-      await tester.pump();
-      expect(find.text('Ultima possibilità'), findsOneWidget);
-      expect(find.text('Crediti insufficienti'), findsOneWidget);
+    testWidgets(
+      'la X chiude «Ultima possibilità» e «Fantapalline insufficienti»',
+      (tester) async {
+        final rosa = [atleta('a', 1, 160), atleta('b', 1, 160)];
+        await _showMarket(
+          tester,
+          open: false,
+          completed: false,
+          roster: rosa,
+          catalog: [
+            ...rosa,
+            atleta('c1', 1, 10),
+            for (var c = 2; c <= 4; c++)
+              for (var i = 0; i < 10; i++) atleta('c$c-$i', c, 5),
+          ],
+        );
+        await tester.pump();
+        expect(find.text('Ultima possibilità'), findsOneWidget);
+        expect(find.text('Fantapalline insufficienti'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey('avviso-ultima-possibilita-chiudi')),
-      );
-      await tester.pump();
-      expect(find.text('Ultima possibilità'), findsNothing);
-      // L'altro avviso non si chiude insieme al primo.
-      expect(find.text('Crediti insufficienti'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('avviso-ultima-possibilita-chiudi')),
+        );
+        await tester.pump();
+        expect(find.text('Ultima possibilità'), findsNothing);
+        // L'altro avviso non si chiude insieme al primo.
+        expect(find.text('Fantapalline insufficienti'), findsOneWidget);
 
-      await tester.tap(
-        find.byKey(const ValueKey('avviso-crediti-insufficienti-chiudi')),
-      );
-      await tester.pump();
-      expect(find.text('Crediti insufficienti'), findsNothing);
-      // L'informazione resta nella testata dei crediti.
-      expect(find.textContaining('servono almeno'), findsOneWidget);
-    });
+        await tester.tap(
+          find.byKey(const ValueKey('avviso-crediti-insufficienti-chiudi')),
+        );
+        await tester.pump();
+        expect(find.text('Fantapalline insufficienti'), findsNothing);
+        // L'informazione resta nella testata dei crediti.
+        expect(find.textContaining('servono almeno'), findsOneWidget);
+      },
+    );
 
     testWidgets('la X ha un\'area di presa da 48 dp e si annuncia', (
       tester,

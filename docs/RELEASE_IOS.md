@@ -55,6 +55,18 @@ TH3W7L75QT` sulle tre configurazioni; in build `xcode-project use-profiles` lo
 porta sui profili scaricati. `test/ios_release_signing_gate_test.dart` impedisce
 che team e stile di firma spariscano con una rigenerazione del progetto.
 
+## Verifica della toolchain per aprile 2027
+
+Prima di aggiornare il workflow firmato, compilare in un runner macOS di
+collaudo con Xcode 27.1 o successivo e SDK iOS 27. Conservare il target
+minimo iOS 15, verificare il launch storyboard, il packaging del privacy
+manifest, gli entitlement e i simboli dSYM. Provare avvio, aggiornamento,
+notifiche APNs e App Check su un iPhone e la resa nei due formati di
+iPhone Duo. Usare le specifiche Apple in vigore per gli screenshot.
+
+[Requisiti di invio](https://developer.apple.com/app-store/submitting/) ·
+[Specifiche screenshot](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
+
 ## 3 · Procedura: una build su TestFlight
 
 1. Il codice da distribuire e' su un branch del repository `Fanta-YouPong/fyp`

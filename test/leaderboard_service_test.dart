@@ -23,6 +23,53 @@ Future<FakeFirebaseFirestore> _classifica(int n, {bool pari = true}) async {
 
 void main() {
   test(
+    'la generale mostra il totale ufficiale anche per la propria riga',
+    () async {
+      final db = FakeFirebaseFirestore();
+      final col = db
+          .collection('classifiche')
+          .doc('generale')
+          .collection('entries');
+      await col.doc('podio').set({
+        'rank': 1,
+        'punti': 100,
+        'generalTotal': 125.5,
+      });
+      await col.doc('legacy').set({'rank': 2, 'punti': 99});
+      await col.doc('nonValido').set({
+        'rank': 3,
+        'punti': 98,
+        'generalTotal': double.infinity,
+      });
+      await col.doc('mio').set({'rank': 51, 'punti': 60, 'generalTotal': 70});
+
+      final result = (await LeaderboardService(
+        firestore: db,
+      ).getClassifica('generale', 'mio'))!;
+
+      expect(result.entries.map((entry) => entry.punti), [125.5, 99, 98]);
+      expect(result.mia?.punti, 70);
+      expect(result.mia?.rank, 51);
+    },
+  );
+
+  test('la giornata conserva il proprio punteggio', () async {
+    final db = FakeFirebaseFirestore();
+    await db
+        .collection('classifiche')
+        .doc('g01')
+        .collection('entries')
+        .doc('mio')
+        .set({'rank': 1, 'punti': 60, 'generalTotal': 125});
+
+    final result = (await LeaderboardService(
+      firestore: db,
+    ).getClassifica('g01', 'mio'))!;
+
+    expect(result.entries.single.punti, 60);
+  });
+
+  test(
     'mostra solo le posizioni fino alla 50ª e conserva la posizione utente',
     () async {
       final db = FakeFirebaseFirestore();

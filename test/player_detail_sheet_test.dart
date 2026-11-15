@@ -77,7 +77,7 @@ void main() {
     for (final (etichetta, valore) in const [
       ('Media', 'S.V.'),
       ('Presenze', '7'),
-      ('Prezzo', '21 CR'),
+      ('Prezzo', '21 FP'),
       ('Categoria', '2ª'),
       ('Rank', '3'),
       ('Genere', 'F'),

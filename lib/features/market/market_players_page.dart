@@ -441,7 +441,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                           'completa'
                                     : 'Ti mancano '
                                           '${player.prezzo - draft.remainingBudget} '
-                                          'CR per prenderlo';
+                                          'FP per prenderlo';
 
                                 return Padding(
                                   padding: const EdgeInsets.fromLTRB(
@@ -607,7 +607,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
             Row(
               children: [
                 Text(
-                  '${currentRange.start.round()} CR',
+                  '${currentRange.start.round()} FP',
                   style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     color: AppColors.brandBlue,
@@ -636,7 +636,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                   ),
                 ),
                 Text(
-                  '${currentRange.end.round()} CR',
+                  '${currentRange.end.round()} FP',
                   style: const TextStyle(
                     fontWeight: FontWeight.w900,
                     color: AppColors.brandBlue,
@@ -709,7 +709,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     }
     if (rangeAttivo) {
       aggiungi(
-        '${range.start.round()}–${range.end.round()} CR',
+        '${range.start.round()}–${range.end.round()} FP',
         () => setState(() => _selectedPriceRange = null),
       );
     }

@@ -105,17 +105,22 @@ class NotificationRepository {
 
   /// Marca tutte le non lette come lette, in batch (max 500 per commit).
   Future<void> segnaTutteLette(String uid) async {
-    final nonLette = await _col(
+    const dimensioneLotto = 500;
+    final query = _col(
       uid,
-    ).where('isRead', isEqualTo: false).limit(500).get();
-    if (nonLette.docs.isEmpty) return;
-    final batch = _firestore.batch();
-    for (final doc in nonLette.docs) {
-      batch.update(doc.reference, {
-        'isRead': true,
-        'readAt': FieldValue.serverTimestamp(),
-      });
+    ).where('isRead', isEqualTo: false).limit(dimensioneLotto);
+    while (true) {
+      final pagina = await query.get(const GetOptions(source: Source.server));
+      if (pagina.docs.isEmpty) return;
+      final batch = _firestore.batch();
+      for (final doc in pagina.docs) {
+        batch.update(doc.reference, {
+          'isRead': true,
+          'readAt': FieldValue.serverTimestamp(),
+        });
+      }
+      await batch.commit();
+      if (pagina.docs.length < dimensioneLotto) return;
     }
-    await batch.commit();
   }
 }

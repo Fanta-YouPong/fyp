@@ -475,7 +475,9 @@ GoRouter _createRouter(
                     path: 'coppe/:cupId',
                     parentNavigatorKey: rootNavigatorKey,
                     redirect: (context, state) =>
-                        cupNames.containsKey(state.pathParameters['cupId'])
+                        cupDefinitions.containsKey(
+                          state.pathParameters['cupId'],
+                        )
                         ? null
                         : '/leaderboard',
                     builder: (context, state) =>

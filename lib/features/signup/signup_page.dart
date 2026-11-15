@@ -140,6 +140,7 @@ class _PassoEmail extends StatelessWidget {
   Widget build(BuildContext context) {
     return AuthScaffold(
       title: 'Iscriviti',
+      showPublicSupport: true,
       subtitle:
           'Inserisci l\'email con cui ti sei iscritto sul sito: ti mandiamo '
           'un codice a 6 cifre.',
@@ -197,6 +198,7 @@ class _PassoCodice extends StatelessWidget {
 
     return AuthScaffold(
       title: 'Codice di verifica',
+      showPublicSupport: true,
       subtitle: 'Scrivi qui il codice a 6 cifre per ${state.email}.',
       formChildren: [
         if (state.errore != null) AuthErrorBanner(message: state.errore!),
@@ -283,6 +285,7 @@ class _PassoPassword extends StatelessWidget {
     final serveNuovoAccesso = state.serveNuovoAccesso;
     return AuthScaffold(
       title: 'Scegli la password',
+      showPublicSupport: true,
       subtitle: state.ripresa
           ? 'Bentornato: manca solo la password per completare '
                 'l\'iscrizione. La userai per accedere le prossime volte.'

@@ -1,9 +1,64 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/utils/date_format_it.dart';
 import 'cup_catalog.dart';
 import 'cup_result.dart';
+
+class CupCalendarClock extends StatefulWidget {
+  const CupCalendarClock({
+    super.key,
+    required this.dates,
+    required this.builder,
+  });
+
+  final Iterable<DateTime> dates;
+  final Widget Function(BuildContext, DateTime) builder;
+
+  @override
+  State<CupCalendarClock> createState() => _CupCalendarClockState();
+}
+
+class _CupCalendarClockState extends State<CupCalendarClock>
+    with WidgetsBindingObserver {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _timer?.cancel();
+    final now = DateTime.now();
+    final boundaries = [
+      for (final date in widget.dates) ...[
+        date.subtract(const Duration(days: 7)),
+        date,
+      ],
+    ].where((date) => date.isAfter(now)).toList()..sort();
+    if (boundaries.isNotEmpty) {
+      _timer = Timer(boundaries.first.difference(now), () => setState(() {}));
+    }
+    return widget.builder(context, now);
+  }
+}
 
 IconData cupSeasonIcon(String id) => switch (id) {
   'autunno' => Icons.eco_outlined,
@@ -19,30 +74,30 @@ class CupIndexPage extends StatefulWidget {
 }
 
 class _CupIndexPageState extends State<CupIndexPage> {
-  late final _dates = watchCupDates();
-  late final _results = watchCupsWithResults();
-  late final _closed = watchClosedCups();
+  Stream<Map<String, DateTime>> _dates = watchCupDates();
+  Stream<Map<String, CupStatus>> _statuses = watchCupStatuses();
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Coppe')),
     body: StreamBuilder<Map<String, DateTime>>(
       stream: _dates,
-      builder: (context, dates) => StreamBuilder<Set<String>>(
-        stream: _results,
-        builder: (context, results) => StreamBuilder<List<String>>(
-          stream: _closed,
-          builder: (context, closed) {
-            final archived = closed.data ?? const [];
-            final now = DateTime.now();
-            final active = cupNames.keys
+      builder: (context, dates) => StreamBuilder<Map<String, CupStatus>>(
+        stream: _statuses,
+        builder: (context, statuses) => CupCalendarClock(
+          dates: dates.data?.values ?? const [],
+          builder: (context, now) {
+            final archived = cupDefinitions.keys
+                .where((id) => statuses.data?[id]?.closed ?? false)
+                .toSet();
+            final active = cupDefinitions.keys
                 .where(
                   (id) =>
                       !archived.contains(id) &&
                       cupVisible(
                         dates.data?[id],
                         now,
-                        hasResults: results.data?.contains(id) ?? false,
+                        hasResults: statuses.data?[id]?.played ?? false,
                       ),
                 )
                 .toList();
@@ -56,9 +111,9 @@ class _CupIndexPageState extends State<CupIndexPage> {
               return Card(
                 child: ListTile(
                   leading: Icon(cupSeasonIcon(id)),
-                  title: Text(cupNames[id]!),
+                  title: Text(cupDefinitions[id]!.name),
                   subtitle: Text(
-                    '$status · ${cupRounds[id]}${date != null && !finished ? ' · ${formatGiornoMeseIt(date.toLocal())}' : ''}',
+                    '$status · ${cupRoundLabel(id)}${date != null && !finished ? ' · ${formatGiornoMeseIt(date.toLocal())}' : ''}',
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/leaderboard/coppe/$id'),
@@ -82,14 +137,19 @@ class _CupIndexPageState extends State<CupIndexPage> {
                     'Risultati delle coppe',
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  for (final id in archived.reversed) tile(id, finished: true),
+                  for (final id in archived.toList().reversed)
+                    tile(id, finished: true),
                 ],
                 if (active.isEmpty && archived.isEmpty)
-                  if (dates.hasError || results.hasError || closed.hasError)
-                    const Text('Le coppe non sono disponibili al momento.')
-                  else if (!dates.hasData ||
-                      !results.hasData ||
-                      !closed.hasData)
+                  if (dates.hasError || statuses.hasError)
+                    TextButton(
+                      onPressed: () => setState(() {
+                        _dates = watchCupDates();
+                        _statuses = watchCupStatuses();
+                      }),
+                      child: const Text('Riprova a caricare le coppe'),
+                    )
+                  else if (!dates.hasData || !statuses.hasData)
                     const Center(child: CircularProgressIndicator())
                   else
                     const Text(

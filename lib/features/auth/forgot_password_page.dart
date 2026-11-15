@@ -68,9 +68,9 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
     try {
       await _authService.sendPasswordResetEmail(_emailController.text.trim());
-      setState(() => _successMessage = kEsitoLinkPasswordGenerico);
+      if (mounted) setState(() => _successMessage = kEsitoLinkPasswordGenerico);
     } catch (e) {
-      setState(() => _errorMessage = friendlyError(e));
+      if (mounted) setState(() => _errorMessage = friendlyError(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -94,6 +94,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
           'Scrivi l\'email del tuo account: ti mandiamo il link per '
           'sceglierne una nuova.',
       showBack: true,
+      showPublicSupport: true,
       formChildren: [
         if (_errorMessage != null) AuthErrorBanner(message: _errorMessage!),
         if (_successMessage != null) ...[

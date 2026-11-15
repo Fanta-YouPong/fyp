@@ -100,6 +100,9 @@ class PlayerAvatarCircle extends StatelessWidget {
           avatarUrl,
           width: radius * 2,
           height: radius * 2,
+          cacheWidth: (radius * 2 * MediaQuery.devicePixelRatioOf(context))
+              .ceil()
+              .clamp(1, 512),
           fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => fallback,
           loadingBuilder: (context, child, progress) =>

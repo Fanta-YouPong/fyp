@@ -89,7 +89,30 @@ Future<void> showReportSheet(
       store != null &&
       !store.bloccato(target.id);
 
-  await showDialog<void>(
+  Future<void> copia(BuildContext dialogContext, {bool blocca = false}) async {
+    final route = ModalRoute.of(dialogContext);
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: email.isEmpty ? testo : '$testo\n\nA: $email'),
+      );
+    } catch (_) {
+      if (dialogContext.mounted && route?.isCurrent == true) {
+        showAppSnack(
+          dialogContext,
+          'Impossibile copiare. Seleziona il testo della segnalazione.',
+          kind: SnackKind.error,
+        );
+      }
+      return;
+    }
+    if (!dialogContext.mounted || route?.isCurrent != true) return;
+    if (blocca) await store?.blocca(target.id);
+    if (dialogContext.mounted && route?.isCurrent == true) {
+      Navigator.of(dialogContext).pop(true);
+    }
+  }
+
+  final copiata = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Segnalazione pronta'),
@@ -115,22 +138,11 @@ Future<void> showReportSheet(
       actions: [
         if (puoBloccare)
           TextButton(
-            onPressed: () async {
-              await store.blocca(target.id);
-              if (!dialogContext.mounted) return;
-              Navigator.of(dialogContext).pop();
-            },
+            onPressed: () => copia(dialogContext, blocca: true),
             child: const Text('Copia e blocca'),
           ),
         TextButton(
-          onPressed: () {
-            Clipboard.setData(
-              ClipboardData(
-                text: email.isEmpty ? testo : '$testo\n\nA: $email',
-              ),
-            );
-            Navigator.of(dialogContext).pop();
-          },
+          onPressed: () => copia(dialogContext),
           child: const Text('Copia segnalazione'),
         ),
         TextButton(
@@ -141,7 +153,7 @@ Future<void> showReportSheet(
     ),
   );
 
-  if (!context.mounted) return;
+  if (copiata != true || !context.mounted) return;
   showAppSnack(
     context,
     'Segnalazione pronta negli appunti.',
@@ -176,7 +188,7 @@ class _FoglioMotivi extends StatelessWidget {
   Widget build(BuildContext context) {
     final testo = Theme.of(context).textTheme;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
         child: Column(
           mainAxisSize: MainAxisSize.min,

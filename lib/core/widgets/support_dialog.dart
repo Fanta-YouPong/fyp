@@ -36,13 +36,17 @@ Future<String> indirizzoSupporto(DocumentiService documenti) async {
 Future<void> showSupportDialog(
   BuildContext context, {
   DocumentiService? documenti,
+  bool emailPubblica = false,
 }) async {
-  final email = await indirizzoSupporto(documenti ?? DocumentiService());
+  final email = emailPubblica
+      ? kEmailSupporto
+      : await indirizzoSupporto(documenti ?? DocumentiService());
   if (!context.mounted) return;
   await showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Supporto'),
+      scrollable: true,
       content: email.isEmpty
           ? const Text('Il contatto di supporto non è ancora stato pubblicato.')
           : Column(

@@ -17,7 +17,7 @@ class CupBadge extends StatelessWidget {
       2 => (AppColors.podiumSilver, AppColors.podiumSilverSoft),
       _ => (AppColors.podiumBronze, AppColors.podiumBronzeSoft),
     };
-    final label = '${award.rank}º posto · ${cupNames[award.cup]}';
+    final label = '${award.rank}º posto · ${cupDefinitions[award.cup]!.name}';
     return Tooltip(
       message: label,
       excludeFromSemantics: true,

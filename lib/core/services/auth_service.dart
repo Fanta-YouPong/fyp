@@ -335,25 +335,29 @@ class AuthService implements PasswordResetSender, ProfileImageUploader {
       final user = _auth.currentUser;
       if (user == null) throw Exception("Utente non autenticato.");
 
-      // 1. Elimina fisicamente dallo Storage (se esiste)
-      try {
-        final ref = _storage
-            .ref()
-            .child('profile_images')
-            .child('${user.uid}.jpg');
-        await ref.delete();
-      } catch (_) {
-        // Ignoriamo l'errore se il file non esiste già (es. object-not-found)
-      }
-
-      // 2. Elimina il campo dal documento Firestore
-      await _firestore.collection('users').doc(user.uid).update({
-        'profileImageUrl': FieldValue.delete(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      await eliminaFotoDaStorageEProfilo(
+        _storage.ref().child('profile_images').child('${user.uid}.jpg'),
+        _firestore.collection('users').doc(user.uid),
+      );
     } catch (e) {
       throw _handleAuthException(e);
     }
+  }
+
+  @visibleForTesting
+  static Future<void> eliminaFotoDaStorageEProfilo(
+    Reference ref,
+    DocumentReference<Map<String, dynamic>> profilo,
+  ) async {
+    try {
+      await ref.delete();
+    } on FirebaseException catch (error) {
+      if (error.code != 'object-not-found') rethrow;
+    }
+    await profilo.update({
+      'profileImageUrl': FieldValue.delete(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
   }
 
   Stream<UserModel?> getUserProfile() {

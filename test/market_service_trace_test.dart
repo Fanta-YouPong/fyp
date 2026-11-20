@@ -43,8 +43,147 @@ Iterable<Map<String, dynamic>> _withOperation(
   String operation,
 ) => records.where((record) => record['operation'] == operation);
 
+class _NetworkToggleFirestore implements FirebaseFirestore {
+  final server = FakeFirebaseFirestore();
+  final partialCache = FakeFirebaseFirestore();
+  bool offline = true;
+
+  @override
+  CollectionReference<Map<String, dynamic>> collection(String path) =>
+      _NetworkToggleQuery(this, (db) => db.collection(path));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+// Test double for an SDK fallback that FakeFirebaseFirestore cannot emulate.
+// ignore: subtype_of_sealed_class
+class _NetworkToggleQuery implements CollectionReference<Map<String, dynamic>> {
+  _NetworkToggleQuery(this.firestore, this._build);
+
+  @override
+  final _NetworkToggleFirestore firestore;
+  final Query<Map<String, dynamic>> Function(FirebaseFirestore) _build;
+
+  @override
+  Future<QuerySnapshot<Map<String, dynamic>>> get([GetOptions? options]) async {
+    if (!firestore.offline) return _build(firestore.server).get(options);
+    if (options?.source == Source.server) {
+      throw FirebaseException(plugin: 'cloud_firestore', code: 'unavailable');
+    }
+    return _build(
+      firestore.partialCache,
+    ).get(const GetOptions(source: Source.cache));
+  }
+
+  @override
+  Query<Map<String, dynamic>> startAfterDocument(DocumentSnapshot snapshot) =>
+      _NetworkToggleQuery(
+        firestore,
+        (db) => _build(db).startAfterDocument(snapshot),
+      );
+
+  @override
+  Query<Map<String, dynamic>> limit(int limit) =>
+      _NetworkToggleQuery(firestore, (db) => _build(db).limit(limit));
+
+  @override
+  Query<Map<String, dynamic>> orderBy(
+    Object field, {
+    bool descending = false,
+  }) => _NetworkToggleQuery(
+    firestore,
+    (db) => _build(db).orderBy(field, descending: descending),
+  );
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #where &&
+        invocation.namedArguments.entries.every(
+          (arg) => arg.key == #isEqualTo || arg.value == null,
+        )) {
+      final field = invocation.positionalArguments.single as Object;
+      final value = invocation.namedArguments[#isEqualTo];
+      return _NetworkToggleQuery(
+        firestore,
+        (db) => _build(db).where(field, isEqualTo: value),
+      );
+    }
+    return super.noSuchMethod(invocation);
+  }
+}
+
 void main() {
   setUp(MarketService.resetCatalogCacheForTest);
+
+  test(
+    'una cache offline parziale non blocca il recupero del listino',
+    () async {
+      final firestore = _NetworkToggleFirestore();
+      await firestore.partialCache
+          .collection('players')
+          .doc('cached')
+          .set(_playerData('cached'));
+      for (final id in ['cached', 'remote']) {
+        await firestore.server
+            .collection('players')
+            .doc(id)
+            .set(_playerData(id));
+      }
+      final market = MarketService(firestore: firestore);
+
+      await expectLater(
+        market.getAllActivePlayers(),
+        throwsA(
+          isA<FirebaseException>().having(
+            (error) => error.code,
+            'code',
+            'unavailable',
+          ),
+        ),
+      );
+
+      firestore.offline = false;
+      final catalog = await market.getAllActivePlayers();
+      expect(catalog.map((player) => player.id), ['cached', 'remote']);
+      firestore.offline = true;
+      expect(await market.getAllActivePlayers(), same(catalog));
+    },
+  );
+
+  test(
+    'il cursore mantiene tutti gli attivi tra due pagine di categoria',
+    () async {
+      final firestore = FakeFirebaseFirestore();
+      final players = firestore.collection('players');
+      final ids = List.generate(
+        205,
+        (i) => 'a-${i.toString().padLeft(3, '0')}',
+      );
+      for (final id in ids) {
+        await players.doc(id).set(_playerData(id));
+      }
+      await players.doc('a-199-inactive').set({
+        ..._playerData('inattivo'),
+        'isActive': false,
+      });
+      await players
+          .doc('legacy')
+          .set(_playerData('senza flag')..remove('isActive'));
+
+      final lines = <String>[];
+      final catalog = await MarketService(
+        firestore: firestore,
+        trace: _trace(lines),
+      ).getAllActivePlayers();
+
+      expect(catalog.map((player) => player.id), ids);
+      final pages = _withOperation(_records(lines), 'firestoreCatalog')
+          .where((r) => r['event'] == 'snapshot' && r['phase'] == 'query')
+          .map((r) => r['documentCount']);
+      expect(pages, unorderedEquals([200, 5, 0, 0, 0]));
+    },
+  );
 
   test(
     'traces user document and an empty roster with aggregate facts only',
@@ -162,6 +301,17 @@ void main() {
       expect(cold, hasLength(1));
       expect(identical(cold, warm), isTrue);
       final records = _records(lines);
+      final categoryPages = _withOperation(records, 'firestoreCatalog').where(
+        (record) => record['event'] == 'snapshot' && record['phase'] == 'query',
+      );
+      expect(categoryPages, hasLength(4));
+      expect(
+        categoryPages.fold<int>(
+          0,
+          (total, page) => total + (page['documentCount'] as int),
+        ),
+        1,
+      );
       expect(
         _withOperation(
           records,

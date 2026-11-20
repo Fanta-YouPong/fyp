@@ -9,7 +9,6 @@ import '../../core/utils/error_messages.dart';
 import '../../core/models/player_model.dart';
 import '../../core/widgets/profile_avatar_button.dart';
 import '../../core/widgets/app_filter_chip.dart';
-import '../../core/widgets/dismiss_keyboard.dart';
 import '../../core/widgets/error_state.dart';
 import 'widgets/roster_slot_placeholder.dart';
 import '../../core/constants/fyp_rules.dart';
@@ -30,9 +29,11 @@ import '../../core/services/market_service.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
 import 'bloc/market_state.dart';
+import 'models/market_catalog_view.dart';
 import 'models/market_draft.dart';
 import 'market_players_page.dart';
 import 'market_regulation_page.dart';
+import 'widgets/market_catalog_controls.dart';
 
 /// Testi del mercato chiuso, costruiti sulla riapertura CONFIGURATA
 /// (`config/market.riaperturaSessione`), non su un mese scritto nel codice.
@@ -91,6 +92,8 @@ class MarketPage extends StatefulWidget {
 
 class _MarketPageState extends State<MarketPage> {
   late PageController _pageController;
+  final _listino = MarketCatalogView();
+  final _sceltaPerCategoria = <int, MarketCatalogView>{};
 
   /// Stato di apertura del mercato: guida la matrice (aperto × rosa
   /// completata). Aggiornato via setState dallo stream corrente.
@@ -451,6 +454,7 @@ class _MarketPageState extends State<MarketPage> {
           // Il pulsante di modifica compare solo a mercato aperto.
           return _ConsultazioneListino(
             players: state.allPlayers,
+            view: _listino,
             mercatoAperto: _aperto,
             riaperturaSessione: _riaperturaSessione,
           );
@@ -931,7 +935,12 @@ class _MarketPageState extends State<MarketPage> {
                 MaterialPageRoute(
                   builder: (_) => BlocProvider.value(
                     value: marketBloc,
-                    child: const MarketPlayersPage(),
+                    child: MarketPlayersPage(
+                      catalogView: _sceltaPerCategoria.putIfAbsent(
+                        category,
+                        MarketCatalogView.new,
+                      ),
+                    ),
                   ),
                 ),
               );
@@ -1073,6 +1082,7 @@ class _UltimaPossibilitaBanner extends StatelessWidget {
 class _ConsultazioneListino extends StatefulWidget {
   const _ConsultazioneListino({
     required this.players,
+    required this.view,
     required this.mercatoAperto,
     this.riaperturaSessione,
   });
@@ -1081,6 +1091,7 @@ class _ConsultazioneListino extends StatefulWidget {
   final String? riaperturaSessione;
 
   final List<PlayerModel> players;
+  final MarketCatalogView view;
 
   /// Tri-stato e non `bool`: `null` significa "non ancora saputo".
   /// Collassarlo a false farebbe dichiarare il mercato chiuso prima che lo
@@ -1094,34 +1105,49 @@ class _ConsultazioneListino extends StatefulWidget {
 }
 
 class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
-  int _categoria = 0; // 0 = Tutti
-  String _sesso = 'Tutti';
-  String _query = '';
-  PlayerSort _sort = PlayerSort.prezzoDesc;
+  MarketCatalogView get _view => widget.view;
+  late var _query = _view.searchInput;
+  late final _searchController = TextEditingController(text: _query);
+  final _scrollKey = GlobalKey<NestedScrollViewState>();
+  bool _filtersOpen = false;
 
   /// Striscia «Mercato chiuso» chiusa con la X (ogni avviso si chiude): il
   /// titolo «Consultazione listino» e l'assenza di «Modifica rosa» dicono
   /// gia' la stessa cosa.
   bool _promemoriaChiuso = false;
 
+  void _updateFilters(VoidCallback update, {bool scrollToTop = true}) {
+    setState(() {
+      update();
+      _view.resetPage();
+    });
+    final scroll = _scrollKey.currentState?.innerController;
+    if (scrollToTop && scroll != null && scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  void _clearFilters() => _updateFilters(() {
+    _query = '';
+    _searchController.clear();
+    _view.clearFilters();
+  });
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
-    var lista = widget.players.where((p) {
-      final okCat = _categoria == 0 || p.categoria == _categoria;
-      final okSesso = _sesso == 'Tutti' || p.sesso == _sesso;
-      final okNome = _query.isEmpty || p.nome.toLowerCase().contains(_query);
-      return okCat && okSesso && okNome;
-    }).toList();
-    lista.sort(
-      (a, b) => switch (_sort) {
-        PlayerSort.prezzoDesc => b.prezzo.compareTo(a.prezzo),
-        PlayerSort.prezzoAsc => a.prezzo.compareTo(b.prezzo),
-        // Media viva desc; i senza-voto (null) in coda.
-        PlayerSort.mediaDesc => (b.media ?? -1).compareTo(a.media ?? -1),
-        PlayerSort.nomeAsc => a.nome.compareTo(b.nome),
-        PlayerSort.nomeDesc => b.nome.compareTo(a.nome),
-      },
-    );
+    final players = _view.playersInCategory(widget.players, _view.category);
+    final lista = _view.matching(players, query: _query);
+    final visible = lista.length.clamp(0, _view.visibleLimit);
+    final hasMore = visible < lista.length;
+    final advancedFilters =
+        (_view.effectiveTier != null ? 1 : 0) +
+        (_view.effectivePrice != null && _view.effectivePrice != _view.bounds
+            ? 1
+            : 0);
 
     return Scaffold(
       // Colori e tipografia dall'AppBarTheme: erano riscritti inline, e
@@ -1143,6 +1169,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
       // testo grande avviso, scadenza, ricerca e filtri lasciavano al
       // listino una striscia di pochi atleti.
       body: NestedScrollView(
+        key: _scrollKey,
         headerSliverBuilder: (context, _) => [
           SliverToBoxAdapter(
             child: Column(
@@ -1176,25 +1203,11 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                 const ProssimaScadenzaStrip(),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  child: TextField(
-                    textInputAction: TextInputAction.search,
-                    // La ricerca filtra già a ogni carattere: "Cerca" non ha altro
-                    // da fare che togliersi di mezzo e mostrare i risultati.
-                    onSubmitted: (_) => chiudiTastiera(),
-                    decoration: InputDecoration(
-                      hintText: 'Cerca per nome...',
-                      prefixIcon: const Icon(
-                        Icons.search_rounded,
-                        color: AppColors.brandBlue,
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: AppColors.border),
-                      ),
-                    ),
-                    onChanged: (v) => setState(() => _query = v.toLowerCase()),
+                  child: MarketSearchField(
+                    controller: _searchController,
+                    filledColor: AppColors.surface,
+                    onInput: (value) => _view.searchInput = value,
+                    onSearch: (value) => _updateFilters(() => _query = value),
                   ),
                 ),
                 // Altezza dal contenuto, non 44 fissi: col testo al 200% le chip
@@ -1211,8 +1224,12 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                           padding: const EdgeInsets.only(right: 8),
                           child: AppFilterChip(
                             label: c == 0 ? 'Tutti' : '$cª cat',
-                            selected: _categoria == c,
-                            onTap: () => setState(() => _categoria = c),
+                            selected: _view.category == c,
+                            onTap: () => _updateFilters(() {
+                              _view.category = c;
+                              // La nuova categoria può esporre fasce diverse.
+                              _view.tier = null;
+                            }),
                             // "Tutti" non è una categoria: resta neutro, così le
                             // quattro tinte restano riferite a qualcosa.
                             accent: c == 0 ? null : AppColors.categoria(c),
@@ -1239,8 +1256,9 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                             padding: const EdgeInsets.only(right: 8),
                             child: AppFilterChip(
                               label: s,
-                              selected: _sesso == s,
-                              onTap: () => setState(() => _sesso = s),
+                              selected: _view.gender == s,
+                              onTap: () =>
+                                  _updateFilters(() => _view.gender = s),
                               accent: switch (s) {
                                 'M' => AppColors.genderM,
                                 'F' => AppColors.genderF,
@@ -1257,29 +1275,12 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     ),
                   ),
                   ordina: PopupMenuButton<PlayerSort>(
-                    initialValue: _sort,
-                    onSelected: (v) => setState(() => _sort = v),
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(
-                        value: PlayerSort.prezzoDesc,
-                        child: Text('Prezzo ↓'),
-                      ),
-                      PopupMenuItem(
-                        value: PlayerSort.prezzoAsc,
-                        child: Text('Prezzo ↑'),
-                      ),
-                      PopupMenuItem(
-                        value: PlayerSort.mediaDesc,
-                        child: Text('Media ↓'),
-                      ),
-                      PopupMenuItem(
-                        value: PlayerSort.nomeAsc,
-                        child: Text('Nome A-Z'),
-                      ),
-                      PopupMenuItem(
-                        value: PlayerSort.nomeDesc,
-                        child: Text('Nome Z-A'),
-                      ),
+                    initialValue: _view.sort,
+                    onSelected: (value) =>
+                        _updateFilters(() => _view.sort = value),
+                    itemBuilder: (context) => [
+                      for (final sort in PlayerSort.values)
+                        PopupMenuItem(value: sort, child: Text(sort.label)),
                     ],
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1297,16 +1298,77 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     ),
                   ),
                 ),
+                if (_view.bounds.min != _view.bounds.max ||
+                    _view.tiers.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppLayout.pagePadding,
+                    ),
+                    child: ExpansionTile(
+                      expansionAnimationStyle:
+                          MediaQuery.disableAnimationsOf(context)
+                          ? AnimationStyle.noAnimation
+                          : null,
+                      initiallyExpanded: _filtersOpen,
+                      onExpansionChanged: (open) => _filtersOpen = open,
+                      tilePadding: EdgeInsets.zero,
+                      childrenPadding: const EdgeInsets.only(
+                        bottom: AppSpacing.sm,
+                      ),
+                      leading: const Icon(Icons.tune_rounded),
+                      title: Text(
+                        advancedFilters == 0
+                            ? 'Prezzo e fascia'
+                            : 'Prezzo e fascia ($advancedFilters)',
+                      ),
+                      children: [
+                        MarketTierFilter(
+                          tiers: _view.tiers,
+                          selected: _view.effectiveTier,
+                          onSelected: (tier) =>
+                              _updateFilters(() => _view.tier = tier),
+                        ),
+                        MarketPriceFilter(
+                          bounds: _view.bounds,
+                          selected: _view.effectivePrice,
+                          onSelected: (price) => _updateFilters(
+                            () => _view.price = price,
+                            scrollToTop: false,
+                          ),
+                        ),
+                        if (advancedFilters > 0)
+                          TextButton(
+                            onPressed: () => _updateFilters(() {
+                              _view.tier = null;
+                              _view.price = null;
+                            }),
+                            child: const Text('Azzera prezzo e fascia'),
+                          ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 4),
               ],
             ),
           ),
         ],
         body: lista.isEmpty
-            ? const EmptyState(
-                icon: Icons.search_off_rounded,
-                title: 'Nessun atleta con questi filtri.',
-                message: 'Prova ad allargare la ricerca.',
+            ? CustomScrollView(
+                primary: true,
+                slivers: [
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: EmptyState(
+                      icon: Icons.search_off_rounded,
+                      title: 'Nessun atleta con questi filtri.',
+                      message: 'Prova ad allargare la ricerca.',
+                      action: TextButton(
+                        onPressed: _clearFilters,
+                        child: const Text('Azzera filtri'),
+                      ),
+                    ),
+                  ),
+                ],
               )
             : ListView.builder(
                 // Controller interno del `NestedScrollView`.
@@ -1317,12 +1379,24 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                   AppLayout.pagePadding,
                   AppSpacing.xl,
                 ),
-                itemCount: lista.length,
+                itemCount: visible + (hasMore ? 1 : 0),
                 itemBuilder: (context, i) {
+                  if (i == visible) {
+                    return Padding(
+                      // L'azione «Modifica rosa» si sovrappone al listino.
+                      padding: EdgeInsets.only(
+                        bottom: widget.mercatoAperto == true ? 56 : 0,
+                      ),
+                      child: MarketNextPage(
+                        onPressed: () => setState(_view.loadMore),
+                      ),
+                    );
+                  }
                   final p = lista[i];
                   // Riga atleta condivisa, con la pastiglia della fascia
                   // ufficiale accanto ai metadati.
                   return Padding(
+                    key: ValueKey(p.id),
                     padding: const EdgeInsets.only(bottom: AppSpacing.sm),
                     child: PlayerRowCard(
                       name: p.nome,

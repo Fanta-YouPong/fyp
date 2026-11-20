@@ -2,7 +2,8 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/models/player_model.dart';
-import '../../core/widgets/dismiss_keyboard.dart';
+import '../../core/widgets/app_filter_chip.dart';
+import '../../core/widgets/error_state.dart';
 import '../../core/widgets/skeletons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -14,10 +15,10 @@ import '../../core/theme/score_colors.dart';
 import 'bloc/market_bloc.dart';
 import 'bloc/market_event.dart';
 import 'bloc/market_state.dart';
+import 'models/market_catalog_view.dart';
 import 'models/market_draft.dart';
 import 'widgets/crediti_widgets.dart';
-
-enum PlayerSort { prezzoDesc, prezzoAsc, mediaDesc, nomeAsc, nomeDesc }
+import 'widgets/market_catalog_controls.dart';
 
 /// Badge compatto della media voti VIVA (`stats.media`): colore della scala
 /// punteggi FYP + presenze a voto; "—" grigio per chi non ha ancora voti.
@@ -86,58 +87,37 @@ class MediaBadge extends StatelessWidget {
 }
 
 class MarketPlayersPage extends StatefulWidget {
-  const MarketPlayersPage({super.key});
+  const MarketPlayersPage({super.key, this.catalogView});
+
+  final MarketCatalogView? catalogView;
 
   @override
   State<MarketPlayersPage> createState() => _MarketPlayersPageState();
 }
 
 class _MarketPlayersPageState extends State<MarketPlayersPage> {
-  String _searchQuery = '';
-  String _selectedSesso = 'Tutti';
-  RangeValues? _selectedPriceRange;
+  late final _view = widget.catalogView ?? MarketCatalogView();
+  late var _searchQuery = _view.searchInput;
+  late final _searchController = TextEditingController(text: _searchQuery);
   bool _showFilters = false;
-  PlayerSort _selectedSort = PlayerSort.prezzoDesc;
   final _nestedKey = GlobalKey<NestedScrollViewState>();
-  final TextEditingController _searchController = TextEditingController();
-
-  /// Nasconde i giocatori già nella rosa in composizione.
-  bool _hideInRoster = false;
 
   /// Azzera TUTTI i filtri (pulsante "Azzera" della barra chips e dello
   /// stato vuoto). L'ordinamento resta: non è un filtro.
   void _azzeraFiltri() {
-    setState(() {
+    _updateFilters(() {
       _searchQuery = '';
       _searchController.clear();
-      _selectedSesso = 'Tutti';
-      _selectedPriceRange = null;
-      _hideInRoster = false;
+      _view.clearFilters();
     });
-    _scrollToTop();
   }
 
-  // Cache del sottoinsieme di categoria (e min/max prezzo): il catalogo è
-  // grande (~1400) e ogni tasto di ricerca fa un rebuild — il .where per
-  // categoria va rifatto solo se cambiano catalogo o categoria.
-  List<PlayerModel>? _categoryPlayers;
-  List<PlayerModel>? _categorySource;
-  int? _categoryCached;
-  double _categoryMin = 0;
-  double _categoryMax = 0;
-
-  List<PlayerModel> _playersInCategory(List<PlayerModel> all, int categoria) {
-    if (!identical(all, _categorySource) || categoria != _categoryCached) {
-      _categorySource = all;
-      _categoryCached = categoria;
-      final list = all.where((p) => p.categoria == categoria).toList();
-      _categoryPlayers = list;
-      if (list.isNotEmpty) {
-        _categoryMin = list.map((p) => p.prezzo.toDouble()).reduce(min);
-        _categoryMax = list.map((p) => p.prezzo.toDouble()).reduce(max);
-      }
-    }
-    return _categoryPlayers!;
+  void _updateFilters(VoidCallback update, {bool scrollToTop = true}) {
+    setState(() {
+      update();
+      _view.resetPage();
+    });
+    if (scrollToTop) _scrollToTop();
   }
 
   @override
@@ -195,29 +175,12 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                             child: Row(
                               children: [
                                 Expanded(
-                                  child: TextField(
+                                  child: MarketSearchField(
                                     controller: _searchController,
-                                    textInputAction: TextInputAction.search,
-                                    // La ricerca filtra già a ogni carattere: "Cerca" non
-                                    // ha altro da fare che togliersi di mezzo e mostrare i
-                                    // risultati.
-                                    onSubmitted: (_) => chiudiTastiera(),
-                                    decoration: InputDecoration(
-                                      hintText: 'Cerca per nome...',
-                                      prefixIcon: const Icon(
-                                        Icons.search_rounded,
-                                        color: AppColors.brandBlue,
-                                      ),
-                                      filled: true,
-                                      fillColor: AppColors.surfaceDim,
-                                      border: OutlineInputBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                        borderSide: BorderSide.none,
-                                      ),
-                                      contentPadding: EdgeInsets.zero,
-                                    ),
-                                    onChanged: (value) => setState(
-                                      () => _searchQuery = value.toLowerCase(),
+                                    onInput: (value) =>
+                                        _view.searchInput = value,
+                                    onSearch: (value) => _updateFilters(
+                                      () => _searchQuery = value,
                                     ),
                                   ),
                                 ),
@@ -255,8 +218,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                   ],
                   body: Builder(
                     builder: (context) {
-                      // FIX 2: Otteniamo i giocatori in memoria dal BLoC invece che da Firestore
-                      final allPlayersInCategory = _playersInCategory(
+                      final allPlayersInCategory = _view.playersInCategory(
                         state.allPlayers,
                         currentTargetCategory,
                       );
@@ -280,6 +242,14 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                             ),
                           );
                         }
+                        if (state.status == MarketStatus.loadError) {
+                          return ErrorState(
+                            message: 'Impossibile caricare il listino.',
+                            onRetry: () => context.read<MarketBloc>().add(
+                              LoadMarketDraft(),
+                            ),
+                          );
+                        }
                         return const Center(
                           child: Text(
                             'Nessun giocatore disponibile in questa categoria.',
@@ -287,65 +257,16 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                         );
                       }
 
-                      double dataMin = _categoryMin;
-                      double dataMax = _categoryMax;
-
-                      if (dataMin == dataMax) {
-                        dataMin = (dataMin - 5).clamp(1.0, 999.0);
-                        dataMax = (dataMax + 5).clamp(dataMin + 1.0, 999.0);
-                      }
-
-                      RangeValues currentRange =
-                          _selectedPriceRange ?? RangeValues(dataMin, dataMax);
-                      double safeStart = currentRange.start.clamp(
-                        dataMin,
-                        dataMax,
-                      );
-                      double safeEnd = currentRange.end.clamp(
-                        safeStart,
-                        dataMax,
-                      );
-                      currentRange = RangeValues(safeStart, safeEnd);
-
                       final inRosaIds = draft.players.map((p) => p.id).toSet();
-                      var filteredPlayers = allPlayersInCategory.where((p) {
-                        final matchName = p.nome.toLowerCase().contains(
-                          _searchQuery,
-                        );
-                        final matchSesso =
-                            _selectedSesso == 'Tutti' ||
-                            p.sesso == _selectedSesso;
-                        final matchPrezzo =
-                            p.prezzo >= currentRange.start &&
-                            p.prezzo <= currentRange.end;
-                        final matchRosa =
-                            !_hideInRoster || !inRosaIds.contains(p.id);
-                        return matchName &&
-                            matchSesso &&
-                            matchPrezzo &&
-                            matchRosa;
-                      }).toList();
-
-                      filteredPlayers.sort((a, b) {
-                        switch (_selectedSort) {
-                          case PlayerSort.prezzoDesc:
-                            return b.prezzo.compareTo(a.prezzo);
-                          case PlayerSort.prezzoAsc:
-                            return a.prezzo.compareTo(b.prezzo);
-                          // Media viva desc; i senza-voto (null) in coda.
-                          case PlayerSort.mediaDesc:
-                            return (b.media ?? -1).compareTo(a.media ?? -1);
-                          case PlayerSort.nomeAsc:
-                            return a.nome.compareTo(b.nome);
-                          case PlayerSort.nomeDesc:
-                            return b.nome.compareTo(a.nome);
-                        }
-                      });
-
-                      final rangeAttivo =
-                          _selectedPriceRange != null &&
-                          (currentRange.start > dataMin ||
-                              currentRange.end < dataMax);
+                      final filteredPlayers = _view.matching(
+                        allPlayersInCategory,
+                        query: _searchQuery,
+                        rosterIds: inRosaIds,
+                      );
+                      final visible = min(
+                        filteredPlayers.length,
+                        _view.visibleLimit,
+                      );
 
                       // Pannello dei filtri e filtri attivi SCORRONO con l'elenco.
                       // Erano blocchi fissi in una `Column` sopra un
@@ -359,24 +280,16 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                         slivers: [
                           SliverToBoxAdapter(
                             child: AnimatedSize(
-                              duration: const Duration(milliseconds: 300),
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 250),
                               curve: Curves.easeInOut,
                               child: _showFilters
-                                  ? _buildFiltersPanel(
-                                      dataMin,
-                                      dataMax,
-                                      currentRange,
-                                      currentTargetCategory,
-                                    )
+                                  ? _buildFiltersPanel()
                                   : const SizedBox.shrink(),
                             ),
                           ),
-                          SliverToBoxAdapter(
-                            child: _buildActiveFiltersBar(
-                              rangeAttivo,
-                              currentRange,
-                            ),
-                          ),
+                          SliverToBoxAdapter(child: _buildActiveFiltersBar()),
                           if (filteredPlayers.isEmpty)
                             SliverFillRemaining(
                               hasScrollBody: false,
@@ -406,11 +319,11 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                             )
                           else
                             SliverList.builder(
-                              itemCount: filteredPlayers.length,
+                              itemCount: visible,
                               itemBuilder: (context, index) {
                                 final player = filteredPlayers[index];
-                                final isAlreadySelected = draft.players.any(
-                                  (p) => p.id == player.id,
+                                final isAlreadySelected = inRosaIds.contains(
+                                  player.id,
                                 );
                                 final isBudgetInsufficient =
                                     draft.remainingBudget < player.prezzo;
@@ -444,6 +357,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                           'FP per prenderlo';
 
                                 return Padding(
+                                  key: ValueKey(player.id),
                                   padding: const EdgeInsets.fromLTRB(
                                     AppLayout.pagePadding,
                                     0,
@@ -504,6 +418,12 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                                 );
                               },
                             ),
+                          if (visible < filteredPlayers.length)
+                            SliverToBoxAdapter(
+                              child: MarketNextPage(
+                                onPressed: () => setState(_view.loadMore),
+                              ),
+                            ),
                         ],
                       );
                     },
@@ -526,6 +446,10 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
   void _scrollToTop() {
     final elenco = _nestedKey.currentState?.innerController;
     if (elenco != null && elenco.hasClients) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        elenco.jumpTo(0);
+        return;
+      }
       elenco.animateTo(
         0.0,
         duration: const Duration(milliseconds: 300),
@@ -534,12 +458,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     }
   }
 
-  Widget _buildFiltersPanel(
-    double dataMin,
-    double dataMax,
-    RangeValues currentRange,
-    int categoria,
-  ) {
+  Widget _buildFiltersPanel() {
     // `Material` e non `Container` colorato: lo `SwitchListTile` dipinge
     // fondo e ripple sul `Material` piu' vicino, e un `ColoredBox` in mezzo
     // li nascondeva (asserzione di `ListTile` in debug).
@@ -575,9 +494,11 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                 _buildGenderButton('F', AppColors.genderF),
               ],
             ),
-            // Niente filtro per fascia: categoria, genere e prezzo bastano a
-            // restringere, e la fascia si legge sulla pastiglia di ogni riga.
-            const SizedBox(height: 12),
+            MarketTierFilter(
+              tiers: _view.tiers,
+              selected: _view.tier,
+              onSelected: (value) => _updateFilters(() => _view.tier = value),
+            ),
             // Nasconde chi è già nella rosa in composizione.
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -590,59 +511,15 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
                   fontSize: 14,
                 ),
               ),
-              value: _hideInRoster,
+              value: _view.hideRoster,
               activeThumbColor: AppColors.brandBlue,
-              onChanged: (v) {
-                setState(() => _hideInRoster = v);
-                _scrollToTop();
-              },
+              onChanged: (v) => _updateFilters(() => _view.hideRoster = v),
             ),
-            const Text(
-              'Fascia di Prezzo:',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            Row(
-              children: [
-                Text(
-                  '${currentRange.start.round()} FP',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.brandBlue,
-                  ),
-                ),
-                Expanded(
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: AppColors.brandBlue,
-                      inactiveTrackColor: AppColors.brandBlue.withValues(
-                        alpha: 0.1,
-                      ),
-                      thumbColor: AppColors.brandBlue,
-                      overlayColor: AppColors.brandBlue.withValues(alpha: 0.2),
-                      trackHeight: 4.0,
-                    ),
-                    child: RangeSlider(
-                      values: currentRange,
-                      min: dataMin,
-                      max: dataMax,
-                      divisions: max(1, (dataMax - dataMin).toInt()),
-                      onChanged: (val) =>
-                          setState(() => _selectedPriceRange = val),
-                      onChangeEnd: (val) => _scrollToTop(),
-                    ),
-                  ),
-                ),
-                Text(
-                  '${currentRange.end.round()} FP',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    color: AppColors.brandBlue,
-                  ),
-                ),
-              ],
+            MarketPriceFilter(
+              bounds: _view.bounds,
+              selected: _view.effectivePrice,
+              onSelected: (price) =>
+                  _updateFilters(() => _view.price = price, scrollToTop: false),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -657,11 +534,7 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
               spacing: 8.0,
               runSpacing: 8.0,
               children: [
-                _buildSortChip('Prezzo ↓', PlayerSort.prezzoDesc),
-                _buildSortChip('Prezzo ↑', PlayerSort.prezzoAsc),
-                _buildSortChip('Media ↓', PlayerSort.mediaDesc),
-                _buildSortChip('A - Z', PlayerSort.nomeAsc),
-                _buildSortChip('Z - A', PlayerSort.nomeDesc),
+                for (final sort in PlayerSort.values) _buildSortChip(sort),
               ],
             ),
           ],
@@ -674,50 +547,40 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
   /// e il pulsante "Azzera" per toglierli tutti. Visibile solo quando
   /// almeno un filtro è attivo, così i filtri applicati non restano mai
   /// invisibili a pannello chiuso.
-  Widget _buildActiveFiltersBar(bool rangeAttivo, RangeValues range) {
+  Widget _buildActiveFiltersBar() {
     final chips = <Widget>[];
     void aggiungi(String label, VoidCallback rimuovi) {
       chips.add(
         InputChip(
-          label: Text(label, style: const TextStyle(fontSize: 12)),
-          onDeleted: () {
-            rimuovi();
-            _scrollToTop();
-          },
+          label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          onDeleted: () => _updateFilters(rimuovi),
           deleteIconColor: AppColors.textSecondary,
           backgroundColor: AppColors.brandBlue.withValues(alpha: 0.08),
           side: BorderSide.none,
-          visualDensity: VisualDensity.compact,
         ),
       );
     }
 
     if (_searchQuery.isNotEmpty) {
-      aggiungi(
-        '"$_searchQuery"',
-        () => setState(() {
-          _searchQuery = '';
-          _searchController.clear();
-        }),
-      );
+      aggiungi('"$_searchQuery"', () {
+        _searchQuery = '';
+        _view.searchInput = '';
+        _searchController.clear();
+      });
     }
-    if (_selectedSesso != 'Tutti') {
-      aggiungi(
-        'Sesso: $_selectedSesso',
-        () => setState(() => _selectedSesso = 'Tutti'),
-      );
+    if (_view.gender != 'Tutti') {
+      aggiungi('Sesso ${_view.gender}', () => _view.gender = 'Tutti');
     }
-    if (rangeAttivo) {
-      aggiungi(
-        '${range.start.round()}–${range.end.round()} FP',
-        () => setState(() => _selectedPriceRange = null),
-      );
+    final tier = _view.effectiveTier;
+    if (tier != null) {
+      aggiungi('Fascia $tier', () => _view.tier = null);
     }
-    if (_hideInRoster) {
-      aggiungi(
-        'Senza già in rosa',
-        () => setState(() => _hideInRoster = false),
-      );
+    final range = _view.effectivePrice;
+    if (range != null && range != _view.bounds) {
+      aggiungi('${range.min}–${range.max} FP', () => _view.price = null);
+    }
+    if (_view.hideRoster) {
+      aggiungi('Senza già in rosa', () => _view.hideRoster = false);
     }
 
     if (chips.isEmpty) return const SizedBox.shrink();
@@ -744,26 +607,11 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
     );
   }
 
-  Widget _buildSortChip(String label, PlayerSort sortType) {
-    final isSelected = _selectedSort == sortType;
-    return ChoiceChip(
-      label: Text(label),
-      selected: isSelected,
-      onSelected: (bool selected) {
-        if (selected) setState(() => _selectedSort = sortType);
-        _scrollToTop();
-      },
-      selectedColor: AppColors.brandBlue.withValues(alpha: 0.15),
-      backgroundColor: AppColors.surfaceDim,
-      side: BorderSide(
-        color: isSelected ? AppColors.brandBlue : Colors.transparent,
-      ),
-      labelStyle: TextStyle(
-        color: isSelected ? AppColors.brandBlue : AppColors.textPrimary,
-        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-      ),
-    );
-  }
+  Widget _buildSortChip(PlayerSort sort) => AppFilterChip(
+    label: sort.label,
+    selected: _view.sort == sort,
+    onTap: () => _updateFilters(() => _view.sort = sort),
+  );
 
   Widget _buildTrailingAction(
     BuildContext context,
@@ -812,36 +660,17 @@ class _MarketPlayersPageState extends State<MarketPlayersPage> {
       onPressed: () {
         context.read<MarketBloc>().add(AddPlayer(player));
       },
+      tooltip: 'Aggiungi alla rosa',
     );
   }
 
-  Widget _buildGenderButton(String value, Color baseColor) {
-    final isSelected = _selectedSesso == value;
-    return GestureDetector(
-      onTap: () {
-        setState(() => _selectedSesso = value);
-        _scrollToTop();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? baseColor : baseColor.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? baseColor : Colors.transparent,
-          ),
-        ),
-        child: Text(
-          value,
-          style: TextStyle(
-            color: isSelected ? Colors.white : baseColor,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
-    );
-  }
+  Widget _buildGenderButton(String value, Color color) => AppFilterChip(
+    label: value,
+    selected: _view.gender == value,
+    accent: value == 'Tutti' ? null : color,
+    accentSoft: value == 'F' ? AppColors.errorSoft : null,
+    onTap: () => _updateFilters(() => _view.gender = value),
+  );
 
   /// Contatori sulla **superficie di comando**: crediti, categoria, rosa.
   ///

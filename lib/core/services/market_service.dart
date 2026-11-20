@@ -205,8 +205,6 @@ class MarketService {
           source = MarketTraceSource.server;
         }
       }
-      // Preserve the old query's exact active-player semantics.
-      playerDocs.removeWhere((doc) => doc.data()['isActive'] != true);
       querySpan.end(
         documentCount: playerDocs.length,
         temperature: MarketTraceTemperature.cold,
@@ -255,11 +253,16 @@ class MarketService {
       Query<Map<String, dynamic>> query = _firestore
           .collection('players')
           .where('categoria', isEqualTo: category)
-          .orderBy(FieldPath.documentId)
-          .limit(pageSize);
+          .where('isActive', isEqualTo: true)
+          .orderBy(FieldPath.documentId);
       if (cursor != null) query = query.startAfterDocument(cursor);
 
-      final page = await query.get();
+      // Il budget minimo richiede tutte le categorie. Una cache locale
+      // parziale, per esempio dopo un primo accesso offline, non dimostra
+      // che l'ultima pagina sia stata raggiunta.
+      final page = await query
+          .limit(pageSize)
+          .get(const GetOptions(source: Source.server));
       docs.addAll(page.docs);
       final pageSource = _snapshotSource(page.metadata);
       if (pageSource == MarketTraceSource.server) {

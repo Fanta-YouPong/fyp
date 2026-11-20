@@ -188,6 +188,34 @@ Future<void> _enterDirtyEdit(WidgetTester tester, MarketBloc bloc) async {
 }
 
 void main() {
+  testWidgets('la ricerca nel selettore resta al rientro nella categoria', (
+    tester,
+  ) async {
+    final roster = _completeRoster();
+    await _showMarket(tester, open: true, completed: false, catalog: roster);
+    Future<void> apriScelta() async {
+      final scegli = find.text('Scegli').hitTestable();
+      for (var i = 0; i < 10 && scegli.evaluate().isEmpty; i++) {
+        await tester.dragFrom(const Offset(400, 480), const Offset(0, -90));
+        await tester.pump();
+      }
+      await tester.tap(scegli.first);
+      await tester.pumpAndSettle();
+    }
+
+    await apriScelta();
+    await tester.enterText(find.byType(TextField), '1-2');
+    await tester.tap(find.text('Fine'));
+    await tester.pumpAndSettle();
+    await apriScelta();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      '1-2',
+    );
+    expect(find.text('Giocatore 1-2'), findsOneWidget);
+    expect(find.text('Giocatore 1-0'), findsNothing);
+  });
+
   testWidgets('il primo frame non mostra una rosa vuota mentre carica', (
     tester,
   ) async {

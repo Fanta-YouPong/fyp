@@ -93,6 +93,52 @@ Future<void> _pumpUntil(
 }
 
 void main() {
+  testWidgets('ricerca con più parole e accenti dopo il debounce', (
+    tester,
+  ) async {
+    await _showPlayers(
+      tester,
+      catalog: [
+        _player('a', 'André De Luca', prezzo: 15),
+        _player('b', 'Andrea Bianchi'),
+      ],
+    );
+    await tester.enterText(find.byType(TextField), 'luca andre');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Andrea Bianchi'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.text('André De Luca'), findsOneWidget);
+    expect(find.text('Andrea Bianchi'), findsNothing);
+  });
+
+  testWidgets(
+    'mostra una pagina successiva senza perdere gli atleti visibili',
+    (tester) async {
+      await _showPlayers(
+        tester,
+        catalog: [
+          for (var i = 0; i < 35; i++)
+            _player('p$i', 'Atleta $i', prezzo: 50 - i),
+        ],
+      );
+      final avanti = find.text('Mostra altri atleti');
+      for (var i = 0; i < 30 && avanti.hitTestable().evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(NestedScrollView), const Offset(0, -250));
+        await tester.pump();
+      }
+      expect(avanti.hitTestable(), findsOneWidget);
+      await tester.tap(avanti);
+      await tester.pumpAndSettle();
+      for (var i = 0; i < 10; i++) {
+        await tester.drag(find.byType(NestedScrollView), const Offset(0, -180));
+        await tester.pump();
+      }
+      expect(find.text('Atleta 34').hitTestable(), findsOneWidget);
+      expect(avanti, findsNothing);
+    },
+  );
+
   group('caricamento del listino', () {
     testWidgets('mentre carica mostra lo scheletro, non «nessun giocatore»', (
       tester,

@@ -23,10 +23,13 @@ import '../../core/widgets/status_banner.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../cups/cup_badge.dart';
 import '../cups/cup_catalog.dart';
+import '../result_share/result_share.dart';
 import 'bloc/leaderboard_bloc.dart';
 import 'bloc/leaderboard_event.dart';
 import 'bloc/leaderboard_state.dart';
+import 'rank_history_page.dart';
 import 'services/leaderboard_service.dart';
+import 'services/rank_history.dart';
 import 'user_detail_sheet.dart';
 
 class LeaderboardPage extends StatelessWidget {
@@ -41,10 +44,9 @@ class LeaderboardPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final uid = currentUserId ?? FirebaseAuth.instance.currentUser?.uid ?? '';
 
+    final source = service ?? LeaderboardService();
     return BlocProvider(
-      create: (context) =>
-          LeaderboardBloc(service ?? LeaderboardService())
-            ..add(LoadLeaderboard(uid)),
+      create: (context) => LeaderboardBloc(source)..add(LoadLeaderboard(uid)),
       child: _LeaderboardView(enableCups: service == null),
     );
   }
@@ -201,6 +203,28 @@ class _ChipsRow extends StatelessWidget {
 
   final LeaderboardReady state;
 
+  ShareableResult? _condivisione() {
+    final tab = state.cache[state.selectedTab];
+    if (tab == null) return null;
+    final mine =
+        tab.classifica.mia ??
+        tab.classifica.entries
+            .where((row) => row.uid == state.currentUserId)
+            .firstOrNull;
+    if (mine == null || mine.rank <= 0 || !mine.punti.isFinite) return null;
+    final round = state.giornate
+        .where((day) => day.id == state.selectedTab)
+        .firstOrNull;
+    return ShareableResult(
+      competition: round == null
+          ? 'Classifica generale'
+          : 'Giornata ${round.numero}',
+      team: mine.teamName,
+      rank: mine.rank,
+      points: mine.punti,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // La data per esteso, «sab 10 ott»: «Giornata 1 · 10/10» si leggeva
@@ -215,6 +239,9 @@ class _ChipsRow extends StatelessWidget {
     // con il fondo derivato per alpha. L'accento distingue la classifica
     // GENERALE (blu di brand) da quella DI GIORNATA (viola): due classifiche
     // diverse non devono sembrare la stessa.
+    final share = _condivisione();
+    final trend =
+        state.selectedTab == 'generale' && state.currentUserId.isNotEmpty;
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.surface,
@@ -224,46 +251,84 @@ class _ChipsRow extends StatelessWidget {
       // al 200% le chip uscivano tagliate a meta'.
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
-        child: SingleChildScrollView(
-          key: const ValueKey('classifica-filtri'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppLayout.pagePadding,
-            vertical: AppSpacing.sm,
-          ),
-          child: Row(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(right: AppSpacing.sm),
-                child: AppFilterChip(
-                  label: 'Generale',
-                  selected: state.selectedTab == 'generale',
-                  onTap: () => context.read<LeaderboardBloc>().add(
-                    SelectClassifica('generale'),
-                  ),
+        child: Row(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                key: const ValueKey('classifica-filtri'),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppLayout.pagePadding,
+                  vertical: AppSpacing.sm,
+                ),
+                child: Row(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.sm),
+                      child: AppFilterChip(
+                        label: 'Generale',
+                        selected: state.selectedTab == 'generale',
+                        onTap: () => context.read<LeaderboardBloc>().add(
+                          SelectClassifica('generale'),
+                        ),
+                      ),
+                    ),
+                    // Solo giornate CALCOLATE: le altre restano nascoste.
+                    for (final g in state.giornate)
+                      Padding(
+                        padding: const EdgeInsets.only(right: AppSpacing.sm),
+                        child: AppFilterChip(
+                          label: 'Giornata ${g.numero}${data(g)}',
+                          selected: state.selectedTab == g.id,
+                          accent: AppColors.accentGiornata,
+                          accentSoft: AppColors.brandBlueSoft,
+                          onTap: () => context.read<LeaderboardBloc>().add(
+                            SelectClassifica(g.id),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              // Solo giornate CALCOLATE: le altre restano nascoste.
-              for (final g in state.giornate)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: AppFilterChip(
-                    label: 'Giornata ${g.numero}${data(g)}',
-                    selected: state.selectedTab == g.id,
-                    accent: AppColors.accentGiornata,
-                    accentSoft: AppColors.brandBlueSoft,
-                    onTap: () => context.read<LeaderboardBloc>().add(
-                      SelectClassifica(g.id),
+            ),
+            if (trend || share != null)
+              PopupMenuButton<_LeaderboardAction>(
+                tooltip: 'Opzioni classifica',
+                onSelected: (action) {
+                  switch (action) {
+                    case _LeaderboardAction.trend:
+                      Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => RankHistoryPage(
+                            load: () => RankHistory().load(state.currentUserId),
+                          ),
+                        ),
+                      );
+                    case _LeaderboardAction.share:
+                      if (share != null) showResultShare(context, share);
+                  }
+                },
+                itemBuilder: (_) => [
+                  if (trend)
+                    const PopupMenuItem(
+                      value: _LeaderboardAction.trend,
+                      child: Text('Andamento squadra'),
                     ),
-                  ),
-                ),
-            ],
-          ),
+                  if (share != null)
+                    const PopupMenuItem(
+                      value: _LeaderboardAction.share,
+                      child: Text('Condividi risultato'),
+                    ),
+                ],
+              ),
+          ],
         ),
       ),
     );
   }
 }
+
+enum _LeaderboardAction { trend, share }
 
 class _TabBody extends StatelessWidget {
   const _TabBody({required this.state, required this.awards});
@@ -293,8 +358,7 @@ class _TabBody extends StatelessWidget {
     final isGenerale = tabId == 'generale';
     return RefreshIndicator(
       color: AppColors.brandBlue,
-      onRefresh: () async =>
-          context.read<LeaderboardBloc>().add(RefreshClassifica()),
+      onRefresh: context.read<LeaderboardBloc>().refresh,
       child: _EntriesList(
         result: tab.classifica,
         currentUserId: state.currentUserId,

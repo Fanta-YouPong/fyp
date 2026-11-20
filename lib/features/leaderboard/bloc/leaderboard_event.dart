@@ -1,3 +1,5 @@
+import 'dart:async';
+
 abstract class LeaderboardEvent {}
 
 /// Carica le chip (giornate pubblicate) e la classifica generale.
@@ -17,4 +19,8 @@ class SelectClassifica extends LeaderboardEvent {
 }
 
 /// Ricarica forzata della chip corrente (pull-to-refresh).
-class RefreshClassifica extends LeaderboardEvent {}
+class RefreshClassifica extends LeaderboardEvent {
+  RefreshClassifica([this.completed]);
+
+  final Completer<void>? completed;
+}

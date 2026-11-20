@@ -24,9 +24,9 @@ workflows:
     name: iOS TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 60
-    integrations:
+    integrations: &ios_integrations
       app_store_connect: fantayoupong-asc
-    environment:
+    environment: &ios_environment
       # Stessa versione di ci.yml e release-android.yml: `stable` si muove da
       # solo, e una lint nuova farebbe fallire `flutter analyze` qui prima che
       # sui runner che lo misurano ogni giorno.
@@ -46,21 +46,26 @@ workflows:
       vars:
         APP_STORE_APPLE_ID: 6751298249
     scripts:
-      - name: Dipendenze Flutter
+      - &ios_dependencies
+        name: Dipendenze Flutter
         script: flutter pub get
 
-      - name: flutter analyze
+      - &ios_analysis
+        name: flutter analyze
         script: flutter analyze
 
-      - name: flutter test
+      - &ios_tests
+        name: flutter test
         # I golden si escludono come in ci.yml: il rendering del testo cambia
         # fra macchine, e su macOS divergerebbero da riferimenti fatti altrove.
         script: flutter test --exclude-tags golden
 
-      - name: Profili di firma nel progetto Xcode
+      - &ios_profiles
+        name: Profili di firma nel progetto Xcode
         script: xcode-project use-profiles
 
-      - name: Numero di build
+      - &ios_build_number
+        name: Numero di build
         # La scheda ereditata arriva a 218 (1.4.1). Il numero si prende da App
         # Store Connect, non da pubspec.yaml (`+4`): e' l'unica fonte che sa
         # cosa e' gia' stato caricato, e una numerazione che scende sotto 218
@@ -76,7 +81,8 @@ workflows:
           echo "Ultimo build su App Store Connect: $ultimo -> questa build: $prossimo"
           echo "BUILD_NUMBER=$prossimo" >> "$CM_ENV"
 
-      - name: flutter build ipa
+      - &ios_package
+        name: flutter build ipa
         script: |
           set -euo pipefail
           flutter build ipa --release \
@@ -118,7 +124,7 @@ workflows:
           fi
           "$upload" -gsp "$gsp" -p ios "$dsyms"
 
-    artifacts:
+    artifacts: &ios_artifacts
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
 
@@ -133,3 +139,27 @@ workflows:
         # automatica, e Apple rifiuta di assegnargli la build a mano («Cannot
         # add internal group to a build», 2.1.1 build 225, 15/10/2026). La
         # build ci arriva da sola appena elaborata.
+
+  ios-candidate-artifact:
+    name: iOS candidata firmata (solo artefatto)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations: *ios_integrations
+    environment: *ios_environment
+    scripts:
+      - *ios_dependencies
+      - *ios_analysis
+      - *ios_tests
+      - *ios_profiles
+      - *ios_build_number
+      - *ios_package
+      - name: Registra commit e simboli
+        script: |
+          set -euo pipefail
+          git rev-parse HEAD > build/ios/ipa/commit.txt
+          test "$(cat build/ios/ipa/commit.txt)" = "$CM_COMMIT"
+          ditto -c -k --keepParent build/ios/archive/Runner.xcarchive/dSYMs \
+            build/ios/ipa/FantaYouPong.dSYM.zip
+    artifacts:
+      - build/ios/ipa/*
+      - /tmp/xcodebuild_logs/*.log

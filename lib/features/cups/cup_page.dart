@@ -9,6 +9,7 @@ import '../../core/moderation/blocked_users_store.dart';
 import '../../core/theme/brand_scene.dart';
 import '../../core/utils/score_format.dart';
 import '../../core/utils/date_format_it.dart';
+import '../result_share/result_share.dart';
 import 'cup_catalog.dart';
 import 'cup_badge.dart';
 import 'cup_index_page.dart' show CupCalendarClock, cupSeasonIcon;
@@ -508,6 +509,31 @@ class _CupPageState extends State<CupPage>
                                         ),
                                       ],
                                       if (!playing) ...[
+                                        if (result.official &&
+                                            personal != null &&
+                                            !personal.anonymous &&
+                                            personal.rank <= 3)
+                                          OutlinedButton.icon(
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: Colors.white,
+                                              minimumSize: const Size(0, 48),
+                                            ),
+                                            onPressed: () => showResultShare(
+                                              context,
+                                              ShareableResult(
+                                                competition: title,
+                                                team: personal.team,
+                                                points: personal.points,
+                                                rank: personal.rank,
+                                              ),
+                                            ),
+                                            icon: const Icon(
+                                              Icons.ios_share_rounded,
+                                            ),
+                                            label: const Text(
+                                              'Condividi piazzamento',
+                                            ),
+                                          ),
                                         if (result.official && visibleNext) ...[
                                           const SizedBox(height: 20),
                                           const Divider(

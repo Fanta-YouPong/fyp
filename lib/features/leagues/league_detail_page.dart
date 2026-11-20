@@ -777,6 +777,9 @@ class _RigaInvito extends StatelessWidget {
     }
     final autore = _autore();
     if (autore != null) pezzi.add('da $autore');
+    if (invito.expiresAt case final scadenza?) {
+      pezzi.add('scade ${formatDataOraIt(scadenza.toLocal())}');
+    }
     return pezzi.isEmpty ? null : pezzi.join(' · ');
   }
 

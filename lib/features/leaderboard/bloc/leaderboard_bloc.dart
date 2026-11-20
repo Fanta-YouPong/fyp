@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../services/leaderboard_service.dart';
@@ -10,6 +12,7 @@ import 'leaderboard_state.dart';
 class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
   final LeaderboardService _service;
   String _currentUserId = '';
+  int _session = 0;
 
   LeaderboardBloc(this._service) : super(LeaderboardLoading()) {
     on<LoadLeaderboard>(_onLoad);
@@ -17,14 +20,22 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
     on<RefreshClassifica>(_onRefresh);
   }
 
+  Future<void> refresh() {
+    final done = Completer<void>();
+    add(RefreshClassifica(done));
+    return done.future;
+  }
+
   Future<void> _onLoad(
     LoadLeaderboard event,
     Emitter<LeaderboardState> emit,
   ) async {
+    final session = ++_session;
     _currentUserId = event.currentUserId;
     emit(LeaderboardLoading());
     try {
       final giornate = await _service.getGiornateCalcolate();
+      if (session != _session) return;
       // Nessuna giornata calcolata ⇒ Classifica CHIUSA (niente mock,
       // niente generale vuota con utenti a 0 punti).
       if (giornate.isEmpty) {
@@ -42,7 +53,7 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
       emit(ready);
       await _caricaTab(ready, 'generale', emit);
     } catch (e) {
-      emit(LeaderboardError(e.toString()));
+      if (session == _session) emit(LeaderboardError(e.toString()));
     }
   }
 
@@ -66,26 +77,28 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
     RefreshClassifica event,
     Emitter<LeaderboardState> emit,
   ) async {
-    final s = state;
-    if (s is! LeaderboardReady) return;
-    final tab = s.selectedTab;
-    final cache = Map<String, ClassificaTab>.from(s.cache)..remove(tab);
-
-    // Anche l'ELENCO delle giornate va riletto, non solo le voci della chip
-    // corrente: una giornata pubblicata mentre l'app era aperta altrimenti non
-    // comparirebbe mai fra le chip, e l'utente vedrebbe una Classifica ferma
-    // senza capire perché. Se la rilettura fallisce si tengono le giornate
-    // già note: un errore di rete non deve svuotare la pagina.
-    var ripulito = s.copyWith(cache: cache);
     try {
-      final giornate = await _service.getGiornateCalcolate();
-      if (giornate.isNotEmpty) ripulito = ripulito.copyWith(giornate: giornate);
-    } catch (_) {
-      // Silenzioso: il caricamento della chip qui sotto riporterà l'errore.
+      final s = state;
+      if (s is! LeaderboardReady || s.loadingTabs.contains(s.selectedTab)) {
+        return;
+      }
+      final tab = s.selectedTab;
+      final session = _session;
+      emit(s.copyWith(loadingTabs: {...s.loadingTabs, tab}));
+      try {
+        final giornate = await _service.getGiornateCalcolate();
+        final corrente = state;
+        if (session != _session || corrente is! LeaderboardReady) return;
+        if (giornate.isNotEmpty) emit(corrente.copyWith(giornate: giornate));
+      } catch (_) {
+        // Un errore sul calendario lascia disponibili le chip già caricate.
+      }
+      final corrente = state;
+      if (session != _session || corrente is! LeaderboardReady) return;
+      await _caricaTab(corrente, tab, emit);
+    } finally {
+      event.completed?.complete();
     }
-
-    emit(ripulito);
-    await _caricaTab(ripulito, tab, emit);
   }
 
   Future<void> _caricaTab(
@@ -93,10 +106,17 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
     String tabId,
     Emitter<LeaderboardState> emit,
   ) async {
-    emit(base.copyWith(loadingTabs: {...base.loadingTabs, tabId}));
+    final session = _session;
+    if (!base.loadingTabs.contains(tabId)) {
+      emit(base.copyWith(loadingTabs: {...base.loadingTabs, tabId}));
+    }
     try {
       final classificaId = tabId == 'generale' ? 'generale' : tabId;
-      final result = await _service.getClassifica(classificaId, _currentUserId);
+      final result = await _service.getClassifica(
+        classificaId,
+        base.currentUserId,
+      );
+      if (session != _session) return;
 
       // In stato Ready c'è almeno una giornata calcolata: la generale è
       // sempre pubblicata. Nessun fallback su dati mock.
@@ -115,6 +135,7 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
         ),
       );
     } catch (e) {
+      if (session != _session) return;
       final corrente = state;
       final aggiornato = corrente is LeaderboardReady ? corrente : base;
       emit(

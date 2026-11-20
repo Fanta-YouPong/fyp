@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/classifica_entry.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
@@ -33,9 +35,11 @@ class FakeLeaderboardService implements LeaderboardService {
   final Map<String, ClassificaResult> classifiche;
 
   final chiamate = <String, int>{};
+  Future<List<FantagiornataModel>>? calendarioInCaricamento;
 
   @override
-  Future<List<FantagiornataModel>> getGiornateCalcolate() async => giornate;
+  Future<List<FantagiornataModel>> getGiornateCalcolate() async =>
+      calendarioInCaricamento ?? giornate;
 
   @override
   Future<ClassificaResult?> getClassifica(
@@ -170,6 +174,35 @@ void main() {
     expect((bloc.state as LeaderboardReady).cache['generale'], isNotNull);
     await bloc.close();
   });
+
+  test(
+    'Refresh attende la rete e conserva la chip selezionata nel frattempo',
+    () async {
+      final service = FakeLeaderboardService(
+        giornate: giornate,
+        classifiche: const {'generale': generale, 'g1': giornaliera},
+      );
+      final bloc = LeaderboardBloc(service)..add(LoadLeaderboard('u1'));
+      await _readyCon(bloc, 'generale');
+      final rete = Completer<List<FantagiornataModel>>();
+      service.calendarioInCaricamento = rete.future;
+      var finito = false;
+      final refresh = bloc.refresh().then((_) => finito = true);
+      await _settle();
+      expect(finito, false);
+      expect(
+        (bloc.state as LeaderboardReady).cache.containsKey('generale'),
+        true,
+      );
+      bloc.add(SelectClassifica('g1'));
+      await _readyCon(bloc, 'g1');
+      rete.complete(giornate);
+      await refresh;
+      expect((bloc.state as LeaderboardReady).selectedTab, 'g1');
+      expect(service.chiamate, {'generale': 2, 'g1': 1});
+      await bloc.close();
+    },
+  );
 
   test(
     'da CHIUSA un nuovo LoadLeaderboard apre la Classifica appena pubblicata',

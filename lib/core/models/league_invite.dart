@@ -169,15 +169,13 @@ class LeagueInviteSummary extends Equatable {
   /// disegna lo stesso, senza la riga di data.
   final DateTime? createdAt;
 
-  /// Scadenza. **Oggi è sempre `null`**: il contratto rinvia la politica degli
-  /// inviti e il backend scrive `expiresAt: null` su tutti. Si legge comunque,
-  /// perché il giorno in cui verrà valorizzata il client non dovrà cambiare.
+  /// Scadenza definita dal server. Gli inviti storici possono esserne privi.
   final DateTime? expiresAt;
 
   /// Quante volte l'invito è stato usato per entrare.
   final int useCount;
 
-  /// Tetto agli utilizzi. Come [expiresAt], oggi sempre `null`.
+  /// Tetto agli utilizzi, riservato a configurazioni future.
   final int? maxUses;
 
   /// Chi l'ha creato. Serve a un amministratore per riconoscere gli inviti di

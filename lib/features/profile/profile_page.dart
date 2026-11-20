@@ -28,6 +28,7 @@ import '../notifications/services/notification_preferences_service.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../notifications/widgets/notifications_profile_section.dart';
 import 'blocked_users_page.dart';
+import 'achievements_page.dart';
 import 'documento_page.dart';
 import 'widgets/cambia_password_dialog.dart';
 import 'widgets/rapporti_crash_section.dart';
@@ -741,6 +742,17 @@ class _ProfilePageState extends State<ProfilePage> {
                       titolo: 'Modifica profilo',
                       sottotitolo: 'Nome e squadra',
                       onTap: () => _modificaProfilo(user),
+                    ),
+                  if (user != null)
+                    _voce(
+                      icona: Icons.workspace_premium_outlined,
+                      colore: AppColors.brandBlue,
+                      titolo: 'Riconoscimenti',
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => const AchievementsPage(),
+                        ),
+                      ),
                     ),
                 ],
               ),

@@ -7,6 +7,140 @@ import 'package:fyp/features/scores/widgets/pagella_widgets.dart';
 import 'package:fyp/features/team/pagelle_squadra_view.dart';
 
 void main() {
+  testWidgets('official score explains team subtotal and adjustment', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _view(
+        _FakeSource(
+          score: const GiornataScoreModel(
+            giornataId: 'g01',
+            punti: 71.5,
+            punteggioCalcolato: 70,
+            correzioneAdmin: 1.5,
+          ),
+          snapshot: null,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Risultato rettificato'), findsOneWidget);
+    expect(find.text('Totale calcolato'), findsOneWidget);
+    expect(find.text('70'), findsOneWidget);
+    expect(find.text('+1,5'), findsOneWidget);
+    expect(find.text('71,5'), findsOneWidget);
+    expect(find.text('Formazione storica non disponibile.'), findsOneWidget);
+  });
+
+  testWidgets('closed matchday shows bench decisions from provisional score', (
+    tester,
+  ) async {
+    final starters = List.generate(11, (i) => 't$i');
+    final bench = List.generate(5, (i) => 'b$i');
+    final source = _FakeSource(
+      score: _completeScore(starters, replacementId: 'b0'),
+      snapshot: (titolari: starters, panchina: bench),
+      players: [
+        for (final id in [...starters, ...bench]) _player(id),
+      ],
+    );
+    await tester.pumpWidget(_view(source, stato: StatoGiornata.chiusa));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Risultato provvisorio'), findsOneWidget);
+    expect(find.text('Sostituzioni previste'), findsOneWidget);
+    expect(find.textContaining('Riserva 1'), findsOneWidget);
+    expect(source.publicVoteReads, 0);
+  });
+
+  testWidgets(
+    'closed matchday handles a short bench and shows audited reasons',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 1800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final starters = List.generate(11, (i) => 't$i');
+      const bench = ['b0', 'b1'];
+      final score = GiornataScoreModel(
+        giornataId: 'g01',
+        punti: 64,
+        dettaglio: [
+          const ScoreDetail(playerId: 't0', votoFinale: 4, votoPolitico: true),
+          for (final id in starters.skip(1))
+            ScoreDetail(playerId: id, votoFinale: 6),
+        ],
+        motiviPanchina: const {'b0': 'fuoriRosa', 'b1': 'senzaVoto'},
+      );
+
+      await tester.pumpWidget(
+        _view(
+          _FakeSource(
+            score: score,
+            snapshot: (titolari: starters, panchina: bench),
+            players: [
+              for (final id in [...starters, ...bench]) _player(id),
+            ],
+          ),
+          stato: StatoGiornata.chiusa,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.fling(
+        find.byType(ListView).last,
+        const Offset(0, -1500),
+        900,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Nessuna riserva idonea'), findsWidgets);
+      expect(find.textContaining('Fuori rosa alla scadenza'), findsOneWidget);
+      expect(find.textContaining('Nessun voto utile'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('closed matchday still waiting for data has a retry action', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _view(
+        _FakeSource(snapshot: null, score: null),
+        stato: StatoGiornata.chiusa,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Il motore'), findsOneWidget);
+    expect(find.text('Riprova'), findsOneWidget);
+    expect(find.text('Risultato ufficiale'), findsNothing);
+  });
+
+  testWidgets(
+    'legacy tournament total with missing details is not 44 d’ufficio',
+    (tester) async {
+      await tester.pumpWidget(
+        _view(
+          _FakeSource(
+            score: const GiornataScoreModel(
+              giornataId: 'g01',
+              punti: 72,
+              tipo: TipoGiornata.torneo,
+            ),
+            snapshot: null,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('72'), findsOneWidget);
+      expect(
+        find.text('Dettaglio storico dei pronostici non disponibile.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('44 punti'), findsNothing);
+    },
+  );
+
   testWidgets('missing historical snapshot never falls back to score detail', (
     tester,
   ) async {
@@ -221,17 +355,14 @@ void main() {
   });
 }
 
-Widget _view(PagelleSquadraDataSource source) => MaterialApp(
+Widget _view(
+  PagelleSquadraDataSource source, {
+  StatoGiornata stato = StatoGiornata.calcolata,
+}) => MaterialApp(
   home: Scaffold(
     body: PagelleSquadraView(
       uid: 'u1',
-      giornate: const [
-        FantagiornataModel(
-          id: 'g01',
-          numero: 1,
-          stato: StatoGiornata.calcolata,
-        ),
-      ],
+      giornate: [FantagiornataModel(id: 'g01', numero: 1, stato: stato)],
       selectedGid: 'g01',
       showSelector: false,
       dataSource: source,
@@ -256,6 +387,7 @@ class _FakeSource implements PagelleSquadraDataSource {
   final List<PlayerModel>? players;
   final Map<String, double?> publicVotes;
   List<String>? requestedPlayerIds;
+  int publicVoteReads = 0;
 
   @override
   Future<GiornataScoreModel?> scoreFor(String uid, String gid) async => score;
@@ -289,7 +421,10 @@ class _FakeSource implements PagelleSquadraDataSource {
   Future<Map<String, double?>> votiResults(
     String gid,
     List<String> playerIds,
-  ) async => publicVotes;
+  ) async {
+    publicVoteReads++;
+    return publicVotes;
+  }
 }
 
 GiornataScoreModel _completeScore(

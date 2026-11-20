@@ -70,10 +70,34 @@ void main() {
     expect(find.textContaining('Panchina · Subentrato'), findsOneWidget);
   });
 
-  // Il ramo "giornata non calcolata" non è coperto qui: legge la formazione
-  // corrente da Firestore e in widget test non c'è un'app Firebase. Resta
-  // com'era — un elenco senza voti — ed è esattamente ciò che deve fare
-  // quando i punteggi non esistono ancora.
+  testWidgets('il calendario apre l’anteprima dalla formazione chiusa', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FormazioneGiornataView(
+          uid: 'u1',
+          giornata: _giornata(StatoGiornata.chiusa),
+          pagelleDataSource: _FakeSource(
+            score: null,
+            snapshot: (titolari: titolari, panchina: panchina),
+            players: [
+              for (final id in [...titolari, ...panchina]) _player(id),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anteprima sostituzioni'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PagelleSquadraView), findsOneWidget);
+    expect(
+      find.text('Il motore non ha ancora calcolato questa giornata.'),
+      findsOneWidget,
+    );
+  });
 }
 
 FantagiornataModel _giornata(StatoGiornata stato) => FantagiornataModel(

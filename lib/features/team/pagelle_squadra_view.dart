@@ -15,6 +15,7 @@ import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/section_header.dart';
 import '../scores/pagelle_logic.dart';
+import '../scores/widgets/giornata_score_summary.dart';
 import '../scores/widgets/pagella_widgets.dart';
 import '../scores/widgets/pronostici_score_view.dart';
 import 'services/lineup_service.dart';
@@ -94,6 +95,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       widget.selectedGid ??
       (widget.giornate.isEmpty ? null : widget.giornate.last.id);
   late Future<_Riepilogo>? _future = _gid == null ? null : _carica(_gid!);
+  Future<double?>? _macrobonus;
+
+  FantagiornataModel? _giornata(String gid) =>
+      widget.giornate.where((giornata) => giornata.id == gid).firstOrNull;
 
   @override
   void didUpdateWidget(covariant PagelleSquadraView oldWidget) {
@@ -136,7 +141,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     final snapshot = await _dataSource.snapshotLineup(widget.uid, gid);
     if (snapshot == null ||
         snapshot.titolari.length != FypRules.totalTitolari ||
-        snapshot.panchina.length != FypRules.maxPanchina) {
+        snapshot.panchina.length > FypRules.maxPanchina) {
       return _Riepilogo.snapshotMancante(score);
     }
     final snapshotIds = [...snapshot.titolari, ...snapshot.panchina];
@@ -145,7 +150,12 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       (id) =>
           score.dettaglio.where((slot) => slot.titolareId == id).length == 1,
     );
-    if (idsUnici.length != snapshotIds.length || !slotCompleti) {
+    final subentriCoerenti = score.dettaglio
+        .where((slot) => slot.sostituito)
+        .every((slot) => snapshot.panchina.contains(slot.playerId));
+    if (idsUnici.length != snapshotIds.length ||
+        !slotCompleti ||
+        !subentriCoerenti) {
       return _Riepilogo.snapshotMancante(score);
     }
     final referencedIds = idsUnici.toList(growable: false);
@@ -162,7 +172,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     final idsInformativi = panchina
         .where((id) => !conSlot.contains(id))
         .toList();
-    final voti = await _dataSource.votiResults(gid, idsInformativi);
+    final stato = statoPunteggioDa(score, _giornata(gid));
+    final voti = stato == StatoPunteggio.provvisorio
+        ? const <String, double?>{}
+        : await _dataSource.votiResults(gid, idsInformativi);
 
     return _Riepilogo(
       score: score,
@@ -170,6 +183,21 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       titolari: titolari,
       panchina: panchina,
       votiInformativi: voti,
+    );
+  }
+
+  Widget _riepilogo(GiornataScoreModel score, {bool showTotal = false}) {
+    final stato = statoPunteggioDa(score, _giornata(score.giornataId));
+    final sorgente = _dataSource;
+    return GiornataScoreSummary(
+      score: score,
+      stato: stato,
+      macrobonus:
+          stato != StatoPunteggio.provvisorio &&
+              sorgente is _FirebasePagelleSquadraDataSource
+          ? _macrobonus ??= sorgente._scores.macrobonusInClassifica(widget.uid)
+          : null,
+      showTotal: showTotal,
     );
   }
 
@@ -210,24 +238,46 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
               }
               final r = snap.data!;
               if (r.vuoto) {
+                if (_giornata(gid)?.stato == StatoGiornata.chiusa) {
+                  return _stato(
+                    Icons.hourglass_empty,
+                    'Il motore non ha ancora calcolato questa giornata.',
+                    azione: TextButton.icon(
+                      onPressed: () => setState(() => _future = _carica(gid)),
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Riprova'),
+                    ),
+                  );
+                }
                 return _stato(
                   Icons.hourglass_empty,
                   'Nessun voto per questa giornata.',
                 );
               }
               if (r.snapshotMancante) {
-                return _stato(
-                  Icons.history_toggle_off_rounded,
-                  'Formazione storica non disponibile.',
+                return ListView(
+                  padding: const EdgeInsets.all(AppLayout.pagePadding),
+                  children: [
+                    _riepilogo(r.score!, showTotal: true),
+                    const SizedBox(height: AppSpacing.lg),
+                    const EmptyState(
+                      icon: Icons.history_toggle_off_rounded,
+                      title: 'Formazione storica non disponibile.',
+                    ),
+                  ],
                 );
               }
               if (r.torneo) {
-                return PronosticiScoreView(score: r.score!);
+                return PronosticiScoreView(
+                  score: r.score!,
+                  header: _riepilogo(r.score!),
+                );
               }
               if (r.score!.ufficio) {
                 return UfficioView(
                   punteggio: r.score!.punteggioFinale,
                   motivo: r.score!.ufficioMotivo,
+                  header: _riepilogo(r.score!),
                 );
               }
               return _contenuto(r);
@@ -323,6 +373,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
         AppSpacing.xl,
       ),
       children: [
+        _riepilogo(score),
+        const SizedBox(height: AppSpacing.lg),
+        _schedaSostituzioni(score, r),
+        const SizedBox(height: AppSpacing.lg),
         _titoloSezione('Titolari', ordineTitolari.length),
         for (final tid in ordineTitolari)
           if (slotPerTitolare[tid] != null)
@@ -343,12 +397,62 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                     votiSubentrati[r.panchina[i]] ??
                     r.votiInformativi[r.panchina[i]],
                 order: i + 1,
-                nota: subentrati.contains(r.panchina[i]) ? 'Subentrato' : null,
+                nota: subentrati.contains(r.panchina[i])
+                    ? 'Subentrato'
+                    : motivoPanchina(score.motiviPanchina[r.panchina[i]]),
+                mostraVoto:
+                    votiSubentrati.containsKey(r.panchina[i]) ||
+                    r.votiInformativi.containsKey(r.panchina[i]),
                 onPlayerTap: widget.onPlayerTap,
               ),
         ],
       ],
     );
+  }
+
+  Widget _schedaSostituzioni(GiornataScoreModel score, _Riepilogo r) {
+    final provvisorio =
+        statoPunteggioDa(score, _giornata(score.giornataId)) ==
+        StatoPunteggio.provvisorio;
+    final slotScoperti = score.dettaglio.where(
+      (s) => s.sostituito || s.votoPolitico,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          title: provvisorio
+              ? 'Sostituzioni previste'
+              : 'Sostituzioni effettuate',
+        ),
+        if (slotScoperti.isEmpty)
+          const Text('Tutti i titolari hanno un voto utile.'),
+        for (final slot in slotScoperti)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+            child: Text(_descriviSubentro(slot, r)),
+          ),
+        if (slotScoperti.isNotEmpty)
+          Text(
+            'Entra la prima riserva con un voto utile dello stesso blocco '
+            '(1ª–2ª o 3ª–4ª categoria), seguendo l’ordine di panchina. '
+            'Ogni riserva può entrare una sola volta.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+      ],
+    );
+  }
+
+  String _descriviSubentro(ScoreDetail slot, _Riepilogo r) {
+    final titolare = r.players[slot.titolareId]?.nome ?? 'Titolare';
+    if (slot.votoPolitico) {
+      return '$titolare · S.V. · Nessuna riserva idonea, '
+          'voto politico ${formattaPunti(slot.votoFinale)}';
+    }
+    final subentrante = r.players[slot.playerId]?.nome ?? 'Riserva';
+    final posizione = r.panchina.indexOf(slot.playerId);
+    final riserva = posizione < 0 ? 'Riserva' : 'Riserva ${posizione + 1}';
+    return '$titolare · S.V. · $riserva: $subentrante';
   }
 
   /// Barra del totale di giornata: **una delle tre fasce fisse**.
@@ -378,7 +482,10 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          'TOTALE GIORNATA',
+          statoPunteggioDa(score, _giornata(score.giornataId)) ==
+                  StatoPunteggio.provvisorio
+              ? 'TOTALE PROVVISORIO'
+              : 'TOTALE GIORNATA',
           style: Theme.of(
             context,
           ).textTheme.labelSmall?.copyWith(color: AppColors.textTertiary),

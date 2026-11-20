@@ -21,6 +21,8 @@ class FantagiornataModel extends Equatable {
   final DateTime? dataInizio;
   final DateTime? dataFine;
   final DateTime? deadline;
+  final String? statoPipeline;
+  final DateTime? pubblicataAt;
 
   /// Istante in cui la giornata si APRE allo schieramento. È il gemello della
   /// [deadline]: quella chiude la finestra, questo la apre. Il calendario lo
@@ -47,6 +49,8 @@ class FantagiornataModel extends Equatable {
     this.dataInizio,
     this.dataFine,
     this.deadline,
+    this.statoPipeline,
+    this.pubblicataAt,
     this.aperturaAt,
     this.evento,
     this.nota,
@@ -103,6 +107,13 @@ class FantagiornataModel extends Equatable {
       dataInizio: (map['dataInizio'] as Timestamp?)?.toDate(),
       dataFine: (map['dataFine'] as Timestamp?)?.toDate(),
       deadline: (map['deadline'] as Timestamp?)?.toDate(),
+      statoPipeline: map['statoPipeline'] is String
+          ? map['statoPipeline'] as String
+          : null,
+      pubblicataAt: switch (map['pubblicataAt']) {
+        Timestamp t => t.toDate(),
+        _ => null,
+      },
       aperturaAt: (map['aperturaAt'] as Timestamp?)?.toDate(),
       evento: map['evento'] is String ? map['evento'] as String : null,
       nota: map['nota'] is String ? map['nota'] as String : null,
@@ -118,6 +129,8 @@ class FantagiornataModel extends Equatable {
     dataInizio,
     dataFine,
     deadline,
+    statoPipeline,
+    pubblicataAt,
     aperturaAt,
     evento,
     nota,

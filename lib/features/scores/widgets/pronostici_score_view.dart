@@ -22,16 +22,18 @@ import '../pagelle_logic.dart';
 /// motore di calcolo in gestfyp. Qui non si somma niente: il totale mostrato
 /// è `punteggioFinale`, cioè quello che vale in classifica.
 class PronosticiScoreView extends StatelessWidget {
-  const PronosticiScoreView({super.key, required this.score});
+  const PronosticiScoreView({super.key, required this.score, this.header});
 
   final GiornataScoreModel score;
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) {
     final colori = Theme.of(context).colorScheme;
     final testo = Theme.of(context).textTheme;
     final p = score.pronostici;
-    final ufficio = score.ufficio || p?.base == null;
+    final base = p?.base;
+    final ufficio = score.ufficio;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -41,6 +43,7 @@ class PronosticiScoreView extends StatelessWidget {
         AppSpacing.xl,
       ),
       children: [
+        if (header != null) ...[header!, const SizedBox(height: AppSpacing.lg)],
         Icon(
           ufficio
               ? Icons.assignment_late_rounded
@@ -76,16 +79,22 @@ class PronosticiScoreView extends StatelessWidget {
             titolo: '${PronosticiRules.ufficio} punti d\'ufficio',
             messaggio: _messaggioUfficio(),
           )
+        else if (base == null)
+          Text(
+            'Dettaglio storico dei pronostici non disponibile.',
+            textAlign: TextAlign.center,
+            style: testo.bodyMedium,
+          )
         else ...[
           _Riga(
             key: const ValueKey('pronostici-riga-base'),
             etichetta: 'Base della scheda',
-            valore: formattaPunti(p!.base!),
+            valore: formattaPunti(base),
           ),
           _Riga(
             key: const ValueKey('pronostici-riga-punti'),
             etichetta: 'Pronostici indovinati',
-            valore: '+${formattaPunti(p.puntiPronostici)}',
+            valore: '+${formattaPunti(p!.puntiPronostici)}',
             nota: _nota(p),
           ),
           const Divider(height: AppSpacing.xl),

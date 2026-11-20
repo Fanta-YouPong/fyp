@@ -55,7 +55,23 @@ class ScoresRepository {
   Future<GiornataScoreModel?> scoreFor(String uid, String gid) async {
     final doc = await _scores(uid).doc(gid).get();
     if (!doc.exists) return null;
+    final data = doc.data();
+    final totale = data?['punteggioFinale'] ?? data?['punti'];
+    // Una correzione amministrativa può creare il documento prima del calcolo.
+    if (totale is! num || !totale.isFinite) return null;
     return GiornataScoreModel.fromFirestore(doc);
+  }
+
+  /// Componente stagionale pubblicata nella classifica generale.
+  Future<double?> macrobonusInClassifica(String uid) async {
+    final doc = await _firestore
+        .collection('classifiche')
+        .doc('generale')
+        .collection('entries')
+        .doc(uid)
+        .get();
+    final valore = doc.data()?['macrobonusTotal'];
+    return valore is num && valore.isFinite ? valore.toDouble() : null;
   }
 
   /// Voto pubblico (vista `results`) per un elenco di giocatori in una

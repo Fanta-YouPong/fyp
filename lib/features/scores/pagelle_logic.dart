@@ -1,6 +1,46 @@
+import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/giornata_score_model.dart';
 
 /// Logica PURA condivisa delle pagelle (Home, Squadra), testabile senza UI.
+
+enum StatoPunteggio {
+  provvisorio('Risultato provvisorio'),
+  ufficiale('Risultato ufficiale'),
+  rettificato('Risultato rettificato');
+
+  const StatoPunteggio(this.etichetta);
+  final String etichetta;
+}
+
+StatoPunteggio statoPunteggioDa(
+  GiornataScoreModel score,
+  FantagiornataModel? giornata,
+) {
+  final pipeline = giornata?.statoPipeline;
+  final pubblicata = giornata?.pubblicataAt;
+  final ricalcolo = score.calcoloEseguitoAt;
+  final calcoloIniziale = score.calcolatoAt;
+  if (giornata?.stato != StatoGiornata.calcolata ||
+      (pipeline != null && pipeline != 'published') ||
+      (pubblicata != null && ricalcolo?.isAfter(pubblicata) == true)) {
+    return StatoPunteggio.provvisorio;
+  }
+  if ((score.correzioneAdmin ?? 0) != 0 ||
+      (calcoloIniziale != null &&
+          ricalcolo?.isAfter(calcoloIniziale) == true)) {
+    return StatoPunteggio.rettificato;
+  }
+  return StatoPunteggio.ufficiale;
+}
+
+String motivoPanchina(String? codice) => switch (codice) {
+  'fuoriRosa' => 'Fuori rosa alla scadenza',
+  'senzaVoto' => 'Nessun voto utile',
+  'nessunoSlotNelBlocco' => 'Nessuna assenza nel blocco',
+  'precedenzaPanchina' => 'Precedenza ad altre riserve',
+  'datoIndeterminabile' => 'Motivo non disponibile',
+  _ => 'Non utilizzato',
+};
 
 /// Uno slot ha un voto reale quando il giocatore effettivo (titolare
 /// presente o subentrato) ha ricevuto un voto valido. Il voto POLITICO

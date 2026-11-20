@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 
 import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/player_model.dart';
+import '../../core/models/schieramento_window.dart';
 import '../../core/services/players_query.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/widgets/player_detail_sheet.dart';
 import '../../core/widgets/player_avatar_circle.dart';
 import '../team/pagelle_squadra_view.dart';
@@ -76,7 +78,10 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
 
   Future<_Dati> _carica() async {
     var congelata = true;
-    var snap = await _lineup.snapshotLineup(widget.uid, widget.giornata.id);
+    final source = widget.pagelleDataSource;
+    var snap = source == null
+        ? await _lineup.snapshotLineup(widget.uid, widget.giornata.id)
+        : await source.snapshotLineup(widget.uid, widget.giornata.id);
 
     // Lo snapshot nasce alla deadline: prima di allora la formazione salvata
     // vive in `current`. Il ripiego vale solo per una giornata ancora aperta.
@@ -88,10 +93,10 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
     if (snap == null || snap.titolari.isEmpty) {
       return const _Dati(titolari: [], panchina: [], players: {});
     }
-    final players = await fetchPlayersByIds(FirebaseFirestore.instance, [
-      ...snap.titolari,
-      ...snap.panchina,
-    ]);
+    final ids = [...snap.titolari, ...snap.panchina];
+    final players = source == null
+        ? await fetchPlayersByIds(FirebaseFirestore.instance, ids)
+        : await source.getPlayersByIds(ids);
     return _Dati(
       titolari: snap.titolari,
       panchina: snap.panchina,
@@ -126,7 +131,42 @@ class _FormazioneGiornataViewState extends State<FormazioneGiornataView> {
               dataSource: widget.pagelleDataSource,
               onPlayerTap: (player) => showPlayerDetailSheet(context, player),
             )
-          : _formazioneSemplice(chiusa),
+          : Column(
+              children: [
+                if (chiusa && !giornataAPronostici(widget.giornata.tipo))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppLayout.pagePadding,
+                    ),
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _apriAnteprima,
+                      icon: const Icon(Icons.swap_horiz_rounded),
+                      label: const Text('Anteprima sostituzioni'),
+                    ),
+                  ),
+                Expanded(child: _formazioneSemplice(chiusa)),
+              ],
+            ),
+    );
+  }
+
+  void _apriAnteprima() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          appBar: AppBar(title: const Text('Anteprima sostituzioni')),
+          body: PagelleSquadraView(
+            uid: widget.uid,
+            giornate: [widget.giornata],
+            selectedGid: widget.giornata.id,
+            showSelector: false,
+            dataSource: widget.pagelleDataSource,
+          ),
+        ),
+      ),
     );
   }
 

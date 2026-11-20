@@ -492,12 +492,14 @@ class PagellaRosterRow extends StatelessWidget {
     this.order,
     this.nota,
     this.onPlayerTap,
+    this.mostraVoto = true,
   });
 
   final PlayerModel player;
   final RuoloPagella ruolo;
   final double? voto;
   final int? order;
+  final bool mostraVoto;
 
   /// Annotazione opzionale (es. "Subentrato") mostrata accanto al ruolo.
   final String? nota;
@@ -526,7 +528,10 @@ class PagellaRosterRow extends StatelessWidget {
         avatarUrl: player.avatarUrl,
         index: order == null ? null : '$orderº',
         onTap: onPlayerTap == null ? null : () => onPlayerTap!(player),
-        trailing: [VoteBadge(value: voto, variant: VoteBadgeVariant.riga)],
+        trailing: [
+          if (mostraVoto)
+            VoteBadge(value: voto, variant: VoteBadgeVariant.riga),
+        ],
       ),
     );
   }
@@ -545,13 +550,19 @@ class UfficioView extends StatelessWidget {
   /// reale dello score; il default sarebbe servito solo a mostrare 44 a
   /// qualcuno che ha ricevuto altro — per esempio dopo una correzione
   /// amministrativa. Reso obbligatorio, il caso non e' piu' rappresentabile.
-  const UfficioView({super.key, required this.punteggio, this.motivo});
+  const UfficioView({
+    super.key,
+    required this.punteggio,
+    this.motivo,
+    this.header,
+  });
 
   final num punteggio;
 
   /// `ufficioMotivo` come lo scrive il motore: `formazioneMancante`,
   /// `iscrizioneTardiva`, `schedaMancante`, oppure `null` se non noto.
   final String? motivo;
+  final Widget? header;
 
   static String _spiegazione(String? causa) => causa == null
       ? 'Per questa giornata alla squadra è stato assegnato il punteggio '
@@ -564,6 +575,7 @@ class UfficioView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (header != null) ...[header!, const SizedBox(height: AppSpacing.lg)],
         const SizedBox(height: 8),
         Icon(Icons.person_off_rounded, size: 56, color: AppColors.textDisabled),
         const SizedBox(height: 12),

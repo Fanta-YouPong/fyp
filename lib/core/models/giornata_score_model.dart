@@ -206,8 +206,12 @@ class GiornataScoreModel extends Equatable {
   /// Il campo Firestore autoritativo è `punteggioFinale`; `punti` resta come
   /// alias retro-compatibile (lo score scritto dal motore valorizza entrambi).
   final double punti;
+  final double? punteggioCalcolato;
+  final double? correzioneAdmin;
   final List<ScoreDetail> dettaglio;
+  final Map<String, String> motiviPanchina;
   final DateTime? calcolatoAt;
+  final DateTime? calcoloEseguitoAt;
 
   /// Voto d'ufficio 44: alla deadline nessuna formazione valida (LS-001 §4),
   /// oppure, nelle giornate Torneo, nessuna scheda di pronostici valida
@@ -240,8 +244,12 @@ class GiornataScoreModel extends Equatable {
   const GiornataScoreModel({
     required this.giornataId,
     this.punti = 0.0,
+    this.punteggioCalcolato,
+    this.correzioneAdmin,
     this.dettaglio = const [],
+    this.motiviPanchina = const {},
     this.calcolatoAt,
+    this.calcoloEseguitoAt,
     this.ufficio = false,
     this.tipo = TipoGiornata.campionato,
     this.ufficioMotivo,
@@ -252,17 +260,40 @@ class GiornataScoreModel extends Equatable {
     final map = mappaRemota(doc.data(), 'score') ?? const {};
     final pronostici = mappaRemota(map['pronostici'], 'score.pronostici');
     final calcolatoAt = map['calcolatoAt'];
+    final calcoloEseguitoAt = map['calcoloEseguitoAt'];
     return GiornataScoreModel(
       giornataId: doc.id,
       punti: numeroRemoto(
-        map['punti'] ?? map['punteggioFinale'],
+        map['punteggioFinale'] ?? map['punti'],
         'score.punti',
+      ),
+      punteggioCalcolato: numeroRemotoOpt(
+        map['punteggioCalcolato'],
+        'score.punteggioCalcolato',
+      ),
+      correzioneAdmin: numeroRemotoOpt(
+        map['correzioneAdmin'],
+        'score.correzioneAdmin',
       ),
       dettaglio: mappeRemote(
         map['dettaglio'],
         'score.dettaglio',
       ).map(ScoreDetail.fromMap).toList(),
+      motiviPanchina: Map.unmodifiable({
+        for (final riga in mappeRemote(
+          map['panchinaAudit'],
+          'score.panchinaAudit',
+        ))
+          if (riga case {
+            'playerId': final String id,
+            'motivo': final String motivo,
+          })
+            if (id.isNotEmpty) id: motivo,
+      }),
       calcolatoAt: calcolatoAt is Timestamp ? calcolatoAt.toDate() : null,
+      calcoloEseguitoAt: calcoloEseguitoAt is Timestamp
+          ? calcoloEseguitoAt.toDate()
+          : null,
       ufficio: booleanoRemoto(map['ufficio'], 'score.ufficio'),
       // Uno score senza `tipo` è di campionato: è quello che il motore
       // scriveva prima dei contratti 2026/27, e ricadere sul default è
@@ -283,8 +314,12 @@ class GiornataScoreModel extends Equatable {
   List<Object?> get props => [
     giornataId,
     punti,
+    punteggioCalcolato,
+    correzioneAdmin,
     dettaglio,
+    motiviPanchina,
     calcolatoAt,
+    calcoloEseguitoAt,
     ufficio,
     tipo,
     ufficioMotivo,

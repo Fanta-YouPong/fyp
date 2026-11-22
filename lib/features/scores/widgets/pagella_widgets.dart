@@ -35,7 +35,7 @@ class PagellaCompactCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nome = player?.nome ?? slot.playerId;
+    final nome = player?.nome ?? 'Giocatore non disponibile';
     final avatar = player?.avatarUrl ?? '';
     final breakdown = slot.breakdown;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -110,7 +110,7 @@ class PagellaCompactCard extends StatelessWidget {
         ruolo: player != null ? '${player!.categoria}ª categoria' : 'Giocatore',
         statoSubentro: 'Subentrato',
       ),
-      onTap: () => showVotoBreakdownSheet(context, slot),
+      onTap: () => showVotoBreakdownSheet(context, slot, player: player),
       child: breakdown != null
           ? Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -152,10 +152,12 @@ class PagellaSlotCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effettivo = players[slot.playerId];
-    final titolare = players[slot.titolareId];
+    final titolare = slot.sostituito && slot.titolareId == slot.playerId
+        ? null
+        : players[slot.titolareId];
     final nome = slot.votoPolitico
-        ? (titolare?.nome ?? slot.titolareId)
-        : (effettivo?.nome ?? slot.playerId);
+        ? (titolare?.nome ?? 'Titolare non disponibile')
+        : (effettivo?.nome ?? 'Giocatore non disponibile');
     final displayedPlayer = slot.votoPolitico ? titolare : effettivo;
     final usaLayoutVerticale =
         slot.breakdown != null && MediaQuery.textScalerOf(context).scale(1) > 1;
@@ -248,7 +250,9 @@ class PagellaSlotCard extends StatelessWidget {
       if (slot.sostituito)
         (
           Icons.swap_vert_rounded,
-          'Subentrato per ${titolare?.nome ?? slot.titolareId}',
+          titolare == null
+              ? 'Titolare non disponibile'
+              : 'Subentrato per ${titolare.nome}',
           AppColors.brandBlue,
         ),
       if (slot.overrideVoto)
@@ -313,10 +317,17 @@ class PagellaSlotCard extends StatelessWidget {
         ruolo: effettivo != null
             ? '${effettivo.categoria}ª categoria'
             : 'Titolare',
-        statoSubentro: 'Subentrato per ${titolare?.nome ?? slot.titolareId}',
+        statoSubentro: titolare == null
+            ? 'Titolare non disponibile'
+            : 'Subentrato per ${titolare.nome}',
       ),
       excludeChildSemantics: onPlayerTap == null,
-      onTap: () => showVotoBreakdownSheet(context, slot),
+      onTap: () => showVotoBreakdownSheet(
+        context,
+        slot,
+        player: effettivo,
+        titolare: titolare,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

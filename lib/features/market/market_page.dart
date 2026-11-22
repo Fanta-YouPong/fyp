@@ -1131,6 +1131,38 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
     _view.clearFilters();
   });
 
+  double _altezzaChip(BuildContext context) {
+    final maxWidth =
+        MediaQuery.sizeOf(context).width -
+        2 * AppLayout.pagePadding -
+        AppFilterChip.selectedLabelInset;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final style = DefaultTextStyle.of(context).style.copyWith(
+      fontSize: AppFilterChip.labelFontSize,
+      fontWeight: FontWeight.w800,
+    );
+    var height = 48.0;
+    for (final label in [
+      'Tutti',
+      '4ª cat',
+      'Ordina',
+      if (_view.tiers.isNotEmpty) 'Tutte le fasce',
+      for (final tier in _view.tiers) 'Fascia $tier',
+    ]) {
+      painter.text = TextSpan(text: label, style: style);
+      painter.layout(maxWidth: maxWidth.clamp(1.0, double.infinity));
+      height = (painter.height + AppSpacing.lg + 2).clamp(
+        height,
+        double.infinity,
+      );
+    }
+    painter.dispose();
+    return height;
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -1148,6 +1180,7 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
         (_view.effectivePrice != null && _view.effectivePrice != _view.bounds
             ? 1
             : 0);
+    final chipHeight = _altezzaChip(context);
 
     return Scaffold(
       // Colori e tipografia dall'AppBarTheme: erano riscritti inline, e
@@ -1210,92 +1243,96 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                     onSearch: (value) => _updateFilters(() => _query = value),
                   ),
                 ),
-                // Altezza dal contenuto, non 44 fissi: col testo al 200% le chip
-                // erano piu' alte della fascia e debordavano sopra la riga
-                // M/F e «Ordina» (audit UI, intervento 8).
-                SingleChildScrollView(
-                  key: const ValueKey('listino-filtro-categoria'),
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, AppSpacing.sm),
-                  child: Row(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppLayout.pagePadding,
+                    AppSpacing.xs,
+                    AppLayout.pagePadding,
+                    AppSpacing.sm,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final c in const [0, 1, 2, 3, 4])
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: AppFilterChip(
-                            label: c == 0 ? 'Tutti' : '$cª cat',
-                            selected: _view.category == c,
-                            onTap: () => _updateFilters(() {
-                              _view.category = c;
-                              // La nuova categoria può esporre fasce diverse.
-                              _view.tier = null;
-                            }),
-                            // "Tutti" non è una categoria: resta neutro, così le
-                            // quattro tinte restano riferite a qualcosa.
-                            accent: c == 0 ? null : AppColors.categoria(c),
-                            accentSoft: c == 0
-                                ? null
-                                : AppColors.categoriaSoft(c),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                // Sotto il 130% filtri e «Ordina» stanno su una riga, come
-                // prima; sopra, «Ordina» scende sotto i filtri: affiancati, al
-                // 200% le chip M/F finivano sotto «Ordina» (audit UI,
-                // intervento 8).
-                _RigaSessoOrdina(
-                  filtri: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.only(left: 12),
-                    child: Row(
-                      children: [
-                        for (final s in const ['Tutti', 'M', 'F'])
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: AppFilterChip(
-                              label: s,
-                              selected: _view.gender == s,
-                              onTap: () =>
-                                  _updateFilters(() => _view.gender = s),
-                              accent: switch (s) {
-                                'M' => AppColors.genderM,
-                                'F' => AppColors.genderF,
-                                _ => null,
-                              },
-                              accentSoft: switch (s) {
-                                'M' => AppColors.brandBlueSoft,
-                                'F' => AppColors.errorSoft,
-                                _ => null,
-                              },
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  ordina: PopupMenuButton<PlayerSort>(
-                    initialValue: _view.sort,
-                    onSelected: (value) =>
-                        _updateFilters(() => _view.sort = value),
-                    itemBuilder: (context) => [
-                      for (final sort in PlayerSort.values)
-                        PopupMenuItem(value: sort, child: Text(sort.label)),
-                    ],
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                      Wrap(
+                        key: const ValueKey('listino-filtro-categoria'),
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
                         children: [
-                          Icon(
-                            Icons.sort_rounded,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 4),
-                          const Text('Ordina'),
+                          for (final c in const [0, 1, 2, 3, 4])
+                            SizedBox(
+                              key: ValueKey('listino-chip-categoria-$c'),
+                              height: chipHeight,
+                              child: AppFilterChip(
+                                wrapLabel: true,
+                                label: c == 0 ? 'Tutti' : '$cª cat',
+                                selected: _view.category == c,
+                                onTap: () => _updateFilters(() {
+                                  _view.category = c;
+                                  _view.tier = null;
+                                }),
+                                accent: c == 0 ? null : AppColors.categoria(c),
+                                accentSoft: c == 0
+                                    ? null
+                                    : AppColors.categoriaSoft(c),
+                              ),
+                            ),
                         ],
                       ),
-                    ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.sm,
+                        children: [
+                          for (final gender in const ['Tutti', 'M', 'F'])
+                            SizedBox(
+                              key: ValueKey('listino-chip-genere-$gender'),
+                              height: chipHeight,
+                              child: AppFilterChip(
+                                wrapLabel: true,
+                                label: gender,
+                                selected: _view.gender == gender,
+                                onTap: () =>
+                                    _updateFilters(() => _view.gender = gender),
+                                accent: switch (gender) {
+                                  'M' => AppColors.genderM,
+                                  'F' => AppColors.genderF,
+                                  _ => null,
+                                },
+                                accentSoft: switch (gender) {
+                                  'M' => AppColors.brandBlueSoft,
+                                  'F' => AppColors.errorSoft,
+                                  _ => null,
+                                },
+                              ),
+                            ),
+                          MenuAnchor(
+                            menuChildren: [
+                              for (final sort in PlayerSort.values)
+                                MenuItemButton(
+                                  leadingIcon: sort == _view.sort
+                                      ? const Icon(Icons.check_rounded)
+                                      : null,
+                                  onPressed: () =>
+                                      _updateFilters(() => _view.sort = sort),
+                                  child: Text(sort.label),
+                                ),
+                            ],
+                            builder: (context, controller, child) => SizedBox(
+                              key: const ValueKey('listino-chip-ordina'),
+                              height: chipHeight,
+                              child: AppFilterChip(
+                                wrapLabel: true,
+                                label: 'Ordina',
+                                selected: false,
+                                onTap: () => controller.isOpen
+                                    ? controller.close()
+                                    : controller.open(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 if (_view.bounds.min != _view.bounds.max ||
@@ -1322,12 +1359,38 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                             : 'Prezzo e fascia ($advancedFilters)',
                       ),
                       children: [
-                        MarketTierFilter(
-                          tiers: _view.tiers,
-                          selected: _view.effectiveTier,
-                          onSelected: (tier) =>
-                              _updateFilters(() => _view.tier = tier),
-                        ),
+                        if (_view.tiers.isNotEmpty)
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.md,
+                              ),
+                              child: Wrap(
+                                spacing: AppSpacing.sm,
+                                runSpacing: AppSpacing.sm,
+                                children: [
+                                  for (final tier in [null, ..._view.tiers])
+                                    SizedBox(
+                                      key: ValueKey(
+                                        'listino-chip-fascia-$tier',
+                                      ),
+                                      height: chipHeight,
+                                      child: AppFilterChip(
+                                        wrapLabel: true,
+                                        label: tier == null
+                                            ? 'Tutte le fasce'
+                                            : 'Fascia $tier',
+                                        selected: _view.effectiveTier == tier,
+                                        onTap: () => _updateFilters(
+                                          () => _view.tier = tier,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         MarketPriceFilter(
                           bounds: _view.bounds,
                           selected: _view.effectivePrice,
@@ -1404,8 +1467,19 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
                       categoria: p.categoria,
                       fascia: p.fascia,
                       avatarUrl: p.avatarUrl,
-                      onTap: () => showPlayerDetailSheet(context, p),
-                      trailing: [MediaBadge(player: p)],
+                      metadatiSuPiuRighe: true,
+                      onTap: () => showPlayerDetailSheet(
+                        context,
+                        p,
+                        mostraStorico: true,
+                      ),
+                      trailing: [
+                        MediaBadge(
+                          key: ValueKey('listino-media-${p.id}'),
+                          player: p,
+                          allineata: true,
+                        ),
+                      ],
                     ),
                   );
                 },
@@ -1422,39 +1496,6 @@ class _ConsultazioneListinoState extends State<_ConsultazioneListino> {
 /// Distinguere le tre scelte permette al chiamante di attendere il server
 /// prima di decidere se uscire davvero.
 enum _SceltaUscita { annulla, esciSenzaSalvare, salvaEdEsci }
-
-/// Filtri per genere e «Ordina» del listino.
-///
-/// Fino al 130% di testo stanno affiancati, con i filtri che scorrono di lato
-/// invece di spingere «Ordina» fuori dallo schermo (col testo al 130% uscivano
-/// di 106 pt). Sopra, «Ordina» va su una riga sua, allineato a destra: nella
-/// riga stretta le chip M/F scorrevano sotto di lui e sembravano sovrapposte.
-class _RigaSessoOrdina extends StatelessWidget {
-  const _RigaSessoOrdina({required this.filtri, required this.ordina});
-
-  final Widget filtri;
-  final Widget ordina;
-
-  @override
-  Widget build(BuildContext context) {
-    final testoGrande = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    if (!testoGrande) {
-      return Row(
-        children: [
-          Expanded(child: filtri),
-          ordina,
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        filtri,
-        Align(alignment: Alignment.centerRight, child: ordina),
-      ],
-    );
-  }
-}
 
 /// Stato del listino mentre profilo, rosa e catalogo vengono letti. La forma
 /// segue la schermata reale e non anticipa il falso stato `0 / 25`.

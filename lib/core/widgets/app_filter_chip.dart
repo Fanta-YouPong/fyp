@@ -20,6 +20,7 @@ class AppFilterChip extends StatelessWidget {
     this.enabled = true,
     this.accent,
     this.accentSoft,
+    this.wrapLabel = false,
   });
 
   final String label;
@@ -42,6 +43,17 @@ class AppFilterChip extends StatelessWidget {
 
   /// Fondo tenue abbinato ad [accent]. Ignorato se [accent] è `null`.
   final Color? accentSoft;
+
+  /// Nei gruppi che vanno a capo permette di ripiegare anche un'etichetta
+  /// lunga quando il singolo chip occupa l'intera riga.
+  final bool wrapLabel;
+
+  static const double labelFontSize = 13.5;
+
+  static const double _horizontalPadding = 14;
+
+  /// Spazio riservato a bordo, padding e spunta di selezione.
+  static const double selectedLabelInset = 2 * _horizontalPadding + 4 + 21;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +80,32 @@ class AppFilterChip extends StatelessWidget {
       testo = AppColors.textSecondary;
     }
 
+    final labelWidget = Text(
+      label,
+      textAlign: wrapLabel ? TextAlign.center : null,
+      style: TextStyle(
+        color: testo,
+        fontSize: labelFontSize,
+        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+      ),
+    );
+    final content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (selected) ...[
+          Icon(Icons.check_rounded, size: 16, color: tinta),
+          const SizedBox(width: 5),
+        ] else if (attivabile && accent != null) ...[
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (wrapLabel) Flexible(child: labelWidget) else labelWidget,
+      ],
+    );
     return Semantics(
       button: true,
       selected: selected,
@@ -81,42 +119,16 @@ class AppFilterChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(999),
           child: Container(
             constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            padding: const EdgeInsets.symmetric(
+              horizontal: _horizontalPadding,
+              vertical: 7,
+            ),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: bordo, width: selected ? 1.6 : 1),
             ),
-            alignment: Alignment.center,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (selected) ...[
-                  Icon(Icons.check_rounded, size: 16, color: tinta),
-                  const SizedBox(width: 5),
-                ] else if (attivabile && accent != null) ...[
-                  // Pastiglia di colore quando la chip non è selezionata: la
-                  // categoria (o il genere) resta riconoscibile senza doverla
-                  // prima premere, com'è negli avatar del mercato.
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: accent,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: testo,
-                    fontSize: 13.5,
-                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+            alignment: wrapLabel ? null : Alignment.center,
+            child: wrapLabel ? Center(widthFactor: 1, child: content) : content,
           ),
         ),
       ),

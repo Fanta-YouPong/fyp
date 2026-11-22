@@ -37,9 +37,10 @@ import 'widgets/market_catalog_controls.dart';
 /// si dice una media insieme al numero di partite su cui e' calcolata — che
 /// senza le presenze sarebbe un numero senza peso.
 class MediaBadge extends StatelessWidget {
-  const MediaBadge({super.key, required this.player});
+  const MediaBadge({super.key, required this.player, this.allineata = false});
 
   final PlayerModel player;
+  final bool allineata;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +51,32 @@ class MediaBadge extends StatelessWidget {
     final valore = media == null
         ? 'S.V.'
         : media.toStringAsFixed(1).replaceAll('.', ',');
+    final contenuto = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          valore,
+          style: AppNumeric.delta.copyWith(
+            fontSize: 12,
+            color: pastiglia.inchiostro,
+          ),
+        ),
+        if (media != null) ...[
+          const SizedBox(width: AppSpacing.xs),
+          Text(
+            '· ${player.presenzeAVoto}',
+            style: AppNumeric.delta.copyWith(
+              fontSize: 11,
+              color: pastiglia.inchiostro,
+            ),
+          ),
+        ],
+      ],
+    );
     return Container(
+      width: allineata
+          ? MediaQuery.textScalerOf(context).scale(44) + 2 * AppSpacing.sm
+          : null,
       padding: const EdgeInsets.symmetric(
         horizontal: AppSpacing.sm,
         vertical: 3,
@@ -60,28 +86,9 @@ class MediaBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.xs),
         border: Border.all(color: tinta),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            valore,
-            style: AppNumeric.delta.copyWith(
-              fontSize: 12,
-              color: pastiglia.inchiostro,
-            ),
-          ),
-          if (media != null) ...[
-            const SizedBox(width: AppSpacing.xs),
-            Text(
-              '· ${player.presenzeAVoto}',
-              style: AppNumeric.delta.copyWith(
-                fontSize: 11,
-                color: pastiglia.inchiostro,
-              ),
-            ),
-          ],
-        ],
-      ),
+      child: allineata
+          ? FittedBox(fit: BoxFit.scaleDown, child: contenuto)
+          : contenuto,
     );
   }
 }

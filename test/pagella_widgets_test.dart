@@ -78,7 +78,9 @@ void main() {
       await _finishSheetAnimation(tester);
 
       expect(find.text('Vittoria inattesa'), findsOneWidget);
-      expect(find.text('EVENTI'), findsOneWidget);
+      await tester.tap(find.text('Mostra calcolo completo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vittoria inattesa'), findsNWidgets(2));
     });
 
     testWidgets('è attivabile da tastiera', (tester) async {
@@ -285,7 +287,9 @@ void main() {
       await _finishSheetAnimation(tester);
 
       expect(find.text('Vittoria inattesa'), findsOneWidget);
-      expect(find.text('EVENTI'), findsOneWidget);
+      await tester.tap(find.text('Mostra calcolo completo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Vittoria inattesa'), findsNWidgets(2));
     });
 
     testWidgets('è attivabile da tastiera', (tester) async {

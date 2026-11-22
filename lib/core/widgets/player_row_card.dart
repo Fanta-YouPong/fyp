@@ -49,6 +49,7 @@ class PlayerRowCard extends StatelessWidget {
     this.onLongPress,
     this.trailing = const [],
     this.nomeIntero = false,
+    this.metadatiSuPiuRighe = false,
   });
 
   final String name;
@@ -87,6 +88,10 @@ class PlayerRowCard extends StatelessWidget {
   /// della Squadra il nome è il soggetto della riga (audit UI del
   /// 15/10/2026, intervento 10). Altrove resta su una riga con l'ellissi.
   final bool nomeIntero;
+
+  /// Permette a fascia e metadati di andare a capo anche con testo normale
+  /// quando la colonna del voto occupa una larghezza uniforme.
+  final bool metadatiSuPiuRighe;
 
   /// Riga di contesto: pastiglia della fascia, poi metadati o motivo.
   ///
@@ -214,7 +219,11 @@ class PlayerRowCard extends StatelessWidget {
                   padding: EdgeInsets.only(
                     top: fascia != null ? AppSpacing.xs : 0,
                   ),
-                  child: _contesto(testo, scelto: scelto, aCapo: testoGrande),
+                  child: _contesto(
+                    testo,
+                    scelto: scelto,
+                    aCapo: testoGrande || metadatiSuPiuRighe,
+                  ),
                 ),
             ],
           ),

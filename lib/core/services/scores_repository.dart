@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/fantagiornata_model.dart';
 import '../models/giornata_score_model.dart';
 import '../models/schieramento_window.dart';
+import '../models/storico_voto_atleta.dart';
 import '../models/ultimo_voto_atleta.dart';
 
 /// Letture degli SCORE propri dell'utente (`users/{uid}/scores/{gid}`,
@@ -100,6 +101,122 @@ class ScoresRepository {
       }
     }
     return out;
+  }
+
+  /// Il calendario della stagione viene letto una volta per scheda consultata.
+  Future<List<FantagiornataModel>> calendarioStoricoAtleta() async {
+    final snapshot = await _firestore
+        .collection('fantagiornate')
+        .orderBy('numero', descending: true)
+        .get(const GetOptions(source: Source.server));
+    return snapshot.docs.map(FantagiornataModel.fromFirestore).toList();
+  }
+
+  /// Legge un solo risultato pubblico per giornata nella pagina richiesta.
+  /// Le giornate senza voti individuali e quelle non pubblicate usano il
+  /// calendario. Un documento assente è distinto da un S.V. pubblicato.
+  Future<List<StoricoVotoAtleta>> storicoVotiAtleta(
+    String playerId,
+    Iterable<FantagiornataModel> giornate, {
+    required DateTime ora,
+  }) {
+    return Future.wait(
+      giornate.map((giornata) async {
+        final pubblicata = giornata.stato == StatoGiornata.calcolata;
+        if (giornataAtletaDaDisputare(giornata, ora)) {
+          return StoricoVotoAtleta(
+            giornata: giornata,
+            stato: StatoVotoAtleta.daDisputare,
+          );
+        }
+        if (giornataAPronostici(giornata.tipo)) {
+          return StoricoVotoAtleta(
+            giornata: giornata,
+            stato: StatoVotoAtleta.nonPrevisto,
+          );
+        }
+        final pipeline = giornata.statoPipeline;
+        if (!pubblicata || (pipeline != null && pipeline != 'published')) {
+          return StoricoVotoAtleta(
+            giornata: giornata,
+            stato: StatoVotoAtleta.inAttesa,
+          );
+        }
+        const server = GetOptions(source: Source.server);
+        final giorno = _firestore.collection('fantagiornate').doc(giornata.id);
+        final risultato = await giorno
+            .collection('results')
+            .doc(playerId)
+            .get(server);
+        // Durante una rettifica il backend scrive i risultati prima di
+        // riaprire la pubblicazione. Confronta la revisione dopo la lettura.
+        final corrente = (await giorno.get(server)).data();
+        final pubblicataAt = corrente?['pubblicataAt'];
+        if (corrente?['stato'] != 'calcolata' ||
+            corrente?['statoPipeline'] != pipeline ||
+            (pubblicataAt is Timestamp ? pubblicataAt.toDate() : null) !=
+                giornata.pubblicataAt) {
+          return StoricoVotoAtleta(
+            giornata: giornata,
+            stato: StatoVotoAtleta.inAttesa,
+          );
+        }
+        final row = risultato.data();
+        final voto = row?['votoFinale'];
+        if (row?['presente'] == true && voto is num && voto.isFinite) {
+          return StoricoVotoAtleta(
+            giornata: giornata,
+            stato: StatoVotoAtleta.pubblicato,
+            voto: voto.toDouble(),
+          );
+        }
+        return StoricoVotoAtleta(
+          giornata: giornata,
+          stato: row?['presente'] == false && voto == null
+              ? StatoVotoAtleta.senzaVoto
+              : StatoVotoAtleta.nonDisponibile,
+        );
+      }),
+    );
+  }
+
+  /// La pagella privata viene consultata soltanto quando si apre un voto.
+  /// Il dettaglio può integrare il voto pubblico se entrambi descrivono il
+  /// medesimo esito e la pagella non è successiva alla pubblicazione.
+  Future<ScoreDetail> dettaglioVotoPubblico(
+    String playerId,
+    StoricoVotoAtleta riga, {
+    String? uid,
+  }) async {
+    final voto = riga.voto;
+    if (riga.stato != StatoVotoAtleta.pubblicato || voto == null) {
+      throw ArgumentError('Il dettaglio richiede un voto pubblicato.');
+    }
+    final pubblico = ScoreDetail(playerId: playerId, votoFinale: voto);
+    if (uid == null || uid.isEmpty) return pubblico;
+
+    final score = await scoreFor(uid, riga.giornata.id);
+    final calcolatoAt = score?.calcoloEseguitoAt ?? score?.calcolatoAt;
+    final pubblicatoAt = riga.giornata.pubblicataAt;
+    if (score == null ||
+        score.ufficio ||
+        score.calcolatoAt == null ||
+        calcolatoAt == null ||
+        (pubblicatoAt != null && calcolatoAt.isAfter(pubblicatoAt)) ||
+        (pubblicatoAt == null && score.calcoloEseguitoAt != null)) {
+      return pubblico;
+    }
+    final dettaglio = score.dettaglio
+        .where(
+          (slot) =>
+              slot.playerId == playerId &&
+              slot.votoFinale == voto &&
+              !slot.overrideVoto &&
+              !slot.votoPolitico &&
+              slot.breakdown != null,
+        )
+        .firstOrNull;
+    return dettaglio ?? pubblico;
   }
 
   /// Voto di un atleta nell'ultima giornata CALCOLATA con voti atleta (le

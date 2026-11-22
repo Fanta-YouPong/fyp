@@ -48,33 +48,60 @@ class VotoBreakdown extends Equatable {
   final List<VotoEvento> eventi;
   final double preArrotondamento;
   final double delta;
+  final bool datiCompleti;
+  final bool baseDisponibile;
 
   VotoBreakdown({
     required this.base,
     required List<VotoEvento> eventi,
     required this.preArrotondamento,
     required this.delta,
+    this.datiCompleti = true,
+    this.baseDisponibile = true,
   }) : eventi = List.unmodifiable(eventi);
 
   /// #50.2 — `eventi` assente o di forma inattesa vale elenco vuoto: il voto
   /// finale resta leggibile anche senza la sua scomposizione.
   factory VotoBreakdown.fromMap(Map<String, dynamic> map) {
+    final eventi = mappeRemote(map['eventi'], 'breakdown.eventi');
+    bool finito(Object? valore) => valore is num && valore.isFinite;
+    double leggi(String chiave) {
+      final valore = numeroRemoto(map[chiave], 'breakdown.$chiave');
+      return valore.isFinite ? valore : 0;
+    }
+
+    final dichiarati = map['eventi'];
+    final validi = eventi
+        .map((raw) {
+          final evento = VotoEvento.fromMap(raw);
+          return finito(raw['valore']) ? evento : null;
+        })
+        .nonNulls
+        .toList();
     return VotoBreakdown(
-      base: numeroRemoto(map['base'], 'breakdown.base'),
-      eventi: mappeRemote(
-        map['eventi'],
-        'breakdown.eventi',
-      ).map(VotoEvento.fromMap).toList(growable: false),
-      preArrotondamento: numeroRemoto(
-        map['preArrotondamento'],
-        'breakdown.preArrotondamento',
-      ),
-      delta: numeroRemoto(map['delta'], 'breakdown.delta'),
+      base: leggi('base'),
+      eventi: validi,
+      preArrotondamento: leggi('preArrotondamento'),
+      delta: leggi('delta'),
+      baseDisponibile: finito(map['base']),
+      datiCompleti:
+          finito(map['base']) &&
+          finito(map['preArrotondamento']) &&
+          finito(map['delta']) &&
+          dichiarati is List &&
+          validi.length == dichiarati.length,
     );
   }
 
   @override
-  List<Object?> get props => [base, eventi, preArrotondamento, delta];
+  List<Object?> get props => [
+    base,
+    eventi,
+    preArrotondamento,
+    delta,
+    datiCompleti,
+    baseDisponibile,
+  ];
 }
 
 /// Riga di dettaglio del punteggio di uno slot titolare in una

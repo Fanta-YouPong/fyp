@@ -11,6 +11,7 @@ import '../theme/app_tokens.dart';
 import '../utils/date_format_it.dart';
 import 'fascia_badge.dart';
 import 'player_avatar_circle.dart';
+import 'player_vote_history.dart';
 import 'vote_badge.dart';
 
 int playerAge(DateTime birthDate, DateTime now) {
@@ -44,6 +45,8 @@ Future<void> showPlayerDetailSheet(
   BuildContext context,
   PlayerModel player, {
   CaricaUltimoVoto? caricaUltimoVoto,
+  bool mostraStorico = false,
+  ScoresRepository? repositoryStorico,
 }) {
   // Si legge PRIMA di aprire il foglio: il suo contesto non sta sotto lo
   // scope dell'autenticazione in ogni punto da cui la scheda si apre.
@@ -58,12 +61,17 @@ Future<void> showPlayerDetailSheet(
     useSafeArea: true,
     builder: (_) => PlayerDetailSheet(
       player: player,
-      caricaUltimoVoto:
-          caricaUltimoVoto ??
-          // `async`: un Firebase non inizializzato (test, avvio fallito)
-          // diventa un futuro fallito, che nasconde la sezione, e non
-          // un'eccezione durante l'apertura della scheda.
-          (p) async => ScoresRepository().ultimoVotoAtleta(p.id, uid: uid),
+      mostraStorico: mostraStorico,
+      repositoryStorico: repositoryStorico,
+      uid: uid,
+      caricaUltimoVoto: mostraStorico
+          ? null
+          : caricaUltimoVoto ??
+                // `async`: un Firebase non inizializzato (test, avvio fallito)
+                // diventa un futuro fallito, che nasconde la sezione, e non
+                // un'eccezione durante l'apertura della scheda.
+                (p) async =>
+                    ScoresRepository().ultimoVotoAtleta(p.id, uid: uid),
     ),
   );
 }
@@ -88,12 +96,18 @@ class PlayerDetailSheet extends StatefulWidget {
     super.key,
     required this.player,
     this.caricaUltimoVoto,
+    this.mostraStorico = false,
+    this.repositoryStorico,
+    this.uid,
   });
 
   final PlayerModel player;
 
   /// `null` ⇒ nessuna sezione «Ultima giornata» (e nessuna lettura).
   final CaricaUltimoVoto? caricaUltimoVoto;
+  final bool mostraStorico;
+  final ScoresRepository? repositoryStorico;
+  final String? uid;
 
   @override
   State<PlayerDetailSheet> createState() => _PlayerDetailSheetState();
@@ -106,7 +120,9 @@ class _PlayerDetailSheetState extends State<PlayerDetailSheet> {
   void initState() {
     super.initState();
     // Una lettura sola, all'apertura: mai in `build`.
-    _ultimo = widget.caricaUltimoVoto?.call(widget.player);
+    if (!widget.mostraStorico) {
+      _ultimo = widget.caricaUltimoVoto?.call(widget.player);
+    }
   }
 
   @override
@@ -118,27 +134,87 @@ class _PlayerDetailSheetState extends State<PlayerDetailSheet> {
       initialChildSize: .72,
       minChildSize: .4,
       maxChildSize: .96,
-      builder: (context, controller) => SingleChildScrollView(
-        controller: controller,
-        padding: EdgeInsets.fromLTRB(
-          AppLayout.pagePadding,
-          0,
-          AppSpacing.sm,
-          AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _Testata(player: player),
-              const SizedBox(height: AppSpacing.lg),
-              _GrigliaDati(player: player),
-              if (_ultimo != null) _UltimaGiornata(futuro: _ultimo!),
-            ],
-          ),
+      builder: (context, controller) => widget.mostraStorico
+          ? _buildStorico(context, controller)
+          : SingleChildScrollView(
+              controller: controller,
+              padding: EdgeInsets.fromLTRB(
+                AppLayout.pagePadding,
+                0,
+                AppSpacing.sm,
+                AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Testata(player: player),
+                    const SizedBox(height: AppSpacing.lg),
+                    _GrigliaDati(player: player),
+                    if (_ultimo != null) _UltimaGiornata(futuro: _ultimo!),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildStorico(BuildContext context, ScrollController controller) {
+    final player = widget.player;
+    final theme = Theme.of(context);
+    final header = ColoredBox(
+      color:
+          theme.bottomSheetTheme.modalBackgroundColor ??
+          theme.colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Testata(player: player),
+            const SizedBox(height: AppSpacing.lg),
+            _GrigliaDati(player: player, compatta: true),
+          ],
         ),
       ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Con poco spazio, l'intestazione scorre per lasciare raggiungibili
+        // tutte le righe, anche con caratteri molto grandi.
+        final fissa =
+            constraints.maxHeight >= 465 &&
+            MediaQuery.textScalerOf(context).scale(16) <= 21;
+        return CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppLayout.pagePadding,
+              ),
+              sliver: fissa
+                  ? PinnedHeaderSliver(child: header)
+                  : SliverToBoxAdapter(child: header),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppLayout.pagePadding,
+                0,
+                AppLayout.pagePadding,
+                AppSpacing.xl + MediaQuery.viewInsetsOf(context).bottom,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: PlayerVoteHistory(
+                  player: player,
+                  uid: widget.uid,
+                  repository: widget.repositoryStorico,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -233,9 +309,10 @@ String spiegaFascia(PlayerModel player) {
 /// Sei dati in una griglia: due righe da tre su telefono. Col testo grande le
 /// colonne scendono a due, poi a una, invece di stringere le cifre.
 class _GrigliaDati extends StatelessWidget {
-  const _GrigliaDati({required this.player});
+  const _GrigliaDati({required this.player, this.compatta = false});
 
   final PlayerModel player;
+  final bool compatta;
 
   @override
   Widget build(BuildContext context) {
@@ -254,7 +331,7 @@ class _GrigliaDati extends StatelessWidget {
     ];
     final scala = MediaQuery.textScalerOf(context).scale(1);
     final colonne = scala > 1.6
-        ? 1
+        ? (compatta ? 2 : 1)
         : scala > 1.3
         ? 2
         : 3;

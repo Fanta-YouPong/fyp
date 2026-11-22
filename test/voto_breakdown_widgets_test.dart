@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
+import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/widgets/vote_badge.dart';
 import 'package:fyp/features/scores/widgets/pagella_widgets.dart';
 import 'package:fyp/features/scores/widgets/voto_breakdown_widgets.dart';
@@ -134,63 +135,78 @@ void main() {
       expect(find.text('Subtotale pre-arrotondamento'), findsNothing);
       expect(find.text('Arrotondamento'), findsNothing);
       expect(find.text('Voto finale'), findsOneWidget);
-      expect(find.byType(VoteBadge), findsOneWidget);
       expect(find.text('8,5'), findsOneWidget);
     });
 
-    testWidgets('mostra tutti i dati autoritativi del breakdown', (
+    testWidgets('aggrega eventi e adeguamento e lascia aprire i dettagli', (
       tester,
     ) async {
       final slot = ScoreDetail(
         playerId: 'p1',
-        votoFinale: 7,
+        votoFinale: 8.5,
         breakdown: VotoBreakdown(
           base: 6,
           eventi: const [
             VotoEvento(
-              codice: 'vittoria_inattesa',
-              label: 'Vittoria inattesa',
-              valore: 1.5,
+              codice: 'vittoria',
+              label: 'Vittoria — avversario fuori listone',
+              valore: 1,
             ),
             VotoEvento(
-              codice: 'penalita',
-              label: 'Penalità',
-              valore: -0.5,
-              moltiplicatore: 2,
+              codice: 'coefficienteCampionato',
+              label: 'Coefficiente C1M — 371708, 14/11',
+              valore: -.2,
+              moltiplicatore: .8,
+            ),
+            VotoEvento(
+              codice: 'vittoria',
+              label: 'Vittoria — avversario fuori listone',
+              valore: 1,
+            ),
+            VotoEvento(
+              codice: 'coefficienteCampionato',
+              label: 'Coefficiente C1M — 371708, 14/11',
+              valore: -.2,
+              moltiplicatore: .8,
+            ),
+            VotoEvento(codice: 'jolly', label: 'Bonus Jolly', valore: 1),
+            VotoEvento(
+              codice: 'coefficienteCampionato',
+              label: 'Coefficiente C1M — 371708, 14/11',
+              valore: -.2,
+              moltiplicatore: .8,
             ),
           ],
-          preArrotondamento: 6.5,
-          delta: 2,
+          preArrotondamento: 8.4,
+          delta: .1,
         ),
       );
 
       await _openSheet(tester, slot);
 
       expect(find.text('Voto base'), findsOneWidget);
-      expect(find.text('6'), findsOneWidget);
-      expect(find.text('Vittoria inattesa'), findsOneWidget);
-      expect(find.text('▲ +1,5'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Bonus evento Vittoria inattesa più 1,5'),
-        findsOneWidget,
-      );
-      expect(find.text('Penalità'), findsOneWidget);
-      expect(find.text('▼ −0,5'), findsOneWidget);
-      expect(
-        find.bySemanticsLabel('Malus evento Penalità meno 0,5'),
-        findsOneWidget,
-      );
-      expect(find.text('× 2'), findsOneWidget);
-      expect(find.text('Subtotale pre-arrotondamento'), findsOneWidget);
-      expect(find.text('6,5'), findsOneWidget);
-      expect(find.text('Arrotondamento'), findsOneWidget);
-      expect(find.text('▲ +0,5'), findsOneWidget);
-      expect(find.bySemanticsLabel('Arrotondamento più 0,5'), findsOneWidget);
+      expect(find.text('Vittorie fuori listone ×2'), findsOneWidget);
+      expect(find.text('+2,0'), findsOneWidget);
+      expect(find.text('−0,5'), findsOneWidget);
+      expect(find.text('Arrotondamento'), findsNothing);
       expect(find.text('Voto finale'), findsOneWidget);
-      expect(find.byType(VoteBadge), findsOneWidget);
-      // La pastiglia canonica scrive sempre un decimale con la virgola: il
-      // voto finale 7 si legge "7,0", non "7".
-      expect(find.text('7,0'), findsOneWidget);
+      expect(find.text('8,5'), findsOneWidget);
+      final chips = find.byKey(const ValueKey('voto-sheet-chip'));
+      expect(chips, findsNWidgets(5));
+      expect(
+        tester.getSize(chips.first).width,
+        tester.getSize(chips.last).width,
+      );
+      await tester.tap(find.text('Mostra calcolo completo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Arrotondamento'), findsOneWidget);
+      expect(find.text('+0,1'), findsOneWidget);
+      expect(find.textContaining('mezzo punto superiore'), findsOneWidget);
+      expect(find.textContaining('371708'), findsNothing);
+      expect(
+        find.textContaining('Contributo applicato +0,8'),
+        findsNWidgets(3),
+      );
     });
 
     testWidgets('mantiene visibili tutti i badge di stato', (tester) async {
@@ -211,9 +227,9 @@ void main() {
 
       await _openSheet(tester, slot);
 
-      expect(find.byType(PagellaBadge), findsNWidgets(3));
+      expect(find.byType(PagellaBadge), findsNWidgets(2));
       expect(
-        find.text('Subentrato per titolare').hitTestable(),
+        find.text('Titolare non disponibile').hitTestable(),
         findsOneWidget,
       );
       expect(
@@ -225,6 +241,92 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('mostra il subentro con nomi e apre il profilo', (
+      tester,
+    ) async {
+      PlayerModel atleta(String id, String nome) => PlayerModel(
+        id: id,
+        nome: nome,
+        categoria: 1,
+        rank: 3,
+        prezzo: 20,
+        punteggioMedio: 0,
+        sesso: 'M',
+        dataNascita: DateTime(1990),
+        avatarUrl: '',
+      );
+      await _openSheet(
+        tester,
+        const ScoreDetail(
+          playerId: 'segreto-riserva',
+          titolareId: 'segreto-titolare',
+          votoFinale: 9,
+          sostituito: true,
+        ),
+        player: atleta('segreto-riserva', 'Mario Rossi'),
+        titolare: atleta('segreto-titolare', 'Luca Bianchi'),
+      );
+      expect(find.text('Mario Rossi'), findsOneWidget);
+      expect(find.textContaining('segreto'), findsNothing);
+      await tester.tap(find.text('Subentrato per Luca Bianchi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Luca Bianchi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('un titolare legacy assente non diventa la riserva stessa', (
+      tester,
+    ) async {
+      final player = PlayerModel(
+        id: 'riserva',
+        nome: 'Mario Rossi',
+        categoria: 1,
+        rank: 3,
+        prezzo: 20,
+        punteggioMedio: 0,
+        sesso: 'M',
+        dataNascita: DateTime(1990),
+        avatarUrl: '',
+      );
+      final slot = ScoreDetail.fromMap({
+        'playerId': player.id,
+        'votoFinale': 9,
+        'sostituito': true,
+      });
+      await _openSheet(tester, slot, player: player, titolare: player);
+      expect(find.text('Mario Rossi'), findsOneWidget);
+      expect(find.text('Titolare non disponibile'), findsOneWidget);
+      expect(find.text('Subentrato per Mario Rossi'), findsNothing);
+    });
+
+    testWidgets(
+      'mantiene voto negativo ed evidenzia scomposizione incompleta',
+      (tester) async {
+        await _openSheet(
+          tester,
+          ScoreDetail(
+            playerId: 'p',
+            votoFinale: -.5,
+            breakdown: VotoBreakdown.fromMap({
+              'eventi': [
+                {'codice': 'flop', 'label': 'Malus Flop', 'valore': -1},
+                {'codice': 'jolly', 'label': 'Bonus Jolly'},
+              ],
+            }),
+          ),
+        );
+        expect(find.text('−0,5'), findsOneWidget);
+        expect(find.text('−1,0'), findsOneWidget);
+        expect(find.text('Bonus Jolly'), findsNothing);
+        expect(find.text('Voto base'), findsNothing);
+        expect(find.text('Adeguamento voto'), findsNothing);
+        expect(
+          find.text('Il calcolo registrato è incompleto per questo voto.'),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('è scrollabile e non va in overflow a 320×568', (tester) async {
       tester.view.physicalSize = const Size(320, 568);
@@ -253,7 +355,7 @@ void main() {
         ),
       );
 
-      await _openSheet(tester, slot);
+      await _openSheet(tester, slot, scale: 2);
 
       expect(find.byType(Scrollable), findsWidgets);
       expect(tester.takeException(), isNull);
@@ -274,13 +376,30 @@ void main() {
   });
 }
 
-Future<void> _openSheet(WidgetTester tester, ScoreDetail slot) async {
+Future<void> _openSheet(
+  WidgetTester tester,
+  ScoreDetail slot, {
+  PlayerModel? player,
+  PlayerModel? titolare,
+  double scale = 1,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(scale)),
+        child: child!,
+      ),
       home: Scaffold(
         body: Builder(
           builder: (context) => ElevatedButton(
-            onPressed: () => showVotoBreakdownSheet(context, slot),
+            onPressed: () => showVotoBreakdownSheet(
+              context,
+              slot,
+              player: player,
+              titolare: titolare,
+            ),
             child: const Text('Apri'),
           ),
         ),

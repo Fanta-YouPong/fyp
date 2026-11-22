@@ -353,6 +353,15 @@ void main() {
         expect(categorie.bottom, lessThanOrEqualTo(ordina.top));
         expect(categorie.bottom, lessThanOrEqualTo(chipM.top));
         expect(chipM.overlaps(ordina), isFalse);
+        if (find.text('Ordina').hitTestable().evaluate().isEmpty) {
+          final outer = tester
+              .state<NestedScrollViewState>(find.byType(NestedScrollView))
+              .outerController;
+          outer.jumpTo(
+            (ordina.top - 130).clamp(0.0, outer.position.maxScrollExtent),
+          );
+          await tester.pumpAndSettle();
+        }
         expect(find.text('Ordina').hitTestable(), findsOneWidget);
       });
     }
@@ -742,6 +751,110 @@ void main() {
   // e filtri sopra l'elenco. Col testo grande la riga «Sesso / Ordina» usciva
   // dallo schermo e l'elenco si riduceva a una striscia.
   group('listino su schermo piccolo e testo grande', () {
+    for (final scala in [1.0, 2.0]) {
+      testWidgets(
+        '320 px e testo ${scala}x: controlli uniformi e ordinamento',
+        (tester) async {
+          tester.view.physicalSize = const Size(320, 860);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scala;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+          final rosa = _completeRoster();
+          final atleta = PlayerModel(
+            id: 'alta',
+            nome: 'Atleta ad alto prezzo',
+            categoria: 1,
+            rank: 1,
+            prezzo: 20,
+            punteggioMedio: 0,
+            sesso: 'F',
+            dataNascita: DateTime(2000),
+            avatarUrl: '',
+            fascia: '1.1',
+            media: 7.5,
+            presenzeAVoto: 10,
+          );
+          await _showMarket(
+            tester,
+            open: false,
+            completed: true,
+            roster: rosa,
+            catalog: [atleta, ...rosa],
+          );
+          await tester.tap(
+            find.byKey(const ValueKey('avviso-mercato-chiuso-chiudi')),
+          );
+          await tester.pumpAndSettle();
+          final scroll = tester.state<NestedScrollViewState>(
+            find.byType(NestedScrollView),
+          );
+          scroll.outerController.jumpTo(
+            scroll.outerController.position.maxScrollExtent,
+          );
+          await tester.pumpAndSettle();
+          final badgePrezzi = find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('listino-media-'),
+          );
+          expect(badgePrezzi.evaluate().length, greaterThan(1));
+          final columnRects = badgePrezzi.evaluate().map((element) {
+            final box = element.findRenderObject()! as RenderBox;
+            return box.localToGlobal(Offset.zero) & box.size;
+          });
+          expect(columnRects.map((r) => r.width).toSet(), hasLength(1));
+          expect(columnRects.map((r) => r.right).toSet(), hasLength(1));
+
+          scroll.outerController.jumpTo(0);
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Prezzo e fascia'));
+          await tester.tap(find.text('Prezzo e fascia'));
+          await tester.pumpAndSettle();
+          final controls = find.byWidgetPredicate(
+            (w) =>
+                w.key is ValueKey<String> &&
+                (w.key! as ValueKey<String>).value.startsWith('listino-chip-'),
+          );
+          final boxes = controls.evaluate().map(
+            (e) => e.findRenderObject()! as RenderBox,
+          );
+          expect(boxes, hasLength(11));
+          final heights = boxes.map((box) => box.size.height).toSet();
+          expect(heights, hasLength(1));
+          expect(heights.single, greaterThanOrEqualTo(48));
+          for (final box in boxes) {
+            final left = box.localToGlobal(Offset.zero).dx;
+            expect(left, greaterThanOrEqualTo(0));
+            expect(left + box.size.width, lessThanOrEqualTo(320));
+          }
+          expect(tester.takeException(), isNull);
+
+          scroll.outerController.jumpTo(0);
+          await tester.pumpAndSettle();
+          final ordinamento = find.text('Ordina');
+          if (ordinamento.hitTestable().evaluate().isEmpty) {
+            final outer = scroll.outerController;
+            outer.jumpTo(
+              (tester.getTopLeft(ordinamento).dy - 130).clamp(
+                0.0,
+                outer.position.maxScrollExtent,
+              ),
+            );
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(ordinamento.hitTestable());
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Prezzo ↑'));
+          await tester.pumpAndSettle();
+          expect(
+            tester.widget<PlayerRowCard>(find.byType(PlayerRowCard).first).name,
+            isNot(atleta.nome),
+          );
+        },
+      );
+    }
     for (final scala in const [1.3, 1.6, 2.0]) {
       testWidgets("360×640 a testo ${scala}x: l'ultimo atleta si raggiunge", (
         tester,

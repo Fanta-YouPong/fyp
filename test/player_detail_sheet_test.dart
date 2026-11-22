@@ -1,9 +1,12 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fyp/core/models/fantagiornata_model.dart';
 import 'package:fyp/core/models/giornata_score_model.dart';
 import 'package:fyp/core/models/player_model.dart';
 import 'package:fyp/core/models/ultimo_voto_atleta.dart';
+import 'package:fyp/core/services/scores_repository.dart';
 import 'package:fyp/core/theme/app_theme.dart';
 import 'package:fyp/features/scores/pagelle_logic.dart';
 import 'package:fyp/core/models/schieramento_window.dart';
@@ -298,6 +301,64 @@ void main() {
     });
   }
 
+  testWidgets('storico del listino su schermo piccolo apre il voto pubblico', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 690);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final firestore = FakeFirebaseFirestore();
+    for (var n = 1; n < 8; n++) {
+      await firestore.doc('fantagiornate/g$n').set({
+        'numero': n,
+        'stato': n == 7 ? 'programmata' : 'calcolata',
+        'dataInizio': Timestamp.fromDate(DateTime(n == 7 ? 2099 : 2020, 10, n)),
+      });
+    }
+    await firestore.doc('fantagiornate/g6/results/${_player.id}').set({
+      'presente': true,
+      'votoFinale': 8.5,
+    });
+    await firestore.doc('fantagiornate/g5/results/${_player.id}').set({
+      'presente': false,
+      'votoFinale': null,
+    });
+    await tester.pumpWidget(
+      _launcher(
+        textScaler: const TextScaler.linear(2),
+        repositoryStorico: ScoresRepository(firestore: firestore),
+      ),
+    );
+    await tester.tap(find.text('Apri'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Storico delle giornate'),
+      130,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Storico delle giornate'), findsOneWidget);
+    expect(find.text('Giornata 1'), findsNothing);
+    expect(find.text('Voto non disponibile'), findsWidgets);
+    expect(find.text('Da disputare'), findsOneWidget);
+    final altre = find.text('Mostra altre giornate');
+    await tester.ensureVisible(altre);
+    await tester.pumpAndSettle();
+    await tester.tap(altre);
+    await tester.pumpAndSettle();
+    expect(find.text('Giornata 1'), findsOneWidget);
+
+    final giornata6 = find.text('Giornata 6');
+    await tester.ensureVisible(giornata6);
+    await tester.pumpAndSettle();
+    await tester.tap(giornata6);
+    await tester.pumpAndSettle();
+    expect(find.text('Dettaglio voto'), findsOneWidget);
+    expect(find.text('8,5'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('current formation forwards player taps', (tester) async {
     PlayerModel? tapped;
     await tester.pumpWidget(
@@ -325,6 +386,7 @@ Widget _launcher({
   TextScaler textScaler = TextScaler.noScaling,
   PlayerModel? player,
   CaricaUltimoVoto? carica,
+  ScoresRepository? repositoryStorico,
 }) => MaterialApp(
   theme: buildAppTheme(),
   builder: (context, child) => MediaQuery(
@@ -339,6 +401,8 @@ Widget _launcher({
             context,
             player ?? _player,
             caricaUltimoVoto: carica ?? (_) async => null,
+            mostraStorico: repositoryStorico != null,
+            repositoryStorico: repositoryStorico,
           ),
           child: const Text('Apri'),
         ),

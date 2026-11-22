@@ -99,6 +99,7 @@ class _PagelleHomeSectionState extends State<PagelleHomeSection> {
                         posizione: i + 1,
                         slot: dati.slots[i],
                         player: dati.players[dati.slots[i].playerId],
+                        titolare: dati.players[dati.slots[i].titolareId],
                         ultimo: i == dati.slots.length - 1,
                       ),
                   ],
@@ -117,23 +118,30 @@ class _MiglioreRiga extends StatelessWidget {
     required this.posizione,
     required this.slot,
     required this.player,
+    this.titolare,
     required this.ultimo,
   });
 
   final int posizione;
   final ScoreDetail slot;
   final PlayerModel? player;
+  final PlayerModel? titolare;
   final bool ultimo;
 
   @override
   Widget build(BuildContext context) {
-    final nome = player?.nome ?? slot.playerId;
+    final nome = player?.nome ?? 'Giocatore non disponibile';
     return Semantics(
       button: true,
       label: 'Posizione $posizione, $nome, voto ${slot.votoFinale}',
       child: InkWell(
         key: ValueKey('home-best-player-${slot.playerId}'),
-        onTap: () => showVotoBreakdownSheet(context, slot),
+        onTap: () => showVotoBreakdownSheet(
+          context,
+          slot,
+          player: player,
+          titolare: titolare,
+        ),
         child: Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.symmetric(

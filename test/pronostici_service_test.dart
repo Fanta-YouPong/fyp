@@ -79,6 +79,19 @@ void main() {
     });
   });
 
+  test(
+    'legge i testi per id anche dopo la risoluzione o l’annullamento',
+    () async {
+      await scriviDomanda('g11', 'q1', 'standard', 1, stato: 'resolved');
+      await scriviDomanda('g11', 'q2', 'premium', 5, stato: 'annulled');
+      await scriviDomanda('g12', 'q1', 'standard', 1);
+      expect(await service.testiDomande('g11'), {
+        'q1': 'Domanda q1',
+        'q2': 'Domanda q2',
+      });
+    },
+  );
+
   group('schedaStream', () {
     test('la scheda dell\'utente, quando esiste', () async {
       await db

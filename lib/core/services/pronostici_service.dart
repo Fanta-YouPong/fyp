@@ -43,6 +43,23 @@ class PronosticiService {
 
   // --- LETTURE -------------------------------------------------------------
 
+  CollectionReference<Map<String, dynamic>> _domande(String giornataId) =>
+      _firestore
+          .collection('fantagiornate')
+          .doc(giornataId)
+          .collection('domande');
+
+  /// Testi delle domande usati nelle pagelle. Esiti e soluzioni vengono
+  /// dallo score pubblicato, che conserva i dati usati dal calcolo.
+  Future<Map<String, String>> testiDomande(String giornataId) async {
+    final snap = await _domande(giornataId).get();
+    return {
+      for (final doc in snap.docs)
+        if (doc.data()['testo'] case final String testo)
+          if (testo.trim().isNotEmpty) doc.id: testo,
+    };
+  }
+
   /// Le domande della giornata, già nell'ordine di presentazione del
   /// contratto (Standard, Intermedi, Premium).
   ///
@@ -51,16 +68,11 @@ class PronosticiService {
   /// sta compilando deve vederlo, non scoprirlo al salvataggio.
   Stream<List<DomandaPronostico>> domandeStream(String giornataId) {
     if (giornataId.isEmpty) return Stream.value(const []);
-    return _firestore
-        .collection('fantagiornate')
-        .doc(giornataId)
-        .collection('domande')
-        .snapshots()
-        .map(
-          (snap) => ordinaDomande(
-            snap.docs.map(DomandaPronostico.fromFirestore).toList(),
-          ),
-        );
+    return _domande(giornataId).snapshots().map(
+      (snap) => ordinaDomande(
+        snap.docs.map(DomandaPronostico.fromFirestore).toList(),
+      ),
+    );
   }
 
   /// La scheda dell'utente, o `null` se non ne ha mai salvata una.

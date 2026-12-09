@@ -37,7 +37,7 @@ Map<String, dynamic> _schedaValida({
   'dettaglio': const [],
   'tipo': 'torneo',
   'formulaVersion': 'TOURNAMENT_PREDICTIONS_V1',
-  'pronostici': {
+  'pronostici': <String, dynamic>{
     'base': 60,
     'puntiPronostici': punti,
     'corrette': corrette,
@@ -123,6 +123,153 @@ void main() {
   });
 
   group('PronosticiScoreView', () {
+    testWidgets('rivela gli esiti in sequenza una volta per giornata', (
+      tester,
+    ) async {
+      final dati = _schedaValida();
+      (dati['pronostici'] as Map<String, dynamic>)['dettaglio'] = [
+        for (final (id, esito) in [('q1', 'corretta'), ('q2', 'errata')])
+          {'questionId': id, 'esito': esito, 'puntiAssegnati': 0},
+      ];
+      final score = await _score(dati);
+      final memoria = PageStorageBucket();
+      Widget app({required bool mostra}) => MaterialApp(
+        home: PageStorage(
+          bucket: memoria,
+          child: Scaffold(
+            body: mostra
+                ? PronosticiScoreView(key: const ValueKey('g11'), score: score)
+                : const SizedBox.shrink(),
+          ),
+        ),
+      );
+      final indicatori = find.descendant(
+        of: find.byType(PronosticiScoreView),
+        matching: find.byType(FadeTransition),
+      );
+      List<double> opacita() => tester
+          .widgetList<FadeTransition>(indicatori)
+          .map((indicatore) => indicatore.opacity.value)
+          .toList();
+
+      await tester.pumpWidget(app(mostra: true));
+      expect(opacita(), [0, 0]);
+      await tester.pump(const Duration(milliseconds: 100));
+      final durante = opacita();
+      expect(durante.first, greaterThan(durante.last));
+      await tester.pumpAndSettle();
+      expect(opacita(), [1, 1]);
+      await tester.pumpWidget(app(mostra: false));
+      await tester.pumpWidget(app(mostra: true));
+      expect(opacita(), [1, 1]);
+    });
+
+    testWidgets('confronta risposte e soluzioni e filtra gli esiti', (
+      tester,
+    ) async {
+      final dati = _schedaValida();
+      (dati['pronostici'] as Map<String, dynamic>)['dettaglio'] = [
+        {
+          'questionId': 'standard-1',
+          'esito': 'corretta',
+          'risposta': 'Sì',
+          'soluzione': 'Sì',
+          'puntiAssegnati': 2,
+        },
+        {
+          'questionId': 'standard-2',
+          'esito': 'errata',
+          'risposta': 'Sì',
+          'soluzione': 'No',
+          'soluzioni': ['No', 'Parità'],
+          'puntiAssegnati': 0,
+        },
+        {
+          'questionId': 'standard-3',
+          'esito': 'nonRisposta',
+          'soluzione': 'No',
+          'puntiAssegnati': 0,
+        },
+        {
+          'questionId': 'intermediate-1',
+          'esito': 'annullata',
+          'puntiAssegnati': 3,
+        },
+        'formato precedente',
+      ];
+      await _mostra(tester, await _score(dati));
+      final errate = find.text('Errate');
+      await tester.scrollUntilVisible(errate, 180);
+      await tester.tap(errate);
+      await tester.pumpAndSettle();
+      expect(find.text('Domanda 1'), findsNothing);
+      expect(find.text('Domanda 4'), findsNothing);
+      final domanda = find.text('Domanda 2');
+      await tester.scrollUntilVisible(domanda, 180);
+      await tester.tap(domanda);
+      await tester.pumpAndSettle();
+      expect(find.text('La tua risposta'), findsOneWidget);
+      expect(find.text('Sì'), findsOneWidget);
+      expect(find.text('Soluzione'), findsOneWidget);
+      expect(find.text('No · Parità'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'a 320 px e testo 200% il dettaglio resta leggibile senza animazioni',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(320, 640);
+        addTearDown(tester.view.reset);
+        final dati = _schedaValida();
+        (dati['pronostici'] as Map<String, dynamic>)['dettaglio'] = [
+          {
+            'questionId': 'q1',
+            'esito': 'nonRisposta',
+            'soluzione': 'Più di dieci giocatori supereranno il girone',
+            'puntiAssegnati': 0,
+          },
+        ];
+        final score = await _score(dati);
+        const domanda =
+            'Quanti giocatori supereranno il girone al Top 2 maschile?';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildAppTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                disableAnimations: true,
+                textScaler: const TextScaler.linear(2),
+              ),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: PronosticiScoreView(
+                score: score,
+                testiDomande: Future.value({'q1': domanda}),
+              ),
+            ),
+          ),
+        );
+        final indicatori = find.descendant(
+          of: find.byType(PronosticiScoreView),
+          matching: find.byType(FadeTransition),
+        );
+        expect(tester.widget<FadeTransition>(indicatori).opacity.value, 1);
+        await tester.pumpAndSettle();
+        final riga = find.text(domanda);
+        await tester.scrollUntilVisible(riga, 120);
+        await tester.pumpAndSettle();
+        await tester.tap(riga);
+        await tester.pumpAndSettle();
+        expect(find.text('Nessuna risposta'), findsOneWidget);
+        expect(
+          find.text('Più di dieci giocatori supereranno il girone'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
     testWidgets('scheda valida: 60 come addendo, poi i punti, poi il totale', (
       tester,
     ) async {

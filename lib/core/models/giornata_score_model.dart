@@ -172,6 +172,70 @@ class ScoreDetail extends Equatable {
 /// `base` è `null` quando l'utente non aveva una scheda valida: in quel caso
 /// il 44 d'ufficio sostituisce integralmente la giornata e NON riceve la base
 /// 60 (§3). Non è un dato mancante, è la differenza fra i due casi.
+enum EsitoPronostico { corretta, errata, annullata, nonRisposta }
+
+class DettaglioPronostico extends Equatable {
+  const DettaglioPronostico({
+    required this.questionId,
+    required this.esito,
+    required this.risposta,
+    required this.soluzioni,
+    required this.puntiAssegnati,
+  });
+
+  final String questionId;
+  final EsitoPronostico esito;
+  final String? risposta;
+  final List<String> soluzioni;
+  final double puntiAssegnati;
+
+  static DettaglioPronostico? leggi(Object? value) {
+    if (value is! Map) return null;
+    final id = value['questionId'];
+    final esito = EsitoPronostico.values
+        .where((esito) => esito.name == value['esito'])
+        .firstOrNull;
+    final punti = value['puntiAssegnati'];
+    if (id is! String ||
+        id.trim().isEmpty ||
+        esito == null ||
+        punti is! num ||
+        !punti.isFinite) {
+      return null;
+    }
+
+    final elenco = value['soluzioni'];
+    final soluzioni = elenco is List
+        ? elenco.whereType<String>().where((s) => s.trim().isNotEmpty).toList()
+        : <String>[];
+    final soluzione = value['soluzione'];
+    if (soluzioni.isEmpty &&
+        soluzione is String &&
+        soluzione.trim().isNotEmpty) {
+      soluzioni.add(soluzione);
+    }
+    final risposta = value['risposta'];
+    return DettaglioPronostico(
+      questionId: id,
+      esito: esito,
+      risposta: risposta is String && risposta.trim().isNotEmpty
+          ? risposta
+          : null,
+      soluzioni: List.unmodifiable(soluzioni),
+      puntiAssegnati: punti.toDouble(),
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    questionId,
+    esito,
+    risposta,
+    soluzioni,
+    puntiAssegnati,
+  ];
+}
+
 class PronosticiScore extends Equatable {
   const PronosticiScore({
     this.base,
@@ -180,6 +244,7 @@ class PronosticiScore extends Equatable {
     this.errate = 0,
     this.annullate = 0,
     this.versioneScheda,
+    this.dettaglio = const [],
   });
 
   /// Base della scheda valida (60), oppure `null` col 44 d'ufficio.
@@ -196,6 +261,7 @@ class PronosticiScore extends Equatable {
 
   /// Versione della scheda applicata, cioè l'ultima salvata entro deadline.
   final int? versioneScheda;
+  final List<DettaglioPronostico> dettaglio;
 
   factory PronosticiScore.fromMap(Map<String, dynamic> map) => PronosticiScore(
     base: numeroRemotoOpt(map['base'], 'pronostici.base'),
@@ -210,6 +276,12 @@ class PronosticiScore extends Equatable {
       map['versioneScheda'],
       'pronostici.versioneScheda',
     )?.toInt(),
+    dettaglio: switch (map['dettaglio']) {
+      final List<Object?> righe => List.unmodifiable(
+        righe.map(DettaglioPronostico.leggi).nonNulls,
+      ),
+      _ => const [],
+    },
   );
 
   @override
@@ -220,6 +292,7 @@ class PronosticiScore extends Equatable {
     errate,
     annullate,
     versioneScheda,
+    dettaglio,
   ];
 }
 

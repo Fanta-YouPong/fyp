@@ -314,6 +314,59 @@ void main() {
     expect(find.byType(PagellaSlotCard), findsNothing);
   });
 
+  testWidgets('le soluzioni compaiono solo per la revisione pubblicata', (
+    tester,
+  ) async {
+    final calcolo = DateTime(2026, 12, 8, 12);
+    final fonte = _FakeSource(
+      snapshot: null,
+      score: GiornataScoreModel(
+        giornataId: 'g01',
+        punti: 61,
+        tipo: TipoGiornata.torneo,
+        calcoloEseguitoAt: calcolo,
+        pronostici: const PronosticiScore(
+          base: 60,
+          corrette: 1,
+          puntiPronostici: 1,
+          dettaglio: [
+            DettaglioPronostico(
+              questionId: 'q1',
+              esito: EsitoPronostico.corretta,
+              risposta: 'Sì',
+              soluzioni: ['Sì'],
+              puntiAssegnati: 1,
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final (pipeline, pubblicataAt) in [
+      ('ready', calcolo),
+      ('published', calcolo.subtract(const Duration(minutes: 1))),
+    ]) {
+      await tester.pumpWidget(
+        _view(fonte, pipeline: pipeline, pubblicataAt: pubblicataAt),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Le soluzioni saranno visibili dopo la pubblicazione.'),
+        findsOneWidget,
+      );
+      expect(find.text('Domanda 1'), findsNothing);
+    }
+
+    await tester.pumpWidget(
+      _view(
+        fonte,
+        pipeline: 'published',
+        pubblicataAt: calcolo.add(const Duration(minutes: 1)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Domanda 1'), findsOneWidget);
+  });
+
   testWidgets('substituted bench row uses authoritative score vote', (
     tester,
   ) async {
@@ -358,11 +411,21 @@ void main() {
 Widget _view(
   PagelleSquadraDataSource source, {
   StatoGiornata stato = StatoGiornata.calcolata,
+  String? pipeline,
+  DateTime? pubblicataAt,
 }) => MaterialApp(
   home: Scaffold(
     body: PagelleSquadraView(
       uid: 'u1',
-      giornate: [FantagiornataModel(id: 'g01', numero: 1, stato: stato)],
+      giornate: [
+        FantagiornataModel(
+          id: 'g01',
+          numero: 1,
+          stato: stato,
+          statoPipeline: pipeline,
+          pubblicataAt: pubblicataAt,
+        ),
+      ],
       selectedGid: 'g01',
       showSelector: false,
       dataSource: source,

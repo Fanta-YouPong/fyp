@@ -6,6 +6,7 @@ import '../../core/models/fantagiornata_model.dart';
 import '../../core/models/giornata_score_model.dart';
 import '../../core/models/player_model.dart';
 import '../../core/services/players_query.dart';
+import '../../core/services/pronostici_service.dart';
 import '../../core/services/scores_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
@@ -96,9 +97,22 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       (widget.giornate.isEmpty ? null : widget.giornate.last.id);
   late Future<_Riepilogo>? _future = _gid == null ? null : _carica(_gid!);
   Future<double?>? _macrobonus;
+  final _testiTorneo = <(String, DateTime?), Future<Map<String, String>>>{};
 
   FantagiornataModel? _giornata(String gid) =>
       widget.giornate.where((giornata) => giornata.id == gid).firstOrNull;
+
+  bool _dettaglioTorneoPubblicato(
+    FantagiornataModel? giornata,
+    GiornataScoreModel score,
+  ) {
+    if (statoPunteggioDa(score, giornata) == StatoPunteggio.provvisorio) {
+      return false;
+    }
+    return giornata?.statoPipeline == null ||
+        giornata?.pubblicataAt != null ||
+        score.calcoloEseguitoAt == null;
+  }
 
   @override
   void didUpdateWidget(covariant PagelleSquadraView oldWidget) {
@@ -268,9 +282,27 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
                 );
               }
               if (r.torneo) {
+                final score = r.score!;
+                final giornata = _giornata(gid);
+                final pubblicato = _dettaglioTorneoPubblicato(giornata, score);
+                final mostraDettaglio =
+                    pubblicato &&
+                    !score.ufficio &&
+                    score.pronostici?.base != null &&
+                    score.pronostici!.dettaglio.isNotEmpty;
                 return PronosticiScoreView(
-                  score: r.score!,
-                  header: _riepilogo(r.score!),
+                  key: ValueKey((widget.uid, gid)),
+                  score: score,
+                  header: _riepilogo(score),
+                  mostraDettaglio: pubblicato,
+                  testiDomande:
+                      mostraDettaglio &&
+                          _dataSource is _FirebasePagelleSquadraDataSource
+                      ? _testiTorneo.putIfAbsent((
+                          gid,
+                          giornata?.pubblicataAt,
+                        ), () => PronosticiService().testiDomande(gid))
+                      : null,
                 );
               }
               if (r.score!.ufficio) {

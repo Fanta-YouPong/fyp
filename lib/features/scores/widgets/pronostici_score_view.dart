@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/models/giornata_score_model.dart';
 import '../../../core/models/pronostici_models.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/utils/score_format.dart';
+import '../../../core/widgets/app_filter_chip.dart';
 import '../pagelle_logic.dart';
 
 /// DETTAGLIO DEL PUNTEGGIO DI UNA FANTAGIORNATA TORNEO (TP-001 §3).
@@ -21,11 +23,73 @@ import '../pagelle_logic.dart';
 /// I numeri arrivano tutti dal campo `pronostici` dello score, che scrive il
 /// motore di calcolo in gestfyp. Qui non si somma niente: il totale mostrato
 /// è `punteggioFinale`, cioè quello che vale in classifica.
-class PronosticiScoreView extends StatelessWidget {
-  const PronosticiScoreView({super.key, required this.score, this.header});
+class PronosticiScoreView extends StatefulWidget {
+  const PronosticiScoreView({
+    super.key,
+    required this.score,
+    this.header,
+    this.mostraDettaglio = true,
+    this.testiDomande,
+  });
 
   final GiornataScoreModel score;
   final Widget? header;
+  final bool mostraDettaglio;
+  final Future<Map<String, String>>? testiDomande;
+
+  @override
+  State<PronosticiScoreView> createState() => _PronosticiScoreViewState();
+}
+
+class _PronosticiScoreViewState extends State<PronosticiScoreView>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _reveal;
+  bool _revealAvviato = false;
+  String _filtro = 'Tutte';
+
+  GiornataScoreModel get score => widget.score;
+
+  List<DettaglioPronostico> get _dettaglio =>
+      widget.mostraDettaglio && !score.ufficio && score.pronostici?.base != null
+      ? score.pronostici!.dettaglio
+      : const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 480),
+      value: 1,
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _reveal.value = 1;
+    }
+  }
+
+  void _avviaReveal(List<DettaglioPronostico> dettaglio) {
+    if (_revealAvviato || dettaglio.isEmpty) return;
+    _revealAvviato = true;
+    final memoria = PageStorage.maybeOf(context);
+    final identificatore = (widget.key, 'pronostici-reveal');
+    final giaVisto =
+        memoria?.readState(context, identifier: identificatore) == true;
+    memoria?.writeState(context, true, identifier: identificatore);
+    if (!giaVisto && !MediaQuery.disableAnimationsOf(context)) {
+      _reveal.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +98,8 @@ class PronosticiScoreView extends StatelessWidget {
     final p = score.pronostici;
     final base = p?.base;
     final ufficio = score.ufficio;
+    final dettaglio = _dettaglio;
+    _avviaReveal(dettaglio);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -43,36 +109,43 @@ class PronosticiScoreView extends StatelessWidget {
         AppSpacing.xl,
       ),
       children: [
-        if (header != null) ...[header!, const SizedBox(height: AppSpacing.lg)],
-        Icon(
-          ufficio
-              ? Icons.assignment_late_rounded
-              : Icons.assignment_turned_in_rounded,
-          size: 56,
-          color: colori.onSurfaceVariant,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Text(
-          ufficio ? _titoloUfficio() : 'Fantagiornata Torneo',
-          textAlign: TextAlign.center,
-          style: testo.titleMedium,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Center(
-          child: Text(
-            formattaPunti(score.punteggioFinale),
-            style: AppNumeric.score,
+        if (widget.header != null) ...[
+          widget.header!,
+          const SizedBox(height: AppSpacing.lg),
+        ],
+        if (dettaglio.isNotEmpty)
+          _riepilogoRisposte(dettaglio)
+        else ...[
+          Icon(
+            ufficio
+                ? Icons.assignment_late_rounded
+                : Icons.assignment_turned_in_rounded,
+            size: 56,
+            color: colori.onSurfaceVariant,
           ),
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Center(
-          child: Text(
-            'PUNTI DELLA GIORNATA',
-            style: AppTypography.technical.copyWith(
-              color: colori.onSurfaceVariant,
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            ufficio ? _titoloUfficio() : 'Fantagiornata Torneo',
+            textAlign: TextAlign.center,
+            style: testo.titleMedium,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Center(
+            child: Text(
+              formattaPunti(score.punteggioFinale),
+              style: AppNumeric.score,
             ),
           ),
-        ),
+          const SizedBox(height: AppSpacing.xs),
+          Center(
+            child: Text(
+              'PUNTI DELLA GIORNATA',
+              style: AppTypography.technical.copyWith(
+                color: colori.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.xl),
         if (ufficio)
           _Riquadro(
@@ -93,7 +166,9 @@ class PronosticiScoreView extends StatelessWidget {
           ),
           _Riga(
             key: const ValueKey('pronostici-riga-punti'),
-            etichetta: 'Pronostici indovinati',
+            etichetta: dettaglio.isEmpty
+                ? 'Pronostici indovinati'
+                : 'Punti dei pronostici',
             valore: '+${formattaPunti(p!.puntiPronostici)}',
             nota: _nota(p),
           ),
@@ -105,15 +180,133 @@ class PronosticiScoreView extends StatelessWidget {
             forte: true,
           ),
           const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Una scheda valida parte da ${PronosticiRules.base} punti e '
-            'arriva al massimo a ${PronosticiRules.massimo}.',
-            style: testo.bodySmall?.copyWith(color: colori.onSurfaceVariant),
-          ),
+          if (dettaglio.isNotEmpty)
+            ..._listaRisposte(dettaglio)
+          else if (!widget.mostraDettaglio)
+            Text(
+              'Le soluzioni saranno visibili dopo la pubblicazione.',
+              style: testo.bodySmall?.copyWith(color: colori.onSurfaceVariant),
+            )
+          else
+            Text(
+              'Una scheda valida parte da ${PronosticiRules.base} punti e '
+              'arriva al massimo a ${PronosticiRules.massimo}.',
+              style: testo.bodySmall?.copyWith(color: colori.onSurfaceVariant),
+            ),
         ],
       ],
     );
   }
+
+  Widget _riepilogoRisposte(List<DettaglioPronostico> dettaglio) {
+    final testo = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        gradient: const LinearGradient(colors: AppColors.gradientInfo),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Fantagiornata Torneo',
+            style: testo.titleMedium?.copyWith(color: Colors.white),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            '${formattaPunti(score.punteggioFinale)} punti',
+            style: AppNumeric.score.copyWith(color: Colors.white),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ExcludeSemantics(
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xs,
+              children: [
+                for (final (indice, riga) in dettaglio.indexed)
+                  FadeTransition(
+                    opacity: _reveal.drive(
+                      CurveTween(
+                        curve: Interval(
+                          0.6 * indice / dettaglio.length,
+                          0.4 + 0.6 * indice / dettaglio.length,
+                          curve: Curves.easeOut,
+                        ),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpacing.xs),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                      ),
+                      child: Icon(
+                        riga.esito.icona,
+                        size: 16,
+                        color: riga.esito.colore,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _listaRisposte(List<DettaglioPronostico> dettaglio) => [
+    Text('Pronostici', style: Theme.of(context).textTheme.titleLarge),
+    const SizedBox(height: AppSpacing.sm),
+    Wrap(
+      spacing: AppSpacing.sm,
+      runSpacing: AppSpacing.xs,
+      children: [
+        for (final filtro in ['Tutte', 'Corrette', 'Errate'])
+          AppFilterChip(
+            label: filtro,
+            selected: _filtro == filtro,
+            onTap: () => setState(() => _filtro = filtro),
+            wrapLabel: true,
+          ),
+      ],
+    ),
+    const SizedBox(height: AppSpacing.sm),
+    FutureBuilder<Map<String, String>>(
+      future: widget.testiDomande,
+      builder: (context, snapshot) {
+        final righe = dettaglio.indexed.where(
+          (voce) => switch (_filtro) {
+            'Corrette' => voce.$2.esito == EsitoPronostico.corretta,
+            'Errate' =>
+              voce.$2.esito == EsitoPronostico.errata ||
+                  voce.$2.esito == EsitoPronostico.nonRisposta,
+            _ => true,
+          },
+        );
+        if (righe.isEmpty) {
+          return Text(
+            _filtro == 'Corrette'
+                ? 'Nessuna risposta corretta.'
+                : 'Nessun pronostico errato o senza risposta.',
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (indice, riga) in righe)
+              _Risposta(
+                key: PageStorageKey((widget.key, indice, riga.questionId)),
+                titolo:
+                    snapshot.data?[riga.questionId] ?? 'Domanda ${indice + 1}',
+                riga: riga,
+              ),
+          ],
+        );
+      },
+    ),
+  ];
 
   /// Il 44 di una giornata torneo non è sempre «scheda mancante»: chi
   /// completa la rosa dopo la deadline lo riceve con `iscrizioneTardiva`
@@ -149,6 +342,116 @@ class PronosticiScoreView extends StatelessWidget {
     ];
     return parti.join(' · ');
   }
+}
+
+extension on EsitoPronostico {
+  String get etichetta => switch (this) {
+    EsitoPronostico.corretta => 'Corretta',
+    EsitoPronostico.errata => 'Errata',
+    EsitoPronostico.annullata => 'Annullata',
+    EsitoPronostico.nonRisposta => 'Non risposta',
+  };
+
+  IconData get icona => switch (this) {
+    EsitoPronostico.corretta => Icons.check_rounded,
+    EsitoPronostico.errata => Icons.close_rounded,
+    EsitoPronostico.annullata => Icons.remove_rounded,
+    EsitoPronostico.nonRisposta => Icons.help_outline_rounded,
+  };
+
+  Color get colore => switch (this) {
+    EsitoPronostico.corretta => AppColors.successInk,
+    EsitoPronostico.errata => AppColors.errorInk,
+    _ => AppColors.textSecondary,
+  };
+}
+
+class _Risposta extends StatelessWidget {
+  const _Risposta({super.key, required this.titolo, required this.riga});
+
+  final String titolo;
+  final DettaglioPronostico riga;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final punteggio = riga.puntiAssegnati;
+    final punti = '${punteggio > 0 ? '+' : ''}${formattaPunti(punteggio)}';
+    final esito = riga.esito;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Card(
+        margin: EdgeInsets.zero,
+        elevation: 0,
+        color: tema.colorScheme.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          key: key,
+          expansionAnimationStyle: MediaQuery.disableAnimationsOf(context)
+              ? AnimationStyle.noAnimation
+              : null,
+          title: Text(titolo, style: tema.textTheme.titleSmall),
+          subtitle: Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: [
+              Text(
+                esito.etichetta,
+                style: tema.textTheme.labelMedium?.copyWith(
+                  color: esito.colore,
+                ),
+              ),
+              Text('$punti ${punteggio.abs() == 1 ? 'punto' : 'punti'}'),
+            ],
+          ),
+          leading: ExcludeSemantics(
+            child: Icon(esito.icona, color: esito.colore),
+          ),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          childrenPadding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.md,
+          ),
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _TestoRisposta(
+              'La tua risposta',
+              riga.risposta ?? 'Nessuna risposta',
+            ),
+            if (esito != EsitoPronostico.annullata)
+              _TestoRisposta(
+                'Soluzione',
+                riga.soluzioni.isEmpty
+                    ? 'Non disponibile'
+                    : riga.soluzioni.join(' · '),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TestoRisposta extends StatelessWidget {
+  const _TestoRisposta(this.etichetta, this.valore);
+
+  final String etichetta;
+  final String valore;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AppSpacing.sm),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(etichetta, style: Theme.of(context).textTheme.labelMedium),
+        Text(valore),
+      ],
+    ),
+  );
 }
 
 class _Riga extends StatelessWidget {

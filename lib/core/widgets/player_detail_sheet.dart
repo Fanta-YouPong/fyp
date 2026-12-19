@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../features/scores/pagelle_logic.dart';
 import '../../features/scores/widgets/voto_breakdown_widgets.dart';
 import '../models/player_model.dart';
 import '../models/ultimo_voto_atleta.dart';
@@ -8,6 +7,7 @@ import '../services/auth_service.dart';
 import '../services/fascia_config.dart';
 import '../services/scores_repository.dart';
 import '../theme/app_tokens.dart';
+import '../theme/app_theme.dart';
 import '../utils/date_format_it.dart';
 import 'fascia_badge.dart';
 import 'player_avatar_circle.dart';
@@ -131,7 +131,7 @@ class _PlayerDetailSheetState extends State<PlayerDetailSheet> {
     return DraggableScrollableSheet(
       key: const Key('player-detail-sheet'),
       expand: false,
-      initialChildSize: .72,
+      initialChildSize: MediaQuery.sizeOf(context).width < 365 ? .86 : .72,
       minChildSize: .4,
       maxChildSize: .96,
       builder: (context, controller) => widget.mostraStorico
@@ -303,7 +303,7 @@ String spiegaFascia(PlayerModel player) {
       .firstOrNull;
   if (def == null) return esteso;
   final chi = player.sesso.toUpperCase() == 'F' ? 'donne' : 'uomini';
-  return '$esteso · rank ${def.rankMin}–${def.rankMax} $chi';
+  return '$esteso · posizioni FITeT ${def.rankMin}–${def.rankMax} ($chi)';
 }
 
 /// Sei dati in una griglia: due righe da tre su telefono. Col testo grande le
@@ -326,7 +326,7 @@ class _GrigliaDati extends StatelessWidget {
       _Cella.testo(etichetta: 'Presenze', testo: '${player.presenzeAVoto}'),
       _Cella.testo(etichetta: 'Prezzo', testo: '${player.prezzo} FP'),
       _Cella.testo(etichetta: 'Categoria', testo: '${player.categoria}ª'),
-      _Cella.testo(etichetta: 'Rank', testo: '${player.rank}'),
+      _Cella.testo(etichetta: 'Rank FITeT', testo: '${player.rank}'),
       _Cella.testo(etichetta: 'Genere', testo: player.sesso),
     ];
     final scala = MediaQuery.textScalerOf(context).scale(1);
@@ -338,14 +338,34 @@ class _GrigliaDati extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = AppSpacing.sm;
-        final larghezza =
-            (constraints.maxWidth - gap * (colonne - 1)) / colonne;
-        return Wrap(
+        final effectiveColumns = constraints.maxWidth < 300 && colonne == 3
+            ? 2
+            : colonne;
+        return Column(
           key: const Key('player-detail-griglia'),
-          spacing: gap,
-          runSpacing: gap,
           children: [
-            for (final c in celle) SizedBox(width: larghezza, child: c),
+            for (
+              var start = 0;
+              start < celle.length;
+              start += effectiveColumns
+            ) ...[
+              if (start > 0) const SizedBox(height: gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < effectiveColumns; index++) ...[
+                      if (index > 0) const SizedBox(width: gap),
+                      Expanded(
+                        child: start + index < celle.length
+                            ? celle[start + index]
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -382,7 +402,9 @@ class _Cella extends StatelessWidget {
           children: [
             Text(etichetta, style: tema.textTheme.labelSmall),
             const SizedBox(height: AppSpacing.xs),
-            valore,
+            Expanded(
+              child: Align(alignment: Alignment.centerLeft, child: valore),
+            ),
           ],
         ),
       ),
@@ -402,6 +424,7 @@ class _Valore extends StatelessWidget {
       testo,
       style: tema.textTheme.titleLarge?.copyWith(
         color: tema.colorScheme.onSurface,
+        fontFeatures: AppNumeric.vote.fontFeatures,
       ),
     );
   }
@@ -429,7 +452,6 @@ class _UltimaGiornata extends StatelessWidget {
         final data = g.dataInizio;
         final slot = ultimo.dettaglio;
         final breakdown = slot?.breakdown;
-        final sintesi = breakdown == null ? '' : sintesiVoto(breakdown);
         // La propria pagella è la fonte del voto dello slot (override
         // compresi); altrimenti il voto pubblico.
         final voto = slot?.votoFinale ?? ultimo.voto;
@@ -449,35 +471,38 @@ class _UltimaGiornata extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(AppSpacing.md),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
                               [
                                 'Giornata ${g.numero}',
                                 if (data != null) formatGiornoMeseIt(data),
                               ].join(' · '),
                               style: tema.textTheme.titleMedium,
                             ),
-                            if (sintesi.isNotEmpty)
-                              Text(
-                                sintesi,
-                                style: tema.textTheme.bodySmall?.copyWith(
-                                  color: tema.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          VoteBadge(
+                            value: voto,
+                            variant: VoteBadgeVariant.pagella,
+                            votoPolitico: slot?.votoPolitico ?? false,
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.md),
-                      VoteBadge(
-                        value: voto,
-                        variant: VoteBadgeVariant.pagella,
-                        votoPolitico: slot?.votoPolitico ?? false,
-                      ),
+                      if (slot?.votoPolitico == true) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        const Text('Voto politico'),
+                      ],
+                      if (breakdown != null && breakdown.eventi.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.sm),
+                        const Divider(height: 1),
+                        const SizedBox(height: AppSpacing.sm),
+                        VotoEventSummary(breakdown: breakdown),
+                      ],
                     ],
                   ),
                 ),

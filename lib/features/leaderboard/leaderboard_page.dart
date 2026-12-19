@@ -19,7 +19,6 @@ import '../../core/widgets/app_filter_chip.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/error_state.dart';
 import '../../core/widgets/rank_row.dart';
-import '../../core/widgets/status_banner.dart';
 import '../notifications/widgets/notification_bell.dart';
 import '../cups/cup_badge.dart';
 import '../cups/cup_catalog.dart';
@@ -581,21 +580,6 @@ class _EntriesListState extends State<_EntriesList> {
     final colori = Theme.of(context).colorScheme;
     return Column(
       children: [
-        if (widget.result.troncata)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppLayout.pagePadding,
-              AppSpacing.md,
-              AppLayout.pagePadding,
-              0,
-            ),
-            child: StatusBanner(
-              kind: StatusKind.info,
-              message:
-                  'Classifica limitata alle prime '
-                  '$kUltimaPosizioneVisibile squadre.',
-            ),
-          ),
         Expanded(
           child: NotificationListener<ScrollMetricsNotification>(
             onNotification: (_) {

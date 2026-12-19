@@ -66,7 +66,9 @@ void main() {
     // Il subentro e' dichiarato da entrambi i lati, non lasciato indovinare:
     // lo slot titolare dice CHI e' entrato al posto di chi, e la riga di
     // panchina dice che quel giocatore e' subentrato.
-    expect(find.text('Subentrato per Giocatore t0'), findsOneWidget);
+    expect(find.text('Subentrato'), findsOneWidget);
+    expect(find.text('Uscito · Giocatore t0 · S.V.'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
     expect(find.textContaining('Panchina · Subentrato'), findsOneWidget);
   });
 

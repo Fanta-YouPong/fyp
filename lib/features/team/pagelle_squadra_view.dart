@@ -407,8 +407,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
       children: [
         _riepilogo(score),
         const SizedBox(height: AppSpacing.lg),
-        _schedaSostituzioni(score, r),
-        const SizedBox(height: AppSpacing.lg),
+        _regoleSostituzioni(score),
         _titoloSezione('Titolari', ordineTitolari.length),
         for (final tid in ordineTitolari)
           if (slotPerTitolare[tid] != null)
@@ -442,49 +441,37 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     );
   }
 
-  Widget _schedaSostituzioni(GiornataScoreModel score, _Riepilogo r) {
-    final provvisorio =
-        statoPunteggioDa(score, _giornata(score.giornataId)) ==
-        StatoPunteggio.provvisorio;
-    final slotScoperti = score.dettaglio.where(
-      (s) => s.sostituito || s.votoPolitico,
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SectionHeader(
-          title: provvisorio
-              ? 'Sostituzioni previste'
-              : 'Sostituzioni effettuate',
-        ),
-        if (slotScoperti.isEmpty)
-          const Text('Tutti i titolari hanno un voto utile.'),
-        for (final slot in slotScoperti)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-            child: Text(_descriviSubentro(slot, r)),
-          ),
-        if (slotScoperti.isNotEmpty)
-          Text(
-            'Entra la prima riserva con un voto utile dello stesso blocco '
-            '(1ª–2ª o 3ª–4ª categoria), seguendo l’ordine di panchina. '
-            'Ogni riserva può entrare una sola volta.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-      ],
-    );
-  }
-
-  String _descriviSubentro(ScoreDetail slot, _Riepilogo r) {
-    final titolare = r.players[slot.titolareId]?.nome ?? 'Titolare';
-    if (slot.votoPolitico) {
-      return '$titolare · S.V. · Nessuna riserva idonea, '
-          'voto politico ${formattaPunti(slot.votoFinale)}';
+  Widget _regoleSostituzioni(GiornataScoreModel score) {
+    if (!score.dettaglio.any((slot) => slot.sostituito || slot.votoPolitico)) {
+      return const SizedBox.shrink();
     }
-    final subentrante = r.players[slot.playerId]?.nome ?? 'Riserva';
-    final posizione = r.panchina.indexOf(slot.playerId);
-    final riserva = posizione < 0 ? 'Riserva' : 'Riserva ${posizione + 1}';
-    return '$titolare · S.V. · $riserva: $subentrante';
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: TextButton.icon(
+        icon: const Icon(Icons.info_outline_rounded, size: 20),
+        label: const Text('Regole delle sostituzioni'),
+        onPressed: () => showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Sostituzioni e voti politici'),
+            content: const SingleChildScrollView(
+              child: Text(
+                'Entra la prima riserva con un voto utile dello stesso blocco '
+                '(1ª–2ª o 3ª–4ª categoria), seguendo l’ordine di panchina. '
+                'Ogni riserva può entrare una sola volta. Se non c’è una '
+                'riserva idonea, lo slot riceve il voto politico.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Chiudi'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// Barra del totale di giornata: **una delle tre fasce fisse**.
@@ -503,7 +490,7 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
     final sostituzioni = score.dettaglio.where((d) => d.sostituito).length;
     final politici = score.dettaglio.where((d) => d.votoPolitico).length;
     final parti = <String>[
-      '$slot ${slot == 1 ? 'slot' : 'slot'}',
+      '$slot slot',
       if (sostituzioni > 0)
         '$sostituzioni ${sostituzioni == 1 ? 'sostituzione' : 'sostituzioni'}',
       if (politici > 0)
@@ -525,8 +512,6 @@ class _PagelleSquadraViewState extends State<PagelleSquadraView> {
         const SizedBox(height: 2),
         Text(
           parti.join(' · '),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),

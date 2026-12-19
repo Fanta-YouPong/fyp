@@ -25,12 +25,12 @@ void main() {
         ),
       );
 
-      expect(find.text('▲ +1,5'), findsOneWidget);
-      expect(find.text('▼ −1'), findsOneWidget);
+      expect(find.text('+1,5'), findsOneWidget);
+      expect(find.text('−1'), findsOneWidget);
       expect(find.text('0'), findsOneWidget);
-      expect(find.bySemanticsLabel('Bonus totale più 1,5'), findsOneWidget);
-      expect(find.bySemanticsLabel('Malus totale meno 1'), findsOneWidget);
-      expect(find.bySemanticsLabel('Nessun bonus o malus'), findsOneWidget);
+      expect(find.bySemanticsLabel('Arrotondamento più 1,5'), findsOneWidget);
+      expect(find.bySemanticsLabel('Arrotondamento meno 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Nessun arrotondamento'), findsOneWidget);
     });
 
     testWidgets('testo piccolo ha contrasto WCAG di almeno 4,5 a 1', (
@@ -87,6 +87,7 @@ void main() {
       expect(find.byType(VoteBadge), findsOneWidget);
       expect(find.text('8,5'), findsOneWidget);
       expect(find.byType(VotoDeltaChip), findsNothing);
+      expect(find.text('—'), findsOneWidget);
     });
 
     testWidgets('con breakdown affianca al voto il delta totale', (
@@ -111,10 +112,83 @@ void main() {
 
       expect(find.byType(VoteBadge), findsOneWidget);
       expect(find.byType(VotoDeltaChip), findsOneWidget);
-      expect(find.text('▲ +1,5'), findsOneWidget);
-      expect(find.bySemanticsLabel('Bonus totale più 1,5'), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(VoteBadge)),
+        tester.getSize(find.byType(VotoDeltaChip)),
+      );
+      expect(find.text('+1,5'), findsOneWidget);
+      expect(find.bySemanticsLabel('Arrotondamento più 1,5'), findsOneWidget);
     });
   });
+
+  testWidgets('riquadri identici con delta negativo, zero e assente', (
+    tester,
+  ) async {
+    for (final delta in [-0.125, 0.0, 0.25, null]) {
+      final slot = ScoreDetail(
+        playerId: 'p1',
+        votoFinale: 4.5,
+        breakdown: delta == null
+            ? null
+            : VotoBreakdown(
+                base: 6,
+                eventi: const [],
+                preArrotondamento: 4.5 - delta,
+                delta: delta,
+              ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: VotoBreakdownSummary(slot: slot)),
+        ),
+      );
+      if (delta != null) {
+        expect(
+          tester.getSize(find.byType(VoteBadge)),
+          tester.getSize(find.byType(VotoDeltaChip)),
+        );
+      } else {
+        expect(find.text('—'), findsOneWidget);
+      }
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets(
+    'riepilogo aggrega i tavolini e distingue il campionato dal girone',
+    (tester) async {
+      final breakdown = VotoBreakdown(
+        base: 6,
+        preArrotondamento: 4.4,
+        delta: .1,
+        eventi: [
+          for (var i = 0; i < 2; i++) ...[
+            const VotoEvento(
+              codice: 'sconfitta',
+              label: 'Sconfitta — 4.1: 1 fascia/e sotto (a tavolino)',
+              valore: -1,
+            ),
+            const VotoEvento(
+              codice: 'coefficienteCampionato',
+              label: 'Coefficiente C1M — 372166, 12/12',
+              valore: .2,
+              moltiplicatore: .8,
+            ),
+          ],
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(body: VotoEventSummary(breakdown: breakdown)),
+        ),
+      );
+      expect(find.text('2 × Sconfitta a tavolino'), findsOneWidget);
+      expect(find.text('Coefficiente · C1 maschile ×0,8'), findsOneWidget);
+      expect(find.textContaining('372166'), findsNothing);
+      expect(find.textContaining('12/12'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   group('showVotoBreakdownSheet', () {
     testWidgets('legacy spiega il fallback senza inventare il calcolo', (

@@ -82,7 +82,7 @@ void main() {
       ('Presenze', '7'),
       ('Prezzo', '21 FP'),
       ('Categoria', '2ª'),
-      ('Rank', '3'),
+      ('Rank FITeT', '3'),
       ('Genere', 'F'),
     ]) {
       expect(
@@ -98,7 +98,7 @@ void main() {
     // Accanto alla pastiglia, cosa vuol dire la fascia.
     expect(find.byKey(const Key('player-detail-fascia')), findsOneWidget);
     expect(
-      find.text('terza fascia della 2ª · rank 36–50 donne'),
+      find.text('terza fascia della 2ª · posizioni FITeT 36–50 (donne)'),
       findsOneWidget,
     );
 
@@ -192,7 +192,9 @@ void main() {
 
       expect(find.text('Ultima giornata'), findsOneWidget);
       expect(find.text('Giornata 1 · sab 10 ott'), findsOneWidget);
-      expect(find.text('2 × Vittoria · Jolly · B1M ×0,95'), findsOneWidget);
+      expect(find.text('2 × Vittoria'), findsOneWidget);
+      expect(find.text('Jolly'), findsOneWidget);
+      expect(find.text('Coefficiente · B1 maschile ×0,95'), findsOneWidget);
       expect(find.text('10,0'), findsOneWidget);
 
       final varco = find.byKey(const Key('player-detail-dettaglio-voto'));

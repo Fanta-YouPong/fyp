@@ -12,37 +12,43 @@ import '../../../core/theme/score_colors.dart';
 import '../../../core/widgets/vote_badge.dart';
 import 'pagella_widgets.dart';
 
-/// Delta bonus/malus leggibile anche senza affidarsi al colore.
+/// Variazione di arrotondamento leggibile anche senza affidarsi al colore.
 class VotoDeltaChip extends StatelessWidget {
-  const VotoDeltaChip({super.key, required this.delta, this.semanticsLabel});
+  const VotoDeltaChip({
+    super.key,
+    required this.delta,
+    this.semanticsLabel,
+    this.uniform = false,
+  });
 
   final double delta;
   final String? semanticsLabel;
+  final bool uniform;
 
   @override
   Widget build(BuildContext context) {
-    final normalizedDelta = delta.abs() < 0.0000001 ? 0.0 : delta;
-    final isBonus = normalizedDelta > 0;
-    final isMalus = normalizedDelta < 0;
+    final normalizedDelta = !delta.isFinite || delta.abs() < 0.0000001
+        ? 0.0
+        : delta;
+    final isPositive = normalizedDelta > 0;
+    final isNegative = normalizedDelta < 0;
     final value = _formatNumber(normalizedDelta.abs());
-    final text = isBonus
-        ? '▲ +$value'
-        : isMalus
-        ? '▼ −$value'
+    final text = !delta.isFinite
+        ? '—'
+        : isPositive
+        ? '+$value'
+        : isNegative
+        ? '−$value'
         : '0';
-    final defaultSemanticsLabel = isBonus
-        ? 'Bonus totale più $value'
-        : isMalus
-        ? 'Malus totale meno $value'
-        : 'Nessun bonus o malus';
-    final color = isBonus
+    final defaultSemanticsLabel = roundingSemantics(delta);
+    final color = isPositive
         ? scoreColor(8)
-        : isMalus
+        : isNegative
         ? scoreColor(0)
         : scoreColor(null);
-    final foregroundColor = isBonus
+    final foregroundColor = isPositive
         ? AppColors.inkBonus
-        : isMalus
+        : isNegative
         ? AppColors.inkMalus
         : AppColors.inkNeutro;
 
@@ -55,22 +61,40 @@ class VotoDeltaChip extends StatelessWidget {
       label: semanticsLabel ?? defaultSemanticsLabel,
       child: ExcludeSemantics(
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: 3,
-          ),
+          padding: uniform
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 3,
+                ),
+          alignment: uniform ? Alignment.center : null,
           decoration: BoxDecoration(
             color: pastiglia.fondo,
-            borderRadius: BorderRadius.circular(AppRadius.xs),
+            borderRadius: BorderRadius.circular(uniform ? 8 : AppRadius.xs),
             border: Border.all(color: color),
           ),
-          child: Text(
-            text,
-            // E' un NUMERO: Archivo tabulare, come ogni altra cifra dell'app.
-            style: AppNumeric.delta.copyWith(
-              fontSize: 12,
-              color: foregroundColor,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if ((isPositive || isNegative) && (!uniform || text.length <= 6))
+                Icon(
+                  isPositive
+                      ? Icons.arrow_drop_up_rounded
+                      : Icons.arrow_drop_down_rounded,
+                  color: foregroundColor,
+                  size: MediaQuery.textScalerOf(context).scale(16),
+                ),
+              Flexible(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: AppNumeric.delta.copyWith(
+                    fontSize: 12,
+                    color: foregroundColor,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -87,27 +111,60 @@ class VotoBreakdownSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final breakdown = slot.breakdown;
-    if (breakdown == null) {
-      return VoteBadge(
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 3.0);
+    final width = 62.0 * scale;
+    final height = 34.0 * scale;
+    Widget metric(String label, Widget value) => Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        const SizedBox(height: 3),
+        SizedBox(width: width, height: height, child: value),
+      ],
+    );
+    final vote = metric(
+      'Voto',
+      VoteBadge(
         value: slot.votoFinale,
         variant: VoteBadgeVariant.pagella,
         votoPolitico: slot.votoPolitico,
-      );
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        VoteBadge(
-          value: slot.votoFinale,
-          variant: VoteBadgeVariant.pagella,
-          votoPolitico: slot.votoPolitico,
-        ),
-        const SizedBox(width: 8),
-        VotoDeltaChip(delta: breakdown.delta),
-      ],
+      ),
+    );
+    final delta =
+        breakdown != null && breakdown.datiCompleti && breakdown.delta.isFinite
+        ? VotoDeltaChip(delta: breakdown.delta, uniform: true)
+        : Semantics(
+            label: 'Arrotondamento non disponibile',
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.fromBorderSide(
+                  BorderSide(color: AppColors.voteGrey),
+                ),
+                borderRadius: BorderRadius.all(Radius.circular(8)),
+              ),
+              child: Center(child: Text('—')),
+            ),
+          );
+    final adjustment = metric(
+      'Arrot.',
+      Tooltip(message: 'Variazione dovuta all’arrotondamento', child: delta),
+    );
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 6,
+      children: [vote, adjustment],
     );
   }
+}
+
+String roundingSemantics(double delta) {
+  if (!delta.isFinite) return 'Arrotondamento non disponibile';
+  final value = _formatNumber(delta.abs());
+  if (delta > 0) return 'Arrotondamento più $value';
+  if (delta < 0) return 'Arrotondamento meno $value';
+  return 'Nessun arrotondamento';
 }
 
 Future<void> showVotoBreakdownSheet(
@@ -171,6 +228,10 @@ _RigaVoto _riga(
 int _micro(double value) => (value * 1000000).round();
 String _senzaRiferimenti(String label) => label
     .replaceAllMapped(
+      RegExp(r'\b([ABC][12]?)([MF])\b'),
+      (m) => "${m[1]} ${m[2] == 'M' ? 'maschile' : 'femminile'}",
+    )
+    .replaceAllMapped(
       RegExp(r'\s*—\s*(?:\d+/)*\d{4,}(?:,\s*(\d{1,2}/\d{1,2}))?\s*$'),
       (m) => m[1] == null ? '' : ' · ${m[1]}',
     )
@@ -180,7 +241,11 @@ String _eventoBreve(VotoEvento evento) {
   final label = _senzaRiferimenti(evento.label)
       .replaceFirst(RegExp(r' · \d{1,2}/\d{1,2}$'), '')
       .replaceAll('fascia/e', 'fasce')
-      .replaceAll('1 fasce', '1 fascia');
+      .replaceAll('1 fasce', '1 fascia')
+      .replaceAllMapped(
+        RegExp(r'— (\d+\.\d+):'),
+        (m) => '— avversario fascia ${m[1]}:',
+      );
   return switch (evento.codice) {
     'jolly' => 'Bonus Jolly',
     'flop' => 'Malus Flop',
@@ -200,6 +265,90 @@ String _conQuantita(String label, int count) {
       ? 'Sconfitte fuori listone'
       : label;
   return '$plurale ×$count';
+}
+
+/// Sintesi visuale degli eventi registrati, senza ricostruire il voto.
+class VotoEventSummary extends StatelessWidget {
+  const VotoEventSummary({super.key, required this.breakdown});
+
+  final VotoBreakdown breakdown;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final events = <(String, IconData, Color), int>{};
+    final coefficients = <String>{};
+    for (final event in breakdown.eventi) {
+      final label = _eventoBreve(event);
+      final isCoefficient =
+          event.codice == _coefficiente || event.codice == 'COEF';
+      if (isCoefficient) {
+        final factor = event.moltiplicatore;
+        final name = label.replaceFirst('Coefficiente ', '');
+        coefficients.add(
+          factor == null ? name : '$name ×${_formatNumber(factor)}',
+        );
+        continue;
+      }
+      final tavolino = label.toLowerCase().contains('a tavolino');
+      final key = switch (event.codice) {
+        'vittoria' || 'V' => (
+          tavolino ? 'Vittoria a tavolino' : 'Vittoria',
+          Icons.check_circle_outline,
+          AppColors.successInk,
+        ),
+        'sconfitta' || 'S' => (
+          tavolino ? 'Sconfitta a tavolino' : 'Sconfitta',
+          Icons.cancel_outlined,
+          AppColors.error,
+        ),
+        'jolly' ||
+        'J' => ('Jolly', Icons.add_circle_outline, AppColors.successInk),
+        'flop' => ('Flop', Icons.remove_circle_outline, AppColors.error),
+        _ => (label, Icons.info_outline, theme.colorScheme.onSurfaceVariant),
+      };
+      events.update(key, (n) => n + 1, ifAbsent: () => 1);
+    }
+    Widget item(String label, IconData icon, Color color) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: 6),
+        Flexible(child: Text(label, style: theme.textTheme.bodySmall)),
+      ],
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (events.isNotEmpty)
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              for (final entry in events.entries)
+                item(
+                  entry.value == 1
+                      ? entry.key.$1
+                      : '${entry.value} × ${entry.key.$1}',
+                  entry.key.$2,
+                  entry.key.$3,
+                ),
+            ],
+          ),
+        if (coefficients.isNotEmpty) ...[
+          if (events.isNotEmpty) const SizedBox(height: 8),
+          for (final coefficient in coefficients)
+            item(
+              'Coefficiente · $coefficient',
+              Icons.tune_rounded,
+              theme.colorScheme.onSurfaceVariant,
+            ),
+        ],
+        if (!breakdown.datiCompleti)
+          Text('Dettaglio parziale', style: theme.textTheme.bodySmall),
+      ],
+    );
+  }
 }
 
 class _VotoBreakdownSheet extends StatelessWidget {
@@ -226,7 +375,13 @@ class _VotoBreakdownSheet extends StatelessWidget {
       for (final evento in breakdown.eventi) {
         final contributo = _micro(evento.valore);
         totaleEventi += contributo;
-        final avanzatoLabel = _senzaRiferimenti(evento.label);
+        final avanzatoLabel = _senzaRiferimenti(evento.label)
+            .replaceAll('fascia/e', 'fasce')
+            .replaceAll('1 fasce', '1 fascia')
+            .replaceAllMapped(
+              RegExp(r'— (\d+\.\d+):'),
+              (m) => '— avversario fascia ${m[1]}:',
+            );
         final fattore = evento.moltiplicatore;
         var nota = fattore == null ? null : '× ${_formatNumber(fattore)}';
         // Il coefficiente specifico di gara segue il proprio evento nel
@@ -607,8 +762,9 @@ double _normalizedDelta(double value) {
 }
 
 String _formatNumber(double value) {
+  if (!value.isFinite) return '—';
   final normalized = _normalizedDelta(value);
-  final fixed = normalized.toStringAsFixed(2);
+  final fixed = normalized.toStringAsFixed(6);
   final withoutZeros = fixed.replaceFirst(RegExp(r'\.?0+$'), '');
   return withoutZeros.replaceAll('.', ',');
 }

@@ -55,7 +55,7 @@ void main() {
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
       expect(data.value, contains('Voto 7,5'));
-      expect(data.value, contains('Bonus totale più 1,5'));
+      expect(data.value, contains('Arrotondamento più 1,5'));
       expect(data.value, contains('2ª categoria'));
       expect(data.value, contains('Subentrato'));
       expect(data.value, contains('Voto politico'));
@@ -72,7 +72,7 @@ void main() {
       await tester.pumpWidget(_compactApp(slot));
 
       expect(find.byType(VotoDeltaChip), findsOneWidget);
-      expect(find.text('▲ +1,5'), findsOneWidget);
+      expect(find.text('+1,5'), findsOneWidget);
 
       await tester.tap(find.byType(PagellaCompactCard));
       await _finishSheetAnimation(tester);
@@ -136,10 +136,10 @@ void main() {
 
       expect(find.byType(FittedBox), findsNothing);
       expect(find.text('7,5').hitTestable(), findsOneWidget);
-      expect(find.text('▲ +1,5').hitTestable(), findsOneWidget);
+      expect(find.text('+1,5').hitTestable(), findsOneWidget);
       expect(tester.getRect(find.text('7,5')).height, greaterThanOrEqualTo(24));
       expect(
-        tester.getRect(find.text('▲ +1,5')).height,
+        tester.getRect(find.text('+1,5')).height,
         greaterThanOrEqualTo(24),
       );
       expect(tester.takeException(), isNull);
@@ -239,13 +239,37 @@ void main() {
       expect(data.flagsCollection.isButton, isTrue);
       expect(data.hasAction(ui.SemanticsAction.tap), isTrue);
       expect(data.value, contains('Voto 7,5'));
-      expect(data.value, contains('Bonus totale più 1,5'));
+      expect(data.value, contains('Arrotondamento più 1,5'));
       expect(data.value, contains('2ª categoria'));
       expect(data.value, contains('Subentrato per Titolare Storico'));
       expect(data.value, contains('Voto politico'));
       expect(data.value, contains("Voto assegnato d'ufficio dall'admin"));
       expect(data.hint, 'Apri il dettaglio del voto');
       expect(find.semantics.byAction(ui.SemanticsAction.tap), findsOneWidget);
+    });
+
+    testWidgets('subentro leggibile con animazioni ridotte', (tester) async {
+      const slot = ScoreDetail(
+        playerId: 'p1',
+        titolareId: 'p2',
+        votoFinale: 7.5,
+        sostituito: true,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MediaQuery(
+              data: const MediaQueryData(disableAnimations: true),
+              child: PagellaSlotCard(slot: slot, players: {'p1': _player}),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Subentrato'), findsOneWidget);
+      expect(find.textContaining('Titolare non disponibile'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsOneWidget);
+      expect(find.byType(TweenAnimationBuilder<double>), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('il voto politico arriva alla pastiglia dal modello', (
@@ -281,7 +305,7 @@ void main() {
       await tester.pumpWidget(_slotApp(slot));
 
       expect(find.byType(VotoDeltaChip), findsOneWidget);
-      expect(find.text('▲ +1,5'), findsOneWidget);
+      expect(find.text('+1,5'), findsOneWidget);
 
       await tester.tap(find.byType(PagellaSlotCard));
       await _finishSheetAnimation(tester);
@@ -326,7 +350,7 @@ void main() {
       );
 
       expect(find.text('7,5').hitTestable(), findsOneWidget);
-      expect(find.text('▲ +1,5').hitTestable(), findsOneWidget);
+      expect(find.text('+1,5').hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

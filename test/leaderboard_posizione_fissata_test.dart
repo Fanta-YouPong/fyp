@@ -75,6 +75,7 @@ void main() {
         await _monta(tester, await _db(), scala: scala);
         expect(find.text('Giornata 1 · sab 10 ott'), findsOneWidget);
         expect(find.textContaining('10/10'), findsNothing);
+        expect(find.textContaining('Classifica limitata'), findsNothing);
         // La fascia dei filtri cresce con le chip: al 200% non le taglia.
         final fascia = tester.getRect(
           find.byKey(const ValueKey('classifica-filtri')),

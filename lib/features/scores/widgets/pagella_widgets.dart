@@ -15,10 +15,6 @@ import 'voto_breakdown_widgets.dart';
 /// Giornata e (Fase B) dettaglio Classifica: un'unica resa dei voti così
 /// che le schermate restino coerenti.
 
-/// Numero all'italiana con la virgola decimale, senza lo zero superfluo.
-String _numeroIt(double v) =>
-    v.toStringAsFixed(v % 1 == 0 ? 0 : 1).replaceAll('.', ',');
-
 /// Ruolo di uno slot nella pagella completa (Squadra).
 enum RuoloPagella { titolare, panchina, riserva }
 
@@ -159,80 +155,29 @@ class PagellaSlotCard extends StatelessWidget {
         ? (titolare?.nome ?? 'Titolare non disponibile')
         : (effettivo?.nome ?? 'Giocatore non disponibile');
     final displayedPlayer = slot.votoPolitico ? titolare : effettivo;
-    final usaLayoutVerticale =
-        slot.breakdown != null && MediaQuery.textScalerOf(context).scale(1) > 1;
     // AVATAR con le iniziali tinte della categoria: era un `CircleAvatar` con
     // la stessa icona di persona per tutti e undici gli slot.
     final avatarWidget = PlayerAvatarCircle(
-      avatarUrl: effettivo?.avatarUrl ?? '',
+      avatarUrl: displayedPlayer?.avatarUrl ?? '',
       name: nome,
       radius: 21,
-      categoria: effettivo?.categoria,
+      categoria: displayedPlayer?.categoria,
     );
-
-    // COME SI E' ARRIVATI A QUEL NUMERO, riga per riga.
-    //
-    // Il design chiama questo componente «slot di pagella con la sua
-    // scomposizione»: sotto il nome sta il conto — voto di base, bonus, malus —
-    // non un'etichetta di ruolo. Prima la riga sotto il nome diceva «1ª
-    // categoria» (che si vede gia' dal dorso e dall'avatar) oppure una
-    // pastiglia di stato, e il conto restava nascosto dietro un tap.
-    final breakdown = slot.breakdown;
-    final scomposizione = <InlineSpan>[];
-    if (breakdown != null) {
-      scomposizione.add(
-        TextSpan(
-          text: '${_numeroIt(breakdown.base)} voto',
-          style: const TextStyle(color: AppColors.textTertiary),
-        ),
-      );
-      if (breakdown.delta > 0) {
-        scomposizione.add(
-          TextSpan(
-            text: '  ·  +${_numeroIt(breakdown.delta)} bonus',
-            style: const TextStyle(color: AppColors.successInk),
-          ),
-        );
-      } else if (breakdown.delta < 0) {
-        // Meno TIPOGRAFICO (−), non il trattino: e' il segno che il design
-        // system usa nei numeri.
-        scomposizione.add(
-          TextSpan(
-            text: '  ·  −${_numeroIt(breakdown.delta.abs())} malus',
-            style: const TextStyle(color: AppColors.error),
-          ),
-        );
-      }
-    }
 
     final infoWidget = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        Text(nome, style: Theme.of(context).textTheme.titleMedium),
         Text(
-          nome,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        Text.rich(
-          TextSpan(
-            children: scomposizione.isNotEmpty
-                ? scomposizione
-                : [
-                    TextSpan(
-                      text: effettivo != null
-                          ? '${effettivo.categoria}ª categoria'
-                          : 'Titolare',
-                    ),
-                  ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textTertiary,
-          ),
+          displayedPlayer != null
+              ? (slot.sostituito && !slot.votoPolitico
+                    ? 'Subentrato'
+                    : '${displayedPlayer.categoria}ª categoria')
+              : 'Titolare',
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: AppColors.textTertiary),
         ),
       ],
     );
@@ -244,16 +189,8 @@ class PagellaSlotCard extends StatelessWidget {
       if (slot.votoPolitico)
         (
           Icons.gavel_rounded,
-          'Voto politico: nessun sostituto idoneo',
+          'Voto politico · nessuna riserva idonea',
           AppColors.warning,
-        ),
-      if (slot.sostituito)
-        (
-          Icons.swap_vert_rounded,
-          titolare == null
-              ? 'Titolare non disponibile'
-              : 'Subentrato per ${titolare.nome}',
-          AppColors.brandBlue,
         ),
       if (slot.overrideVoto)
         (
@@ -262,26 +199,13 @@ class PagellaSlotCard extends StatelessWidget {
           AppColors.textSecondary,
         ),
     ];
-    final summaryWidget = usaLayoutVerticale
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              VoteBadge(
-                value: slot.votoFinale,
-                variant: VoteBadgeVariant.pagella,
-                votoPolitico: slot.votoPolitico,
-              ),
-              const SizedBox(height: 6),
-              VotoDeltaChip(delta: slot.breakdown!.delta),
-            ],
-          )
-        : VotoBreakdownSummary(slot: slot);
+    final summaryWidget = VotoBreakdownSummary(slot: slot);
 
     final playerWidget = displayedPlayer == null || onPlayerTap == null
         ? Row(
             children: [
               avatarWidget,
-              const SizedBox(width: 16),
+              const SizedBox(width: 10),
               Expanded(child: infoWidget),
             ],
           )
@@ -299,7 +223,7 @@ class PagellaSlotCard extends StatelessWidget {
                 child: Row(
                   children: [
                     avatarWidget,
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 10),
                     Expanded(child: infoWidget),
                   ],
                 ),
@@ -308,7 +232,7 @@ class PagellaSlotCard extends StatelessWidget {
           );
 
     return _PagellaCardSurface(
-      categoria: effettivo?.categoria,
+      categoria: displayedPlayer?.categoria,
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
       semanticsLabel: 'Pagella di $nome',
@@ -332,21 +256,61 @@ class PagellaSlotCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (usaLayoutVerticale)
-            Column(
-              children: [
-                playerWidget,
-                const SizedBox(height: 12),
-                Align(alignment: Alignment.centerRight, child: summaryWidget),
-              ],
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: playerWidget),
-                summaryWidget,
-              ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final scale = MediaQuery.textScalerOf(context).scale(1);
+              if (scale > 1.15 || constraints.maxWidth < 320) {
+                return Column(
+                  children: [
+                    playerWidget,
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: summaryWidget,
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: playerWidget),
+                  const SizedBox(width: 8),
+                  summaryWidget,
+                ],
+              );
+            },
+          ),
+          if (slot.sostituito && !slot.votoPolitico) ...[
+            const SizedBox(height: 8),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(AppRadius.sm),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    PlayerAvatarCircle(
+                      avatarUrl: titolare?.avatarUrl ?? '',
+                      name: titolare?.nome ?? 'Titolare',
+                      radius: 15,
+                      categoria: titolare?.categoria,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Uscito · ${titolare?.nome ?? 'Titolare non disponibile'} · S.V.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    const _PlayerEntryIndicator(),
+                  ],
+                ),
+              ),
             ),
+          ],
           for (final (icona, testo, tinta) in note) ...[
             const SizedBox(height: 6),
             Row(
@@ -366,6 +330,34 @@ class PagellaSlotCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _PlayerEntryIndicator extends StatelessWidget {
+  const _PlayerEntryIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    const icon = Icon(
+      Icons.arrow_upward_rounded,
+      size: 20,
+      color: AppColors.brandBlue,
+    );
+    return Tooltip(
+      message: 'Sostituito dal giocatore indicato sopra',
+      child:
+          (MediaQuery.disableAnimationsOf(context) ||
+              MediaQuery.accessibleNavigationOf(context))
+          ? icon
+          : TweenAnimationBuilder<double>(
+              tween: Tween(begin: 5.0, end: 0.0),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOut,
+              child: icon,
+              builder: (context, value, child) =>
+                  Transform.translate(offset: Offset(0, value), child: child),
+            ),
     );
   }
 }
@@ -471,20 +463,16 @@ String _pagellaSemanticsValue(
 }) {
   final parti = <String>[
     'Voto ${_formatSemanticsNumber(slot.votoFinale)}',
-    if (slot.breakdown case final breakdown?) _deltaSemantics(breakdown.delta),
+    if (slot.breakdown case final breakdown?)
+      breakdown.datiCompleti
+          ? roundingSemantics(breakdown.delta)
+          : 'Arrotondamento non disponibile',
     ruolo,
     if (slot.sostituito) statoSubentro,
     if (slot.votoPolitico) 'Voto politico: nessun sostituto idoneo',
     if (slot.overrideVoto) "Voto assegnato d'ufficio dall'admin",
   ];
   return parti.join('; ');
-}
-
-String _deltaSemantics(double delta) {
-  final value = _formatSemanticsNumber(delta.abs());
-  if (delta > 0) return 'Bonus totale più $value';
-  if (delta < 0) return 'Malus totale meno $value';
-  return 'Nessun bonus o malus';
 }
 
 String _formatSemanticsNumber(double value) {

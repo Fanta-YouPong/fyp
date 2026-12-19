@@ -49,8 +49,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Risultato provvisorio'), findsOneWidget);
-    expect(find.text('Sostituzioni previste'), findsOneWidget);
-    expect(find.textContaining('Riserva 1'), findsOneWidget);
+    expect(find.text('Regole delle sostituzioni'), findsOneWidget);
+    expect(find.textContaining('Uscito ·'), findsOneWidget);
+    expect(find.text('Sostituzioni previste'), findsNothing);
     expect(source.publicVoteReads, 0);
   });
 
@@ -85,6 +86,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      expect(
+        find.text('Voto politico · nessuna riserva idonea'),
+        findsOneWidget,
+      );
       await tester.fling(
         find.byType(ListView).last,
         const Offset(0, -1500),
@@ -92,7 +97,6 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Nessuna riserva idonea'), findsWidgets);
       expect(find.textContaining('Fuori rosa alla scadenza'), findsOneWidget);
       expect(find.textContaining('Nessun voto utile'), findsOneWidget);
       expect(tester.takeException(), isNull);
